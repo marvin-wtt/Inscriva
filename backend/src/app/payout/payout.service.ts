@@ -483,7 +483,10 @@ export class PayoutService extends BaseService {
   }
 }
 
-type Ledger = { expenses: StatementExpense[]; payouts: StatementPayout[] };
+interface Ledger {
+  expenses: StatementExpense[];
+  payouts: StatementPayout[];
+}
 
 function checked(payout: PayoutWithPrefix, ledger: Ledger): PayoutView {
   return {
