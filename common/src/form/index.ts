@@ -17,6 +17,18 @@ export {
 } from './eventDataTypes.js';
 export { extractPaymentAmounts } from './paymentAmounts.js';
 export {
+  ESSENTIAL_DATA_TAGS,
+  SUPPLEMENTARY_DATA,
+  formDataCoverage,
+  type DataQuestionIssue,
+  type DataQuestionIssueKind,
+  type DataElement,
+  type DataIssueCause,
+  type EssentialDataTag,
+  type FormDataCoverage,
+  type SupplementaryData,
+} from './dataCoverage.js';
+export {
   answeredSpecialCategoryQuestions,
   clearSpecialCategoryAnswers,
   consentAnswers,
