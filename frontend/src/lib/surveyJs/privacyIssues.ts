@@ -13,6 +13,7 @@ import {
   consentQuestionJson,
   type ConsentQuestionTexts,
 } from './consentQuestion';
+import { addQuestionMessages } from './questionMessages';
 
 /**
  * Why a question keeps the event from taking registrations, or `required`: a
@@ -33,23 +34,6 @@ export interface PrivacyIssueOptions {
   /** The wording of a consent question covering one category. */
   consentTexts: (category: string) => ConsentQuestionTexts;
   openPrivacySettings: () => void;
-}
-
-// Runtime only, so it never reaches the saved form. A model property rather
-// than a side table: the message panel redraws when it changes.
-const ISSUE_PROPERTY = 'privacyIssue';
-
-function setIssue(question: Question, issue: QuestionPrivacyIssue | null) {
-  question.setPropertyValue(ISSUE_PROPERTY, issue);
-  question.setPropertyValue('isMessagePanelVisible', issue !== null);
-}
-
-function issueOf(question: Question): QuestionPrivacyIssue | null {
-  return (
-    (question.getPropertyValue(
-      ISSUE_PROPERTY,
-    ) as QuestionPrivacyIssue | null) ?? null
-  );
 }
 
 /** What the form check found, and the categories that rely on consent. */
@@ -136,6 +120,18 @@ export function attachPrivacyIssues(
 ) {
   // Undefined until the published notice is known: nothing to compare yet.
   let notice: ComposedPrivacyNotice | null | undefined;
+  const setMessage = addQuestionMessages(creator, 'privacy');
+
+  function messageFor(issue: QuestionPrivacyIssue) {
+    return () => ({
+      text: options.message(issue),
+      action: options.action(issue.kind),
+      onClick:
+        issue.kind === 'uncovered'
+          ? () => addConsentQuestion(issue.category)
+          : options.openPrivacySettings,
+    });
+  }
 
   function refresh() {
     if (notice === undefined) {
@@ -148,7 +144,8 @@ export function attachPrivacyIssues(
     };
     // Dynamic panel templates too: their questions have boxes of their own.
     for (const question of creator.survey.getAllQuestions(false, true, true)) {
-      setIssue(question, questionPrivacyIssue(question, state));
+      const issue = questionPrivacyIssue(question, state);
+      setMessage(question, issue ? messageFor(issue) : null);
     }
   }
 
@@ -168,19 +165,6 @@ export function attachPrivacyIssues(
     creator.selectElement(question);
     refresh();
   }
-
-  creator.onCreateCustomMessagePanel.add((_, panel) => {
-    const issue = issueOf(panel.question);
-    if (!issue) {
-      return;
-    }
-    panel.messageText = options.message(issue);
-    panel.actionText = options.action(issue.kind);
-    panel.onClick =
-      issue.kind === 'uncovered'
-        ? () => addConsentQuestion(issue.category)
-        : options.openPrivacySettings;
-  });
 
   return {
     setNotice(published: ComposedPrivacyNotice | null) {

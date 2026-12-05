@@ -17,18 +17,29 @@ import {
 } from 'survey-creator-core';
 import { SurveyCreatorComponent } from 'survey-creator-vue';
 import { useI18n } from 'vue-i18n';
-import type { ITheme, SurveyModel } from 'survey-core';
+import {
+  MatrixDropdownColumn,
+  type ITheme,
+  type SurveyModel,
+} from 'survey-core';
 import FileSelectionDialog from '@/components/event/settings/files/FileSelectionDialog.vue';
+import FormCheckDialog from '@/components/event/settings/form/FormCheckDialog.vue';
 import type {
   EventDetails,
   ServiceFile,
   FormJson,
 } from '@inscriva/common/entities';
 import { useQuasar } from 'quasar';
-import { formLintOptions, prepareEventSurvey } from '@inscriva/common/form';
+import {
+  EVENT_DATA_TYPE_PROPERTY,
+  formLintOptions,
+  prepareEventSurvey,
+  type DataQuestionIssue,
+} from '@inscriva/common/form';
 import { usePrivacyNoticeService } from '@/services/PrivacyNoticeService';
 import type { ConsentQuestionTexts } from '@/lib/surveyJs/consentQuestion';
 import { attachPrivacyIssues } from '@/lib/surveyJs/privacyIssues';
+import { attachDataCoverage } from '@/lib/surveyJs/dataCoverage';
 import { lostSensitiveQuestions } from '@/lib/surveyJs/sensitiveAnswers';
 import { isSensitiveDataCleared } from '@inscriva/common/privacy';
 import { APP_LOCALES } from '@/i18n/locales';
@@ -289,6 +300,70 @@ usePrivacyNoticeService()
     // Without the notice there is nothing to compare; the server still gates.
   });
 
+// Whether the form reliably collects names and email addresses: hints on the
+// questions and a toolbar action; the event dashboard warns when one is missing.
+const dataCoverage = attachDataCoverage(creator, {
+  message: coverageMessage,
+  fix: (fix) => t(`check.fix.${fix}`),
+  restricted: props.restrictedAccess,
+  label: (warnings) => t('check.label', { count: warnings }, warnings),
+  // Simple hides conditions, entry counts and tags.
+  openProperty: (element, property) => {
+    if (mode.value === 'simple') {
+      selectMode('standard');
+    }
+    creator.selectElement(element, property);
+  },
+  questionTitle: (tag) =>
+    Object.fromEntries(
+      APP_LOCALES.map((locale) => [
+        locale,
+        t(`check.question.${tag}`, {}, { locale }),
+      ]),
+    ),
+  open: (coverage, { canAdd }) =>
+    new Promise((resolve) => {
+      quasar
+        .dialog({
+          component: FormCheckDialog,
+          componentProps: { coverage, canAdd },
+        })
+        .onOk(resolve)
+        .onCancel(() => resolve(undefined));
+    }),
+});
+
+/** A question's note: what is wrong, and why, so the fix makes sense. */
+function coverageMessage({ kind, tag, element, cause }: DataQuestionIssue) {
+  // Set on a panel or page rather than the question itself.
+  const above = cause.element !== element;
+  const key =
+    kind === 'optional'
+      ? `check.optional.${above && cause.property === 'visibleIf' ? 'visibleIfAbove' : cause.property}`
+      : `check.${kind}${above && kind === 'hidden' ? 'Above' : ''}`;
+  const message = [
+    t(key, {
+      tag,
+      // Only an essential tag can be optional or hidden.
+      data:
+        kind === 'optional' || kind === 'hidden' ? t(`check.data.${tag}`) : '',
+    }),
+    // Under restricted access, a tag is locked.
+    props.restrictedAccess && cause.property === EVENT_DATA_TYPE_PROPERTY
+      ? t('check.locked')
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return element instanceof MatrixDropdownColumn
+    ? t('check.inColumn', { column: element.title || element.name, message })
+    : message;
+}
+
+// The toolbar label is set, not rendered: it follows the locale by hand.
+watch(locale, () => dataCoverage.refresh());
+
 function categoryName(category: string, locale?: string): string {
   const key = `privacy.dataCategory.${category}`;
   return locale ? gt(key, {}, { locale }) : gt(key);
@@ -332,6 +407,7 @@ function saveForm(form: FormJson, saveNo: number, callback: SaveCallback) {
       savedForm = form;
       callback(saveNo, true);
       privacyIssues.refresh();
+      dataCoverage.refresh();
     })
     .catch(() => {
       callback(saveNo, false);
@@ -372,6 +448,7 @@ creator.saveSurveyFunc = (saveNo: number, callback: SaveCallback) => {
       // Nothing to send: the editor shows the saved form again.
       callback(saveNo, true);
       privacyIssues.refresh();
+      dataCoverage.refresh();
     },
   });
 };
@@ -467,6 +544,24 @@ attachCreatorFiles(creator, {
 .svc-test-tab__content .sv-header {
   padding-top: 4rem;
 }
+
+// The footer bar replaces the toolbar on phones and doesn't wrap or scroll:
+// spread its actions over the width instead of fixed 16px gaps, so the added
+// ones (mode, form check, group) still fit a 320px screen.
+.svc-footer-bar .svc-toolbar {
+  justify-content: space-evenly;
+  gap: 0;
+  padding-inline: 4px;
+}
+
+.form-check-action--warning {
+  --sjs2-color-fg-basic-primary: var(--md3-warning);
+  color: var(--md3-warning);
+
+  .sv-svg-icon use {
+    fill: var(--md3-warning);
+  }
+}
 </style>
 
 <i18n lang="yaml" locale="en">
@@ -483,6 +578,38 @@ mode:
   standard: 'Standard'
   expert: 'Expert'
   condition: 'Has conditions — edit them in Standard mode'
+check:
+  label: 'Form check | 1 hint | {count} hints'
+  data:
+    first_name: 'first name'
+    last_name: 'last name'
+    email: 'email address'
+  question:
+    first_name: 'First name'
+    last_name: 'Last name'
+    email: 'Email'
+  optional:
+    isRequired: 'Not required: registrations may come without a {data}.'
+    requiredIf: 'Required only under a condition: where it does not apply, registrations may come without a {data}.'
+    visibleIf: 'Shown only under a condition: where it is hidden, registrations have no {data}. Fine if another question covers those.'
+    visibleIfAbove: 'Its panel or page is shown only under a condition: where it is hidden, registrations have no {data}. Fine if another question covers those.'
+    minPanelCount: 'In a dynamic panel that may stay empty: registrations may come without a {data}.'
+    minRowCount: 'In a table whose rows may all be removed: registrations may come without a {data}.'
+    rows: 'In a table without rows: it never collects the {data}.'
+  hidden: 'Hidden: this question never collects the {data}.'
+  hiddenAbove: 'Its panel or page is hidden: this question never collects the {data}.'
+  duplicate: 'Never read: an earlier question with the same data tag is always answered.'
+  unknown: 'Tagged with “{tag}”, which is unknown: its answers are not used.'
+  legacy: 'The “Name” tag fills no column. Tag a first name and a last name question instead.'
+  locked: 'Tags are locked while the editor is open with restricted access.'
+  inColumn: 'Column “{column}”: {message}'
+  fix:
+    require: 'Make required'
+    show: 'Show'
+    untag: 'Remove tag'
+    condition: 'Edit condition'
+    entries: 'Set minimum'
+    retag: 'Change data tag'
 privacy:
   required: 'Required: registering then depends on consent to “{category}”, which needs a valid justification. If a law requires this data, set another legal basis for it in the privacy settings.'
   undeclared: 'Add “{category}” to the privacy information. Until then, nobody can register.'
@@ -515,6 +642,38 @@ mode:
   standard: 'Standard'
   expert: 'Experte'
   condition: 'Hat Bedingungen – im Standardmodus bearbeiten'
+check:
+  label: 'Formularprüfung | 1 Hinweis | {count} Hinweise'
+  data:
+    first_name: 'Vorname'
+    last_name: 'Nachname'
+    email: 'E-Mail-Adresse'
+  question:
+    first_name: 'Vorname'
+    last_name: 'Nachname'
+    email: 'E-Mail'
+  optional:
+    isRequired: 'Keine Pflicht: Anmeldungen können ohne {data} kommen.'
+    requiredIf: 'Nur unter einer Bedingung Pflicht: wo sie nicht zutrifft, können Anmeldungen ohne {data} kommen.'
+    visibleIf: 'Nur unter einer Bedingung sichtbar: wo die Frage ausgeblendet ist, haben Anmeldungen keine {data}. In Ordnung, wenn eine andere Frage diese abdeckt.'
+    visibleIfAbove: 'Ihr Panel oder ihre Seite ist nur unter einer Bedingung sichtbar: wo sie ausgeblendet ist, haben Anmeldungen keine {data}. In Ordnung, wenn eine andere Frage diese abdeckt.'
+    minPanelCount: 'In einem dynamischen Panel, das leer bleiben kann: Anmeldungen können ohne {data} kommen.'
+    minRowCount: 'In einer Tabelle, deren Zeilen alle entfernt werden können: Anmeldungen können ohne {data} kommen.'
+    rows: 'In einer Tabelle ohne Zeilen: die Frage erfasst nie den Wert „{data}“.'
+  hidden: 'Ausgeblendet: diese Frage erfasst nie den Wert „{data}“.'
+  hiddenAbove: 'Ihr Panel oder ihre Seite ist ausgeblendet: diese Frage erfasst nie den Wert „{data}“.'
+  duplicate: 'Wird nie gelesen: eine frühere Frage mit demselben Daten-Tag wird immer beantwortet.'
+  unknown: 'Mit „{tag}“ verknüpft, das unbekannt ist: die Antworten werden nicht verwendet.'
+  legacy: 'Der Tag „Name“ füllt keine Spalte. Verknüpfe stattdessen eine Frage mit dem Vornamen und eine mit dem Nachnamen.'
+  locked: 'Tags sind gesperrt, solange der Editor mit eingeschränktem Zugriff geöffnet ist.'
+  inColumn: 'Spalte „{column}“: {message}'
+  fix:
+    require: 'Zur Pflicht machen'
+    show: 'Einblenden'
+    untag: 'Tag entfernen'
+    condition: 'Bedingung bearbeiten'
+    entries: 'Minimum festlegen'
+    retag: 'Daten-Tag ändern'
 privacy:
   required: 'Pflichtfeld: Die Anmeldung hängt dann von der Einwilligung zu „{category}“ ab, und dafür braucht es eine tragfähige Begründung. Schreibt ein Gesetz diese Angaben vor, wähle in den Datenschutzeinstellungen eine andere Rechtsgrundlage.'
   undeclared: 'Ergänze „{category}“ in den Datenschutzinformationen. Bis dahin kann sich niemand anmelden.'
@@ -547,6 +706,38 @@ mode:
   standard: 'Standard'
   expert: 'Expert'
   condition: 'Contient des conditions – modifiables en mode standard'
+check:
+  label: 'Vérification du formulaire | 1 remarque | {count} remarques'
+  data:
+    first_name: 'prénom'
+    last_name: 'nom'
+    email: 'adresse e-mail'
+  question:
+    first_name: 'Prénom'
+    last_name: 'Nom'
+    email: 'E-mail'
+  optional:
+    isRequired: 'Pas obligatoire : des inscriptions peuvent arriver sans {data}.'
+    requiredIf: 'Obligatoire seulement sous condition : là où elle ne s’applique pas, des inscriptions peuvent arriver sans {data}.'
+    visibleIf: 'Affichée seulement sous condition : là où elle est masquée, les inscriptions n’ont pas de {data}. Correct si une autre question les couvre.'
+    visibleIfAbove: 'Son panneau ou sa page n’est affiché que sous condition : là où il est masqué, les inscriptions n’ont pas de {data}. Correct si une autre question les couvre.'
+    minPanelCount: 'Dans un panneau dynamique qui peut rester vide : des inscriptions peuvent arriver sans {data}.'
+    minRowCount: 'Dans un tableau dont toutes les lignes peuvent être supprimées : des inscriptions peuvent arriver sans {data}.'
+    rows: 'Dans un tableau sans lignes : la question ne collecte jamais la donnée « {data} ».'
+  hidden: 'Masquée : cette question ne collecte jamais la donnée « {data} ».'
+  hiddenAbove: 'Son panneau ou sa page est masqué : cette question ne collecte jamais la donnée « {data} ».'
+  duplicate: 'Jamais lue : une question précédente avec la même étiquette de données est toujours répondue.'
+  unknown: 'Associée à « {tag} », qui est inconnu : ses réponses ne sont pas utilisées.'
+  legacy: 'L’étiquette « Nom » ne remplit aucune colonne. Associez plutôt une question au prénom et une au nom.'
+  locked: 'Les étiquettes sont verrouillées tant que l’éditeur est ouvert en accès restreint.'
+  inColumn: 'Colonne « {column} » : {message}'
+  fix:
+    require: 'Rendre obligatoire'
+    show: 'Afficher'
+    untag: 'Retirer l’étiquette'
+    condition: 'Modifier la condition'
+    entries: 'Définir un minimum'
+    retag: 'Changer l’étiquette'
 privacy:
   required: 'Obligatoire : l’inscription dépend alors du consentement pour « {category} », ce qui exige une justification valable. Si une loi impose ces données, choisis une autre base juridique dans les paramètres de confidentialité.'
   undeclared: 'Ajoute « {category} » aux informations sur la protection des données. D’ici là, personne ne peut s’inscrire.'
@@ -579,6 +770,38 @@ mode:
   standard: 'Standardowy'
   expert: 'Ekspert'
   condition: 'Ma warunki – edytuj je w trybie standardowym'
+check:
+  label: 'Sprawdzenie formularza | Uwagi: 1 | Uwagi: {count}'
+  data:
+    first_name: 'imię'
+    last_name: 'nazwisko'
+    email: 'adres e-mail'
+  question:
+    first_name: 'Imię'
+    last_name: 'Nazwisko'
+    email: 'E-mail'
+  optional:
+    isRequired: 'Niewymagane: zgłoszenia mogą nie zawierać pola „{data}”.'
+    requiredIf: 'Wymagane tylko pod warunkiem: tam, gdzie nie obowiązuje, zgłoszenia mogą nie zawierać pola „{data}”.'
+    visibleIf: 'Widoczne tylko pod warunkiem: tam, gdzie jest ukryte, zgłoszenia nie mają pola „{data}”. W porządku, jeśli inne pytanie je obejmuje.'
+    visibleIfAbove: 'Jego panel lub strona jest widoczna tylko pod warunkiem: tam, gdzie jest ukryta, zgłoszenia nie mają pola „{data}”. W porządku, jeśli inne pytanie je obejmuje.'
+    minPanelCount: 'W panelu dynamicznym, który może pozostać pusty: zgłoszenia mogą nie zawierać pola „{data}”.'
+    minRowCount: 'W tabeli, z której można usunąć wszystkie wiersze: zgłoszenia mogą nie zawierać pola „{data}”.'
+    rows: 'W tabeli bez wierszy: to pytanie nigdy nie zbiera pola „{data}”.'
+  hidden: 'Ukryte: to pytanie nigdy nie zbiera pola „{data}”.'
+  hiddenAbove: 'Jego panel lub strona jest ukryta: to pytanie nigdy nie zbiera pola „{data}”.'
+  duplicate: 'Nigdy nie odczytywane: wcześniejsze pytanie z tym samym tagiem danych zawsze ma odpowiedź.'
+  unknown: 'Powiązane z „{tag}”, które jest nieznane: odpowiedzi nie są używane.'
+  legacy: 'Tag „Imię i nazwisko” nie wypełnia żadnej kolumny. Zamiast tego powiąż jedno pytanie z imieniem, a drugie z nazwiskiem.'
+  locked: 'Tagi są zablokowane, dopóki edytor jest otwarty z ograniczonym dostępem.'
+  inColumn: 'Kolumna „{column}”: {message}'
+  fix:
+    require: 'Ustaw jako wymagane'
+    show: 'Pokaż'
+    untag: 'Usuń tag'
+    condition: 'Edytuj warunek'
+    entries: 'Ustaw minimum'
+    retag: 'Zmień tag danych'
 privacy:
   required: 'Pole obowiązkowe: rejestracja zależy wtedy od zgody dotyczącej kategorii „{category}”, co wymaga ważnego uzasadnienia. Jeśli te dane są wymagane przez prawo, wybierz dla nich inną podstawę prawną w ustawieniach prywatności.'
   undeclared: 'Dodaj kategorię „{category}” do informacji o ochronie danych. Do tego czasu nikt nie może się zarejestrować.'
@@ -611,6 +834,38 @@ mode:
   standard: 'Standardní'
   expert: 'Expert'
   condition: 'Obsahuje podmínky – upravte je ve standardním režimu'
+check:
+  label: 'Kontrola formuláře | 1 upozornění | {count} upozornění'
+  data:
+    first_name: 'jméno'
+    last_name: 'příjmení'
+    email: 'e-mailová adresa'
+  question:
+    first_name: 'Jméno'
+    last_name: 'Příjmení'
+    email: 'E-mail'
+  optional:
+    isRequired: 'Není povinné: přihlášky mohou přijít bez údaje „{data}“.'
+    requiredIf: 'Povinné jen za podmínky: kde neplatí, mohou přihlášky přijít bez údaje „{data}“.'
+    visibleIf: 'Zobrazeno jen za podmínky: kde je skryto, přihlášky nemají údaj „{data}“. V pořádku, pokud je pokryje jiná otázka.'
+    visibleIfAbove: 'Její panel nebo stránka se zobrazuje jen za podmínky: kde je skryt, přihlášky nemají údaj „{data}“. V pořádku, pokud je pokryje jiná otázka.'
+    minPanelCount: 'V dynamickém panelu, který může zůstat prázdný: přihlášky mohou přijít bez údaje „{data}“.'
+    minRowCount: 'V tabulce, ze které lze odebrat všechny řádky: přihlášky mohou přijít bez údaje „{data}“.'
+    rows: 'V tabulce bez řádků: otázka nikdy nezjistí údaj „{data}“.'
+  hidden: 'Skryto: tato otázka nikdy nezjistí údaj „{data}“.'
+  hiddenAbove: 'Její panel nebo stránka je skrytá: tato otázka nikdy nezjistí údaj „{data}“.'
+  duplicate: 'Nikdy se nečte: dřívější otázka se stejným datovým štítkem je vždy zodpovězena.'
+  unknown: 'Propojeno s „{tag}“, které je neznámé: odpovědi se nepoužívají.'
+  legacy: 'Štítek „Jméno“ nevyplňuje žádný sloupec. Místo toho propojte jednu otázku se jménem a jednu s příjmením.'
+  locked: 'Štítky jsou uzamčené, dokud je editor otevřen s omezeným přístupem.'
+  inColumn: 'Sloupec „{column}“: {message}'
+  fix:
+    require: 'Nastavit jako povinné'
+    show: 'Zobrazit'
+    untag: 'Odebrat štítek'
+    condition: 'Upravit podmínku'
+    entries: 'Nastavit minimum'
+    retag: 'Změnit datový štítek'
 privacy:
   required: 'Povinné: registrace pak závisí na souhlasu pro kategorii „{category}“, což vyžaduje platné odůvodnění. Pokud tyto údaje vyžaduje zákon, nastav pro ně v nastavení ochrany údajů jiný právní základ.'
   undeclared: 'Doplň kategorii „{category}“ do informací o ochraně údajů. Do té doby se nikdo nemůže registrovat.'
