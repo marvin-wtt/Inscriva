@@ -1,6 +1,24 @@
 import { runWithJobContext } from '#core/context/jobContext';
 import logger from '#core/logger';
 import { describeError } from '#utils/errors';
+import { metrics } from '#core/metrics/metrics.registry';
+
+const jobAttempts = metrics.counter<'queue' | 'outcome'>({
+  name: 'inscriva.queue.job.attempts',
+  description:
+    'Job attempts run by this instance, by outcome: completed, retried ' +
+    '(failed with attempts left) or failed (no attempts left).',
+  unit: '{attempt}',
+  labels: ['queue', 'outcome'],
+});
+
+const jobDuration = metrics.histogram<'queue'>({
+  name: 'inscriva.queue.job.duration',
+  description: 'How long job attempts on this instance took.',
+  unit: 's',
+  labels: ['queue'],
+  buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300],
+});
 
 /** How long finished jobs are kept, in milliseconds; 0 deletes them at once. */
 export interface QueueRetention {
@@ -130,23 +148,30 @@ export abstract class Queue<P, R = void, N extends string = string> {
 
     return runWithJobContext(context, async () => {
       const start = performance.now();
+      const labels = { queue: this.queue };
       logger.debug('Job started');
       try {
         const result = await handler({ name: job.name, payload: job.payload });
-        const durationMs = Math.round(performance.now() - start);
+        const elapsed = performance.now() - start;
+        const durationMs = Math.round(elapsed);
         logger.debug(
           { durationMs },
           `Job completed after ${durationMs.toString()} ms`,
         );
+        jobDuration.record(elapsed / 1000, labels);
+        jobAttempts.add(1, { ...labels, outcome: 'completed' });
         return result;
       } catch (error) {
+        jobDuration.record((performance.now() - start) / 1000, labels);
         const attempt = job.attempt.toString();
         if (job.attempt < this.options.maxAttempts) {
           logger.warn(
             `Job failed on attempt ${attempt}, retrying: ${describeError(error)}`,
           );
+          jobAttempts.add(1, { ...labels, outcome: 'retried' });
         } else {
           logger.error({ err: error }, `Job failed after ${attempt} attempts`);
+          jobAttempts.add(1, { ...labels, outcome: 'failed' });
         }
         throw error;
       }

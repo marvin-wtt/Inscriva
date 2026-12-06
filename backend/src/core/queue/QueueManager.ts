@@ -1,4 +1,9 @@
-import type { PrunedJobs, Queue, QueueOptions } from '#core/queue/Queue';
+import type {
+  PrunedJobs,
+  Queue,
+  QueueJobCounts,
+  QueueOptions,
+} from '#core/queue/Queue';
 import { RedisQueue } from '#core/queue/RedisQueue';
 import { DatabaseQueue } from '#core/queue/DatabaseQueue';
 import { MemoryQueue } from '#core/queue/MemoryQueue';
@@ -6,12 +11,52 @@ import type { AppConfig } from '#config/index';
 import logger from '#core/logger';
 import { injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators';
+import { metrics } from '#core/metrics/metrics.registry';
+import type { Observation } from '#core/metrics/metrics.types';
+
+const JOB_STATES = ['pending', 'delayed', 'active', 'failed'] as const;
 
 @injectable()
 export class QueueManager {
   protected queues: Record<string, Queue<unknown, unknown>> = {};
 
-  public constructor(@Config() private readonly config: AppConfig) {}
+  public constructor(@Config() private readonly config: AppConfig) {
+    metrics.observableGauge<'queue' | 'state'>(
+      {
+        name: 'inscriva.queue.jobs',
+        description:
+          'Jobs waiting or running, by state. Read from the shared queue ' +
+          'store, so every instance reports the same totals (aggregate with ' +
+          'max, not sum) unless the driver is memory.',
+        unit: '{job}',
+        labels: ['queue', 'state'],
+      },
+      () => this.jobCountObservations(),
+    );
+  }
+
+  private async jobCountObservations() {
+    const observations: Observation<'queue' | 'state'>[] = [];
+    await Promise.all(
+      this.all().map(async (queue) => {
+        let counts: QueueJobCounts;
+        try {
+          counts = await queue.jobCounts();
+        } catch {
+          // Left out; the health check reports a queue it can't read.
+          return;
+        }
+        for (const state of JOB_STATES) {
+          observations.push({
+            value: counts[state],
+            labels: { queue: queue.name, state },
+          });
+        }
+      }),
+    );
+
+    return observations;
+  }
 
   all(): Queue<unknown, unknown>[] {
     return Object.values(this.queues);

@@ -8,6 +8,16 @@ import { MailableRegistry } from '#core/mail/mail.registry';
 import type { BounceHandler } from '#core/mail/bounce.types';
 import { inject, injectable } from 'inversify';
 import config from '#config/index';
+import { metrics } from '#core/metrics/metrics.registry';
+
+const mailsSent = metrics.counter<'type' | 'outcome'>({
+  name: 'inscriva.mail.sent',
+  description:
+    'Mail send attempts by mailable type and outcome. A failed attempt is ' +
+    'retried by the mail queue, so failures can outnumber the mails affected.',
+  unit: '{mail}',
+  labels: ['type', 'outcome'],
+});
 
 @injectable()
 export class MailService {
@@ -84,11 +94,19 @@ export class MailService {
   }
 
   public async sendMail(mailable: MailBase<unknown>): Promise<SendMailResult> {
-    const data = await mailable.build();
-    const result = await this.mailer.sendMail(data);
+    const { type } = mailable.constructor as MailableCtor<unknown>;
+    let data: Awaited<ReturnType<typeof mailable.build>>;
+    let result: SendMailResult;
+    try {
+      data = await mailable.build();
+      result = await this.mailer.sendMail(data);
+    } catch (error) {
+      mailsSent.add(1, { type, outcome: 'failed' });
+      throw error;
+    }
+    mailsSent.add(1, { type, outcome: 'sent' });
 
     // No recipient: the delivery record is the audit trail, this is for tracing.
-    const { type } = mailable.constructor as MailableCtor<unknown>;
     logger.debug(
       {
         mailer: this.mailer.name(),

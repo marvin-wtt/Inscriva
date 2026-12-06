@@ -267,6 +267,12 @@ const config = {
   log: {
     level: env.LOG_LEVEL,
   },
+  metrics: {
+    enabled: env.METRICS_ENABLED,
+    port: env.METRICS_PORT,
+    host: env.METRICS_HOST,
+    token: env.METRICS_TOKEN,
+  },
   rateLimit: {
     disabled: env.RATE_LIMIT_DISABLED,
     // Counters must be shared once there are several instances; whenever

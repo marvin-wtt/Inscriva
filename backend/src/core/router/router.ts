@@ -4,10 +4,12 @@ import express, {
   type Router,
   type RouterOptions,
 } from 'express';
+import { stampRoute } from '#core/metrics/http-metrics.middleware';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import type { AppRouter } from '#core/base/AppModule';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
+import logger from '#core/logger';
 
 type Models = Request['models'];
 export type ModelKey = keyof Models;
@@ -38,9 +40,10 @@ export function createRouter(
   },
 ): AppRouter {
   const router = express.Router(options) as AppRouter;
+  labelRoutes(router);
   router.useRouter = (path, moduleRouter) => {
     moduleRouter.build();
-    router.use(path, moduleRouter.router);
+    mountRouter(router, path, moduleRouter.router);
   };
 
   Object.entries(handlers).forEach(([model, handler]) => {
@@ -50,6 +53,100 @@ export function createRouter(
   routers.push(router);
 
   return router;
+}
+
+type Mountable = Pick<Router, 'use'>;
+
+// Where each router hangs, as declared: the parent and the path pattern it was
+// mounted at. Keyed weakly, so a router dropped in tests is not kept alive.
+const mounts = new WeakMap<object, { parent: object; path: string }>();
+const createdRouters = new WeakSet<object>();
+const warnedUnmounted = new WeakSet<object>();
+
+/**
+ * Mounts `child` at `path` and remembers the pattern, so route labels can be
+ * built from declared paths. Use it instead of `parent.use(path, child)` for
+ * every router that serves API routes.
+ *
+ * Requests entering the child are labelled `<pattern>/*` until one of its
+ * routes takes them: a request its own middleware rejects (auth, CSRF, rate
+ * limits) is still counted against the part of the API it was meant for.
+ */
+export function mountRouter(
+  parent: Mountable,
+  path: string,
+  child: Router,
+): void {
+  mounts.set(child, { parent, path });
+
+  let label: string | undefined;
+  const labelMount: RequestHandler = (_req, res, next) => {
+    label ??= `${mountPattern(child)}/*`;
+    stampRoute(res, label, 'mount');
+    next();
+  };
+  parent.use(path, labelMount, child);
+}
+
+function mountPattern(router: object): string {
+  const mount = mounts.get(router);
+  if (mount) {
+    return joinPaths(mountPattern(mount.parent), mount.path);
+  }
+
+  // A router of ours mounted with a bare `use(path, router)`: its routes'
+  // labels lack the mount path, and nothing else would say so.
+  if (createdRouters.has(router) && !warnedUnmounted.has(router)) {
+    warnedUnmounted.add(router);
+    logger.warn(
+      'A router was mounted without mountRouter()/useRouter(); its request ' +
+        'metrics labels lack the mount path.',
+    );
+  }
+  return '';
+}
+
+function joinPaths(base: string, path: string): string {
+  const joined = `${base}/${path}`.replace(/\/{2,}/g, '/');
+  return joined.length > 1 ? joined.replace(/\/$/, '') : joined;
+}
+
+const ROUTE_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'all'] as const;
+
+/**
+ * Puts a first handler on every route that records its full pattern
+ * (`/api/v1/events/:eventId/rooms/:roomId`) for the request metrics. The
+ * pattern comes from the declared mount paths, never from the request, so no
+ * id can end up in a label; and it is recorded as the route is entered, so an
+ * error response written later by the app-level handler still carries it.
+ *
+ * Routes declared another way (`router.route(path)`, a RegExp path) keep their
+ * router's `<mount>/*` label.
+ */
+function labelRoutes(router: Router): void {
+  createdRouters.add(router);
+
+  for (const method of ROUTE_METHODS) {
+    const register = router[method].bind(router) as (
+      path: unknown,
+      ...handlers: unknown[]
+    ) => Router;
+
+    router[method] = ((path: unknown, ...handlers: unknown[]) => {
+      if (typeof path !== 'string') {
+        return register(path, ...handlers);
+      }
+
+      // Built on first use: a router is mounted only after its routes exist.
+      let label: string | undefined;
+      const labelRoute: RequestHandler = (_req, res, next) => {
+        label ??= joinPaths(mountPattern(router), path);
+        stampRoute(res, label, 'route');
+        next();
+      };
+      return register(path, labelRoute, ...handlers);
+    }) as Router[typeof method];
+  }
 }
 
 /**

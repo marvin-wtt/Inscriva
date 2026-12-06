@@ -128,6 +128,68 @@ Successful health checks (`/api/v1/health`) are not logged. `LOG_LEVEL`
 overrides the default level (`info`). Errors reach Sentry when
 `ERROR_TRACKING_DRIVERS=sentry` and `SENTRY_DSN` are set.
 
+## Metrics
+
+Off by default. `METRICS_ENABLED=true` serves Prometheus metrics at
+`/metrics` on a port of its own, `METRICS_PORT` (default `9464`), never on the
+app's port. It listens on `127.0.0.1` (`METRICS_HOST`), reachable from the
+same host only. To scrape it from inside the Docker network (`app:9464`), set
+`METRICS_HOST=0.0.0.0`, and don't publish the port with `ports:` or route it
+through your reverse proxy. Set
+`METRICS_TOKEN` (16+ characters) to require
+`Authorization: Bearer <token>`, which Prometheus sends with
+`authorization: { credentials: <token> }` in its scrape config.
+
+Besides the standard Node.js process metrics:
+
+| Metric                                 | What it shows                                                                                                              |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `http_server_request_duration_seconds` | Request duration by `http_request_method`, `http_route` and `http_response_status_code`; its `_count` is the request count |
+| `http_server_active_requests`          | Requests being handled right now                                                                                           |
+| `inscriva_registrations_created_total` | Registrations submitted, by initial `status`                                                                               |
+| `inscriva_queue_jobs{queue,state}`     | Jobs pending, delayed, active or failed                                                                                    |
+| `inscriva_queue_job_attempts_total`    | Job attempts by `queue` and `outcome` (completed/retried/failed)                                                           |
+| `inscriva_queue_job_duration_seconds`  | Job attempt duration by `queue`                                                                                            |
+| `inscriva_mail_sent_total`             | Send attempts by mail `type` and `outcome` (sent/failed)                                                                   |
+| `inscriva_scheduler_runs_total`        | Scheduled runs by `job` and `outcome`                                                                                      |
+| `inscriva_realtime_subscribers`        | Open live-update streams                                                                                                   |
+| `inscriva_realtime_events_total`       | Live-update events published, by `outcome`                                                                                 |
+
+`http_route` is the route pattern (`/api/v1/events/:eventId`), never the URL.
+A request turned away before it reached a route (not signed in, rate limited,
+CSRF) is counted against the part of the API it was meant for, such as
+`/api/v1/events/:eventId/rooms/*`, or `/api/v1/*` when the API itself turned it
+away. API paths nothing serves share `unmatched`; everything outside the API
+(the web app, its assets, link previews) shares `web`. Health checks and live-update
+streams are left out. A client that disconnects before the response is sent is
+recorded with status `499`.
+
+Starting points for alerts:
+
+```yaml
+# More than 1% of API requests fail
+- alert: InscrivaErrorRate
+  expr: |
+    sum(rate(http_server_request_duration_seconds_count{http_route!="web",http_response_status_code=~"5.."}[5m]))
+      / sum(rate(http_server_request_duration_seconds_count{http_route!="web"}[5m])) > 0.01
+  for: 5m
+# 95% of API requests should finish within 2 seconds
+- alert: InscrivaSlowRequests
+  expr: |
+    histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{http_route!="web"}[5m]))) > 2
+  for: 10m
+- alert: InscrivaMailFailing
+  expr: sum(increase(inscriva_mail_sent_total{outcome="failed"}[15m])) > 0
+- alert: InscrivaFailedJobsGrowing
+  expr: max by (queue) (delta(inscriva_queue_jobs{state="failed"}[30m])) > 0
+```
+
+With several instances, scrape each one directly (Prometheus' Docker service
+discovery, or one target per replica), not through the load balancer: every
+value except `inscriva_queue_jobs` is per instance. `inscriva_queue_jobs` is
+read from the shared queue store, so every instance reports the same totals;
+aggregate it with `max`, not `sum`.
+
 ## Backups
 
 Back up all three. The database and files alone are not enough:

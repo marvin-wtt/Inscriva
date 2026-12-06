@@ -207,6 +207,28 @@ trackers. Every entry inside a request carries `requestId` and `userId` from the
 request context; don't repeat them in messages. One access line per request
 comes from `#core/router/request-log.middleware`.
 
+## Metrics
+
+`#core/metrics`: opt-in (`METRICS_ENABLED`), served by `MetricsModule` on its
+own port, outside Express. Record through the `metrics` singleton
+(`#core/metrics/metrics.registry`) — never import `prom-client` outside
+`prometheus.backend.ts`, so the backend can become OpenTelemetry by swapping
+that one file. Declare instruments at module level beside the code that records
+them, with OpenTelemetry-style names (`inscriva.mail.sent`) and the unit apart
+(`unit: 's'`); the backend derives the Prometheus name. Labels are a small fixed
+set — never ids. Current values (queue depth) are `observableGauge`s read at
+scrape time, not set by hand. Disabled, every instrument is a no-op.
+
+Request metrics come from `#core/metrics/http-metrics.middleware` (OpenTelemetry
+HTTP names). The `http_route` label is built from declared paths only, never
+the request: `mountRouter()` (which `useRouter()` calls) records each mount
+pattern and labels requests entering the router `<mount>/*`, and every
+`get`/`post`/`put`/`patch`/`delete`/`all` route of a `createRouter()` router
+gets a first handler that refines it to the route's own pattern. Mount API
+routers through those, never a bare `router.use(path, child)`: the labels would
+lose the prefix (a warning is logged once). A long-lived response (an SSE
+stream) calls `excludeFromRequestMetrics(res)` before writing its headers.
+
 ## Organizations
 
 Events and newsletters are owned by an `Organization`, moderated by system administrators — full design in

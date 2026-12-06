@@ -5,12 +5,14 @@ import compression from 'compression';
 import config from '#config/index';
 import requestLog from '#core/router/request-log.middleware';
 import requestContext from '#core/context/context.middleware';
+import httpMetrics from '#core/metrics/http-metrics.middleware';
 import { errorConverter, errorHandler } from '#core/router/error.middleware';
 import cookieParser from 'cookie-parser';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import staticRoutes from '#routes/static';
 import apiRouter from '#routes/api';
+import { mountRouter } from '#core/router/router';
 import { resolve } from '#core/ioc/container';
 import { CaptchaService } from '#core/captcha/captcha.service';
 
@@ -39,6 +41,9 @@ export function createApp() {
 
   // One line per request (see the middleware for what is left out)
   app.use(requestLog);
+
+  // Request count, duration and status, when metrics are enabled
+  app.use(httpMetrics);
 
   // set security HTTP headers
   app.use(helmet(helmetOptions()));
@@ -71,7 +76,7 @@ export function createApp() {
   app.set('trust proxy', config.trustProxy);
 
   // register api routes
-  app.use('/api/v1', apiRouter);
+  mountRouter(app, '/api/v1', apiRouter);
 
   // send back a 404 error for any unknown api request
   app.use('/api', (_req, _res, next) => {
