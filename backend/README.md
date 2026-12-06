@@ -18,7 +18,7 @@ administration. Live updates are streamed to open clients over Server-Sent Event
 - **Passport.js** + JWT — authentication, with TOTP 2FA
 - **Zod** — schema validation
 - **Nodemailer** + **MJML** — email sending and templating
-- **Winston** — logging
+- **Pino** — logging
 - **Vitest** + **Supertest** — testing
 
 ## Prerequisites

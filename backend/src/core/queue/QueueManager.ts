@@ -29,7 +29,7 @@ export class QueueManager {
     results
       .filter((result) => result.status === 'rejected')
       .forEach((result) => {
-        logger.error('Failed to close queue', result.reason);
+        logger.error({ err: result.reason }, 'Failed to close queue');
       });
   }
 

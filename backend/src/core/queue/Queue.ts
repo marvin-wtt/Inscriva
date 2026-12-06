@@ -129,8 +129,16 @@ export abstract class Queue<P, R = void, N extends string = string> {
     };
 
     return runWithJobContext(context, async () => {
+      const start = performance.now();
+      logger.debug('Job started');
       try {
-        return await handler({ name: job.name, payload: job.payload });
+        const result = await handler({ name: job.name, payload: job.payload });
+        const durationMs = Math.round(performance.now() - start);
+        logger.debug(
+          { durationMs },
+          `Job completed after ${durationMs.toString()} ms`,
+        );
+        return result;
       } catch (error) {
         const attempt = job.attempt.toString();
         if (job.attempt < this.options.maxAttempts) {
@@ -138,7 +146,7 @@ export abstract class Queue<P, R = void, N extends string = string> {
             `Job failed on attempt ${attempt}, retrying: ${describeError(error)}`,
           );
         } else {
-          logger.error(`Job failed after ${attempt} attempts:`, error);
+          logger.error({ err: error }, `Job failed after ${attempt} attempts`);
         }
         throw error;
       }

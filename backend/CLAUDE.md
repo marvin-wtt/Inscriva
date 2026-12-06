@@ -197,6 +197,16 @@ Both run their handlers inside a job context (`core/context/jobContext.ts`,
 AsyncLocalStorage). The logger stamps it on every entry as `job`, including
 entries from shared code the job calls. Don't repeat queue/job ids in log messages.
 
+## Logging
+
+Pino (`#core/logger`), JSON lines to stdout; pretty-printed in development.
+Errors go in the first argument — `logger.error({ err }, 'msg')` — never after
+the message, where pino treats them as format arguments and drops them. An Error
+logged at `error` (as `err` or the sole argument) is reported to the error
+trackers. Every entry inside a request carries `requestId` and `userId` from the
+request context; don't repeat them in messages. One access line per request
+comes from `#core/router/request-log.middleware`.
+
 ## Organizations
 
 Events and newsletters are owned by an `Organization`, moderated by system administrators — full design in

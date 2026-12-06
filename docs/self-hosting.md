@@ -119,9 +119,13 @@ which reconnect to any instance.
 
 ## Logs
 
-Logs go to stdout as JSON lines: `docker compose logs app`. Set `LOG_FILES=true`
-to also write rotating files to `/app/backend/logs`, and mount a volume there.
-`LOG_LEVEL` overrides the default level (`info`). Errors reach Sentry when
+Logs go to stdout as JSON lines (pino): `docker compose logs app`. Rotation and
+retention are Docker's: configure the `local` log driver, or `json-file` with
+`max-size`/`max-file`. Each line of a request carries its `requestId` (also sent
+back as the `X-Request-Id` header; a well-formed one set by your proxy is
+adopted) and, once signed in, the `userId`. The app logs its version at startup.
+Successful health checks (`/api/v1/health`) are not logged. `LOG_LEVEL`
+overrides the default level (`info`). Errors reach Sentry when
 `ERROR_TRACKING_DRIVERS=sentry` and `SENTRY_DSN` are set.
 
 ## Backups

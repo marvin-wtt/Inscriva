@@ -346,8 +346,8 @@ describe('realtimeStream — permission refresh', () => {
 
     expect(raw.end).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalledWith(
+      { err: failure },
       'Failed to refresh realtime subscriber permissions — ending stream',
-      failure,
     );
   });
 

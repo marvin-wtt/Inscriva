@@ -54,9 +54,9 @@ export class MailService {
       await this.mailer.verify();
     } catch (error) {
       logger.error(
+        { err: error },
         'Unable to connect to email server. Make sure you have configured the mailer.',
       );
-      logger.error(error);
     }
 
     await this.mailer.verifyBounceSource?.();
@@ -87,11 +87,23 @@ export class MailService {
     const data = await mailable.build();
     const result = await this.mailer.sendMail(data);
 
+    // No recipient: the delivery record is the audit trail, this is for tracing.
+    const { type } = mailable.constructor as MailableCtor<unknown>;
+    logger.debug(
+      {
+        mailer: this.mailer.name(),
+        mailType: type,
+        messageId: data.messageId,
+        rejected: result.rejected.length,
+      },
+      `Mail "${type}" sent`,
+    );
+
     try {
       await mailable.afterSend(result);
     } catch (error) {
       // The mail already went out; never let bookkeeping trigger a job retry.
-      logger.error('Mail afterSend hook failed:', error);
+      logger.error({ err: error }, 'Mail afterSend hook failed');
     }
 
     return result;

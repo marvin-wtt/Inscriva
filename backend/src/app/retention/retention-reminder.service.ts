@@ -39,8 +39,8 @@ export class RetentionReminderService extends BaseService {
       } catch (error: unknown) {
         // One event's broken notice must not stop the others.
         logger.error(
-          `Failed to send the retention reminders of event ${event.id}:`,
-          error,
+          { err: error },
+          `Failed to send the retention reminders of event ${event.id}`,
         );
       }
     }

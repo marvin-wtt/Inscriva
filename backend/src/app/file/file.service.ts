@@ -532,7 +532,7 @@ export class FileService extends BaseService {
         return;
       }
 
-      logger.error(`Error while streaming file "${file.id}"`, error);
+      logger.error({ err: error }, `Error while streaming file "${file.id}"`);
     });
 
     return stream;
@@ -631,8 +631,7 @@ export class FileService extends BaseService {
       await storage.removeFile(file.name);
     } catch (e) {
       // Do not throw an error because the operation seems successfully to the user anyway
-      logger.error(`Error while deleting file: ${file.name}.`);
-      logger.error(e);
+      logger.error({ err: e }, `Error while deleting file: ${file.name}.`);
     }
   }
 

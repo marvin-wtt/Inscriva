@@ -31,7 +31,7 @@ function latestEntry(overrides: Partial<AuditLog> = {}): AuditLog {
 // Runs `fn` as if inside a request authenticated as `userId`.
 function asUser<T>(userId: string | undefined, fn: () => Promise<T>) {
   return new Promise<T>((resolve, reject) => {
-    runWithRequestContext({ userId }, () => {
+    runWithRequestContext({ requestId: 'req-1', userId }, () => {
       fn().then(resolve, reject);
     });
   });

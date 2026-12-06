@@ -54,7 +54,7 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
     });
 
     this.bull.on('error', (error) => {
-      logger.error(`Error in queue ${queue}:`, error);
+      logger.error({ err: error }, `Error in queue ${queue}`);
     });
 
     this.events = new QueueEvents(this.queue, {
@@ -74,7 +74,7 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
     });
 
     this.events.on('error', (err) => {
-      logger.error(`QueueEvents error ${queue}`, err);
+      logger.error({ err }, `QueueEvents error ${queue}`);
     });
   }
 

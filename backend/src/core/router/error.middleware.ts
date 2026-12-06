@@ -77,8 +77,7 @@ const toApiError = (err: unknown): ApiError => {
       : typeof err.status === 'number'
         ? err.status
         : httpStatus.INTERNAL_SERVER_ERROR;
-  // Never leave the message empty: winston only logs an error as an Error
-  // when its message is truthy, and otherwise prints just "Error".
+  // Never leave the message empty: the log line's message is the error's own.
   const message =
     typeof err.message === 'string' && err.message !== ''
       ? err.message

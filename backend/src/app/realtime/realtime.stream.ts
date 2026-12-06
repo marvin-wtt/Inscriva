@@ -201,8 +201,8 @@ export function realtimeStream(
           // client's EventSource reconnects and the connect guard
           // re-validates.
           logger.warn(
+            { err: error },
             'Failed to refresh realtime subscriber permissions — ending stream',
-            error,
           );
           close();
         })

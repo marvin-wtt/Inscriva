@@ -3,7 +3,8 @@ import cors from 'cors';
 import helmet, { type HelmetOptions } from 'helmet';
 import compression from 'compression';
 import config from '#config/index';
-import { serverErrorHandler } from '#core/morgan';
+import requestLog from '#core/router/request-log.middleware';
+import requestContext from '#core/context/context.middleware';
 import { errorConverter, errorHandler } from '#core/router/error.middleware';
 import cookieParser from 'cookie-parser';
 import ApiError from '#core/router/ApiError';
@@ -33,8 +34,11 @@ function helmetOptions(): HelmetOptions {
 export function createApp() {
   const app = express();
 
-  // Errors are always logged. Successful requests are logged inside the routers if required
-  app.use(serverErrorHandler);
+  // Request id and ambient context first, so every later line carries them
+  app.use(requestContext);
+
+  // One line per request (see the middleware for what is left out)
+  app.use(requestLog);
 
   // set security HTTP headers
   app.use(helmet(helmetOptions()));

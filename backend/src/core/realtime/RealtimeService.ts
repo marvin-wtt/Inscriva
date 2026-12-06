@@ -80,7 +80,7 @@ export class RealtimeService {
         at: new Date().toISOString(),
       });
     } catch (err) {
-      logger.error('Failed to emit realtime event', err);
+      logger.error({ err }, 'Failed to emit realtime event');
     }
   }
 
