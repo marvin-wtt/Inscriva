@@ -21,6 +21,16 @@ export class MetricsModule implements CoreModule {
     }
 
     metrics.configure(new PrometheusMetricsBackend());
+    // Constant 1; the version is the point, to join onto other series.
+    metrics.observableGauge<'version'>(
+      {
+        name: 'inscriva.build.info',
+        description: 'The Inscriva version this instance runs.',
+        unit: '1',
+        labels: ['version'],
+      },
+      () => [{ value: 1, labels: { version: config.version } }],
+    );
 
     const { port, host, token } = config.metrics;
     this.server = await startMetricsServer(metrics, { port, host, token });

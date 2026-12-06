@@ -13,10 +13,20 @@ import { metrics } from '#core/metrics/metrics.registry';
 const mailsSent = metrics.counter<'type' | 'outcome'>({
   name: 'inscriva.mail.sent',
   description:
-    'Mail send attempts by mailable type and outcome. A failed attempt is ' +
-    'retried by the mail queue, so failures can outnumber the mails affected.',
+    'Mail send attempts by mailable type and outcome: sent, partial (the ' +
+    'server refused some recipients) or failed. A failed attempt is retried ' +
+    'by the mail queue, so failures can outnumber the mails affected.',
   unit: '{mail}',
   labels: ['type', 'outcome'],
+});
+
+const rejectedRecipients = metrics.counter<'type'>({
+  name: 'inscriva.mail.recipients.rejected',
+  description:
+    'Recipients the mail server refused during an otherwise accepted send, ' +
+    'by mailable type. Not retried; bounces arriving later are not counted.',
+  unit: '{recipient}',
+  labels: ['type'],
 });
 
 @injectable()
@@ -104,7 +114,11 @@ export class MailService {
       mailsSent.add(1, { type, outcome: 'failed' });
       throw error;
     }
-    mailsSent.add(1, { type, outcome: 'sent' });
+    const rejected = result.rejected.length;
+    mailsSent.add(1, { type, outcome: rejected > 0 ? 'partial' : 'sent' });
+    if (rejected > 0) {
+      rejectedRecipients.add(rejected, { type });
+    }
 
     // No recipient: the delivery record is the audit trail, this is for tracing.
     logger.debug(

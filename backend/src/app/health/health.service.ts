@@ -2,6 +2,16 @@ import { inject, injectable } from 'inversify';
 import { QueueManager } from '#core/queue/QueueManager';
 import { BaseService } from '#core/base/BaseService';
 import v8 from 'v8';
+import { metrics } from '#core/metrics/metrics.registry';
+
+const healthChecks = metrics.counter<'outcome'>({
+  name: 'inscriva.health.checks',
+  description:
+    'Health checks run, by outcome: passed, or failed when the database or ' +
+    'a queue could not be reached.',
+  unit: '{check}',
+  labels: ['outcome'],
+});
 
 export interface HealthStatus {
   status: 'ok' | 'degraded';
@@ -45,6 +55,7 @@ export class HealthService extends BaseService {
     }
 
     const memory = this.getMemoryUsage();
+    healthChecks.add(1, { outcome: healthy ? 'passed' : 'failed' });
 
     return {
       status: healthy ? 'ok' : 'degraded',

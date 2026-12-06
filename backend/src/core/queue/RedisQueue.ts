@@ -149,6 +149,11 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
           name: job.name,
           payload: job.data,
           attempt: job.attemptsMade + 1,
+          // BullMQ keeps no due time for a retry's backoff: first attempts only.
+          readyAt:
+            job.attemptsMade === 0
+              ? new Date(job.timestamp + (job.opts.delay ?? 0))
+              : undefined,
         }),
       {
         connection: this.connection,

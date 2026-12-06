@@ -1,6 +1,7 @@
 import express, {
   type Request,
   type RequestHandler,
+  type Response,
   type Router,
   type RouterOptions,
 } from 'express';
@@ -57,14 +58,15 @@ export function createRouter(
 
 type Mountable = Pick<Router, 'use'>;
 
-// Where each router hangs, as declared: the parent and the path pattern it was
-// mounted at. Keyed weakly, so a router dropped in tests is not kept alive.
-const mounts = new WeakMap<object, { parent: object; path: string }>();
-const createdRouters = new WeakSet<object>();
+// The declared mount pattern of the router a request is in. Kept per request,
+// not per router: one router mounted at two paths has two patterns.
+const MOUNT = Symbol('mountPattern');
+type MountedResponse = Response & { [MOUNT]?: string };
+
 const warnedUnmounted = new WeakSet<object>();
 
 /**
- * Mounts `child` at `path` and remembers the pattern, so route labels can be
+ * Mounts `child` at `path` and records the pattern, so route labels can be
  * built from declared paths. Use it instead of `parent.use(path, child)` for
  * every router that serves API routes.
  *
@@ -77,34 +79,40 @@ export function mountRouter(
   path: string,
   child: Router,
 ): void {
-  mounts.set(child, { parent, path });
+  const enter: RequestHandler = (req, res, next) => {
+    const mounted = res as MountedResponse;
+    const outer = mounted[MOUNT];
+    const outerStamp: unknown = res.locals.metricsRoute;
+    const pattern = joinPaths(outer ?? '', path);
 
-  let label: string | undefined;
-  const labelMount: RequestHandler = (_req, res, next) => {
-    label ??= `${mountPattern(child)}/*`;
-    stampRoute(res, label, 'mount');
-    next();
+    mounted[MOUNT] = pattern;
+    stampRoute(res, `${pattern}/*`, 'mount');
+    child(req, res, (err?: unknown) => {
+      mounted[MOUNT] = outer;
+      // Passed on without an error: a sibling may still take the request.
+      if (!err) {
+        res.locals.metricsRoute = outerStamp;
+      }
+      next(err);
+    });
   };
-  parent.use(path, labelMount, child);
+  parent.use(path, enter);
 }
 
-function mountPattern(router: object): string {
-  const mount = mounts.get(router);
-  if (mount) {
-    return joinPaths(mountPattern(mount.parent), mount.path);
+// A router of ours mounted with a bare `use(path, router)` leaves part of the
+// real mount path out of its labels, and nothing else would say so.
+function warnIfUnmounted(router: object, pattern: string, baseUrl: string) {
+  if (warnedUnmounted.has(router) || segments(pattern) === segments(baseUrl)) {
+    return;
   }
-
-  // A router of ours mounted with a bare `use(path, router)`: its routes'
-  // labels lack the mount path, and nothing else would say so.
-  if (createdRouters.has(router) && !warnedUnmounted.has(router)) {
-    warnedUnmounted.add(router);
-    logger.warn(
-      'A router was mounted without mountRouter()/useRouter(); its request ' +
-        'metrics labels lack the mount path.',
-    );
-  }
-  return '';
+  warnedUnmounted.add(router);
+  logger.warn(
+    'A router was mounted without mountRouter()/useRouter(); its request ' +
+      'metrics labels lack the mount path.',
+  );
 }
+
+const segments = (path: string) => path.split('/').filter(Boolean).length;
 
 function joinPaths(base: string, path: string): string {
   const joined = `${base}/${path}`.replace(/\/{2,}/g, '/');
@@ -124,8 +132,6 @@ const ROUTE_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'all'] as const;
  * router's `<mount>/*` label.
  */
 function labelRoutes(router: Router): void {
-  createdRouters.add(router);
-
   for (const method of ROUTE_METHODS) {
     const register = router[method].bind(router) as (
       path: unknown,
@@ -137,11 +143,10 @@ function labelRoutes(router: Router): void {
         return register(path, ...handlers);
       }
 
-      // Built on first use: a router is mounted only after its routes exist.
-      let label: string | undefined;
-      const labelRoute: RequestHandler = (_req, res, next) => {
-        label ??= joinPaths(mountPattern(router), path);
-        stampRoute(res, label, 'route');
+      const labelRoute: RequestHandler = (req, res, next) => {
+        const mount = (res as MountedResponse)[MOUNT] ?? '';
+        warnIfUnmounted(router, mount, req.baseUrl);
+        stampRoute(res, joinPaths(mount, path), 'route');
         next();
       };
       return register(path, labelRoute, ...handlers);

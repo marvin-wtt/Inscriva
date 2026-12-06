@@ -70,8 +70,23 @@ beforeEach(async () => {
   api.get('/health', (_req, res) => {
     res.json({});
   });
+  // Mounted twice, and ahead of `events`, which takes what it passes on.
+  const files = createRouter();
+  files.get('/:fileId', (_req, res) => {
+    res.json({});
+  });
+  mountRouter(api, '/events/:eventId/files', files);
+  mountRouter(api, '/files', files);
   mountRouter(api, '/events', events);
   api.useRouter('/events/:eventId/rooms/:roomId/beds', new BedRouter());
+  // Reached only by requests every child router passed on.
+  api.use((req, res, next) => {
+    if (req.headers['x-test-late']) {
+      res.status(403).end();
+      return;
+    }
+    next();
+  });
 
   const app = express();
   app.use(httpMetrics);
@@ -146,6 +161,35 @@ describe('http metrics', () => {
     ).toBe(1);
     const { body } = await metrics.exposition();
     expect(body).not.toMatch(/E1|E2|R1|R2|B2/);
+  });
+
+  it('labels a router mounted twice by the mount each request came through', async () => {
+    await fetch(`${base}/api/v1/events/E1/files/F1`);
+    await fetch(`${base}/api/v1/files/F2`);
+
+    expect(
+      await count(
+        'http_request_method="GET",http_route="/api/v1/events/:eventId/files/:fileId",http_response_status_code="200"',
+      ),
+    ).toBe(1);
+    expect(
+      await count(
+        'http_request_method="GET",http_route="/api/v1/files/:fileId",http_response_status_code="200"',
+      ),
+    ).toBe(1);
+  });
+
+  it('drops the label of a router that passed a request on to a sibling', async () => {
+    // Enters the files and events routers, neither of which has a route.
+    await fetch(`${base}/api/v1/events/E1/files/F1/missing`, {
+      headers: { 'X-Test-Late': '1' },
+    });
+
+    expect(
+      await count(
+        'http_request_method="GET",http_route="/api/v1/*",http_response_status_code="403"',
+      ),
+    ).toBe(1);
   });
 
   it('keeps the route of a request that failed in an app-level handler', async () => {

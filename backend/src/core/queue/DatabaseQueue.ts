@@ -462,7 +462,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
 
         const job = rows[0];
 
-        await tx.job.update({
+        const { runAt } = await tx.job.update({
           where: { id: job.id },
           data: {
             status: 'RUNNING',
@@ -470,6 +470,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
             error: null,
             reservedAt: new Date(),
           },
+          select: { runAt: true },
         });
 
         if (rate) {
@@ -487,6 +488,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
           name: job.name,
           payload: JSON.parse(job.payload) as P,
           attempt: job.attempts + 1,
+          readyAt: runAt ?? undefined,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },

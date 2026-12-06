@@ -221,12 +221,14 @@ scrape time, not set by hand. Disabled, every instrument is a no-op.
 
 Request metrics come from `#core/metrics/http-metrics.middleware` (OpenTelemetry
 HTTP names). The `http_route` label is built from declared paths only, never
-the request: `mountRouter()` (which `useRouter()` calls) records each mount
-pattern and labels requests entering the router `<mount>/*`, and every
+the request: `mountRouter()` (which `useRouter()` calls) carries the declared
+mount pattern on each request entering the router, labelling it `<mount>/*`
+(so one router may be mounted at several paths), and every
 `get`/`post`/`put`/`patch`/`delete`/`all` route of a `createRouter()` router
 gets a first handler that refines it to the route's own pattern. Mount API
 routers through those, never a bare `router.use(path, child)`: the labels would
-lose the prefix (a warning is logged once). A long-lived response (an SSE
+lose the prefix (a warning is logged once). Health checks are left out and
+counted by `inscriva.health.checks`. A long-lived response (an SSE
 stream) calls `excludeFromRequestMetrics(res)` before writing its headers.
 
 ## Organizations

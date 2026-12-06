@@ -14,10 +14,21 @@ const jobAttempts = metrics.counter<'queue' | 'outcome'>({
 
 const jobDuration = metrics.histogram<'queue'>({
   name: 'inscriva.queue.job.duration',
-  description: 'How long job attempts on this instance took.',
+  description: 'How long job attempts on this instance took to run.',
   unit: 's',
   labels: ['queue'],
   buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300],
+});
+
+const jobWait = metrics.histogram<'queue'>({
+  name: 'inscriva.queue.job.wait_time',
+  description:
+    'How long job attempts waited between becoming due (enqueued, or their ' +
+    'delay or retry backoff over) and starting on this instance. The redis ' +
+    'driver reports first attempts only.',
+  unit: 's',
+  labels: ['queue'],
+  buckets: [0.1, 0.5, 1, 2.5, 5, 10, 30, 60, 300, 900, 1800, 3600],
 });
 
 /** How long finished jobs are kept, in milliseconds; 0 deletes them at once. */
@@ -78,6 +89,8 @@ export interface QueuedJob<T> extends SimpleJob<T> {
   id: string;
   /** 1-based, including the current attempt. */
   attempt: number;
+  /** When the attempt became due, if the driver knows it. */
+  readyAt?: Date;
 }
 
 export interface Job<T> extends SimpleJob<T> {
@@ -147,8 +160,14 @@ export abstract class Queue<P, R = void, N extends string = string> {
     };
 
     return runWithJobContext(context, async () => {
-      const start = performance.now();
       const labels = { queue: this.queue };
+      if (job.readyAt) {
+        jobWait.record(
+          Math.max(0, Date.now() - job.readyAt.getTime()) / 1000,
+          labels,
+        );
+      }
+      const start = performance.now();
       logger.debug('Job started');
       try {
         const result = await handler({ name: job.name, payload: job.payload });

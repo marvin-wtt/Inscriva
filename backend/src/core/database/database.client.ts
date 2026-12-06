@@ -2,9 +2,44 @@ import { PrismaClient } from '#generated/prisma/client';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import logger from '#core/logger';
 import config from '#config';
+import { metrics } from '#core/metrics/metrics.registry';
 
 // Slower queries are logged at `warn` whatever the level.
 const SLOW_QUERY_MS = 500;
+
+// OpenTelemetry's database client conventions and buckets.
+// Every statement Prisma sends emits one `query` event with its own duration.
+// BEGIN is never emitted; the end of a transaction is, as a comment:
+// `-- Implicit "COMMIT" query via underlying driver`.
+const queryDuration = metrics.histogram<'db_operation_name'>({
+  name: 'db.client.operation.duration',
+  description:
+    'Duration of SQL statements as the app sees them, network included, by ' +
+    'statement kind. One Prisma call can be several statements (a create ' +
+    'is INSERT, SELECT and COMMIT); raw queries count too.',
+  unit: 's',
+  labels: ['db_operation_name'],
+  buckets: [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10],
+});
+
+const OPERATIONS = new Set([
+  'SELECT',
+  'INSERT',
+  'UPDATE',
+  'DELETE',
+  'COMMIT',
+  'ROLLBACK',
+]);
+
+/** The statement's kind, from a fixed set: never the SQL itself. */
+function operationName(query: string): string {
+  const keyword = (
+    /^\s*(\w+)/.exec(query)?.[1] ??
+    /^-- Implicit "(\w+)"/.exec(query)?.[1] ??
+    ''
+  ).toUpperCase();
+  return OPERATIONS.has(keyword) ? keyword : 'other';
+}
 
 function createClient(): PrismaClient {
   const adapter = new PrismaMariaDb(config.database.url);
@@ -23,6 +58,11 @@ function createClient(): PrismaClient {
   });
 
   client.$on('query', ({ query, duration }) => {
+    if (metrics.enabled) {
+      queryDuration.record(duration / 1000, {
+        db_operation_name: operationName(query),
+      });
+    }
     const durationMs = Math.round(duration);
     if (durationMs >= SLOW_QUERY_MS) {
       logger.warn(

@@ -1,9 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
 import { metrics } from '#core/metrics/metrics.registry';
 
-// Names and buckets follow OpenTelemetry's HTTP server conventions, so
-// generic HTTP dashboards work as they are. Label names are the attributes as
-// its Prometheus exporter writes them.
+// Names follow OpenTelemetry's HTTP server conventions, so generic HTTP
+// dashboards work as they are. Label names are the attributes as its
+// Prometheus exporter writes them. The buckets are its defaults plus a tail
+// up to two minutes, for uploads, exports and bulk mail.
 const requestDuration = metrics.histogram<
   'http_request_method' | 'http_route' | 'http_response_status_code'
 >({
@@ -15,6 +16,7 @@ const requestDuration = metrics.histogram<
   labels: ['http_request_method', 'http_route', 'http_response_status_code'],
   buckets: [
     0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10,
+    30, 60, 120,
   ],
 });
 
@@ -35,7 +37,8 @@ const KNOWN_METHODS = new Set([
 ]);
 
 // Polled by the image's HEALTHCHECK and uptime monitors; it would inflate the
-// request rate without saying anything about users.
+// request rate without saying anything about users. Its outcomes are counted
+// by `inscriva.health.checks` instead.
 const EXCLUDED_PATHS = new Set(['/api/v1/health']);
 
 // nginx's code for a client that went away before the response was sent.
