@@ -1,8 +1,10 @@
 import { z, type ZodType } from 'zod';
 import type {
+  NewsletterSignupData,
   NewsletterSubscriberCreateData,
   NewsletterSubscriberImportData,
 } from '@inscriva/common/entities';
+import { LocaleSchema } from '#core/validation/helper';
 
 const index = z.object({
   params: z.object({
@@ -56,6 +58,31 @@ const resendConfirmation = z.object({
   }),
 });
 
+const showSignup = z.object({
+  params: z.object({
+    newsletterId: z.ulid(),
+  }),
+});
+
+const signup = z.object({
+  params: z.object({
+    newsletterId: z.ulid(),
+  }),
+  body: z.object({
+    email: z.email().max(255),
+    name: z
+      .string()
+      .trim()
+      .max(255)
+      .transform((value) => (value === '' ? null : value))
+      .nullable()
+      .optional(),
+    // Only an explicit agreement on the form is a basis for the confirmation mail.
+    consent: z.literal(true),
+    locale: LocaleSchema.optional(),
+  }) satisfies ZodType<NewsletterSignupData>,
+});
+
 const confirmation = z.object({
   params: z.object({
     token: z.string().length(64),
@@ -74,6 +101,8 @@ export default {
   importFromEvent,
   resendConfirmation,
   destroy,
+  showSignup,
+  signup,
   confirmation,
   unsubscribe,
 };

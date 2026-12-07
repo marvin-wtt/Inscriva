@@ -5,6 +5,7 @@
         <page-header
           :title="newsletter?.name ?? ''"
           :subtitle="newsletter?.description ?? undefined"
+          :inline-actions="quasar.screen.xs"
           class="newsletter-header"
         >
           <div
@@ -52,20 +53,31 @@
             </div>
           </div>
 
+          <!-- Phones get one overflow menu on the title line, as elsewhere in
+               the app; wider screens show each action as a button. -->
           <template
-            v-if="canNewsletter('newsletter.edit')"
+            v-if="headerActions.length > 0"
             #actions
           >
-            <m-btn
-              :label="quasar.screen.gt.xs ? t('header.edit') : undefined"
-              :aria-label="t('header.edit')"
-              :round="quasar.screen.xs"
-              icon="edit"
-              tonal
-              primary
-              no-caps
-              @click="showEditDialog"
+            <responsive-menu
+              v-if="quasar.screen.xs"
+              :items="headerActions"
+              :label="t('header.more')"
+              :title="newsletter?.name"
+              data-test="newsletter-actions"
             />
+            <template v-else>
+              <m-btn
+                v-for="action in headerActions"
+                :key="action.label"
+                :label="action.label"
+                :icon="action.icon"
+                tonal
+                primary
+                no-caps
+                @click="action.onClick"
+              />
+            </template>
           </template>
         </page-header>
 
@@ -688,7 +700,7 @@
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useNewsletterStore } from '@/stores/newsletter-store';
 import { useNewsletterManagerStore } from '@/stores/newsletter-manager-store';
 import { useNewsletterSubscriberStore } from '@/stores/newsletter-subscriber-store';
@@ -701,7 +713,7 @@ import EmailEditor from '@/components/event/contact/EmailEditor.vue';
 import FileInput, {
   type FileInputModel,
 } from '@/components/common/inputs/FileInput.vue';
-import { useQuasar } from 'quasar';
+import { copyToClipboard, useQuasar } from 'quasar';
 import SafeDeleteDialog from '@/components/common/dialogs/SafeDeleteDialog.vue';
 import type {
   NewsletterManager,
@@ -718,6 +730,8 @@ import type {
   NewsletterPermission,
 } from '@inscriva/common/permissions';
 import NewsletterEditDialog from '@/components/newsletter/NewsletterEditDialog.vue';
+import ResponsiveMenu from '@/components/common/ResponsiveMenu.vue';
+import type { ResponsiveMenuItem } from '@/types/menu';
 import NewsletterSubscriberAddDialog from '@/components/newsletter/NewsletterSubscriberAddDialog.vue';
 import NewsletterSubscriberImportDialog from '@/components/newsletter/NewsletterSubscriberImportDialog.vue';
 import NewsletterManagerAddDialog from '@/components/newsletter/NewsletterManagerAddDialog.vue';
@@ -743,6 +757,7 @@ const TABS = Object.keys(TAB_PERMISSION) as Tab[];
 const { t, d } = useI18n();
 const quasar = useQuasar();
 const route = useRoute();
+const router = useRouter();
 const api = useAPIService();
 
 const { canNewsletter } = useNewsletterPermissions();
@@ -877,6 +892,57 @@ const filteredSubscribers = computed<NewsletterSubscriber[]>(() => {
       (s.name?.toLowerCase().includes(query) ?? false),
   );
 });
+
+/** The header's actions; one list for the buttons and the phone menu. */
+const headerActions = computed<ResponsiveMenuItem[]>(() =>
+  [
+    {
+      label: t('header.copySignupLink'),
+      icon: 'link',
+      hidden: !newsletter.value?.publicSignup,
+      onClick: () => void copySignupLink(),
+    },
+    {
+      label: t('header.edit'),
+      icon: 'edit',
+      hidden: !canNewsletter('newsletter.edit'),
+      onClick: showEditDialog,
+    },
+  ].filter((action) => !action.hidden),
+);
+
+async function copySignupLink() {
+  const current = newsletter.value;
+  if (!current) {
+    return;
+  }
+
+  const url =
+    window.location.origin +
+    router.resolve({
+      name: 'newsletter.signup',
+      params: { newsletterId: current.id },
+    }).href;
+
+  // The page turns everyone away until the organization is verified, so the
+  // link can be shared but won't work yet.
+  const caveat =
+    current.organizationVerificationStatus === 'VERIFIED'
+      ? null
+      : t('signupLink.unverified', { organization: current.organizationName });
+
+  try {
+    await copyToClipboard(url);
+    quasar.notify({
+      type: caveat ? 'warning' : 'positive',
+      message: t('signupLink.copied'),
+      caption: caveat ?? '',
+      icon: 'assignment_turned_in',
+    });
+  } catch {
+    quasar.notify({ type: 'negative', message: t('signupLink.copyFailed') });
+  }
+}
 
 function showEditDialog() {
   quasar
@@ -1073,6 +1139,13 @@ header:
   subscribers: '{count} subscribers'
   sent: '{count} sent'
   edit: 'Edit newsletter'
+  copySignupLink: 'Copy sign-up link'
+  more: 'More actions'
+
+signupLink:
+  copied: 'Sign-up link copied to clipboard'
+  copyFailed: 'Failed to copy link to clipboard'
+  unverified: 'The page only takes sign-ups once {organization} is verified.'
 
 compose:
   subject: 'Subject'
@@ -1147,6 +1220,13 @@ header:
   subscribers: '{count} Abonnenten'
   sent: '{count} gesendet'
   edit: 'Newsletter bearbeiten'
+  copySignupLink: 'Anmeldelink kopieren'
+  more: 'Weitere Aktionen'
+
+signupLink:
+  copied: 'Anmeldelink in die Zwischenablage kopiert'
+  copyFailed: 'Link konnte nicht kopiert werden'
+  unverified: 'Die Seite nimmt erst Anmeldungen an, wenn {organization} verifiziert ist.'
 
 compose:
   subject: 'Betreff'
@@ -1221,6 +1301,13 @@ header:
   subscribers: '{count} abonnés'
   sent: '{count} envoyés'
   edit: 'Modifier la newsletter'
+  copySignupLink: 'Copier le lien d’inscription'
+  more: 'Plus d’actions'
+
+signupLink:
+  copied: 'Lien d’inscription copié dans le presse-papiers'
+  copyFailed: 'Échec de la copie du lien'
+  unverified: 'La page n’accepte les inscriptions qu’une fois {organization} vérifiée.'
 
 compose:
   subject: 'Sujet'
@@ -1295,6 +1382,13 @@ header:
   subscribers: '{count} subskrybentów'
   sent: '{count} wysłanych'
   edit: 'Edytuj newsletter'
+  copySignupLink: 'Kopiuj link do zapisu'
+  more: 'Więcej działań'
+
+signupLink:
+  copied: 'Link do zapisu skopiowany do schowka'
+  copyFailed: 'Nie udało się skopiować linku'
+  unverified: 'Strona przyjmuje zapisy dopiero po zweryfikowaniu {organization}.'
 
 compose:
   subject: 'Temat'
@@ -1369,6 +1463,13 @@ header:
   subscribers: '{count} odběratelů'
   sent: '{count} odesláno'
   edit: 'Upravit newsletter'
+  copySignupLink: 'Kopírovat odkaz k přihlášení'
+  more: 'Další akce'
+
+signupLink:
+  copied: 'Odkaz k přihlášení zkopírován do schránky'
+  copyFailed: 'Odkaz se nepodařilo zkopírovat'
+  unverified: 'Stránka přijímá přihlášky až po ověření {organization}.'
 
 compose:
   subject: 'Předmět'

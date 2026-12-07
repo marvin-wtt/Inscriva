@@ -44,6 +44,7 @@ const update = z.object({
       name: z.string().min(1).max(255),
       description: z.string().max(5000).nullable(),
       replyTo: z.email().max(255).nullable(),
+      publicSignup: z.boolean(),
     })
     .partial() satisfies ZodType<NewsletterUpdateData>,
 });

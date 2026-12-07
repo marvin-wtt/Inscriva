@@ -20,8 +20,9 @@ subscriber first gets an email with a confirmation link, and only confirmed
 subscribers receive newsletters. Until they confirm, they're listed as
 _Awaiting confirmation_.
 
-There's no public sign-up page. Subscribers are added in two ways:
+Subscribers are added in three ways:
 
+- **Public sign-up page**: people subscribe themselves (see below).
 - **Add Subscriber**: one person by email, optionally with name and the date
   they consented. Tick that this person agreed to receive the newsletter; only
   add people who did.
@@ -29,6 +30,21 @@ There's no public sign-up page. Subscribers are added in two ways:
   registration form, optionally only one group. Registrations without an email
   address and existing subscribers are skipped. This needs a
   [newsletter consent](../events/form/privacy#newsletter-consent) in the form.
+
+### Public sign-up page
+
+A newsletter can have a public page where anyone with the link subscribes by
+entering their email address and agreeing to receive it. The page is **off by
+default**: switch on _Public sign-up page_ in _Edit newsletter_. While it's on,
+_Copy sign-up link_ in the newsletter's header (on phones, in its ⋮ menu)
+copies the link to share, for example on your website.
+
+- Sign-ups get the same confirmation email as everyone else; they're only
+  subscribed once they confirm.
+- The page only takes sign-ups while the organization is verified.
+- It never reveals whether an address is already subscribed: everyone sees the
+  same "check your inbox" message.
+- Switching it off makes the link show that sign-up isn't available.
 
 If someone didn't get or lost their confirmation email, use _Resend
 confirmation email_; it can be resent again after a waiting time. The list

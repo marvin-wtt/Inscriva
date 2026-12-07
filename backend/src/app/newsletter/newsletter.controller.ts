@@ -82,6 +82,7 @@ export class NewsletterController extends BaseController {
         name: body.name,
         description: body.description,
         replyTo: body.replyTo,
+        publicSignup: body.publicSignup,
       },
     );
 

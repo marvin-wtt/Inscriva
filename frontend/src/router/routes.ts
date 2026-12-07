@@ -504,6 +504,17 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    path: '/newsletters/:newsletterId/signup',
+    component: () => import('@/layouts/PublicLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'newsletter.signup',
+        component: () => import('@/pages/newsletter/NewsletterSignupPage.vue'),
+      },
+    ],
+  },
+  {
     path: '/newsletters/unsubscribe/:token',
     component: () => import('@/layouts/PublicLayout.vue'),
     children: [

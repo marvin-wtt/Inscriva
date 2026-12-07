@@ -1,7 +1,11 @@
 // Names the protected form; the backend only accepts a token solved for the
 // same action.
 export type CaptchaAction =
-  'signup' | 'forgot-password' | 'registration' | 'feedback';
+  | 'signup'
+  | 'forgot-password'
+  | 'registration'
+  | 'feedback'
+  | 'newsletter-signup';
 
 export type CaptchaDriver = 'turnstile';
 

@@ -38,6 +38,16 @@
             outlined
             clearable
           />
+          <div>
+            <q-toggle
+              v-model="publicSignup"
+              :label="t('input.publicSignup.label')"
+              data-test="newsletter-public-signup"
+            />
+            <div class="text-caption text-on-surface-variant q-pl-sm">
+              {{ t('input.publicSignup.hint') }}
+            </div>
+          </div>
         </q-card-section>
 
         <q-card-actions
@@ -54,6 +64,7 @@
           <q-btn
             :label="t('action.save')"
             type="submit"
+            data-test="save"
             color="primary"
             rounded
           />
@@ -82,12 +93,14 @@ defineEmits([...useDialogPluginComponent.emits]);
 const name = ref(newsletter?.name ?? '');
 const description = ref(newsletter?.description ?? '');
 const replyTo = ref(newsletter?.replyTo ?? '');
+const publicSignup = ref(newsletter?.publicSignup ?? false);
 
 function onSubmit() {
   const data: NewsletterUpdateData = {
     name: name.value,
     description: description.value || null,
     replyTo: replyTo.value || null,
+    publicSignup: publicSignup.value,
   };
   onDialogOK(data);
 }
@@ -104,6 +117,9 @@ input:
     label: 'Description (optional)'
   replyTo:
     label: 'Reply-To address (optional)'
+  publicSignup:
+    label: 'Public sign-up page'
+    hint: 'Anyone with the link can subscribe. They only receive the newsletter after confirming by email.'
 action:
   save: 'Save'
   cancel: 'Cancel'
@@ -120,6 +136,9 @@ input:
     label: 'Beschreibung (optional)'
   replyTo:
     label: 'Reply-To-Adresse (optional)'
+  publicSignup:
+    label: 'Öffentliche Anmeldeseite'
+    hint: 'Alle mit dem Link können sich anmelden. Sie erhalten den Newsletter erst, nachdem sie per E-Mail bestätigt haben.'
 action:
   save: 'Speichern'
   cancel: 'Abbrechen'
@@ -136,6 +155,9 @@ input:
     label: 'Description (optionnel)'
   replyTo:
     label: 'Adresse de réponse (optionnel)'
+  publicSignup:
+    label: 'Page d’inscription publique'
+    hint: 'Toute personne disposant du lien peut s’abonner. Elle ne reçoit la newsletter qu’après confirmation par e-mail.'
 action:
   save: 'Enregistrer'
   cancel: 'Annuler'
@@ -152,6 +174,9 @@ input:
     label: 'Opis (opcjonalny)'
   replyTo:
     label: 'Adres odpowiedzi (opcjonalny)'
+  publicSignup:
+    label: 'Publiczna strona zapisu'
+    hint: 'Każdy, kto ma link, może się zapisać. Newsletter otrzyma dopiero po potwierdzeniu e-mailem.'
 action:
   save: 'Zapisz'
   cancel: 'Anuluj'
@@ -168,6 +193,9 @@ input:
     label: 'Popis (volitelný)'
   replyTo:
     label: 'Adresa pro odpověď (volitelná)'
+  publicSignup:
+    label: 'Veřejná stránka pro přihlášení'
+    hint: 'Přihlásit se může kdokoli s odkazem. Newsletter dostane až po potvrzení e-mailem.'
 action:
   save: 'Uložit'
   cancel: 'Zrušit'
