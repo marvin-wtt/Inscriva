@@ -68,6 +68,17 @@ export default defineConfig({
               ],
             },
             {
+              text: 'During registration',
+              collapsed: false,
+              items: [
+                { text: 'Participants', link: '/events/participants' },
+                { text: 'Table templates', link: '/events/table-templates' },
+                { text: 'Messages', link: '/events/messages' },
+                { text: 'Automated emails', link: '/events/automated-emails' },
+                { text: 'Writing emails', link: '/events/writing-emails' },
+              ],
+            },
+            {
               text: 'Registration form',
               collapsed: false,
               items: [
