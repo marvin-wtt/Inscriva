@@ -63,3 +63,6 @@ inside the app container; there is no separate worker to run.
 For reference: [Configuration](./configuration) lists every setting;
 [Monitoring](./monitoring) covers logs, the health check and metrics;
 [Several instances](./several-instances) covers scaling out.
+
+Once it runs, [Administration](./administration) explains the area where system
+administrators verify organizations, help users and watch background jobs.
