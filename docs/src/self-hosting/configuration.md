@@ -64,7 +64,7 @@ See [Email](./email).
 | `EMAIL_ENVELOPE_FROM`        | `EMAIL_FROM` | Envelope sender (return path) for bounce reports.                         |
 | `SMTP_HOST`                  | `localhost`  | SMTP server.                                                              |
 | `SMTP_PORT`                  | `587`        | SMTP port.                                                                |
-| `SMTP_SECURE`                | `true`       | TLS from the start: `true` for port 465, `false` for 587 (STARTTLS).      |
+| `SMTP_SECURE`                | by port      | TLS from the start. `true` on port 465, otherwise `false` (STARTTLS).     |
 | `SMTP_USERNAME`              |              | SMTP user.                                                                |
 | `SMTP_PASSWORD`              |              | SMTP password.                                                            |
 | `EMAIL_BOUNCE_IMAP_HOST`     |              | IMAP server of the bounce mailbox. Unset disables reading bounce reports. |
@@ -75,10 +75,6 @@ See [Email](./email).
 | `MAILJET_API_KEY`            |              | Required with `EMAIL_DRIVER=mailjet`.                                     |
 | `MAILJET_API_SECRET`         |              | Required with `EMAIL_DRIVER=mailjet`.                                     |
 | `MAILJET_WEBHOOK_SECRET`     |              | Secret path segment of the bounce webhook. Unset disables it.             |
-
-::: warning `SMTP_SECURE` defaults to `true`
-The default port (587) needs `SMTP_SECURE=false`. Set both explicitly.
-:::
 
 ## Storage
 

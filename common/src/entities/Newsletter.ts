@@ -8,6 +8,8 @@ export interface Newsletter extends Identifiable {
   name: string;
   description: string | null;
   replyTo: string | null;
+  /** Whether the public sign-up page is enabled. */
+  publicSignup: boolean;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -23,6 +25,7 @@ export interface NewsletterUpdateData {
   name?: string;
   description?: string | null;
   replyTo?: string | null;
+  publicSignup?: boolean;
 }
 
 export interface NewsletterOrganizationUpdateData {

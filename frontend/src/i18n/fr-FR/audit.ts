@@ -47,6 +47,7 @@ export default {
         payment_settled: 'Paiements réglés à la suppression',
         amount_due_adjusted: 'Montant dû fixé',
         amount_due_reset: 'Montant dû remis au devis',
+        exported: 'Données exportées',
       },
       fields: {
         data: 'Réponse du formulaire',

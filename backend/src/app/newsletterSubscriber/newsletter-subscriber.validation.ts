@@ -1,8 +1,10 @@
 import { z, type ZodType } from 'zod';
 import type {
+  NewsletterSignupData,
   NewsletterSubscriberCreateData,
   NewsletterSubscriberImportData,
 } from '@inscriva/common/entities';
+import { LocaleSchema } from '#core/validation/helper';
 
 const index = z.object({
   params: z.object({
@@ -18,13 +20,13 @@ const store = z.object({
     email: z.email(),
     name: z.string().max(255).nullable().optional(),
     consentConfirmed: z.boolean().refine((value) => value, {
-      message: 'The subscriber must have agreed to receive this newsletter.',
+      error: 'The subscriber must have agreed to receive this newsletter.',
     }),
     consentedAt: z
       .union([z.iso.date(), z.iso.datetime({ offset: true })])
       // A day of slack: a plain date is UTC midnight, ahead of zones east of UTC.
       .refine((value) => new Date(value).getTime() <= Date.now() + 86_400_000, {
-        message: 'The consent date cannot be in the future.',
+        error: 'The consent date cannot be in the future.',
       })
       .optional(),
   }) satisfies ZodType<NewsletterSubscriberCreateData>,
@@ -56,6 +58,31 @@ const resendConfirmation = z.object({
   }),
 });
 
+const showSignup = z.object({
+  params: z.object({
+    newsletterId: z.ulid(),
+  }),
+});
+
+const signup = z.object({
+  params: z.object({
+    newsletterId: z.ulid(),
+  }),
+  body: z.object({
+    email: z.email().max(255),
+    name: z
+      .string()
+      .trim()
+      .max(255)
+      .transform((value) => (value === '' ? null : value))
+      .nullable()
+      .optional(),
+    // Only an explicit agreement on the form is a basis for the confirmation mail.
+    consent: z.literal(true),
+    locale: LocaleSchema.optional(),
+  }) satisfies ZodType<NewsletterSignupData>,
+});
+
 const confirmation = z.object({
   params: z.object({
     token: z.string().length(64),
@@ -74,6 +101,8 @@ export default {
   importFromEvent,
   resendConfirmation,
   destroy,
+  showSignup,
+  signup,
   confirmation,
   unsubscribe,
 };

@@ -208,7 +208,9 @@ const config = {
     smtp: {
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
-      secure: env.SMTP_SECURE,
+      // Implicit TLS only pairs with 465; 587 and others speak plain SMTP and
+      // upgrade with STARTTLS, so a fixed default would break one of them.
+      secure: env.SMTP_SECURE ?? env.SMTP_PORT === 465,
       auth: {
         user: env.SMTP_USERNAME,
         pass: env.SMTP_PASSWORD,

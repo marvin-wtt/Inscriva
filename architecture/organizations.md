@@ -64,9 +64,9 @@ invitations. Both are resolved side by side in
 
 A review is **not** restricted to `PENDING`. A verified organization can turn out to be fraudulent and must be revocable
 after the fact, and a rejected one can be reinstated without waiting for it to resubmit. Any transition _into_
-`REJECTED` unpublishes the organization's events, whichever state it came from. Reinstating deliberately does **not**
-republish them — unpublishing was a safety action, and putting an event back in front of the public is the organization's
-decision, not the reviewer's.
+`REJECTED` hides the organization's events at once, whichever state it came from — by derivation, like every other
+unverified state (see [Publication gating](#publication-gating)), so no event row is written. Reinstating brings them
+back with the publication choices the organization had made.
 
 - Organizations are created as `DRAFT` with the full verification dataset — registered address, country and
   registration number. A review can't pass without a published privacy notice, and that notice can only be written once
@@ -88,10 +88,9 @@ decision, not the reviewer's.
 - A demotion does **not** unpublish events. It is not a rejection: the registration guard and public listing already
   exclude unverified organizations, so the events reappear once it is verified again rather than every edit costing it
   its publication state.
-- Rejection **unpublishes every event the organization owns, in the same transaction as the status change** — not for
-  safety (visibility is already derived; see
-  [Publication gating](#publication-gating)) but because it is the only thing that forces the organization to re-affirm
-  publication if it is later reinstated.
+- Rejection does **not** rewrite `listed` either. An earlier version unlisted every event on rejection so a reinstated
+  organization had to re-affirm publication; it was dropped because visibility is already derived (see
+  [Publication gating](#publication-gating)) and overwriting the organization's own choice bought no safety.
 
 ### Notifications
 
@@ -127,19 +126,19 @@ on its own, not as a side effect of the registration rule.
   managers, the organization's administrators (who hold
   `event.view` by derivation) and system administrators.
 - **`event.listed` belongs to the organization.** It answers "do we want this listed", never "are we allowed to list it".
-  Nothing but a rejection may rewrite it.
+  No moderation decision rewrites it.
 - **There is no write-time publication gate**, deliberately. Setting `listed: true` or a registration window under an
   unverified organization succeeds; the event simply does not appear and does not accept registrations until the
   organization is verified. A `403`
   would have been a second, differently-shaped copy of a rule the read side already enforces, it would have withheld
   exactly the preparation work `PENDING` exists to allow, and it would have contradicted the two paths that deliberately
-  leave `listed: true` on a hidden event — a demotion, and an administrator moving an event to an unverified organization.
+  leave `listed: true` on a hidden event — a demotion or rejection, and an administrator moving an event to an
+  unverified organization.
   The consequence is intended: an event whose window is already open goes live the moment a moderator verifies the
   organization, with no further action by the organization.
-- **Destructive unpublish is reserved for rejection.** Every other path that makes an event temporarily invisible — a
-  demotion triggered by an identity edit, a transfer to an unverified organization — does it by derivation. Rejection is
-  the one case where the organization must consciously re-publish afterwards, so it is the one case that rewrites
-  `listed`.
+- **There is no destructive unpublish.** Every path that makes an event temporarily invisible — a rejection or
+  revocation, a demotion triggered by an identity edit, a transfer to an unverified organization — does it by
+  derivation, so the event reappears unchanged once its organization is verified.
 - **Management surfaces must say so.** Derived invisibility means an event can be configured perfectly, report
   `registrationStatus: 'open'`, and still reach nobody. So `Event` carries
   `organizationName` and `organizationVerificationStatus`, and the event card and dashboard render "pending

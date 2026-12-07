@@ -22,12 +22,12 @@ who never confirmed their email, and missing legal documents.
 Every organization with its status. **Review** shows the submitted details,
 the published privacy notice and the applicant's note, and records a decision:
 
-| Decision                | Effect                                                                                 |
-| ----------------------- | -------------------------------------------------------------------------------------- |
-| **Approve**             | It can publish events and send newsletters. The note is shared with it                 |
-| **Reject**              | It can't; its events stay private. A reason is required and shown to it                |
-| **Revoke verification** | For a verified organization: its public events are unpublished immediately             |
-| **Reinstate**           | For a rejected one: it can publish again. Its events stay unlisted until it lists them |
+| Decision                | Effect                                                                        |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| **Approve**             | It can publish events and send newsletters. The note is shared with it        |
+| **Reject**              | It can't; its events stay private. A reason is required and shown to it       |
+| **Revoke verification** | For a verified organization: its public events are hidden immediately         |
+| **Reinstate**           | For a rejected one: its events come back as they were, with no need to relist |
 
 The organization's admins are emailed with every decision, and every
 administrator is emailed when an organization enters review. An organization

@@ -7,7 +7,11 @@
     icon="help_outline"
     :aria-label="t('help')"
     round
-    v-bind="floating ? { elevated: true } : { text: true }"
+    v-bind="
+      floating
+        ? { elevated: true }
+        : { text: true, size: 'sm', class: 'help-button--quiet' }
+    "
   >
     <q-tooltip
       anchor="center right"
@@ -30,6 +34,15 @@ const { floating = false } = defineProps<{
 
 const { t } = useI18n();
 </script>
+
+<style scoped>
+/* In the rail, help is a secondary utility: smaller and in the neutral
+   on-surface-variant tone, so it doesn't compete with the profile avatar or
+   read as a navigation destination. */
+.help-button--quiet {
+  color: var(--md3-on-surface-variant);
+}
+</style>
 
 <i18n lang="yaml" locale="en">
 help: 'Help'

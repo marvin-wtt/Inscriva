@@ -15,6 +15,7 @@ export const webRoutes = {
   'reset-password': '/reset-password',
   'newsletter.confirm': '/newsletters/confirm/:token',
   'newsletter.unsubscribe': '/newsletters/unsubscribe/:token',
+  'newsletter.signup': '/newsletters/:newsletterId/signup',
   'management.event': '/management/events/:eventId',
   'management.event.dashboard': '/management/events/:eventId/dashboard',
   'management.event.participants': '/management/events/:eventId/participants',

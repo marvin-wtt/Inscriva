@@ -38,4 +38,20 @@ export default {
       },
     },
   },
+  export: {
+    readme: {
+      title: 'Deine Daten für {{eventName}}',
+      intro:
+        'Dieses Archiv enthält alles, was zur Anmeldung von {{name}} für {{eventName}} gespeichert ist, mit Stand {{exportedAt}}.',
+      json: 'alle Daten in einem maschinenlesbaren Format',
+      csv: 'deine Antworten im Formular, eine pro Zeile',
+      files: 'die mit der Anmeldung hochgeladenen Dateien',
+      emails: 'die E-Mails, die dir dazu geschickt wurden',
+      contact: 'Fragen zu deinen Daten richtest du an die Veranstalter.',
+    },
+    column: {
+      question: 'Frage',
+      answer: 'Antwort',
+    },
+  },
 };

@@ -35,4 +35,20 @@ export default {
       },
     },
   },
+  export: {
+    readme: {
+      title: 'Tvoje údaje pro {{eventName}}',
+      intro:
+        'Tento archiv obsahuje vše, co je uloženo o přihlášce {{name}} na {{eventName}}, ke dni {{exportedAt}}.',
+      json: 'všechny údaje ve strojově čitelném formátu',
+      csv: 'tvoje odpovědi ve formuláři, jedna na řádek',
+      files: 'soubory nahrané s přihláškou',
+      emails: 'e-maily, které ti k ní byly odeslány',
+      contact: 'S dotazy k tvým údajům se obracej na pořadatele akce.',
+    },
+    column: {
+      question: 'Otázka',
+      answer: 'Odpověď',
+    },
+  },
 };

@@ -880,6 +880,8 @@ model Newsletter {
   name           String    @db.VarChar(255)
   description    String?   @db.Text
   replyTo        String?   @map("reply_to") @db.Char(255)
+  // Whether anyone with the link may subscribe themselves (still double opt-in).
+  publicSignup   Boolean   @default(false) @map("public_signup")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime? @updatedAt @map("updated_at")
 

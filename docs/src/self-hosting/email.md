@@ -15,7 +15,6 @@ participants can exceed.
 EMAIL_FROM=events@example.org
 SMTP_HOST=smtp.example.org
 SMTP_PORT=587
-SMTP_SECURE=false
 SMTP_USERNAME=events@example.org
 SMTP_PASSWORD=…
 ```
@@ -25,7 +24,8 @@ SMTP_PASSWORD=…
 | `587` | `false`       | STARTTLS: the connection starts plain and is upgraded |
 | `465` | `true`        | TLS from the first byte                               |
 
-`SMTP_SECURE=true` on port 587 fails to connect, as does `false` on 465.
+`SMTP_SECURE` follows the port, so set it only for a server that pairs them
+differently. `true` on port 587 fails to connect, as does `false` on 465.
 
 Optional addresses:
 

@@ -35,4 +35,20 @@ export default {
       },
     },
   },
+  export: {
+    readme: {
+      title: 'Your data for {{eventName}}',
+      intro:
+        'This archive holds everything stored about the registration of {{name}} for {{eventName}}, as of {{exportedAt}}.',
+      json: 'all data in a machine-readable format',
+      csv: 'your form answers, one per line',
+      files: 'the files uploaded with the registration',
+      emails: 'the emails sent to you about it',
+      contact: 'Questions about your data go to the organizer of the event.',
+    },
+    column: {
+      question: 'Question',
+      answer: 'Answer',
+    },
+  },
 };

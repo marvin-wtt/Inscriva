@@ -29,3 +29,15 @@ export const newsletterOrganizationVerified = (req: Request): boolean => {
     req.modelOrFail('newsletter').organization.verificationStatus === 'VERIFIED'
   );
 };
+
+/**
+ * Whether the public sign-up page takes visitors: switched on by its managers,
+ * and, as every way of gaining subscribers, only once the organization is
+ * verified. A state rule that never depends on who asks.
+ */
+export const newsletterPublicSignupOpen = (req: Request): boolean => {
+  return (
+    req.modelOrFail('newsletter').publicSignup &&
+    newsletterOrganizationVerified(req)
+  );
+};

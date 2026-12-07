@@ -68,6 +68,14 @@ the finances and anything else you must keep first.
 - **A person's request to delete their data** is handled by deleting their
   registration (_Participants_ → its menu → _Delete_), at any time; it doesn't
   need the event to be over.
+- **A person's request for a copy of their data** (access or portability) is
+  handled from their details: _Participants_ → open the registration →
+  _More actions_ → _Download all data (GDPR)_. The ZIP holds their answers
+  (readable and machine-readable), uploaded files, the emails sent to them,
+  payments, room, duties, the consents and privacy notice they were shown, and
+  the registration's history without the names of who acted. Directors and
+  coordinators can download it; each download is recorded in the audit log.
+  Send it to the person securely, as it may hold health data.
 - **Withdrawn consent** is handled by editing the registration and emptying the
   answers it covered.
 - **Deletions are recorded** in the [audit log](./audit-log), without any

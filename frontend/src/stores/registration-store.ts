@@ -9,7 +9,8 @@ import type {
 } from '@inscriva/common/entities';
 import { useCollection, useRouteKey } from '@/composables/resource';
 import { useEventBus } from '@/composables/bus';
-import { useQuasar } from 'quasar';
+import { exportFile, useQuasar } from 'quasar';
+import { useAction } from '@/composables/action';
 import { useI18n } from 'vue-i18n';
 import { formatPersonName } from '@/utils/formatters';
 import { removeById, replaceById } from '@/utils/collection';
@@ -105,6 +106,24 @@ export const useRegistrationsStore = defineStore('registrations', () => {
     );
   }
 
+  const { run } = useAction('registration');
+
+  /** Saves everything stored about one registration, for a GDPR request. */
+  async function exportData(registrationId: string): Promise<void> {
+    const eventId = eventKey();
+    if (!eventId) {
+      return;
+    }
+    const { blob, filename } = await run(
+      'export',
+      () => api.downloadRegistrationExport(eventId, registrationId),
+      { feedback: 'progress' },
+    );
+    exportFile(filename ?? `registration-${registrationId}.zip`, blob, {
+      mimeType: blob.type,
+    });
+  }
+
   return {
     data: registrations.data,
     isLoading: registrations.isLoading,
@@ -115,5 +134,6 @@ export const useRegistrationsStore = defineStore('registrations', () => {
     storeData,
     updateData,
     deleteData,
+    exportData,
   };
 });

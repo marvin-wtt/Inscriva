@@ -44,6 +44,12 @@ export class RegistrationRouter extends ModuleRouter {
       guard(hasEventPermission('event.registrations.view')),
       controller(registrationController, 'show'),
     );
+    this.router.get(
+      '/:registrationId/export',
+      auth(),
+      guard(hasEventPermission('event.registrations.export')),
+      controller(registrationController, 'export'),
+    );
     this.router.post(
       '/',
       guard(
