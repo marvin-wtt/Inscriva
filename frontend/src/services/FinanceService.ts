@@ -24,7 +24,7 @@ import type {
   PayoutSignatureData,
   PayoutUpdateData,
 } from '@inscriva/common/entities';
-import { api } from '@/services/api';
+import { api, downloadFile } from '@/services/api';
 
 export function useFinanceService() {
   async function fetchFinanceCategories(
@@ -288,31 +288,15 @@ export function useFinanceService() {
     return response?.data?.data;
   }
 
-  /** A download with the name the server gave it, if it gave one. */
-  async function downloadFinanceFile(
-    url: string,
-  ): Promise<{ blob: Blob; filename: string | null }> {
-    const response = await api.get(url, { responseType: 'blob' });
-    const disposition = String(response.headers['content-disposition'] ?? '');
-    const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
-
-    return {
-      blob: response.data as Blob,
-      filename: match?.[1] ? decodeURIComponent(match[1]) : null,
-    };
-  }
-
   function downloadFinanceExport(eventId: string, format: 'xlsx' | 'csv') {
-    return downloadFinanceFile(
-      `events/${eventId}/finances/export/?format=${format}`,
-    );
+    return downloadFile(`events/${eventId}/finances/export/?format=${format}`);
   }
 
   function downloadFinanceReceipts(
     eventId: string,
     folders: 'none' | 'group' = 'none',
   ) {
-    return downloadFinanceFile(
+    return downloadFile(
       `events/${eventId}/finances/receipts/?folders=${folders}`,
     );
   }

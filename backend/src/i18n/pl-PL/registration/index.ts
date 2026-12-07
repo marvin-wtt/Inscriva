@@ -37,4 +37,21 @@ export default {
       },
     },
   },
+  export: {
+    readme: {
+      title: 'Twoje dane dla {{eventName}}',
+      intro:
+        'To archiwum zawiera wszystko, co jest zapisane o zgłoszeniu {{name}} na {{eventName}}, według stanu na {{exportedAt}}.',
+      json: 'wszystkie dane w formacie do odczytu maszynowego',
+      csv: 'twoje odpowiedzi z formularza, jedna w wierszu',
+      files: 'pliki przesłane ze zgłoszeniem',
+      emails: 'e-maile wysłane do ciebie w tej sprawie',
+      contact:
+        'Pytania dotyczące twoich danych kieruj do organizatora wydarzenia.',
+    },
+    column: {
+      question: 'Pytanie',
+      answer: 'Odpowiedź',
+    },
+  },
 };

@@ -32,7 +32,8 @@ be restored.
 You can ask for a copy of your data, have it corrected or deleted, and more:
 the privacy information lists your rights and where to send your request.
 **Requests go to the organization**, at the contact address in the privacy
-information. There is no self-service in the app.
+information. There is no self-service in the app; the organizer can download
+everything stored about your registration and send it to you.
 
 Right after submitting your registration, you can download a PDF copy of it.
 Keep it: the app offers it only at that moment.

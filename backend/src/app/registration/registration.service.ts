@@ -37,6 +37,7 @@ import type { PrismaTransaction } from '#core/database/transaction';
 import { batchesById } from '#core/database/batches';
 import { nextPaymentReference } from '#app/finance/finance.sequence';
 import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
+import type { RegistrationExportData } from '#app/registration/registration.export';
 import {
   assertConsentsGiven,
   assertConsentTextsUnchanged,
@@ -415,6 +416,53 @@ export class RegistrationService extends BaseService {
         id,
         [firstName, lastName].filter(Boolean).join(' '),
       ]),
+    );
+  }
+
+  /**
+   * Everything stored about one registration, for an access or portability
+   * request (Art. 15, 20). The history leaves out who acted: staff names are
+   * other people's data (Art. 15(4)).
+   */
+  async getExportData(
+    eventId: string,
+    registrationId: string,
+  ): Promise<RegistrationExportData | null> {
+    const registration = await this.prisma.registration.findFirst({
+      where: { id: registrationId, eventId },
+      include: {
+        bed: { include: { room: true } },
+        files: {
+          where: { uploadStatus: 'READY' },
+          orderBy: { createdAt: 'asc' },
+        },
+        payments: { orderBy: [{ paidOn: 'asc' }, { createdAt: 'asc' }] },
+        deliveries: { orderBy: { createdAt: 'asc' } },
+        choreAssignmentMembers: {
+          include: { choreAssignment: { include: { chore: true } } },
+        },
+        organizationPrivacyNotice: true,
+        eventPrivacyNotice: true,
+      },
+    });
+    if (!registration) {
+      return null;
+    }
+
+    const history = await this.audit.listForRegistration(
+      eventId,
+      registrationId,
+    );
+
+    return { registration, history: history.reverse() };
+  }
+
+  /** Records that a registration's data was handed out (Art. 5(2)). */
+  async recordExport(registration: Registration): Promise<void> {
+    await this.audit.recordFor(
+      registrationAuditPolicy,
+      'exported',
+      registration,
     );
   }
 

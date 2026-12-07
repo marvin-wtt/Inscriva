@@ -79,3 +79,20 @@ api.interceptors.request.use(async (config) => {
 
   return config;
 });
+
+/** A download with the name the server gave it, if it gave one. */
+export async function downloadFile(
+  url: string,
+): Promise<{ blob: Blob; filename: string | null }> {
+  const response = await api.get(url, { responseType: 'blob' });
+  const disposition = String(response.headers['content-disposition'] ?? '');
+  // `filename*` carries the real name; `filename` only an ASCII fallback
+  // (`M?ller` for `Müller`).
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  const plain = /filename="?([^";]+)"?/i.exec(disposition)?.[1];
+
+  return {
+    blob: response.data as Blob,
+    filename: encoded ? decodeURIComponent(encoded) : (plain ?? null),
+  };
+}

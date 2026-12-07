@@ -12,7 +12,10 @@ export type RegistrationPermission =
   | 'event.registrations.view'
   | 'event.registrations.create'
   | 'event.registrations.edit'
-  | 'event.registrations.delete';
+  | 'event.registrations.delete'
+  // Everything stored about one registration, for an access or portability
+  // request (Art. 15, 20) — payments and emails included.
+  | 'event.registrations.export';
 
 export type ManagerPermission =
   | 'event.managers.view'

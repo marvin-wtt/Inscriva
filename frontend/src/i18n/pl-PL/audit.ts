@@ -47,6 +47,7 @@ export default {
         payment_settled: 'Rozliczono płatności przy usunięciu',
         amount_due_adjusted: 'Ustalono kwotę należną',
         amount_due_reset: 'Przywrócono kwotę z wyceny',
+        exported: 'Wyeksportowano dane',
       },
       fields: {
         data: 'Odpowiedź z formularza',

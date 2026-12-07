@@ -47,6 +47,7 @@ export default {
         payment_settled: 'Payments settled on deletion',
         amount_due_adjusted: 'Amount due set',
         amount_due_reset: 'Amount due reset to the quote',
+        exported: 'Data exported',
       },
       fields: {
         data: 'Form answer',

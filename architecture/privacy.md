@@ -1332,6 +1332,16 @@ keep data.
   after submitting (`RegistrationCopyDownload.vue`).
 - **[implemented]** Rights are exercised through the organizer; no self-service
   portal is planned.
+- **[implemented]** Access and portability (Art. 15, 20): the organizer downloads
+  everything stored about one registration as a ZIP from its details dialog
+  (`GET …/registrations/:id/export`, `registration.export.ts`). It holds
+  `registration.json` (machine-readable), `answers.csv` (labelled, in the
+  registration's locale), uploads, sent emails, payments, room, duties, consent
+  texts and the notice versions shown, and the audit history without actors
+  (Art. 15(4)). Own permission `event.registrations.export` (directors,
+  coordinators), since a complete answer includes payments and emails that
+  `registrations.view` alone does not show. Each download is audited as
+  `exported`.
 
 ## 10. Minors (Art. 8)
 
@@ -1379,6 +1389,7 @@ keep data.
 | Sensitive data survives form edits     | 5(1)(e), 32       | Confirmation before edits that orphan tagged answers     | implemented           |
 | Correct legal framework cited          | 91, 13            | Framework choice; GDPR, KDG and DSG-EKD records          | implemented / review  |
 | Storage limitation                     | 5(1)(e)           | Deadlines, reminders, two manual deletion actions        | implemented           |
+| Access and portability                 | 15, 20            | Per-registration ZIP export, audited                     | implemented           |
 | Erasure                                | 17                | Manager deletion, orphan file cleanup                    | implemented           |
 | Objection shown separately             | 21(4)             | List item plus note                                      | review                |
 | Children                               | 8                 | Guardian confirmation in preset                          | implemented / review  |

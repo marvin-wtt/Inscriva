@@ -139,6 +139,7 @@ const destroy = z.object({
 
 export default {
   show,
+  export: show,
   index,
   store,
   update,
