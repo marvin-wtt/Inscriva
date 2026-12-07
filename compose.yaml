@@ -107,7 +107,7 @@ services:
     restart: unless-stopped
 
     # Scale out on a single host: uncomment and keep `expose` (not `ports`).
-    # Check docs/self-hosting.md ("Running several instances") first: replicas
+    # Check docs/src/self-hosting/several-instances.md first: replicas
     # need Redis for live updates and shared rate limits.
     # deploy:
     #   replicas: 3

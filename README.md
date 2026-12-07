@@ -144,7 +144,7 @@ npm run format
 
 ## Production
 
-See **[Self-hosting](./docs/self-hosting.md)** for the full guide: the Docker
+See **[Self-hosting](./docs/src/self-hosting/index.md)** for the full guide: the Docker
 image, required settings, the first administrator, reverse proxies, scaling,
 backups and upgrades. Without Docker, build all workspaces and run the database
 migrations, then start the server (it serves the API and the built frontend):
@@ -157,9 +157,11 @@ npm run production
 ### Form editor license
 
 The registration form editor is [SurveyJS Creator](https://surveyjs.io/survey-creator),
-which requires a SurveyJS developer license; without a key it shows an alert
-banner. Generate a key restricted to your domain
-([how to remove the alert banner](https://surveyjs.io/remove-alert-banner)) and
+which requires a SurveyJS developer license in production; without a key it
+shows an alert banner. Licenses are per developer, not per instance; see the
+[form editor license guide](./docs/src/self-hosting/form-editor-license.md),
+which also covers asking the maintainers for a key. Generate a key restricted
+to your domain ([how to remove the alert banner](https://surveyjs.io/remove-alert-banner)) and
 set it as `SURVEYJS_LICENSE_KEY` on the backend. The frontend reads it from the
 served page at runtime, so the build needs no configuration; the key is visible
 to visitors, which a domain-restricted key makes harmless.

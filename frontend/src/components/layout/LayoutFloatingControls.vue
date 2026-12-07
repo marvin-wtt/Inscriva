@@ -24,6 +24,10 @@
   </div>
 
   <div class="layout-floating layout-floating--bottom column items-center">
+    <help-button
+      class="q-mb-sm"
+      floating
+    />
     <admin-access-button
       v-if="adminAccess"
       :subject="adminAccess"
@@ -38,6 +42,7 @@
 import { useI18n } from 'vue-i18n';
 import type { RouteLocationRaw } from 'vue-router';
 import ProfileMenu from '@/components/common/ProfileMenu.vue';
+import HelpButton from '@/components/common/HelpButton.vue';
 import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import AdminAccessButton from '@/components/administration/access/AdminAccessButton.vue';
 import type { AdminAccessSubject } from '@/composables/adminAccess';

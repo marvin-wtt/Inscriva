@@ -78,7 +78,7 @@ include:
 
 [`.env.example`](./.env.example) documents every option; `.env.dev` is a
 working configuration for the local Docker services. Deploying? See
-[Self-hosting](../docs/self-hosting.md).
+[Self-hosting](../docs/src/self-hosting/index.md).
 
 ## Development
 
