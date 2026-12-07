@@ -62,6 +62,7 @@ export default defineConfig({
               collapsed: false,
               items: [
                 { text: 'The form editor', link: '/events/form/' },
+                { text: 'Editor controls', link: '/events/form/controls' },
                 { text: 'Data tags', link: '/events/form/data-tags' },
                 { text: 'Built-in questions', link: '/events/form/questions' },
                 {

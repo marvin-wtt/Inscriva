@@ -6,6 +6,8 @@ general-purpose form builder, and Inscriva adds what a registration needs on
 top of it. Most of those additions aren't visible at first glance, so this
 section explains them:
 
+- [Editor controls](./controls): every setting, button and note Inscriva adds,
+  where to find it and what it does.
 - [Data tags](./data-tags): how Inscriva knows which answer is the name, the
   email address or the date of birth.
 - [Built-in questions](./questions): address, country, date of birth and role.
