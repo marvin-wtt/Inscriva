@@ -179,10 +179,14 @@ describe('newsletter public sign-up', () => {
       const verify = vi.spyOn(service, 'verify').mockResolvedValue(false);
       const newsletter = await createNewsletter();
 
-      await request().post(url(newsletter.id)).send(signup).expect(403);
+      await request()
+        .post(url(newsletter.id))
+        .set('X-Captcha-Token', 'token')
+        .send(signup)
+        .expect(403);
 
       expect(verify).toHaveBeenCalledWith(
-        expect.anything(),
+        'token',
         'newsletter-signup',
         expect.anything(),
       );
