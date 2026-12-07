@@ -37,6 +37,28 @@ function withBed(
   );
 }
 
+function withSwappedBeds(
+  rooms: Room[],
+  bedId: string,
+  otherBedId: string,
+): Room[] {
+  const occupant = new Map(
+    rooms.flatMap((room) =>
+      room.beds.map((bed) => [bed.id, bed.registrationId] as const),
+    ),
+  );
+  return rooms.map((room) => ({
+    ...room,
+    beds: room.beds.map((bed) =>
+      bed.id === bedId
+        ? { ...bed, registrationId: occupant.get(otherBedId) ?? null }
+        : bed.id === otherBedId
+          ? { ...bed, registrationId: occupant.get(bedId) ?? null }
+          : bed,
+    ),
+  }));
+}
+
 // Room changes come from dialogs that close first, so they show a progress
 // toast; assigning a bed shows in place and only reports failures.
 export const useRoomStore = defineStore('room', () => {
@@ -113,6 +135,25 @@ export const useRoomStore = defineStore('room', () => {
     }
   }
 
+  // One request, so neither person is ever without a bed in between.
+  async function swapBeds(
+    roomId: string,
+    bedId: string,
+    otherBedId: string,
+  ): Promise<void> {
+    bedUpdates.value++;
+    try {
+      await rooms.mutate(
+        'swapBeds',
+        (eventId) =>
+          api.swapBeds(eventId, roomId, bedId, { bedId: otherBedId }),
+        { apply: (list) => withSwappedBeds(list, bedId, otherBedId) },
+      );
+    } finally {
+      bedUpdates.value--;
+    }
+  }
+
   return {
     data: rooms.data,
     isLoading: rooms.isLoading,
@@ -125,5 +166,6 @@ export const useRoomStore = defineStore('room', () => {
     reorder,
     deleteData,
     updateBed,
+    swapBeds,
   };
 });

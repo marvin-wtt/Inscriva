@@ -10,6 +10,7 @@ import { MessageDeliveryModule } from '#app/messageDelivery/message-delivery.mod
 import { MessageTemplateModule } from '#app/messageTemplate/message-template.module';
 import { MessageModule } from '#app/message/message.module';
 import { RoomModule } from '#app/room/room.module';
+import { RoommatePreferenceModule } from '#app/roommate-preference/roommate-preference.module';
 import { BedModule } from '#app/bed/bed.module';
 import { FeedbackModule } from '#app/feedback/feedback.module';
 import { ProfileModule } from '#app/profile/profile.module';
@@ -99,6 +100,7 @@ export const createAppModules = (): AppModule[] => [
   new MessageModule(),
   new MessageTemplateModule(),
   new RoomModule(),
+  new RoommatePreferenceModule(),
   new BedModule(),
   new ProgramItemModule(),
   new ProgramPublicModule(),

@@ -20,6 +20,7 @@ export function useRoommateWishes(options: {
   people: MaybeRefOrGetter<Roommate[]>;
   preferences: MaybeRefOrGetter<RoommatePreference[] | undefined>;
   filters: MaybeRefOrGetter<WishFilters>;
+  editWishes: (id: string) => void;
 }) {
   const { to } = useObjectTranslation();
 
@@ -79,10 +80,20 @@ export function useRoommateWishes(options: {
         ? new Set(wishes.value.groupOf(highlightedPerson.value.id))
         : null,
     ),
+    highlightedPartners: computed(() => {
+      const person = highlightedPerson.value;
+      if (!person) {
+        return null;
+      }
+      const partners = wishes.value.linksOf(person.id)?.partners ?? [];
+      return new Set([person.id, ...partners.map((p) => p.person.id)]);
+    }),
     toggleHighlight(id) {
       highlighted.value = highlighted.value === id ? null : id;
     },
     roomNameOf,
+    focusPerson,
+    editWishes: options.editWishes,
   };
   provide(ROOMMATE_WISHES, context);
 

@@ -6,103 +6,155 @@
     <dialog-card
       :title="t('title')"
       :subtitle="t('subtitle')"
-      icon="favorite"
-      :width="520"
-      @submit="save"
+      icon="group_add"
+      :width="560"
+      @submit="onDialogOK"
       @cancel="onDialogCancel"
     >
       <div class="column no-wrap q-gutter-y-md">
-        <q-select
-          v-model="personId"
-          :label="t('fields.person')"
-          :options="personOptions"
-          color="primary"
-          emit-value
-          map-options
-          use-input
-          fill-input
-          hide-selected
-          input-debounce="0"
-          outlined
-          rounded
-          hide-bottom-space
-          @filter="
-            (search, update) => update(() => (personFilter = clean(search)))
-          "
-        />
+        <div class="wishes-dialog__add rounded-lg column no-wrap q-gutter-y-sm">
+          <div class="wishes-dialog__section-title">
+            {{ t('add.title') }}
+          </div>
 
-        <q-select
-          v-model="selected"
-          :label="t('fields.wishes')"
-          :options="wishOptions"
-          :disable="personId === null"
-          color="primary"
-          emit-value
-          map-options
-          multiple
-          use-chips
-          use-input
-          input-debounce="0"
-          outlined
-          rounded
-          hide-bottom-space
-          @filter="
-            (search, update) => update(() => (wishFilter = clean(search)))
-          "
-        />
+          <q-select
+            v-model="personId"
+            :label="t('fields.person')"
+            :options="personOptions"
+            color="primary"
+            emit-value
+            map-options
+            use-input
+            fill-input
+            hide-selected
+            input-debounce="0"
+            outlined
+            rounded
+            dense
+            hide-bottom-space
+            @filter="
+              (search, update) => update(() => (personFilter = clean(search)))
+            "
+          />
 
-        <div
-          v-if="wishedBy.length > 0"
-          class="wishes-dialog__caption"
-        >
-          {{ t('wishedBy', { names: wishedBy.join(', ') }) }}
+          <q-select
+            v-model="selected"
+            :label="t('fields.wishes')"
+            :options="wishOptions"
+            :disable="personId === null"
+            color="primary"
+            emit-value
+            map-options
+            multiple
+            use-chips
+            use-input
+            input-debounce="0"
+            outlined
+            rounded
+            dense
+            hide-bottom-space
+            @filter="
+              (search, update) => update(() => (wishFilter = clean(search)))
+            "
+          />
+
+          <div class="row justify-end">
+            <q-btn
+              type="button"
+              icon="add"
+              rounded
+              unelevated
+              color="primary"
+              :label="t('add.action')"
+              :disable="selected.length === 0"
+              :loading="adding"
+              @click="add"
+            />
+          </div>
         </div>
 
-        <div v-if="overview.length > 0">
-          <div class="wishes-dialog__overview-title">
-            {{ t('overview') }}
+        <div class="column no-wrap">
+          <div class="row items-center no-wrap q-mb-xs">
+            <div class="wishes-dialog__section-title col">
+              {{ t('list.title', { count: rows.length }) }}
+            </div>
+            <q-input
+              v-if="rows.length > 5"
+              v-model="rowFilter"
+              class="wishes-dialog__search"
+              :placeholder="t('list.search')"
+              dense
+              outlined
+              rounded
+              clearable
+            >
+              <template #prepend>
+                <q-icon
+                  name="search"
+                  size="18px"
+                />
+              </template>
+            </q-input>
           </div>
+
           <q-list
+            v-if="filteredRows.length > 0"
             dense
-            class="wishes-dialog__overview rounded-md"
+            separator
+            class="wishes-dialog__list rounded-md"
           >
             <q-item
-              v-for="entry in overview"
-              :key="entry.id"
-              clickable
-              :active="entry.id === personId"
-              active-class="wishes-dialog__overview--active"
-              @click="personId = entry.id"
+              v-for="row in filteredRows"
+              :key="row.key"
             >
               <q-item-section>
-                <q-item-label class="ellipsis">{{ entry.name }}</q-item-label>
-                <q-item-label
-                  caption
-                  class="ellipsis"
-                >
-                  {{ entry.wishes }}
+                <q-item-label class="ellipsis">
+                  {{ row.from.name }}
+                  <q-icon
+                    :name="row.mutual ? 'sync_alt' : 'arrow_forward'"
+                    size="14px"
+                    class="q-mx-xs"
+                  >
+                    <q-tooltip v-if="row.mutual">{{
+                      t('list.mutual')
+                    }}</q-tooltip>
+                  </q-icon>
+                  {{ row.to.name }}
                 </q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <q-btn
+                  type="button"
+                  icon="delete"
+                  flat
+                  round
+                  dense
+                  color="error"
+                  :aria-label="
+                    t('list.remove', { from: row.from.name, to: row.to.name })
+                  "
+                  :loading="removing.has(row.key)"
+                  @click="remove(row.from.id, row.to.id)"
+                />
               </q-item-section>
             </q-item>
           </q-list>
+
+          <div
+            v-else
+            class="wishes-dialog__empty"
+          >
+            {{ rows.length === 0 ? t('list.empty') : t('list.noMatch') }}
+          </div>
         </div>
       </div>
 
       <template #actions>
         <q-btn
-          type="reset"
-          outline
-          rounded
-          color="primary"
-          :label="t('action.close')"
-        />
-        <q-btn
           type="submit"
           rounded
           color="primary"
-          :label="t('action.save')"
-          :disable="!dirty"
-          :loading="saving"
+          :label="t('action.done')"
         />
       </template>
     </dialog-card>
@@ -111,7 +163,7 @@
 
 <script lang="ts" setup>
 import { useDialogPluginComponent } from 'quasar';
-import { computed, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Roommate } from '@/types/Room';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
@@ -127,69 +179,65 @@ const { people, initialPersonId = null } = defineProps<{
 defineEmits([...useDialogPluginComponent.emits]);
 
 const { t } = useI18n();
-const { dialogRef, onDialogHide, onDialogCancel } = useDialogPluginComponent();
+const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
+  useDialogPluginComponent();
 const store = useRoommatePreferenceStore();
 
+// Every change is saved right away; the dialog only collects the next one.
 const personId = ref<string | null>(initialPersonId);
 const selected = ref<string[]>([]);
-const saving = ref(false);
+const adding = ref(false);
+const removing = reactive(new Set<string>());
 const personFilter = ref('');
 const wishFilter = ref('');
+const rowFilter = ref<string | null>('');
 
 const byId = computed(() => new Map(people.map((p) => [p.id, p])));
 
-const savedWishes = computed<string[]>(() =>
-  (store.data ?? [])
-    .filter((p) => p.fromRegistrationId === personId.value)
-    .map((p) => p.toRegistrationId),
-);
+// All saved wishes of a person, including those for people who aren't
+// accepted (any more): they aren't listed here, but a save keeps them.
+function savedWishesOf(id: string): string[] {
+  return (store.data ?? [])
+    .filter((p) => p.fromRegistrationId === id)
+    .map((p) => p.toRegistrationId);
+}
 
-// Wishes for people who aren't accepted (any more) can't be picked here, but
-// a save keeps them.
-const hiddenWishes = computed<string[]>(() =>
-  savedWishes.value.filter((id) => !byId.value.has(id)),
-);
-
-watch(
-  personId,
-  () => {
-    selected.value = savedWishes.value.filter((id) => byId.value.has(id));
-  },
-  { immediate: true },
-);
-
-const dirty = computed<boolean>(() => {
-  const saved = savedWishes.value.filter((id) => byId.value.has(id));
-  return (
-    personId.value !== null &&
-    (saved.length !== selected.value.length ||
-      saved.some((id) => !selected.value.includes(id)))
-  );
+watch(personId, () => {
+  selected.value = [];
 });
 
-const wishedBy = computed<string[]>(() =>
-  (store.data ?? [])
-    .filter((p) => p.toRegistrationId === personId.value)
-    .map((p) => byId.value.get(p.fromRegistrationId)?.name)
-    .filter((name) => name !== undefined),
-);
-
-const overview = computed(() => {
-  const wishes = new Map<string, string[]>();
-  for (const preference of store.data ?? []) {
-    const to = byId.value.get(preference.toRegistrationId);
-    if (to && byId.value.has(preference.fromRegistrationId)) {
-      const list = wishes.get(preference.fromRegistrationId) ?? [];
-      wishes.set(preference.fromRegistrationId, [...list, to.name]);
-    }
-  }
-  return [...wishes]
-    .map(([id, names]) => ({
-      id,
-      name: byId.value.get(id)!.name,
-      wishes: names.join(', '),
+const rows = computed(() => {
+  const preferences = store.data ?? [];
+  const pairs = new Set(
+    preferences.map((p) => `${p.fromRegistrationId}>${p.toRegistrationId}`),
+  );
+  return preferences
+    .map((p) => ({
+      key: `${p.fromRegistrationId}>${p.toRegistrationId}`,
+      from: byId.value.get(p.fromRegistrationId),
+      to: byId.value.get(p.toRegistrationId),
+      mutual: pairs.has(`${p.toRegistrationId}>${p.fromRegistrationId}`),
     }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .filter(
+      (row): row is typeof row & { from: Roommate; to: Roommate } =>
+        !!row.from && !!row.to,
+    )
+    .sort(
+      (a, b) =>
+        a.from.name.localeCompare(b.from.name) ||
+        a.to.name.localeCompare(b.to.name),
+    );
+});
+
+const filteredRows = computed(() => {
+  const needle = clean(rowFilter.value ?? '');
+  return needle
+    ? rows.value.filter(
+        (row) =>
+          row.from.name.toLowerCase().includes(needle) ||
+          row.to.name.toLowerCase().includes(needle),
+      )
+    : rows.value;
 });
 
 function label(person: Roommate): string {
@@ -202,126 +250,187 @@ function clean(search: string): string {
   return search.toLowerCase().trim();
 }
 
-function optionsFor(search: string, exclude: string | null = null) {
+function optionsFor(search: string, exclude: Set<string>) {
   return people
-    .filter((p) => p.id !== exclude)
+    .filter((p) => !exclude.has(p.id))
     .filter((p) => !search || p.name.toLowerCase().includes(search))
     .map((p) => ({ label: label(p), value: p.id }));
 }
 
-const personOptions = computed(() => optionsFor(personFilter.value));
-const wishOptions = computed(() =>
-  optionsFor(wishFilter.value, personId.value),
-);
+const personOptions = computed(() => optionsFor(personFilter.value, new Set()));
 
-async function save() {
-  if (personId.value === null || !dirty.value) {
+// Who the person already wishes for is listed below, not offered again.
+const wishOptions = computed(() => {
+  const id = personId.value;
+  return id === null
+    ? []
+    : optionsFor(wishFilter.value, new Set([id, ...savedWishesOf(id)]));
+});
+
+async function add() {
+  const id = personId.value;
+  if (id === null || selected.value.length === 0) {
     return;
   }
-  saving.value = true;
+  adding.value = true;
   try {
-    await store.updateWishes(personId.value, [
-      ...selected.value,
-      ...hiddenWishes.value,
-    ]);
+    await store.updateWishes(id, [...savedWishesOf(id), ...selected.value]);
+    personId.value = null;
+    selected.value = [];
+  } catch {
+    // Reported by the store; the inputs stay for another try.
+  } finally {
+    adding.value = false;
+  }
+}
+
+async function remove(fromId: string, toId: string) {
+  const key = `${fromId}>${toId}`;
+  removing.add(key);
+  try {
+    await store.updateWishes(
+      fromId,
+      savedWishesOf(fromId).filter((id) => id !== toId),
+    );
   } catch {
     // Reported by the store.
   } finally {
-    saving.value = false;
+    removing.delete(key);
   }
 }
 </script>
 
 <style scoped>
-.wishes-dialog__caption {
-  color: var(--md3-on-surface-variant);
+.wishes-dialog__add {
+  padding: 12px;
 
-  font-size: 13px;
+  background: var(--md3-surface-container);
 }
 
-.wishes-dialog__overview-title {
-  margin-bottom: 4px;
-
+.wishes-dialog__section-title {
   color: var(--md3-on-surface-variant);
 
   font-size: 12px;
   font-weight: 500;
 }
 
-.wishes-dialog__overview {
-  max-height: 220px;
-  overflow: auto;
-
-  background: var(--md3-surface-container);
+.wishes-dialog__search {
+  width: 180px;
 }
 
-.wishes-dialog__overview--active {
-  background: var(--md3-secondary-container);
-  color: var(--md3-on-secondary-container);
+.wishes-dialog__list {
+  max-height: 280px;
+  overflow: auto;
+
+  border: 1px solid var(--md3-outline-variant);
+}
+
+.wishes-dialog__empty {
+  padding: 16px;
+
+  color: var(--md3-on-surface-variant);
+
+  font-size: 13px;
+  text-align: center;
 }
 </style>
 
 <i18n lang="yaml" locale="en">
 title: 'Roommate wishes'
-subtitle: 'Who wants to share a room with whom.'
+subtitle: 'Who wants to share a room with whom. Changes are saved right away.'
+add:
+  title: 'Add a wish'
+  action: 'Add'
 fields:
   person: 'Person'
   wishes: 'Wants to share a room with'
-wishedBy: 'Wished by {names}'
-overview: 'Wishes so far'
+list:
+  title: 'Wishes ({count})'
+  search: 'Search'
+  mutual: 'Mutual'
+  remove: 'Remove the wish of {from} for {to}'
+  empty: 'No wishes yet'
+  noMatch: 'No matching wishes'
 action:
-  close: 'Close'
-  save: 'Save'
+  done: 'Done'
 </i18n>
 
 <i18n lang="yaml" locale="de">
 title: 'Zimmerwünsche'
-subtitle: 'Wer mit wem in ein Zimmer möchte.'
+subtitle: 'Wer mit wem in ein Zimmer möchte. Änderungen werden sofort gespeichert.'
+add:
+  title: 'Wunsch hinzufügen'
+  action: 'Hinzufügen'
 fields:
   person: 'Person'
   wishes: 'Möchte ein Zimmer teilen mit'
-wishedBy: 'Gewünscht von {names}'
-overview: 'Bisherige Wünsche'
+list:
+  title: 'Wünsche ({count})'
+  search: 'Suchen'
+  mutual: 'Gegenseitig'
+  remove: 'Wunsch von {from} für {to} entfernen'
+  empty: 'Noch keine Wünsche'
+  noMatch: 'Keine passenden Wünsche'
 action:
-  close: 'Schließen'
-  save: 'Speichern'
+  done: 'Fertig'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
 title: 'Souhaits de chambre'
-subtitle: 'Qui souhaite partager une chambre avec qui.'
+subtitle: 'Qui souhaite partager une chambre avec qui. Les modifications sont enregistrées immédiatement.'
+add:
+  title: 'Ajouter un souhait'
+  action: 'Ajouter'
 fields:
   person: 'Personne'
   wishes: 'Souhaite partager une chambre avec'
-wishedBy: 'Souhaité par {names}'
-overview: 'Souhaits enregistrés'
+list:
+  title: 'Souhaits ({count})'
+  search: 'Rechercher'
+  mutual: 'Réciproque'
+  remove: 'Supprimer le souhait de {from} pour {to}'
+  empty: 'Aucun souhait pour le moment'
+  noMatch: 'Aucun souhait correspondant'
 action:
-  close: 'Fermer'
-  save: 'Enregistrer'
+  done: 'Terminé'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
 title: 'Życzenia dotyczące pokoi'
-subtitle: 'Kto chce mieszkać z kim w pokoju.'
+subtitle: 'Kto chce mieszkać z kim w pokoju. Zmiany są zapisywane od razu.'
+add:
+  title: 'Dodaj życzenie'
+  action: 'Dodaj'
 fields:
   person: 'Osoba'
   wishes: 'Chce dzielić pokój z'
-wishedBy: 'Życzenie od: {names}'
-overview: 'Dotychczasowe życzenia'
+list:
+  title: 'Życzenia ({count})'
+  search: 'Szukaj'
+  mutual: 'Wzajemne'
+  remove: 'Usuń życzenie {from} dotyczące {to}'
+  empty: 'Brak życzeń'
+  noMatch: 'Brak pasujących życzeń'
 action:
-  close: 'Zamknij'
-  save: 'Zapisz'
+  done: 'Gotowe'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
 title: 'Přání spolubydlících'
-subtitle: 'Kdo chce bydlet s kým na pokoji.'
+subtitle: 'Kdo chce bydlet s kým na pokoji. Změny se ukládají hned.'
+add:
+  title: 'Přidat přání'
+  action: 'Přidat'
 fields:
   person: 'Osoba'
   wishes: 'Chce sdílet pokoj s'
-wishedBy: 'Přání od: {names}'
-overview: 'Dosavadní přání'
+list:
+  title: 'Přání ({count})'
+  search: 'Hledat'
+  mutual: 'Vzájemné'
+  remove: 'Odebrat přání osoby {from} ohledně {to}'
+  empty: 'Zatím žádná přání'
+  noMatch: 'Žádná odpovídající přání'
 action:
-  close: 'Zavřít'
-  save: 'Uložit'
+  done: 'Hotovo'
 </i18n>

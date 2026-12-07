@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RoommatePreference } from '@inscriva/common/entities';
 import type { Roommate } from '@/types/Room';
-import { evaluateRoommateWishes } from './roommateWishes';
+import { evaluateRoommateWishes, groupLetter } from './roommateWishes';
 
 const person = (id: string, extra: Partial<Roommate> = {}): Roommate => ({
   id,
@@ -35,32 +35,20 @@ function evaluate(
 }
 
 describe('evaluateRoommateWishes', () => {
-  // A→B, B→C: each wish is judged on its own, and a person's status only
-  // reflects the wishes they made.
+  // A→B, B→C: each wish is judged on its own.
   it.each([
-    { rooms: { a: 'r1', b: 'r1', c: 'r1' }, a: 'met', b: 'met' },
-    { rooms: { a: 'r1', b: 'r1', c: 'r2' }, a: 'met', b: 'unmet' },
-    { rooms: { a: 'r2', b: 'r1', c: 'r1' }, a: 'unmet', b: 'met' },
-    { rooms: { b: 'r1', c: 'r1' }, a: 'pending', b: 'met' },
-  ])('judges a chain per wish: $rooms', ({ rooms, a, b }) => {
+    { rooms: { a: 'r1', b: 'r1', c: 'r1' }, ab: 'met', bc: 'met' },
+    { rooms: { a: 'r1', b: 'r1', c: 'r2' }, ab: 'met', bc: 'unmet' },
+    { rooms: { a: 'r2', b: 'r1', c: 'r1' }, ab: 'unmet', bc: 'met' },
+    { rooms: { b: 'r1', c: 'r1' }, ab: 'pending', bc: 'met' },
+  ])('judges a chain per wish: $rooms', ({ rooms, ab, bc }) => {
     const result = evaluate([wish('a', 'b'), wish('b', 'c')], rooms);
 
-    expect(result.statusOf('a')?.state).toBe(a);
-    expect(result.statusOf('b')?.state).toBe(b);
-    expect(result.statusOf('c')).toBeUndefined();
+    expect(result.wishesOf('a')[0]?.state).toBe(ab);
+    expect(result.wishesOf('b')[0]?.state).toBe(bc);
   });
 
-  it('shows the worst of several wishes with the met count', () => {
-    const result = evaluate([wish('a', 'b'), wish('a', 'c')], {
-      a: 'r1',
-      b: 'r1',
-      c: 'r2',
-    });
-
-    expect(result.statusOf('a')).toEqual({ state: 'unmet', met: 1, total: 2 });
-  });
-
-  it('marks wishes the room filters would block as impossible', () => {
+  it('names the room filter that rules a wish out', () => {
     const mixed = [
       person('a'),
       person('b', { gender: 'm' }),
@@ -74,9 +62,9 @@ describe('evaluateRoommateWishes', () => {
       },
     );
 
-    expect(result.wishesOf('a').map((w) => w.state)).toEqual([
-      'impossible',
-      'impossible',
+    expect(result.wishesOf('a').map((w) => [w.state, w.constraint])).toEqual([
+      ['impossible', 'gender'],
+      ['impossible', 'role'],
     ]);
 
     const relaxed = evaluateRoommateWishes(
@@ -86,14 +74,14 @@ describe('evaluateRoommateWishes', () => {
       { skipGenderFilter: true, skipRoleFilter: false },
       4,
     );
-    expect(relaxed.statusOf('a')?.state).toBe('pending');
+    expect(relaxed.wishesOf('a')[0]?.state).toBe('pending');
   });
 
   it('ignores wishes involving people who are not accepted', () => {
     const result = evaluate([wish('a', 'x'), wish('x', 'a')], {});
 
-    expect(result.statusOf('a')).toBeUndefined();
-    expect(result.wishedBy('a')).toEqual([]);
+    expect(result.wishesOf('a')).toEqual([]);
+    expect(result.linksOf('a')).toBeUndefined();
     expect(result.total).toBe(0);
   });
 
@@ -130,5 +118,69 @@ describe('evaluateRoommateWishes', () => {
       link: 'wishedBy',
       other: people[0],
     });
+  });
+
+  it('links people regardless of who made the wish', () => {
+    const result = evaluate([wish('a', 'b'), wish('c', 'b')], {});
+
+    expect(
+      result
+        .linksOf('c')
+        ?.group.members.map((p) => p.id)
+        .sort(),
+    ).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps a wish no room can meet out of the groups', () => {
+    const mixed = [person('a'), person('b', { gender: 'm' })];
+    const result = evaluate([wish('a', 'b')], {}, { people: mixed });
+
+    expect(result.linksOf('a')).toBeUndefined();
+    expect(result.groups).toEqual([]);
+  });
+
+  // A→B, C→B: B's state covers both links, A's and C's only their own.
+  it.each([
+    { rooms: { a: 'r1', b: 'r1', c: 'r1' }, a: 'together', b: 'together' },
+    { rooms: { a: 'r1', b: 'r1', c: 'r2' }, a: 'together', b: 'split' },
+    { rooms: { a: 'r1', b: 'r1' }, a: 'together', b: 'pending' },
+    { rooms: { a: 'r1', c: 'r1' }, a: 'pending', b: 'pending' },
+  ])('judges each person by their direct links: $rooms', ({ rooms, a, b }) => {
+    const result = evaluate([wish('a', 'b'), wish('c', 'b')], rooms);
+
+    expect(result.linksOf('a')?.state).toBe(a);
+    expect(result.linksOf('b')?.state).toBe(b);
+  });
+
+  it('marks both ends of a broken link, whoever made the wish', () => {
+    const result = evaluate([wish('a', 'b')], { a: 'r1', b: 'r2' });
+
+    expect(result.linksOf('a')?.state).toBe('split');
+    expect(result.linksOf('b')?.state).toBe('split');
+    expect(result.linksOf('b')?.partners).toEqual([
+      { person: people[0], link: 'wishedBy', state: 'split' },
+    ]);
+  });
+
+  it('letters groups by their first wish, independent of the beds', () => {
+    const later = { id: '02', fromRegistrationId: 'a', toRegistrationId: 'b' };
+    const first = { id: '01', fromRegistrationId: 'c', toRegistrationId: 'd' };
+    const four = [...people, person('d')];
+
+    for (const rooms of [{}, { a: 'r1', c: 'r2' }]) {
+      const result = evaluate([later, first], rooms, { people: four });
+      expect(result.linksOf('c')?.group.letter).toBe('A');
+      expect(result.linksOf('a')?.group.letter).toBe('B');
+    }
+  });
+
+  it.each([
+    [0, 'A'],
+    [25, 'Z'],
+    [26, 'AA'],
+    [27, 'AB'],
+    [702, 'AAA'],
+  ])('names group %i %s', (index, letter) => {
+    expect(groupLetter(index)).toBe(letter);
   });
 });

@@ -281,6 +281,110 @@ describe('/api/v1/events/:eventId/rooms/:roomId/beds', () => {
     });
   });
 
+  describe('POST /api/v1/events/:eventId/rooms/:roomId/beds/:bedId/swap', () => {
+    const createOccupiedBed = async (event: Event) => {
+      const room = await createRoomWithEvent(event);
+      const registration = await createRegistration(event);
+      const bed = await BedFactory.create({
+        room: { connect: { id: room.id } },
+        registration: { connect: { id: registration.id } },
+      });
+      return { room, bed, registration };
+    };
+
+    const swap = (
+      eventId: string,
+      roomId: string,
+      bedId: string,
+      otherBedId: string,
+      accessToken: string,
+    ) =>
+      request()
+        .post(`/api/v1/events/${eventId}/rooms/${roomId}/beds/${bedId}/swap`)
+        .send({ bedId: otherBedId })
+        .auth(accessToken, { type: 'bearer' });
+
+    it.each([
+      { role: 'DIRECTOR', expectedStatus: 204 },
+      { role: 'COORDINATOR', expectedStatus: 204 },
+      { role: 'COUNSELOR', expectedStatus: 204 },
+      { role: 'VIEWER', expectedStatus: 403 },
+    ])(
+      'should respond with `$expectedStatus` status code when user is $role',
+      async ({ role, expectedStatus }) => {
+        const { event, accessToken } =
+          await createEventWithManagerAndToken(role);
+        const a = await createOccupiedBed(event);
+        const b = await createOccupiedBed(event);
+
+        await swap(event.id, a.room.id, a.bed.id, b.bed.id, accessToken).expect(
+          expectedStatus,
+        );
+      },
+    );
+
+    it('should exchange the occupants of both beds', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const a = await createOccupiedBed(event);
+      const b = await createOccupiedBed(event);
+
+      await swap(event.id, a.room.id, a.bed.id, b.bed.id, accessToken).expect(
+        204,
+      );
+
+      const [bedA, bedB] = await Promise.all([
+        prisma.bed.findUnique({ where: { id: a.bed.id } }),
+        prisma.bed.findUnique({ where: { id: b.bed.id } }),
+      ]);
+      expect(bedA?.registrationId).toBe(b.registration.id);
+      expect(bedB?.registrationId).toBe(a.registration.id);
+    });
+
+    it('should move the occupant into an empty bed', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const a = await createOccupiedBed(event);
+      const empty = await createBedWithRoom(await createRoomWithEvent(event));
+
+      await swap(event.id, a.room.id, a.bed.id, empty.id, accessToken).expect(
+        204,
+      );
+
+      const moved = await prisma.bed.findUnique({ where: { id: empty.id } });
+      const left = await prisma.bed.findUnique({ where: { id: a.bed.id } });
+      expect(moved?.registrationId).toBe(a.registration.id);
+      expect(left?.registrationId).toBeNull();
+    });
+
+    it.each([
+      { case: 'of another event', foreign: true },
+      { case: 'that does not exist', foreign: false },
+    ])('should respond with `400` for a bed $case', async ({ foreign }) => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const a = await createOccupiedBed(event);
+      const otherBedId = foreign
+        ? (await createOccupiedBed(await EventFactory.create())).bed.id
+        : ulid();
+
+      await swap(event.id, a.room.id, a.bed.id, otherBedId, accessToken).expect(
+        400,
+      );
+
+      const unchanged = await prisma.bed.findUnique({
+        where: { id: a.bed.id },
+      });
+      expect(unchanged?.registrationId).toBe(a.registration.id);
+    });
+
+    it('should respond with `400` when a bed swaps with itself', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const a = await createOccupiedBed(event);
+
+      await swap(event.id, a.room.id, a.bed.id, a.bed.id, accessToken).expect(
+        400,
+      );
+    });
+  });
+
   describe('DELETE /api/v1/events/:eventId/rooms/:roomId/beds/:bedId', () => {
     it.each([
       { role: 'DIRECTOR', expectedStatus: 204 },

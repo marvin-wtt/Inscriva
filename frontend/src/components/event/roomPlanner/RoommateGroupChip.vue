@@ -1,103 +1,117 @@
 <template>
   <button
-    v-if="group"
+    v-if="links"
+    v-bind="$attrs"
     type="button"
     class="group-chip"
-    :class="[`group-chip--${group.state}`, { 'group-chip--active': active }]"
-    :aria-label="t(`label.${group.state}`, { letter: group.letter })"
-    :aria-pressed="active"
-    @click.stop="context!.toggleHighlight(person.id)"
+    :class="{ 'group-chip--active': active }"
+    :aria-label="`${t('title', { letter: links.group.letter })}: ${t(`state.${links.state}`)}`"
+    aria-haspopup="menu"
+    @click.stop="sheetOpen = useSheet"
     @keyup.enter.stop
   >
-    {{ group.letter }}
+    <roommate-group-letter
+      :person
+      :size
+    />
 
-    <q-tooltip>
-      <div class="text-weight-medium">
-        {{ t(`label.${group.state}`, { letter: group.letter }) }}
-      </div>
-      <div
-        v-for="member in group.members"
-        :key="member.id"
-      >
-        {{ member.name }} ·
-        {{ context!.roomNameOf(member.id) ?? t('noBed') }}
-      </div>
-    </q-tooltip>
+    <q-menu
+      v-if="!useSheet"
+      anchor="bottom left"
+      self="top left"
+    >
+      <roommate-group-details
+        :person
+        class="group-menu"
+      />
+    </q-menu>
   </button>
 
-  <span
-    v-else-if="reserve"
-    class="group-chip group-chip--none"
-    aria-hidden="true"
-  />
+  <bottom-sheet
+    v-if="links && useSheet"
+    v-model="sheetOpen"
+    no-padding
+  >
+    <roommate-group-details :person />
+  </bottom-sheet>
 </template>
 
 <script lang="ts" setup>
-import { computed, inject } from 'vue';
+import { computed, inject, ref } from 'vue';
+import { useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import type { Roommate } from '@/types/Room';
+import BottomSheet from '@/components/BottomSheet.vue';
+import RoommateGroupDetails from '@/components/event/roomPlanner/RoommateGroupDetails.vue';
+import RoommateGroupLetter from '@/components/event/roomPlanner/RoommateGroupLetter.vue';
 import {
   ROOMMATE_WISHES,
-  type WishGroup,
+  type PersonLinks,
 } from '@/components/event/roomPlanner/roommateWishes';
 
-const { person, reserve = false } = defineProps<{
+defineOptions({ inheritAttrs: false });
+
+const { person, size = 'medium' } = defineProps<{
   person: Roommate;
-  /** Keeps the space when the person is in no group, so rows line up. */
-  reserve?: boolean;
+  size?: 'small' | 'medium';
 }>();
 
+const quasar = useQuasar();
 const { t } = useI18n();
 const context = inject(ROOMMATE_WISHES, undefined);
 
-const group = computed<WishGroup | undefined>(() =>
-  context?.wishes.value.groupInfo(person.id),
+const sheetOpen = ref(false);
+
+// Same switch as the bed picker.
+const useSheet = computed<boolean>(() => quasar.screen.xs);
+
+const links = computed<PersonLinks | undefined>(() =>
+  context?.wishes.value.linksOf(person.id),
 );
 
 const active = computed<boolean>(
-  () => !!group.value && context?.highlighted.value === person.id,
+  () => !!links.value && context?.highlighted.value === person.id,
 );
 </script>
 
 <style scoped>
 .group-chip {
+  position: relative;
+
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
 
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
-  border: 1.5px solid transparent;
+  padding: 0;
+  border: none;
   border-radius: 6px;
 
-  background: transparent;
+  background: none;
   color: inherit;
 
   font: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
 
   cursor: pointer;
 }
 
-.group-chip--together {
-  background: var(--md3-primary);
-  color: var(--md3-on-primary);
+/* The badge stays small; the area that takes the tap does not. */
+.group-chip::before {
+  content: '';
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+
+  width: 32px;
+  height: 32px;
+
+  transform: translate(-50%, -50%);
 }
 
-.group-chip--split {
-  border-color: var(--md3-warning);
-
-  color: var(--md3-warning);
-}
-
-.group-chip--pending {
-  border-color: var(--md3-outline);
-
-  color: var(--md3-on-surface-variant);
+@media (pointer: coarse) {
+  .group-chip::before {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 .group-chip--active {
@@ -105,47 +119,50 @@ const active = computed<boolean>(
   outline-offset: 1px;
 }
 
-.group-chip--none {
-  cursor: default;
+.group-menu {
+  width: min(300px, calc(100vw - 32px));
+  max-height: 440px;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 </style>
 
 <i18n lang="yaml" locale="en">
-label:
-  together: 'Group {letter}: all in one room'
-  pending: 'Group {letter}: not everyone has a bed yet'
-  split: 'Group {letter}: split over several rooms'
-noBed: 'no bed yet'
+title: 'Group {letter}'
+state:
+  together: 'In one room with everyone linked'
+  pending: 'Not everyone linked has a bed yet'
+  split: 'Someone linked is in another room'
 </i18n>
 
 <i18n lang="yaml" locale="de">
-label:
-  together: 'Gruppe {letter}: alle in einem Zimmer'
-  pending: 'Gruppe {letter}: noch nicht alle haben ein Bett'
-  split: 'Gruppe {letter}: auf mehrere Zimmer verteilt'
-noBed: 'noch kein Bett'
+title: 'Gruppe {letter}'
+state:
+  together: 'Mit allen Verbundenen in einem Zimmer'
+  pending: 'Noch nicht alle Verbundenen haben ein Bett'
+  split: 'Jemand Verbundenes ist in einem anderen Zimmer'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-label:
-  together: 'Groupe {letter} : tous dans une chambre'
-  pending: "Groupe {letter} : tout le monde n'a pas encore de lit"
-  split: 'Groupe {letter} : réparti sur plusieurs chambres'
-noBed: 'pas encore de lit'
+title: 'Groupe {letter}'
+state:
+  together: 'Dans une chambre avec toutes les personnes liées'
+  pending: "Toutes les personnes liées n'ont pas encore de lit"
+  split: 'Une personne liée est dans une autre chambre'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-label:
-  together: 'Grupa {letter}: wszyscy w jednym pokoju'
-  pending: 'Grupa {letter}: nie wszyscy mają jeszcze łóżko'
-  split: 'Grupa {letter}: rozdzielona na kilka pokoi'
-noBed: 'jeszcze bez łóżka'
+title: 'Grupa {letter}'
+state:
+  together: 'W jednym pokoju ze wszystkimi powiązanymi'
+  pending: 'Nie wszyscy powiązani mają jeszcze łóżko'
+  split: 'Ktoś powiązany jest w innym pokoju'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-label:
-  together: 'Skupina {letter}: všichni v jednom pokoji'
-  pending: 'Skupina {letter}: ještě ne všichni mají lůžko'
-  split: 'Skupina {letter}: rozdělená do více pokojů'
-noBed: 'zatím bez lůžka'
+title: 'Skupina {letter}'
+state:
+  together: 'V jednom pokoji se všemi propojenými'
+  pending: 'Ještě ne všichni propojení mají lůžko'
+  split: 'Někdo propojený je v jiném pokoji'
 </i18n>

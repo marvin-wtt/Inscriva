@@ -235,6 +235,7 @@ model Event {
   eventManager         EventManager[]
   registrations        Registration[]
   rooms                Room[]
+  roommatePreferences  RoommatePreference[]
   tableTemplates       TableTemplate[]
   messageTemplates     MessageTemplate[]
   messages             Message[]
@@ -380,6 +381,8 @@ model Registration {
   deliveries                MessageDelivery[]
   choreAssignmentMembers    ChoreAssignmentMember[]
   payments                  Payment[]
+  roommateWishes            RoommatePreference[]    @relation("RoommatePreferenceFrom")
+  roommateWishedBy          RoommatePreference[]    @relation("RoommatePreferenceTo")
 
   @@index([organizationPrivacyNoticeVersionId], map: "registrations_organization_privacy_notice_version_id_index")
   @@index([eventPrivacyNoticeVersionId], map: "registrations_event_privacy_notice_version_id_index")
@@ -410,6 +413,24 @@ model Bed {
   registration Registration? @relation(fields: [registrationId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "beds_registration_id_foreign")
 
   @@map("beds")
+}
+
+// A directed wish: `from` wants to share a room with `to`.
+model RoommatePreference {
+  id                 String   @id @default(ulid()) @db.Char(26)
+  eventId            String   @map("event_id") @db.Char(26)
+  fromRegistrationId String   @map("from_registration_id") @db.Char(26)
+  toRegistrationId   String   @map("to_registration_id") @db.Char(26)
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  event            Event        @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "roommate_preferences_event_id_foreign")
+  fromRegistration Registration @relation("RoommatePreferenceFrom", fields: [fromRegistrationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "roommate_preferences_from_registration_id_foreign")
+  toRegistration   Registration @relation("RoommatePreferenceTo", fields: [toRegistrationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "roommate_preferences_to_registration_id_foreign")
+
+  @@unique([fromRegistrationId, toRegistrationId], map: "roommate_preferences_unique")
+  @@index([eventId], map: "roommate_preferences_event_id_foreign")
+  @@index([toRegistrationId], map: "roommate_preferences_to_registration_id_foreign")
+  @@map("roommate_preferences")
 }
 
 model TableTemplate {

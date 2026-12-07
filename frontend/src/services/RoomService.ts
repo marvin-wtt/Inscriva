@@ -1,5 +1,6 @@
 import { api } from '@/services/api';
 import type {
+  BedSwapData,
   Room,
   RoomCreateData,
   RoomUpdateData,
@@ -70,6 +71,18 @@ export function useRoomService() {
     });
   }
 
+  async function swapBeds(
+    eventId: string,
+    roomId: string,
+    bedId: string,
+    data: BedSwapData,
+  ) {
+    await api.post(
+      `events/${eventId}/rooms/${roomId}/beds/${bedId}/swap/`,
+      data,
+    );
+  }
+
   return {
     fetchRooms,
     bulkUpdateRooms,
@@ -78,5 +91,6 @@ export function useRoomService() {
     updateRoom,
     deleteRoom,
     updateBed,
+    swapBeds,
   };
 }

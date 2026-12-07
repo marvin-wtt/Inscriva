@@ -32,6 +32,45 @@ export class BedService extends BaseService {
     });
   }
 
+  /**
+   * Exchanges who sleeps in two beds of the event in one step: each person
+   * may only hold one bed, so a swap through two updates would have to leave
+   * someone without one in between. Returns the other bed's room.
+   */
+  async swapBeds(eventId: string, bedId: string, otherBedId: string) {
+    if (bedId === otherBedId) {
+      throw new ApiError(
+        httpStatus.BAD_REQUEST,
+        'A bed cannot swap with itself',
+      );
+    }
+
+    return this.transaction(async (tx) => {
+      const bed = await tx.bed.findUniqueOrThrow({ where: { id: bedId } });
+      const other = await tx.bed.findFirst({
+        where: { id: otherBedId, room: { eventId } },
+      });
+      if (!other) {
+        throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid bed id');
+      }
+
+      await tx.bed.update({
+        where: { id: bed.id },
+        data: { registrationId: null },
+      });
+      await tx.bed.update({
+        where: { id: other.id },
+        data: { registrationId: bed.registrationId },
+      });
+      await tx.bed.update({
+        where: { id: bed.id },
+        data: { registrationId: other.registrationId },
+      });
+
+      return other.roomId;
+    });
+  }
+
   // Occupied beds are kept; unassign the person first.
   async deleteBedById(id: string) {
     const { count } = await this.prisma.bed.deleteMany({

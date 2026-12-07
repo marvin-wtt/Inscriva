@@ -15,6 +15,9 @@ export default {
   updateBed: {
     error: 'Fehler beim Aktualisieren des Betts',
   },
+  swapBeds: {
+    error: 'Fehler beim Tauschen der Personen',
+  },
   delete: {
     progress: 'Zimmer wird gelöscht...',
     success: 'Zimmer erfolgreich gelöscht',

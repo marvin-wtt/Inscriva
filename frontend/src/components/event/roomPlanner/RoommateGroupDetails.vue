@@ -5,12 +5,10 @@
   >
     <q-item class="group-details__header">
       <q-item-section avatar>
-        <span
-          class="group-letter"
-          :class="`group-letter--${links.state}`"
-        >
-          {{ links.group.letter }}
-        </span>
+        <roommate-group-letter
+          :person
+          size="large"
+        />
       </q-item-section>
       <q-item-section>
         <q-item-label class="text-weight-medium">
@@ -24,9 +22,6 @@
 
     <q-separator />
 
-    <q-item-label header>
-      {{ t('linkedWith') }}
-    </q-item-label>
     <q-item
       v-for="partner in links.partners"
       :key="partner.person.id"
@@ -79,7 +74,8 @@
             caption
             class="ellipsis"
           >
-            {{ roomOf(member) }}
+            {{ roomOf(member) }} ·
+            {{ t('via', { name: via.get(member.id)?.name }) }}
           </q-item-label>
         </q-item-section>
       </q-item>
@@ -121,6 +117,7 @@ import { computed, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Roommate } from '@/types/Room';
 import { usePermissions } from '@/composables/permissions';
+import RoommateGroupLetter from '@/components/event/roomPlanner/RoommateGroupLetter.vue';
 import {
   ROOMMATE_WISHES,
   type LinkState,
@@ -165,6 +162,30 @@ const others = computed<Roommate[]>(() => {
   );
 });
 
+// Who connects each of them: the person they are linked to on the
+// shortest chain back, found breadth-first from this person.
+const via = computed<Map<string, Roommate>>(() => {
+  const result = new Map<string, Roommate>();
+  const seen = new Set([person.id]);
+  let frontier: Roommate[] = [person];
+  while (frontier.length > 0) {
+    const next: Roommate[] = [];
+    for (const current of frontier) {
+      for (const { person: partner } of context!.wishes.value.linksOf(
+        current.id,
+      )?.partners ?? []) {
+        if (!seen.has(partner.id)) {
+          seen.add(partner.id);
+          result.set(partner.id, current);
+          next.push(partner);
+        }
+      }
+    }
+    frontier = next;
+  }
+  return result;
+});
+
 function roomOf(member: Roommate): string {
   return context!.roomNameOf(member.id) ?? t('noBed');
 }
@@ -188,38 +209,6 @@ function origin({ person: partner, link }: Partner): string {
 .group-details__other {
   color: var(--md3-on-surface-variant);
 }
-
-.group-letter {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  min-width: 36px;
-  height: 36px;
-  padding: 0 6px;
-  border: 1.5px solid transparent;
-  border-radius: 12px;
-
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.group-letter--together {
-  background: var(--md3-primary);
-  color: var(--md3-on-primary);
-}
-
-.group-letter--split {
-  border-color: var(--md3-warning);
-
-  color: var(--md3-warning);
-}
-
-.group-letter--pending {
-  border-color: var(--md3-outline);
-
-  color: var(--md3-on-surface-variant);
-}
 </style>
 
 <i18n lang="yaml" locale="en">
@@ -228,8 +217,8 @@ state:
   together: 'In one room with everyone linked'
   pending: 'Not everyone linked has a bed yet'
   split: 'Someone linked is in another room'
-linkedWith: 'Linked with'
 others: 'Also in group {letter}'
+via: 'via {name}'
 noBed: 'No bed yet'
 mutual: 'Mutual wish'
 wishOf: "{name}'s wish"
@@ -245,8 +234,8 @@ state:
   together: 'Mit allen Verbundenen in einem Zimmer'
   pending: 'Noch nicht alle Verbundenen haben ein Bett'
   split: 'Jemand Verbundenes ist in einem anderen Zimmer'
-linkedWith: 'Verbunden mit'
 others: 'Auch in Gruppe {letter}'
+via: 'über {name}'
 noBed: 'Noch kein Bett'
 mutual: 'Gegenseitiger Wunsch'
 wishOf: 'Wunsch von {name}'
@@ -262,8 +251,8 @@ state:
   together: 'Dans une chambre avec toutes les personnes liées'
   pending: "Toutes les personnes liées n'ont pas encore de lit"
   split: 'Une personne liée est dans une autre chambre'
-linkedWith: 'Lié à'
 others: 'Aussi dans le groupe {letter}'
+via: 'via {name}'
 noBed: 'Pas encore de lit'
 mutual: 'Souhait réciproque'
 wishOf: 'Souhait de {name}'
@@ -279,8 +268,8 @@ state:
   together: 'W jednym pokoju ze wszystkimi powiązanymi'
   pending: 'Nie wszyscy powiązani mają jeszcze łóżko'
   split: 'Ktoś powiązany jest w innym pokoju'
-linkedWith: 'Powiązani'
 others: 'Także w grupie {letter}'
+via: 'przez {name}'
 noBed: 'Jeszcze bez łóżka'
 mutual: 'Wzajemne życzenie'
 wishOf: 'Życzenie: {name}'
@@ -296,8 +285,8 @@ state:
   together: 'V jednom pokoji se všemi propojenými'
   pending: 'Ještě ne všichni propojení mají lůžko'
   split: 'Někdo propojený je v jiném pokoji'
-linkedWith: 'Propojeno s'
 others: 'Také ve skupině {letter}'
+via: 'přes {name}'
 noBed: 'Zatím bez lůžka'
 mutual: 'Vzájemné přání'
 wishOf: 'Přání: {name}'

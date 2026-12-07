@@ -1,5 +1,5 @@
 import { z, type ZodType } from 'zod';
-import type { Bed } from '@inscriva/common/entities';
+import type { Bed, BedSwapData } from '@inscriva/common/entities';
 
 const store = z.object({
   params: z.object({
@@ -22,6 +22,17 @@ const update = z.object({
   }) satisfies ZodType<Pick<Bed, 'registrationId'>>,
 });
 
+const swap = z.object({
+  params: z.object({
+    eventId: z.ulid(),
+    roomId: z.ulid(),
+    bedId: z.ulid(),
+  }),
+  body: z.object({
+    bedId: z.ulid(),
+  }) satisfies ZodType<BedSwapData>,
+});
+
 const destroy = z.object({
   params: z.object({
     eventId: z.ulid(),
@@ -33,5 +44,6 @@ const destroy = z.object({
 export default {
   store,
   update,
+  swap,
   destroy,
 };

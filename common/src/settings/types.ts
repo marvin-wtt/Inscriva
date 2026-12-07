@@ -9,7 +9,7 @@
 export interface RoomPlannerSettings {
   skipGenderFilter: boolean;
   skipRoleFilter: boolean;
-  sortBy: 'age' | 'name';
+  sortBy: 'age' | 'name' | 'preferences';
 }
 
 /** Stored under `SETTING_KEYS.PROGRAM_PLANNER`. */

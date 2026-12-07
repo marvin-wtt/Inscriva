@@ -22,6 +22,7 @@ export const webRoutes = {
   'management.organization': '/management/organizations/:organizationId',
   'management.organization.settings':
     '/management/organizations/:organizationId/settings',
+  'management.newsletter': '/management/newsletters/:newsletterId',
   'administration.organizations': '/administration/organizations',
 } as const;
 
