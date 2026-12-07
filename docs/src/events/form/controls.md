@@ -2,7 +2,9 @@
 
 Everything Inscriva adds to the form editor, where to find it and what each
 option does. The other pages in this section explain the ideas behind them;
-this one is the reference for the controls themselves.
+this one is the reference for the controls themselves. For the controls that
+come with SurveyJS, see its
+[end-user guide](https://surveyjs.io/survey-creator/documentation/end-user-guide/user-interface).
 
 ## The toolbar
 

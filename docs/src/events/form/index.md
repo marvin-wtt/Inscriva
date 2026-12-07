@@ -18,6 +18,13 @@ section explains them:
 - [Multilingual forms](./languages) and [Files in forms](./files).
 - [Changing a form that has registrations](./changing).
 
+::: tip The editor itself
+For the editor's own interface (adding and arranging questions, the property
+grid, the Logic, Translation and Theme tabs), see SurveyJS's
+[end-user guide to the Survey Creator](https://surveyjs.io/survey-creator/documentation/end-user-guide/user-interface).
+These pages cover only what Inscriva adds.
+:::
+
 A new event starts with the form of its preset (camp, seminar or general
 event) or of the event it was copied from. Adapt it rather than starting from
 scratch: the presets already tag their questions and ask for consent where
