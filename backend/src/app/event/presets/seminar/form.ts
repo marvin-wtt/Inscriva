@@ -235,7 +235,7 @@ export default {
           privacyConsentFor: ['allergies'],
           // Asked last and only once health data was entered — "no known
           // allergies" counts. Then agreed to, never preselected, or the
-          // data left out (docs/privacy.md, 5).
+          // data left out (architecture/privacy.md, 5).
           visibleIf: '{dietary_requirements} notempty or {allergies} notempty',
           requireTrue: true,
           requireTrueErrorText: {

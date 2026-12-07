@@ -19,7 +19,7 @@ export class PaymentRouter extends ModuleRouter {
 
   protected registerBindings() {
     // The fees projection, not the registration model: the treasurer holds
-    // no registration permission (docs/payments.md, "Treasurer's view").
+    // no registration permission (architecture/payments.md, "Treasurer's view").
     this.bindModel('registrationFee', (req, id) => {
       const event = req.modelOrFail('event');
       return this.paymentService.getRegistrationFee(event, id);

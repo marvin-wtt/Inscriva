@@ -72,7 +72,7 @@ export class RegistrationSeeder {
   /**
    * The notice versions a registrant submitting now would be shown, as the
    * registration service stamps them. Retention deadlines are derived from
-   * these (docs/privacy.md, 8), so unstamped seeds would have none.
+   * these (architecture/privacy.md, 8), so unstamped seeds would have none.
    */
   private async privacyStamp(): Promise<Data> {
     const latest = (scope: 'ORGANIZATION' | 'EVENT', scopeId: string) =>

@@ -35,7 +35,7 @@ export type PaymentWithRefunds = Payment & { refunds: PaymentRefund[] };
 
 /**
  * What the fees view reads of a registration: an allowlist, never the
- * answers (docs/payments.md, "Treasurer's view").
+ * answers (architecture/payments.md, "Treasurer's view").
  */
 const feeSelect = {
   id: true,

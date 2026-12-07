@@ -82,7 +82,7 @@ export const eventOrganizationVerified = (req: Request): boolean => {
 
 /**
  * Once registration data was deleted nobody registers again, managers
- * included (docs/privacy.md, 8). The create re-checks inside its transaction.
+ * included (architecture/privacy.md, 8). The create re-checks inside its transaction.
  * Thrown, not returned: it holds for everyone, so it is no 401 for a guest.
  */
 export const eventNotPurged = (req: Request): true => {
@@ -97,7 +97,7 @@ export const eventNotPurged = (req: Request): true => {
 
 /**
  * Refuses registrations while the form asks for sensitive data its privacy
- * notice does not cover (docs/privacy.md, section 5), from managers too: who
+ * notice does not cover (architecture/privacy.md, section 5), from managers too: who
  * enters the data does not change what the notice covers.
  */
 export const eventPrivacyCompliant = async (req: Request): Promise<true> => {

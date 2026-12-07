@@ -1,6 +1,6 @@
 <template>
   <!-- Next to the publish button: publishing is where the organization takes
-       responsibility for the text (docs/privacy.md, 1). -->
+       responsibility for the text (architecture/privacy.md, 1). -->
   <div
     class="row items-start no-wrap q-gutter-sm text-caption text-on-surface-variant"
     data-test="privacy-responsibility"

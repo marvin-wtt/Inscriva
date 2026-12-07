@@ -627,7 +627,7 @@ const withMediaFlags = <
 
 /**
  * After registration data was deleted the event never takes registrations
- * again (docs/privacy.md, 8), so no edit — of the window or, without one, of
+ * again (architecture/privacy.md, 8), so no edit — of the window or, without one, of
  * the start — may reopen it. Closing it further stays allowed.
  */
 function assertRegistrationStaysClosed(

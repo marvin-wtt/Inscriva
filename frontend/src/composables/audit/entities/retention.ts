@@ -1,7 +1,7 @@
 import { useI18n } from 'vue-i18n';
 import type { AuditEntityView } from '@/composables/audit/auditEntityView';
 
-// Deletions and postponements of the retention workflow (docs/privacy.md, 8).
+// Deletions and postponements of the retention workflow (architecture/privacy.md, 8).
 export function useRetentionAuditView(): AuditEntityView {
   const { t } = useI18n({ useScope: 'global' });
 

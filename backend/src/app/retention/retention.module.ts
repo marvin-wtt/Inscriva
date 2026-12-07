@@ -11,7 +11,7 @@ import {
   OrganizationRetentionRouter,
 } from './retention.routes.js';
 
-/** The retention workflow (docs/privacy.md, 8). */
+/** The retention workflow (architecture/privacy.md, 8). */
 export class RetentionModule implements AppModule {
   bindContainers(options: BindOptions): void {
     options.bind(RetentionService).toSelf().inSingletonScope();

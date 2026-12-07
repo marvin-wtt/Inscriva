@@ -1,7 +1,7 @@
 <template>
   <!-- Under a law whose authority follows the diocese or regional church, the
        organization names it: nothing the platform knows identifies it
-       (docs/privacy.md, 4). -->
+       (architecture/privacy.md, 4). -->
   <div data-test="privacy-authority">
     <div class="text-subtitle2">{{ t('title') }}</div>
     <div class="text-caption text-on-surface-variant q-mb-sm">

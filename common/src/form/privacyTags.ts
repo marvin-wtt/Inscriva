@@ -13,7 +13,7 @@ import {
 import { answerPathOf } from './answerPaths.js';
 
 /**
- * Reads the privacy tags of a form (docs/privacy.md, section 5): which
+ * Reads the privacy tags of a form (architecture/privacy.md, section 5): which
  * questions collect which data category, and which consent question covers
  * which special category. The tags are the platform's own properties, so they
  * are read off the saved form JSON — in the browser and on the server, without

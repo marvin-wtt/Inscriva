@@ -1019,7 +1019,7 @@ verification:
   | `COORDINATOR` | full          | Organizes participants, rooms and program                         |
   | `COUNSELOR`   | full          | Supervises participants; needs allergies and medical restrictions |
   | `VIEWER`      | full          | Read-only team member, like `COUNSELOR` without creating          |
-  | `TREASURER`   | none          | Finances only (`docs/finances.md`); see "Treasurer" below         |
+  | `TREASURER`   | none          | Finances only (`architecture/finances.md`); see "Treasurer" below |
 
   **[dropped]** Field-level permissions (an `event.registrations.health.view`
   permission) and further roles: almost every holder would need the health data,
@@ -1089,7 +1089,7 @@ verification:
 - **[implemented]** `TREASURER` holds no registration permission. Nothing in
   finances, expenses or payouts reads registration data.
 - **[implemented]** A payout may carry the recipient's bank details (holder,
-  IBAN, BIC), always optional (`docs/finances.md`). Only who sees the payout sees
+  IBAN, BIC), always optional (`architecture/finances.md`). Only who sees the payout sees
   them — director and treasurer all, a recipient their own. They enter them, or
   the recipient does when signing; no profile keeps them across events. The audit log records
   that they changed, never their values. They live and go with the finance
@@ -1116,7 +1116,7 @@ verification:
   depend on it, and partners often collect their own group's fees. It is the
   group chosen before the form, never derived from an answer.
 
-- **[implemented]** Manual income (grants, donations, `docs/finances.md`) may
+- **[implemented]** Manual income (grants, donations, `architecture/finances.md`) may
   name its payer, and a donor can be a private person. The name is kept for
   the accounting retention period — ten years from the end of the year the
   money arrived (or was recorded, if it never did) — then the monthly

@@ -138,7 +138,7 @@ export const SUPERVISORY_AUTHORITIES: Record<string, SupervisoryAuthority> = {
 /**
  * The authority a notice names: derived from the country under a law whose
  * record says so (the GDPR), else the one the author entered, else none —
- * never guessed (docs/privacy.md, 4).
+ * never guessed (architecture/privacy.md, 4).
  */
 export function noticeSupervisoryAuthority(
   content: PrivacyNoticeContent | null | undefined,

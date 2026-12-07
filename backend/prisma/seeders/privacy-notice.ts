@@ -5,7 +5,7 @@ import type { PrivacyNoticeContent } from '@inscriva/common/privacy';
  * The notice every seeded organization publishes. It declares what the
  * seeded forms and presets collect — health, allergies and medication on
  * explicit consent — so their registrations pass the privacy check
- * (docs/privacy.md, 5). Forest Week is the deliberate exception: its form asks
+ * (architecture/privacy.md, 5). Forest Week is the deliberate exception: its form asks
  * for allergies without a consent question.
  */
 export const SEED_PRIVACY_NOTICE: PrivacyNoticeContent = {

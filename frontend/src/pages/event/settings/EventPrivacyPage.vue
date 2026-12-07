@@ -1192,7 +1192,7 @@ const suggestedCategories = computed<PrivacyDataCategoryKey[]>(() =>
 );
 
 // A tagged question the notice does not declare stops registrations
-// (docs/privacy.md, 5) — then it is no longer a suggestion.
+// (architecture/privacy.md, 5) — then it is no longer a suggestion.
 const suggestionBlocks = computed<boolean>(() => {
   const form = event.value?.form;
   if (!form) {

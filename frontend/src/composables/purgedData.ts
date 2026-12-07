@@ -22,7 +22,7 @@ type PurgeState = Pick<
 const FORM_PREFIX = 'data.';
 
 /**
- * The fields whose answers "Delete sensitive data" cleared (docs/privacy.md,
+ * The fields whose answers "Delete sensitive data" cleared (architecture/privacy.md,
  * 8), read off the current form as the server does when checking edits.
  */
 export function usePurgedFields(

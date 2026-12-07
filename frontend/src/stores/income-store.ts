@@ -12,7 +12,7 @@ import type {
 
 /**
  * Money the event receives other than registration fees — grants, donations
- * (docs/finances.md, "Income"). Live like the expenses.
+ * (architecture/finances.md, "Income"). Live like the expenses.
  */
 export const useIncomeStore = defineStore('income', () => {
   const api = useAPIService();

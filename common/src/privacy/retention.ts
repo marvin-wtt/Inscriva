@@ -1,6 +1,6 @@
 import type { Translatable } from '../entities/Translatable.js';
 /**
- * The retention workflow (docs/privacy.md, 8): one deadline per kind of an
+ * The retention workflow (architecture/privacy.md, 8): one deadline per kind of an
  * event's registration data, reminded about and shown, never acted on
  * automatically. What must be kept beyond it is the organizer's decision.
  * Every date here is a calendar date (`YYYY-MM-DD`) in the event's time zone,

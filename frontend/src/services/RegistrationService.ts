@@ -88,7 +88,7 @@ function hasRegistrationErrorCode(error: unknown, code: string): boolean {
 
 // Refusals the form explains itself. A changed price or consent text means
 // the page is outdated; a missing consent, a form the organizer still has to
-// fix (docs/privacy.md, 5).
+// fix (architecture/privacy.md, 5).
 const REFUSALS = {
   [REGISTRATION_PRICE_CHANGED]: 'priceChanged',
   [REGISTRATION_CONSENT_CHANGED]: 'consentChanged',

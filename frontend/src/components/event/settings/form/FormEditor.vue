@@ -278,7 +278,7 @@ attachNameRules(creator, {
 });
 
 // Each question keeping the event from taking registrations says what to do
-// (docs/privacy.md, 5); the event dashboard says it for the event as a whole.
+// (architecture/privacy.md, 5); the event dashboard says it for the event as a whole.
 const router = useRouter();
 const privacyIssues = attachPrivacyIssues(creator, {
   message: ({ kind, category, column }) => {
@@ -397,7 +397,7 @@ function consentTexts(category: string): ConsentQuestionTexts {
 type SaveCallback = (saveNo: number, success: boolean) => void;
 
 // The form registrations' answers are read against: the email filter and
-// "Delete sensitive data" follow its tags (docs/privacy.md, 5).
+// "Delete sensitive data" follow its tags (architecture/privacy.md, 5).
 let savedForm: FormJson = props.event.form;
 
 function saveForm(form: FormJson, saveNo: number, callback: SaveCallback) {
