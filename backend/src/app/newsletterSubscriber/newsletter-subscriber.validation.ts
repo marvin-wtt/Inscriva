@@ -20,13 +20,13 @@ const store = z.object({
     email: z.email(),
     name: z.string().max(255).nullable().optional(),
     consentConfirmed: z.boolean().refine((value) => value, {
-      message: 'The subscriber must have agreed to receive this newsletter.',
+      error: 'The subscriber must have agreed to receive this newsletter.',
     }),
     consentedAt: z
       .union([z.iso.date(), z.iso.datetime({ offset: true })])
       // A day of slack: a plain date is UTC midnight, ahead of zones east of UTC.
       .refine((value) => new Date(value).getTime() <= Date.now() + 86_400_000, {
-        message: 'The consent date cannot be in the future.',
+        error: 'The consent date cannot be in the future.',
       })
       .optional(),
   }) satisfies ZodType<NewsletterSubscriberCreateData>,

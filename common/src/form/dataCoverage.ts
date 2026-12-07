@@ -143,8 +143,11 @@ function enclosingOf(element: Base): Base | null {
     return element.colOwner as unknown as Base;
   }
   // Typed as always set, but null at the top and on a template panel.
-  const { parent, parentQuestion } = element as Question;
-  return (parent as unknown as Base | null) ?? parentQuestion;
+  const { parent, parentQuestion } = element as unknown as {
+    parent: Base | null;
+    parentQuestion: Base | null;
+  };
+  return parent ?? parentQuestion;
 }
 
 /**

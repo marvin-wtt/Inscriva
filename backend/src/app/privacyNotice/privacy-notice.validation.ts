@@ -27,7 +27,7 @@ const customRef = /^custom:[A-Za-z0-9_-]{1,64}$/;
 
 const CustomKeySchema = z.custom<CustomKey>(
   (value) => typeof value === 'string' && customRef.test(value),
-  { message: 'Invalid custom key' },
+  { error: 'Invalid custom key' },
 );
 
 const refSchema = <T extends readonly [string, ...string[]]>(keys: T) =>
@@ -157,7 +157,7 @@ const ContentSchema = z
   // Event entries have a key range of their own so that composition, which
   // merges by key, can never let one replace an organization entry.
   .refine((content) => !organizationKeys(content).some(isEventCustomKey), {
-    message: 'Organization entries cannot use an event key',
+    error: 'Organization entries cannot use an event key',
   }) satisfies ZodType<PrivacyNoticeContent>;
 
 function organizationKeys(content: {

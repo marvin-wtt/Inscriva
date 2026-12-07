@@ -33,14 +33,14 @@ const fields = {
       iban: z
         .string()
         .transform(normalizeIban)
-        .refine(isValidIban, { message: 'Invalid IBAN' }),
+        .refine(isValidIban, { error: 'Invalid IBAN' }),
       bic: z
         .string()
         .transform(normalizeBic)
         .pipe(
           z.union([
             z.literal(''),
-            z.string().refine(isValidBic, { message: 'Invalid BIC' }),
+            z.string().refine(isValidBic, { error: 'Invalid BIC' }),
           ]),
         )
         .transform((bic) => bic || null)

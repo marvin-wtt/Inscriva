@@ -107,15 +107,15 @@ const series = z.object({
     })
     // Working only on existing duties while skipping them does nothing.
     .refine((data) => !data.existingOnly || data.onConflict !== 'SKIP', {
-      message: 'Existing duties must be filled or replaced',
+      error: 'Existing duties must be filled or replaced',
       path: ['onConflict'],
     })
     .refine((data) => data.from <= data.to, {
-      message: 'The end date must not be before the start date',
+      error: 'The end date must not be before the start date',
       path: ['to'],
     })
     .refine((data) => daysBetween(data.from, data.to) <= MAX_SERIES_DAYS, {
-      message: 'The date range is too long',
+      error: 'The date range is too long',
       path: ['to'],
     }) satisfies ZodType<ChoreSeriesPlanData>,
 });
@@ -137,7 +137,7 @@ const destroyMany = z.object({
     })
     // Never "delete everything" by accident.
     .refine((query) => Object.values(query).length > 0, {
-      message: 'At least one filter is required',
+      error: 'At least one filter is required',
     }) satisfies ZodType<ChoreAssignmentBulkDeleteQuery>,
 });
 
@@ -152,7 +152,7 @@ const destroyMember = z.object({
       replace: z.stringbool(),
     })
     .refine((data) => !data.to || data.from <= data.to, {
-      message: 'The end date must not be before the start date',
+      error: 'The end date must not be before the start date',
       path: ['to'],
     }) satisfies ZodType<ChoreMemberRemovalQuery>,
 });
