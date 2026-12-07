@@ -79,6 +79,33 @@ export default defineConfig({
               ],
             },
             {
+              text: 'Setting up',
+              collapsed: false,
+              items: [
+                { text: 'Event settings', link: '/events/settings' },
+                { text: 'Team & roles', link: '/events/team' },
+              ],
+            },
+            {
+              text: 'Preparing & running',
+              collapsed: false,
+              items: [
+                { text: 'Room planner', link: '/events/rooms' },
+                { text: 'Duty roster', link: '/events/duty-roster' },
+                { text: 'Program', link: '/events/program' },
+                { text: 'Tasks', link: '/events/tasks' },
+              ],
+            },
+            {
+              text: 'Wrapping up',
+              collapsed: false,
+              items: [
+                { text: 'Finances', link: '/events/finances' },
+                { text: 'Data & deletion', link: '/events/data-and-deletion' },
+                { text: 'Audit log', link: '/events/audit-log' },
+              ],
+            },
+            {
               text: 'Registration form',
               collapsed: false,
               items: [

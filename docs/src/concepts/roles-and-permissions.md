@@ -38,7 +38,8 @@ Each person on an event's team has one role:
 | **Viewer**      | Reading: registrations, rooms, program, tasks, duty roster and files, without changing anything                             |
 
 Coordinators and counselors handle **their own** expenses and payouts only;
-directors and treasurers handle everyone's.
+directors and treasurers handle everyone's. The full table, area by area, is
+in [Team & roles](../events/team#what-each-role-can-do).
 
 Access to an event can **expire**: when inviting someone you choose until when,
 for example a week after the event ends. Choose "Never" only for people who
