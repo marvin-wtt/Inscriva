@@ -97,3 +97,6 @@ them there.
 When the event is full, further registrations go on the **waiting list**
 automatically. Only participants count towards the places; staff who register
 through the same form never wait for one.
+
+See [Registrations](./events/registrations) for statuses, places and the
+waiting list.

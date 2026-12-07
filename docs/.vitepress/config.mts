@@ -58,6 +58,16 @@ export default defineConfig({
           text: 'Events',
           items: [
             {
+              text: 'Basics',
+              collapsed: false,
+              items: [
+                { text: 'Lifecycle & presets', link: '/events/lifecycle' },
+                { text: 'Registrations', link: '/events/registrations' },
+                { text: 'Groups', link: '/events/groups' },
+                { text: 'Money', link: '/events/money' },
+              ],
+            },
+            {
               text: 'Registration form',
               collapsed: false,
               items: [
