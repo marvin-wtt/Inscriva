@@ -50,6 +50,7 @@ inside the app container; there is no separate worker to run.
 
 1. [Installation](./installation): Docker Compose, the `.env` file, the first
    administrator.
+   Using Coolify? See [Deploying with Coolify](./coolify) instead.
 2. [Reverse proxy](./reverse-proxy): HTTPS with Caddy or nginx.
 3. [Email](./email): SMTP or Mailjet, deliverability and bounces.
 4. [Storage](./storage): where uploads live, encryption at rest, S3.

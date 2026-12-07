@@ -146,3 +146,27 @@ who verifies organizations and manages the instance.
   registrations or sign-up are public.
 - **Fill in the legal pages** (imprint, privacy policy) in the administration
   area, if your jurisdiction requires them.
+
+## Without Docker
+
+Docker is the recommended way: the image is what's built and tested. Inscriva
+also runs directly with Node.js, if you'd rather manage it yourself. You need
+Node.js 24 or newer and a MySQL or MariaDB database, then:
+
+```bash
+git clone https://github.com/marvin-wtt/Inscriva.git && cd Inscriva
+git checkout v1.7.0                  # the release you want
+npm ci
+cp backend/.env.example backend/.env # then fill it in
+npm run build-and-migrate
+npm run production
+```
+
+The app listens on `APP_PORT` (default 8000) and serves the API, the web app
+and these docs. Keep it running with a process manager such as systemd, put a
+[reverse proxy](./reverse-proxy) in front of it, and make sure `UPLOAD_DIR`
+and `TMP_DIR` are writable. To upgrade, check out the new release and run
+`npm ci` and `npm run build-and-migrate` again before restarting.
+
+To deploy on [Coolify](https://coolify.io) instead, see
+[Deploying with Coolify](./coolify).

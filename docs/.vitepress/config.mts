@@ -163,6 +163,7 @@ export default defineConfig({
           items: [
             { text: 'Overview', link: '/self-hosting/' },
             { text: 'Installation', link: '/self-hosting/installation' },
+            { text: 'Coolify', link: '/self-hosting/coolify' },
             { text: 'Reverse proxy', link: '/self-hosting/reverse-proxy' },
             { text: 'Email', link: '/self-hosting/email' },
             { text: 'Storage', link: '/self-hosting/storage' },
