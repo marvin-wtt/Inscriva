@@ -52,7 +52,7 @@ export const EVENT_DATA_TYPES = {
   },
   role: { fits: ofType('role', 'dropdown') },
   // Never a typed answer, or the registrant would set their own price
-  // (docs/pricing.md).
+  // (architecture/pricing.md).
   [PAYMENT_AMOUNT_TAG]: {
     fits: ofType(
       'expression',

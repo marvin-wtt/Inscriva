@@ -168,7 +168,7 @@ export class RegistrationService extends BaseService {
     // Which privacy information this person was shown, resolved before the
     // transaction: it is a read of published state, and the create runs
     // Serializable. Sensitive answers need the consent they rest on
-    // (docs/privacy.md, 5), checked against that same notice.
+    // (architecture/privacy.md, 5), checked against that same notice.
     const { stamp: privacyStamp, notice } =
       await this.privacyNoticeService.getNoticeForRegistration(
         event.id,
@@ -342,7 +342,7 @@ export class RegistrationService extends BaseService {
           where: {
             id: registrationId,
             // Sensitive answers deleted for good never come back through an
-            // edit (docs/privacy.md, 8). Part of the write, so a deletion that
+            // edit (architecture/privacy.md, 8). Part of the write, so a deletion that
             // started since is caught too.
             ...(sensitive ? { event: notRetentionPurged } : {}),
           },
@@ -424,7 +424,7 @@ export class RegistrationService extends BaseService {
     settlement?: PaymentSettlement,
   ) {
     await this.transaction(async (tx) => {
-      // Its payments stay as the accounting record (docs/payments.md).
+      // Its payments stay as the accounting record (architecture/payments.md).
       await this.paymentService.settleForDeletion(registration, settlement);
       const deleted = await tx.registration.delete({
         where: { id: registration.id },
@@ -575,7 +575,7 @@ export class RegistrationService extends BaseService {
   }
 }
 
-/** Deleted data is never restored (docs/privacy.md, 8). */
+/** Deleted data is never restored (architecture/privacy.md, 8). */
 async function assertNotPurged(
   tx: PrismaTransaction,
   eventId: string,
@@ -600,7 +600,7 @@ interface FileChange {
 /**
  * The uploads a change removed. Only these are detached: one the form doesn't
  * read any more (its question removed since) stays with the response, like its
- * other answers, until the registration is deleted (docs/privacy.md, 8).
+ * other answers, until the registration is deleted (architecture/privacy.md, 8).
  */
 function removedFiles({ previous, next }: FileChange): string[] {
   const kept = new Set(next);

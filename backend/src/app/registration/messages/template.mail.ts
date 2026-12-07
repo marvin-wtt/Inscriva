@@ -231,7 +231,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
 
   /**
    * The answers a template may print, as shown in the template's language:
-   * special-category ones cleared through the form (docs/privacy.md, 6). Done
+   * special-category ones cleared through the form (architecture/privacy.md, 6). Done
    * here, at render time, so the mail shows the snapshot it was queued with. A
    * form that can't be read yields none — never all of them.
    */

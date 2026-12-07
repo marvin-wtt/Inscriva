@@ -14,7 +14,7 @@
       <div class="column no-wrap delete-body">
         <p class="text-body2 q-my-none">{{ t('text') }}</p>
 
-        <!-- Money it still holds is settled first (docs/payments.md): what
+        <!-- Money it still holds is settled first (architecture/payments.md): what
              goes back is refunded, what stays is kept on purpose. -->
         <section
           v-if="held > 0"

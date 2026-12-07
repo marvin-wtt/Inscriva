@@ -10,7 +10,7 @@ export interface ConsentQuestionTexts {
 
 /**
  * A consent question covering `categories`, the way the presets ask it
- * (docs/privacy.md, 5): last, shown only once one of the questions it covers
+ * (architecture/privacy.md, 5): last, shown only once one of the questions it covers
  * has an answer, and then to be agreed to — never preselected. When a covered
  * question sits in a dynamic panel, no form-level condition can see it, so the
  * consent is shown always and left optional; the submission check still holds.

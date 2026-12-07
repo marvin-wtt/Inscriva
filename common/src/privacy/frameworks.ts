@@ -6,7 +6,7 @@ import type { DataProtectionFramework } from './content.js';
 /**
  * The provisions the notice and its editors cite. Translations carry the
  * wording only; the citation comes from the record of the notice's law
- * (docs/privacy.md, 4), so another law is a record, not a copy of every string.
+ * (architecture/privacy.md, 4), so another law is a record, not a copy of every string.
  */
 export const CITED_RIGHTS = [
   'access',
@@ -142,7 +142,7 @@ const CHURCH_BODY_LABEL: Translatable = {
  * Diözesen Deutschlands on 20.11.2017 and amended on 24.11.2025 (reading
  * version). Each diocese enacts it in its own gazette; deviations are the
  * organizer's to check. Citations verified against that text
- * (docs/privacy.md, 4, "Verified citations").
+ * (architecture/privacy.md, 4, "Verified citations").
  */
 export const KDG_RECORD: FrameworkRecord = {
   framework: 'kdg',
@@ -228,7 +228,7 @@ export const KDG_RECORD: FrameworkRecord = {
  * EKD-Datenschutzgesetz, as promulgated on 15.01.2025 (ABl. EKD 2025 Nr. 1),
  * in force from 01.05.2025. Landeskirchen may add implementing and
  * supplementary rules (§ 54 Abs. 2); those are the organizer's to check.
- * Citations verified against that text (docs/privacy.md, 4).
+ * Citations verified against that text (architecture/privacy.md, 4).
  */
 export const DSG_EKD_RECORD: FrameworkRecord = {
   framework: 'dsg_ekd',

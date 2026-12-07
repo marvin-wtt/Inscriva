@@ -6,7 +6,7 @@
     class="row justify-center"
   >
     <!-- Everything irreversible about an event's data in one place, out of
-         everyday paths (docs/privacy.md, 8). -->
+         everyday paths (architecture/privacy.md, 8). -->
     <div
       class="data-shell column no-wrap col-12 col-sm-10 col-md-8 q-gutter-y-md"
     >
@@ -352,7 +352,7 @@ const EVENT_EFFECTS = [
 // The only things that outlive the event; keep in sync like the list above.
 const EVENT_KEEPS = ['newsletter', 'audit', 'outside'] as const;
 
-// The server refuses deleting until both hold (docs/privacy.md, 8).
+// The server refuses deleting until both hold (architecture/privacy.md, 8).
 const registrationClosed = computed<boolean>(
   () => event.value?.registrationStatus === 'closed',
 );

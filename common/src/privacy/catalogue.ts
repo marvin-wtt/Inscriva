@@ -142,7 +142,7 @@ export type LegalBasisKey = (typeof LEGAL_BASIS_KEYS)[number];
  * health, which is for public-health bodies; and (j) archiving and research.
  * (g) substantial public interest rests on a Member State or Union law, so it
  * needs the organizer to name that law (`legalReference`); the platform
- * asserts nothing about whether it applies (docs/privacy.md, 4).
+ * asserts nothing about whether it applies (architecture/privacy.md, 4).
  * Offering a basis nobody may lawfully pick is worse than omitting it — the
  * whole point of a preset is that picking it is safe.
  */

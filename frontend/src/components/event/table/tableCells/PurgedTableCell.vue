@@ -25,7 +25,7 @@ import { useI18n } from 'vue-i18n';
 import type { TableCellProps } from '@/components/event/table/tableCells/TableCellProps';
 
 // Stands in for any renderer on a column whose answers were deleted, so a
-// deleted value never reads like an empty answer (docs/privacy.md, 8).
+// deleted value never reads like an empty answer (architecture/privacy.md, 8).
 const { printing, gridMode = false } = defineProps<TableCellProps>();
 
 const { t } = useI18n();

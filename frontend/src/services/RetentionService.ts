@@ -6,7 +6,7 @@ import type {
   RetentionPostponeData,
 } from '@inscriva/common/privacy';
 
-/** The retention workflow (docs/privacy.md, 8). Deletion is irreversible. */
+/** The retention workflow (architecture/privacy.md, 8). Deletion is irreversible. */
 export function useRetentionService() {
   async function fetchEventRetention(eventId: string): Promise<EventRetention> {
     const response = await api.get(`events/${eventId}/retention/`);

@@ -99,8 +99,8 @@ is opened. Read the relevant one before changing that workspace:
 - **`backend/CLAUDE.md`** — modules & DI, request flow, database, auth, permission
   scopes, email, queues & scheduler, organizations, realtime (SSE), the `#*` alias
 - **`frontend/CLAUDE.md`** — Pinia/API conventions, i18n, MD3 styling and tokens
-- **`docs/organizations.md`**, **`docs/live-updates-plan.md`**,
-  **`docs/country-groups.md`**, **`docs/pricing.md`** and **`docs/privacy.md`** — the full designs
+- **`architecture/*.md`** — the full designs (e.g. `organizations`, `live-updates-plan`,
+  `country-groups`, `pricing`, `privacy`, `payments`, `finances`, `admin-access`)
 - **`backend/prisma/data-migrations/README.md`** — the data migration runner
 
 ### Skills

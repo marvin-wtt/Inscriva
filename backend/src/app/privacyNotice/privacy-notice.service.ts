@@ -530,7 +530,7 @@ export class PrivacyNoticeService extends BaseService {
       // A free-text notice cites no law; null marks it as published after the
       // setting existed, so nothing is appended to it (`generatesLegalText`).
       framework: guided ? noticeFramework(content) : null,
-      // The citations this version is shown with (docs/privacy.md, 4).
+      // The citations this version is shown with (architecture/privacy.md, 4).
       frameworkVersion: guided
         ? (frameworkRecord(noticeFramework(content))?.version ?? undefined)
         : undefined,

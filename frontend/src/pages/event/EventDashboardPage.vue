@@ -55,7 +55,7 @@
         manage-link
       />
 
-      <!-- Configured, but refused by the privacy rules (docs/privacy.md, 5). -->
+      <!-- Configured, but refused by the privacy rules (architecture/privacy.md, 5). -->
       <privacy-compliance-notice
         v-if="event"
         :event
