@@ -57,6 +57,12 @@ beforeEach(async () => {
     excludeFromRequestMetrics(res);
     res.end();
   });
+  // Never answers, or answers only in part: the client gives up.
+  events.get('/:eventId/hang', () => undefined);
+  events.get('/:eventId/download', (_req, res) => {
+    res.writeHead(200);
+    res.write('part');
+  });
 
   const api = createRouter();
   // Like the API router's rate limiter.
@@ -88,12 +94,23 @@ beforeEach(async () => {
     next();
   });
 
+  // Like a link-preview route, mounted the way `#routes/web` mounts them.
+  const web = createRouter();
+  web.get('/events/:eventId', (req, res, next) => {
+    if (req.params.eventId === 'unpublished') {
+      next();
+      return;
+    }
+    res.send('<html>preview</html>');
+  });
+
   const app = express();
   app.use(httpMetrics);
   mountRouter(app, '/api/v1', api);
   app.use('/api', (_req, res) => {
     res.status(404).end();
   });
+  app.use(web);
   app.use((_req, res) => {
     res.send('<html></html>');
   });
@@ -124,6 +141,14 @@ async function count(labels: string): Promise<number> {
     .find((l) =>
       l.startsWith(`http_server_request_duration_seconds_count{${labels}}`),
     );
+  return line ? Number(line.split(' ').at(-1)) : 0;
+}
+
+async function activeRequests(): Promise<number> {
+  const { body } = await metrics.exposition();
+  const line = body
+    .split('\n')
+    .find((l) => l.startsWith('http_server_active_requests '));
   return line ? Number(line.split(' ').at(-1)) : 0;
 }
 
@@ -190,6 +215,53 @@ describe('http metrics', () => {
         'http_request_method="GET",http_route="/api/v1/*",http_response_status_code="403"',
       ),
     ).toBe(1);
+  });
+
+  it('labels a page by its route, and the shell it falls through to as web', async () => {
+    await fetch(`${base}/events/E1`);
+    await fetch(`${base}/events/unpublished`);
+
+    expect(
+      await count(
+        'http_request_method="GET",http_route="/events/:eventId",http_response_status_code="200"',
+      ),
+    ).toBe(1);
+    expect(
+      await count(
+        'http_request_method="GET",http_route="web",http_response_status_code="200"',
+      ),
+    ).toBe(1);
+  });
+
+  it('records 499 only for a client that left before any response', async () => {
+    const hang = new AbortController();
+    const pending = fetch(`${base}/api/v1/events/E1/hang`, {
+      signal: hang.signal,
+    }).catch(() => undefined);
+    await vi.waitFor(async () => {
+      expect(await activeRequests()).toBe(1);
+    });
+    hang.abort();
+    await pending;
+
+    const download = new AbortController();
+    await fetch(`${base}/api/v1/events/E1/download`, {
+      signal: download.signal,
+    });
+    download.abort();
+
+    await vi.waitFor(async () => {
+      expect(
+        await count(
+          'http_request_method="GET",http_route="/api/v1/events/:eventId/hang",http_response_status_code="499"',
+        ),
+      ).toBe(1);
+      expect(
+        await count(
+          'http_request_method="GET",http_route="/api/v1/events/:eventId/download",http_response_status_code="200"',
+        ),
+      ).toBe(1);
+    });
   });
 
   it('keeps the route of a request that failed in an app-level handler', async () => {

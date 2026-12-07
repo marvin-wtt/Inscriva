@@ -2,7 +2,6 @@ import { Cron, type CronOptions } from 'croner';
 import { inject, injectable } from 'inversify';
 import moment from 'moment';
 import logger from '#core/logger';
-import { describeError } from '#utils/errors';
 import { runWithJobContext } from '#core/context/jobContext';
 import { RunClaims } from '#core/scheduler/RunClaims';
 import { metrics } from '#core/metrics/metrics.registry';
@@ -117,7 +116,7 @@ export class JobScheduler {
   private onError(error: unknown, job: Cron): void {
     jobRuns.add(1, { job: job.name ?? '??', outcome: 'failed' });
     this.withContext(job, () => {
-      logger.error(`Job failed. ${describeError(error)}`);
+      logger.error({ err: error }, 'Job failed');
     });
   }
 

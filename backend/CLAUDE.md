@@ -225,7 +225,8 @@ the request: `mountRouter()` (which `useRouter()` calls) carries the declared
 mount pattern on each request entering the router, labelling it `<mount>/*`
 (so one router may be mounted at several paths), and every
 `get`/`post`/`put`/`patch`/`delete`/`all` route of a `createRouter()` router
-gets a first handler that refines it to the route's own pattern. Mount API
+gets a first handler that refines it to the route's own pattern (given back if
+the route passes the request on, as a declining link preview does). Mount API
 routers through those, never a bare `router.use(path, child)`: the labels would
 lose the prefix (a warning is logged once). Health checks are left out and
 counted by `inscriva.health.checks`. A long-lived response (an SSE

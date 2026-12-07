@@ -61,7 +61,11 @@ type Mountable = Pick<Router, 'use'>;
 // The declared mount pattern of the router a request is in. Kept per request,
 // not per router: one router mounted at two paths has two patterns.
 const MOUNT = Symbol('mountPattern');
-type MountedResponse = Response & { [MOUNT]?: string };
+const PREVIOUS_STAMP = Symbol('previousRouteStamp');
+type MountedResponse = Response & {
+  [MOUNT]?: string;
+  [PREVIOUS_STAMP]?: unknown;
+};
 
 const warnedUnmounted = new WeakSet<object>();
 
@@ -128,6 +132,9 @@ const ROUTE_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'all'] as const;
  * id can end up in a label; and it is recorded as the route is entered, so an
  * error response written later by the app-level handler still carries it.
  *
+ * A route that passes the request on (a link preview declining) gives its
+ * label back, so whatever takes the request instead labels it.
+ *
  * Routes declared another way (`router.route(path)`, a RegExp path) keep their
  * router's `<mount>/*` label.
  */
@@ -144,12 +151,19 @@ function labelRoutes(router: Router): void {
       }
 
       const labelRoute: RequestHandler = (req, res, next) => {
-        const mount = (res as MountedResponse)[MOUNT] ?? '';
-        warnIfUnmounted(router, mount, req.baseUrl);
-        stampRoute(res, joinPaths(mount, path), 'route');
+        const mounted = res as MountedResponse;
+        warnIfUnmounted(router, mounted[MOUNT] ?? '', req.baseUrl);
+        mounted[PREVIOUS_STAMP] = res.locals.metricsRoute;
+        stampRoute(res, joinPaths(mounted[MOUNT] ?? '', path), 'route');
         next();
       };
-      return register(path, labelRoute, ...handlers);
+      // Reached only when the route's last handler calls next() without an
+      // error; an error keeps the label, to count against this route.
+      const unlabelRoute: RequestHandler = (_req, res, next) => {
+        res.locals.metricsRoute = (res as MountedResponse)[PREVIOUS_STAMP];
+        next();
+      };
+      return register(path, labelRoute, ...handlers, unlabelRoute);
     }) as Router[typeof method];
   }
 }

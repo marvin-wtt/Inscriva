@@ -60,17 +60,18 @@ describe('JobScheduler', () => {
     expect(scheduler.findJob('b')).toBeUndefined();
   });
 
-  it('logs the actual error message when a job throws, not an empty JSON-stringified object', async () => {
+  it('logs the thrown error itself, so its message reaches the logs and error trackers', async () => {
     scheduler = new JobScheduler(new EveryTick());
     loggerErrorMock.mockClear();
+    const error = new Error('bad password');
 
     scheduler.schedule('bounce-poll', '0 0 * * *', () => {
-      throw new Error('bad password');
+      throw error;
     });
 
     await scheduler.findJob('bounce-poll')?.trigger();
 
-    expect(loggerErrorMock).toHaveBeenCalledWith('Job failed. bad password');
+    expect(loggerErrorMock).toHaveBeenCalledWith({ err: error }, 'Job failed');
   });
 
   it('runs the handler inside a scheduler job context', async () => {

@@ -2,7 +2,6 @@ import type { RequestHandler } from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import config from '#config/index';
 import logger from '#core/logger';
-import { describeError } from '#utils/errors';
 import type { BounceHandler, BounceResult } from '#core/mail/bounce.types';
 
 interface MailjetWebhookEvent {
@@ -71,9 +70,7 @@ export function createMailjetWebhookHandler(
     try {
       await handler(results);
     } catch (error) {
-      logger.error(
-        `Failed to process Mailjet bounce webhook: ${describeError(error)}`,
-      );
+      logger.error({ err: error }, 'Failed to process Mailjet bounce webhook');
     }
   };
 }

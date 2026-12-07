@@ -42,7 +42,7 @@ const KNOWN_METHODS = new Set([
 const EXCLUDED_PATHS = new Set(['/api/v1/health']);
 
 // nginx's code for a client that went away before the response was sent.
-const CLIENT_CLOSED = '499';
+const CLIENT_CLOSED = 499;
 
 interface RequestMetricsState {
   start: bigint;
@@ -119,7 +119,7 @@ export default (req: Request, res: Response, next: NextFunction) => {
   (res as MetricsResponse)[STATE] = state;
   activeRequests.add(1);
 
-  const record = (status: string) => {
+  const record = (status: number) => {
     if (state.done) {
       return;
     }
@@ -131,17 +131,18 @@ export default (req: Request, res: Response, next: NextFunction) => {
       http_request_method: KNOWN_METHODS.has(req.method)
         ? req.method
         : '_OTHER',
-      http_route: routeLabel(req, res, res.statusCode),
-      http_response_status_code: status,
+      http_route: routeLabel(req, res, status),
+      http_response_status_code: status.toString(),
     });
   };
 
   res.once('finish', () => {
-    record(res.statusCode.toString());
+    record(res.statusCode);
   });
-  // Without a finish first, the client went away mid-response.
+  // Without a finish first, the client went away. Once the headers are out it
+  // still got the server's answer, only not all of it (a cancelled download).
   res.once('close', () => {
-    record(CLIENT_CLOSED);
+    record(res.headersSent ? res.statusCode : CLIENT_CLOSED);
   });
 
   next();

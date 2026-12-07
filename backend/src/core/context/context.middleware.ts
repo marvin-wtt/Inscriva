@@ -13,6 +13,16 @@ export const REQUEST_ID_HEADER = 'X-Request-Id';
 // a token-like shape: the value lands in every log line and a response header.
 const REQUEST_ID_PATTERN = /^[\w.:-]{1,128}$/;
 
+type TrustFn = (address: string, hop: number) => boolean;
+
+// The same rule that decides whether X-Forwarded-For is believed (`trust
+// proxy`): a client talking to us directly cannot choose its request id.
+const fromTrustedProxy = (req: Request): boolean => {
+  const trust = req.app.get('trust proxy fn') as TrustFn | undefined;
+  const address = req.socket.remoteAddress;
+  return address !== undefined && trust?.(address, 0) === true;
+};
+
 const header = (req: Request, name: string): string | undefined => {
   const value = req.headers[name.toLowerCase()];
   return Array.isArray(value) ? value[0] : value;
@@ -20,7 +30,9 @@ const header = (req: Request, name: string): string | undefined => {
 
 const requestId = (req: Request): string => {
   const incoming = header(req, REQUEST_ID_HEADER);
-  return incoming && REQUEST_ID_PATTERN.test(incoming) ? incoming : ulid();
+  return incoming && REQUEST_ID_PATTERN.test(incoming) && fromTrustedProxy(req)
+    ? incoming
+    : ulid();
 };
 
 /**

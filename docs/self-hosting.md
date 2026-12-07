@@ -122,10 +122,11 @@ which reconnect to any instance.
 Logs go to stdout as JSON lines (pino): `docker compose logs app`. Rotation and
 retention are Docker's: configure the `local` log driver, or `json-file` with
 `max-size`/`max-file`. Each line of a request carries its `requestId` (also sent
-back as the `X-Request-Id` header; a well-formed one set by your proxy is
-adopted) and, once signed in, the `userId`. The app logs its version at startup.
-Successful health checks (`/api/v1/health`) are not logged. `LOG_LEVEL`
-overrides the default level (`info`). Errors reach Sentry when
+back as the `X-Request-Id` header; a well-formed one is adopted from a proxy
+`TRUST_PROXY` trusts, never from a client directly) and, once signed in, the
+`userId`. The app logs its version at startup. Successful health checks (`/api/v1/health`) are not logged. `LOG_LEVEL`
+overrides the default level (`info`); the strictest is `error`, so errors
+always reach the error trackers. Errors reach Sentry when
 `ERROR_TRACKING_DRIVERS=sentry` and `SENTRY_DSN` are set.
 
 ## Metrics
@@ -165,14 +166,18 @@ Besides the standard Node.js process metrics (`process_*`, `nodejs_*`):
 a scheduled job), never anything a user enters. No label carries an id, an
 email address or other personal data.
 
-**HTTP.** `http_route` is the route pattern (`/api/v1/events/:eventId`), never
-the URL. A request turned away before it reached a route (not signed in, rate
-limited, CSRF) is counted against the part of the API it was meant for, such
-as `/api/v1/events/:eventId/rooms/*`, or `/api/v1/*` when the API itself
-turned it away. API paths nothing serves share `unmatched`; everything outside
-the API (the web app, its assets, link previews) shares `web`.
+**HTTP.** `http_route` is the declared route pattern
+(`/api/v1/events/:eventId`), never the URL. A request turned away before it
+reached a route (not signed in, rate limited, CSRF) is counted against the
+part of the API it was meant for, such as `/api/v1/events/:eventId/rooms/*`,
+or `/api/v1/*` when the API itself turned it away. API paths nothing serves
+share `unmatched`. Outside the API, a page the server renders itself (a link
+preview) carries its own pattern, such as `/events/:eventId`; the web app
+shell and its assets share `web`, including a page that fell through to the
+shell. Select the API with `http_route=~"/api/.+"`, as the alerts below do.
 `http_request_method` is the standard methods or `_OTHER`. A client that
-disconnects before the response is sent is recorded with status `499`.
+disconnects before any response is recorded with status `499`; one that
+cancels a response already under way (a download) keeps its status.
 Buckets reach 120 seconds, for uploads and exports. Health checks and
 live-update streams are left out.
 
@@ -205,13 +210,13 @@ Starting points for alerts:
 # More than 1% of API requests fail
 - alert: InscrivaErrorRate
   expr: |
-    sum(rate(http_server_request_duration_seconds_count{http_route!="web",http_response_status_code=~"5.."}[5m]))
-      / sum(rate(http_server_request_duration_seconds_count{http_route!="web"}[5m])) > 0.01
+    sum(rate(http_server_request_duration_seconds_count{http_route=~"/api/.+",http_response_status_code=~"5.."}[5m]))
+      / sum(rate(http_server_request_duration_seconds_count{http_route=~"/api/.+"}[5m])) > 0.01
   for: 5m
 # 95% of API requests should finish within 2 seconds
 - alert: InscrivaSlowRequests
   expr: |
-    histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{http_route!="web"}[5m]))) > 2
+    histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{http_route=~"/api/.+"}[5m]))) > 2
   for: 10m
 - alert: InscrivaMailFailing
   expr: sum(increase(inscriva_mail_sent_total{outcome="failed"}[15m])) > 0
