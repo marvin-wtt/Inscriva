@@ -14,7 +14,7 @@ export interface FileSlotOptions {
  * Where a `{_file.<slot>}` placeholder links: the route that serves the slot's
  * file once opened, so nothing is fetched to write it. Root-relative, so the
  * browser and the server write the same link — consent texts holding one are
- * compared exactly (docs/privacy.md, 5).
+ * compared exactly (architecture/privacy.md, 5).
  */
 export function fileSlotPath(
   eventId: string,

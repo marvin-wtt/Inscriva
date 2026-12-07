@@ -1,0 +1,94 @@
+# Money
+
+Inscriva keeps track of what each registration owes and what came in, and of
+what the event spent. It's not a payment provider or accounting software:
+**there are no online payments**. Registrants pay by bank transfer or in cash,
+and the team records it. Exports take it from there to your bookkeeping.
+
+All amounts are in euros for now.
+
+## What a registration owes
+
+When someone registers, the form calculates their price: the event's price for
+their [group](./groups), plus or minus what their answers add (see
+[Prices](./form/prices)). The registration stores it, and **it never changes by
+itself**: a later change to the price, the form or the answers doesn't affect
+what an existing registration owes.
+
+To charge someone a different amount, such as a hardship discount, **adjust
+the amount due** for that registration, with a note saying why. You can reset
+it to the original amount later.
+
+## Payment references
+
+Every registration gets a **payment reference** such as `K7MX-0042`: a code for
+the event and a running number. Add it to your emails along with the price
+(both are variables in the email editor) and your bank details, and ask people
+to use it as the transfer's description. Matching the bank statement to
+registrations then doesn't depend on who paid, which is often a parent with
+another name, sometimes for several children at once.
+
+## Recording payments
+
+_Finances → Income → Registration fees_ lists every registration with what it
+owes and its status:
+
+| Status          | Meaning                        |
+| --------------- | ------------------------------ |
+| **Nothing due** | The registration costs nothing |
+| **Unpaid**      | Nothing received yet           |
+| **Partly paid** | Something received, not all    |
+| **Paid**        | Fully paid                     |
+| **Overpaid**    | More received than owed        |
+| **Refunded**    | Everything paid was given back |
+
+Search by name or payment reference and open a registration to:
+
+- **Record a payment**: amount, method (bank transfer, cash or other) and the
+  date it arrived. Several payments per registration are normal, such as a
+  deposit and the rest.
+- **Refund** money that went back, once it's sent. You say whether it lowers
+  what the registration owes (a cancellation) or not (an overpayment returned).
+- **Adjust the amount due.**
+
+Mistakes are corrected by deleting the entry and recording it again. Every
+step is recorded in the audit log.
+
+## Who sees what
+
+| Role                | Registration fees                  |
+| ------------------- | ---------------------------------- |
+| Director, treasurer | Everything: record, refund, adjust |
+| Coordinator         | See and record payments            |
+| Viewer              | See                                |
+| Counselor           | Nothing                            |
+
+Treasurers see fees **without the registrations' answers**: name, contact
+email, group, status, payment reference and amounts, nothing else.
+
+## Expenses, income and payouts
+
+The rest of _Finances_ covers what the event spends:
+
+- **Expenses**, each with its receipt, category and who paid it;
+- **Income** besides the fees, such as grants and donations;
+- **Balances and payouts**: who paid for the event out of their own pocket,
+  who got money in advance, and what's still owed to them.
+
+Coordinators and counselors record their own expenses; directors and
+treasurers see and settle everyone's.
+
+## Good to know
+
+- **Pending and waitlisted registrations owe their amount too**, since they may
+  still be accepted, so a deposit isn't an overpayment. Totals and the
+  _still owing_ count only accepted registrations.
+- **Deleting a registration that paid** asks what happens to the money first:
+  refund it, or keep it, for example as a cancellation fee. Only directors and
+  treasurers can decide that.
+- **Deleting all registrations** for data protection reasons always goes
+  through; settle open fees before. The payments keep the payer's name.
+- **Deleting the event deletes its payments and expenses.** Export the
+  finances first.
+- **The price variable in emails is the price quoted at registration.** An
+  amount you adjusted by hand isn't in it; tell the person yourself.

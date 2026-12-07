@@ -86,7 +86,7 @@ export function purgedAt(
 }
 
 /**
- * The retention workflow (docs/privacy.md, 8). Deadlines are computed from the
+ * The retention workflow (architecture/privacy.md, 8). Deadlines are computed from the
  * notices shown to the registrants whenever they are needed; deleting is a
  * manager's explicit action and is never done automatically. What has to be
  * kept beyond a deadline is the organizer's judgment, recorded as a

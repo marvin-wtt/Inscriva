@@ -259,7 +259,7 @@ describe('variables', () => {
   });
 
   // Consent texts embed these, and the server compares the wording the browser
-  // showed exactly: every engine must write them alike (docs/privacy.md, 5).
+  // showed exactly: every engine must write them alike (architecture/privacy.md, 5).
   describe('formatting alike on every side', () => {
     const formatted = (locale: string) => {
       const model = new SurveyModel();

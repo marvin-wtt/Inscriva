@@ -225,7 +225,7 @@
     <!-- The platform's own legal text, cited from the law's record: for a
          guided notice, and for a free-text one only when published before the
          framework setting existed. Otherwise the organization's free text is
-         the whole notice (docs/privacy.md, 4). -->
+         the whole notice (architecture/privacy.md, 4). -->
     <template v-if="legalText">
       <!-- It describes how the registration form behaves, which is the same for
          every organization and every event, so nothing about it is the

@@ -1,5 +1,5 @@
 <template>
-  <!-- After "Delete all registrations" (docs/privacy.md, 8). -->
+  <!-- After "Delete all registrations" (architecture/privacy.md, 8). -->
   <!-- The action sits beside the text where there is room for both, and below
        it on a phone, where beside it would squeeze the text into a column. -->
   <q-banner

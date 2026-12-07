@@ -334,7 +334,7 @@ function createModel(form: object): SurveyModel {
   // (see submitState), so the survey's own completed page stays hidden until
   // the submission actually succeeds.
   // Answers that need a consent nobody gave are never dropped silently: the
-  // person agrees or removes them (docs/privacy.md, 5). Normally the consent
+  // person agrees or removes them (architecture/privacy.md, 5). Normally the consent
   // question itself is required; this catches one the form hides. A manager's
   // edit is not checked: the consent behind it is theirs to hold.
   survey.onCompleting.add((sender, options) => {

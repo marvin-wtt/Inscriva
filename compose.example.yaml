@@ -1,6 +1,7 @@
 # Self-contained stack for self-hosting: the app, its migrations and MariaDB.
-# See docs/self-hosting.md. Copy backend/.env.example to .env next to this
-# file and fill it in; DATABASE_URL must point at the `db` service:
+# Setup guide: docs/src/self-hosting/installation.md, also served by every
+# instance at /docs/self-hosting/installation. Settings go in .env next to this
+# file; DATABASE_URL must point at the `db` service:
 #
 #   DATABASE_URL=mysql://inscriva:<DB_PASSWORD>@db:3306/inscriva
 #

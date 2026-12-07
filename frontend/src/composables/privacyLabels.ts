@@ -29,7 +29,7 @@ const PRIVACY_FRAMEWORK: InjectionKey<NoticeLawGetter> =
 
 /**
  * The law a privacy page is written under, for the controls inside it: they
- * cite its provisions and use its wording (docs/privacy.md, 4).
+ * cite its provisions and use its wording (architecture/privacy.md, 4).
  */
 export function providePrivacyFramework(notice: NoticeLawGetter) {
   provide(PRIVACY_FRAMEWORK, notice);

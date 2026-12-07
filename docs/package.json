@@ -1,0 +1,22 @@
+{
+  "name": "@inscriva/docs",
+  "version": "1.7.0",
+  "description": "User documentation for Inscriva, served by every instance at /docs",
+  "type": "module",
+  "private": true,
+  "author": "marvin-wtt <31454580+marvin-wtt@users.noreply.github.com>",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "format": "prettier --write \"**/*.{js,mts,ts,css,md,json}\" --ignore-path .gitignore",
+    "format:check": "prettier --check \"**/*.{js,mts,ts,css,md,json}\" --ignore-path .gitignore"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

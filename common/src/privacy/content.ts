@@ -23,7 +23,7 @@ import { frameworkRecord } from './frameworks.js';
 export type PrivacyNoticeMode = 'builder' | 'free_text';
 
 /**
- * The data protection law a guided notice is written under (docs/privacy.md,
+ * The data protection law a guided notice is written under (architecture/privacy.md,
  * 4): the GDPR or a German church law the platform has a record of. Declared
  * by the organization, never inferred — neither country nor name tells. A
  * free-text notice has none: the organization's text is the whole notice.

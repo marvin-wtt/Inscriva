@@ -235,7 +235,7 @@ stream) calls `excludeFromRequestMetrics(res)` before writing its headers.
 ## Organizations
 
 Events and newsletters are owned by an `Organization`, moderated by system administrators — full design in
-`docs/organizations.md`. Roles are `ADMIN`/`MEMBER`, resolved through the
+`architecture/organizations.md`. Roles are `ADMIN`/`MEMBER`, resolved through the
 `organization` permission scope (see [Permission scopes](#permission-scopes)).
 
 - `organizationId` is **required** on `POST /events` and `POST /newsletters`; there is no server-side default. The id
@@ -265,7 +265,7 @@ Events and newsletters are owned by an `Organization`, moderated by system admin
 ## Realtime (SSE live updates)
 
 Permission-filtered, invalidation-only SSE — full design in
-`docs/live-updates-plan.md`. One stream per event
+`architecture/live-updates-plan.md`. One stream per event
 (`GET /events/:eventId/stream`); events carry `{resource, id, operation}` plus a
 `requiredPermission` that the stream handler enforces per subscriber; clients
 refetch via REST (single auth path). Echo suppression: the `X-Client-Id` header

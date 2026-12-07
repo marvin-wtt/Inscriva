@@ -26,7 +26,7 @@ export function eventDataTypeOf(obj: Base): string | undefined {
   return stringOf(obj, EVENT_DATA_TYPE_PROPERTY);
 }
 
-/** Whether the element's answer adjusts the price (docs/pricing.md). */
+/** Whether the element's answer adjusts the price (architecture/pricing.md). */
 export function isPriced(obj: Base): boolean {
   return eventDataTypeOf(obj) === PAYMENT_AMOUNT_TAG;
 }

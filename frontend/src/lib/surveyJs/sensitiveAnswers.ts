@@ -9,7 +9,7 @@ import {
 /**
  * The special-category questions of the saved form whose stored answers the
  * edited form would no longer treat as sensitive: deleted, untagged, renamed
- * or moved (docs/privacy.md, 5, "Form changes after registrations exist").
+ * or moved (architecture/privacy.md, 5, "Form changes after registrations exist").
  * Every stored path of the saved form is checked against the edited one with
  * the purge's own test, so a type change or another special category, which
  * keep the answers sensitive, is no loss.

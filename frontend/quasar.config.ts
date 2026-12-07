@@ -138,6 +138,8 @@ export default defineConfig((ctx) => {
         '/robots.txt': 'http://localhost:3000',
         '/sitemap.xml': 'http://localhost:3000',
         '/manifest.webmanifest': 'http://localhost:3000',
+        // The user documentation, when built (npm run build --workspace docs)
+        '/docs': 'http://localhost:3000',
       },
     },
 

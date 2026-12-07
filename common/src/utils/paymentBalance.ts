@@ -9,7 +9,7 @@ export interface PaymentLedgerEntry {
   refunds: { amount: number; amountDueReduction: number }[];
 }
 
-/** What decides a registration's amount due (docs/payments.md). */
+/** What decides a registration's amount due (architecture/payments.md). */
 export interface AmountDueSource {
   quotedAmount: number | null;
   amountDueOverride: number | null;

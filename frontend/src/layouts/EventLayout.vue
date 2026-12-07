@@ -93,6 +93,16 @@
         >
           {{ t('footer.contact') }}
         </router-link>
+        <!-- A plain href: the docs are a separate site, not a route. Public pages
+             are mostly visited by participants, so it opens their section. -->
+        <a
+          class="event-footer__link"
+          :href="docsUrl('participants/')"
+          target="_blank"
+          rel="noopener"
+        >
+          {{ t('footer.help') }}
+        </a>
       </nav>
     </q-footer>
   </q-layout>
@@ -105,6 +115,7 @@ import { useMeta, useQuasar } from 'quasar';
 import symbolLight from '@/assets/brand/symbol-light.svg';
 import symbolDark from '@/assets/brand/symbol-dark.svg';
 import ProfileMenu from '@/components/common/ProfileMenu.vue';
+import { docsUrl } from '@/utils/docsUrl';
 import { storeToRefs } from 'pinia';
 import { computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
@@ -366,6 +377,7 @@ footer:
   imprint: 'Imprint'
   privacy_policy: 'Privacy Policy'
   contact: 'Contact'
+  help: 'Help'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -376,6 +388,7 @@ footer:
   imprint: 'Impressum'
   privacy_policy: 'Datenschutzerklärung'
   contact: 'Kontakt'
+  help: 'Hilfe'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -386,6 +399,7 @@ footer:
   imprint: 'Mentions légales'
   privacy_policy: 'Politique de confidentialité'
   contact: 'Contact'
+  help: 'Aide'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -396,6 +410,7 @@ footer:
   imprint: 'Nota prawna'
   privacy_policy: 'Polityka prywatności'
   contact: 'Kontakt'
+  help: 'Pomoc'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -406,4 +421,5 @@ footer:
   imprint: 'Tiráž'
   privacy_policy: 'Zásady ochrany osobních údajů'
   contact: 'Kontakt'
+  help: 'Nápověda'
 </i18n>

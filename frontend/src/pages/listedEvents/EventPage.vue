@@ -409,7 +409,7 @@ async function loadEvent() {
   }
 }
 
-/** Why not even the event team can register (docs/privacy.md, 5 and 8). */
+/** Why not even the event team can register (architecture/privacy.md, 5 and 8). */
 const managerBlocked = computed<'purged' | 'privacy' | null>(() => {
   if (
     event.value?.sensitiveDataPurgedAt ||
@@ -440,7 +440,7 @@ const registrationStatus = computed<RegistrationStatus>(() => {
   return event.value.registrationStatus;
 });
 
-// The same check the server's registration gate runs (docs/privacy.md, 5).
+// The same check the server's registration gate runs (architecture/privacy.md, 5).
 const publishedNotice = ref<PublishedPrivacyNotice | null>(null);
 
 watch(

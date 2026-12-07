@@ -1,5 +1,5 @@
 <template>
-  <!-- After "Delete all registrations" (docs/privacy.md, 8). -->
+  <!-- After "Delete all registrations" (architecture/privacy.md, 8). -->
   <div
     class="column items-center justify-center q-pa-lg text-center"
     data-test="registration-data-purged"

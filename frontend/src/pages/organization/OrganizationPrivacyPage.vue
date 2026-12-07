@@ -61,7 +61,7 @@
           </div>
         </q-card-section>
 
-        <!-- Only a guided notice cites a law (docs/privacy.md, 4): declared,
+        <!-- Only a guided notice cites a law (architecture/privacy.md, 4): declared,
              never inferred, and offered only where there is a choice. A law
              the platform has no record of means free text. -->
         <template v-if="content.mode === 'builder'">

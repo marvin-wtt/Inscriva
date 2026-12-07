@@ -30,3 +30,8 @@ export function spaPath(...paths: string[]) {
 export function spaIndexPath() {
   return spaPath('index.html');
 }
+
+/** The built user documentation (the `docs` workspace), served at `/docs`. */
+export function docsPath(...paths: string[]) {
+  return appPath('..', 'docs', '.vitepress', 'dist', ...paths);
+}

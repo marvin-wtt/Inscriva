@@ -39,7 +39,7 @@ export type RealtimeOperation =
 /**
  * Invalidation-only realtime event. Carries no model data — recipients refetch
  * the affected resource through the REST API, where full (field-level)
- * authorization is enforced. See docs/live-updates-plan.md.
+ * authorization is enforced. See architecture/live-updates-plan.md.
  */
 export interface RealtimeEvent {
   resource: RealtimeResource;
