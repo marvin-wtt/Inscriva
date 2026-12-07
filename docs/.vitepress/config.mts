@@ -1,0 +1,82 @@
+import { defineConfig } from 'vitepress';
+import { writeScriptHashes } from './csp';
+import pkg from '../package.json' with { type: 'json' };
+
+// Served by every instance at `/docs` (backend/src/routes/docs.ts), so the
+// pages always match the version a self-hoster runs.
+export default defineConfig({
+  base: '/docs/',
+  // Pages live in `src/`, apart from the workspace's own files.
+  srcDir: 'src',
+  cleanUrls: true,
+  title: 'Inscriva',
+  description: 'User documentation for Inscriva',
+  head: [['link', { rel: 'icon', href: '/docs/logo.svg' }]],
+
+  // English only for now. New languages are added as further locales (with
+  // their pages under `src/<lang>/`) without moving the English ones.
+  locales: {
+    root: { label: 'English', lang: 'en-US' },
+  },
+
+  themeConfig: {
+    logo: '/logo.svg',
+    nav: [
+      { text: 'Self-hosting', link: '/self-hosting/' },
+      { text: 'Feedback', link: '/feedback' },
+      { text: `v${pkg.version}`, link: '/' },
+    ],
+    sidebar: {
+      '/self-hosting/': [
+        {
+          text: 'Self-hosting',
+          items: [
+            { text: 'Overview', link: '/self-hosting/' },
+            { text: 'Installation', link: '/self-hosting/installation' },
+            { text: 'Reverse proxy', link: '/self-hosting/reverse-proxy' },
+            { text: 'Email', link: '/self-hosting/email' },
+            { text: 'Storage', link: '/self-hosting/storage' },
+            {
+              text: 'Form editor license',
+              link: '/self-hosting/form-editor-license',
+            },
+            {
+              text: 'Optional features',
+              link: '/self-hosting/optional-features',
+            },
+            { text: 'Backups', link: '/self-hosting/backups' },
+            { text: 'Upgrading', link: '/self-hosting/upgrading' },
+          ],
+        },
+        {
+          text: 'Reference',
+          items: [
+            { text: 'Configuration', link: '/self-hosting/configuration' },
+            { text: 'Monitoring', link: '/self-hosting/monitoring' },
+            {
+              text: 'Several instances',
+              link: '/self-hosting/several-instances',
+            },
+          ],
+        },
+      ],
+    },
+    outline: [2, 3],
+    footer: {
+      message:
+        'Found a bug or missing a feature? <a href="/docs/feedback">Tell us on GitHub</a>.',
+    },
+    search: { provider: 'local' },
+    editLink: {
+      pattern:
+        'https://github.com/marvin-wtt/Inscriva/edit/main/docs/src/:path',
+    },
+    socialLinks: [
+      { icon: 'github', link: 'https://github.com/marvin-wtt/Inscriva' },
+    ],
+  },
+
+  // The app's CSP allows no inline scripts; the backend adds these hashes for
+  // `/docs` responses.
+  buildEnd: (siteConfig) => writeScriptHashes(siteConfig.outDir),
+});

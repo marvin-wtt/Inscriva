@@ -8,11 +8,13 @@ Inscriva is a full-stack web application for managing event registrations — ca
 
 ## Repository Structure
 
-npm workspaces monorepo with four workspaces:
+npm workspaces monorepo with five workspaces:
 
 - **`common/`** – Shared TypeScript types, entities, form definitions, and permissions (must build first)
 - **`backend/`** – Node.js/Express 5 REST API (TypeScript, Prisma, InversifyJS, driver-based queues, croner scheduler)
 - **`frontend/`** – Vue 3/Quasar SPA (TypeScript, Pinia, SurveyJS, vue-i18n)
+- **`docs/`** – User documentation (VitePress; pages in `docs/src/`), served by the backend at `/docs`; English only,
+  so exempt from the all-locales rule. Internal design documents live in **`architecture/`**, not here
 - **`e2e/`** – Playwright end-to-end tests (desktop + mobile device projects)
 
 ## Commands
@@ -63,6 +65,16 @@ npm run format --workspace frontend
 # Single test file
 npm run test:unit --workspace frontend -- run src/path/to/test.ts
 ```
+
+### Docs
+
+```bash
+npm run dev --workspace docs                         # VitePress dev server
+npm run build --workspace docs                       # Static build; fails on dead links
+```
+
+The backend serves the build at `/docs` (`backend/src/routes/docs.ts`); without one, `/docs` falls through to the SPA.
+Link to a page from the app with `docsUrl('section/page')` as a plain `href`, never the router.
 
 ### E2E
 

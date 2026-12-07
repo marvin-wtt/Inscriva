@@ -3,6 +3,7 @@ import { staticLimiter } from '#core/rate-limit/limiters';
 import { defaultShellContext, renderShell } from '#core/seo/shell';
 import { spaIndexPath, spaPath } from '#utils/paths';
 import webRoutes from '#routes/web';
+import { docsRouter } from '#routes/docs';
 
 const router = express.Router();
 
@@ -10,6 +11,13 @@ router.use(staticLimiter);
 
 // public content
 router.use(express.static('public'));
+
+// User documentation, ahead of the SPA so its not-found shell never claims a
+// docs URL.
+const docs = docsRouter();
+if (docs) {
+  router.use('/docs', docs);
+}
 
 // Serve frontend content. `index: false`: the shell is a template, never sent
 // as-is — `/` falls through like every other page path and is rendered below.
