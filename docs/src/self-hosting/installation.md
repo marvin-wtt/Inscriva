@@ -42,7 +42,6 @@ EMAIL_FROM=events@example.org
 EMAIL_ADMIN=you@example.org
 SMTP_HOST=smtp.example.org
 SMTP_PORT=587
-SMTP_SECURE=false
 SMTP_USERNAME=events@example.org
 SMTP_PASSWORD=change-me
 ```
@@ -52,8 +51,8 @@ SMTP_PASSWORD=change-me
   `DATABASE_URL`.
 - **`EMAIL_FROM`** is the sender of every email; **`EMAIL_ADMIN`** receives
   the feedback users send from the app.
-- **`SMTP_SECURE`**: `false` for port 587 (the connection is upgraded with
-  STARTTLS), `true` for port 465. See [Email](./email).
+- **`SMTP_PORT`**: `587` (STARTTLS) or `465` (TLS from the start). The
+  encryption follows the port. See [Email](./email).
 
 Everything else has a working default. [Configuration](./configuration) lists
 every setting.

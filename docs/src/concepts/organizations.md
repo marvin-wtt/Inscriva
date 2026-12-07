@@ -60,9 +60,9 @@ registration window goes live immediately. Nobody has to do anything else.
   organization to _Pending_. Its events are hidden again until the review is
   done, but keep their settings. Changing the phone number, website or contact
   email doesn't trigger a review.
-- **A rejection unlists every event.** If the organization is verified again
-  later, list its events yourself: _Show event on main page_ in each event's
-  settings.
+- **A rejection hides every event, but keeps its settings.** If the
+  organization is verified again later, its events come back as they were.
+  Nothing has to be listed again.
 - **"Not listed" doesn't mean secret.** An event that isn't shown on the main
   page is still open to anyone with its link, once the organization is
   verified. That's useful for events by invitation, but don't rely on it for
