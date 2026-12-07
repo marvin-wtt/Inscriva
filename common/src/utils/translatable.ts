@@ -36,14 +36,30 @@ const isPresent = <T>(entry: T | undefined): entry is T =>
  * A `Translatable` in one locale: the locale, its language and the countries
  * writing it, then the untranslated `default`, then the same for the fallback
  * locale, then any value. Empty entries count as missing.
+ *
+ * A bare string is untranslated text, as SurveyJS stores a localizable text
+ * until it is translated: it reads the same in every locale.
  */
 export function translate<T>(
   value: Translatable<T> | null | undefined,
   locale: string,
+  fallbackLocale?: string,
+): T | undefined;
+export function translate(
+  value: Translatable | string | null | undefined,
+  locale: string,
+  fallbackLocale?: string,
+): string | undefined;
+export function translate<T>(
+  value: Translatable<T> | string | null | undefined,
+  locale: string,
   fallbackLocale = 'en',
-): T | undefined {
+): T | string | undefined {
   if (value === null || value === undefined) {
     return undefined;
+  }
+  if (typeof value === 'string') {
+    return isPresent(value) ? value : undefined;
   }
 
   const entries = new Map(

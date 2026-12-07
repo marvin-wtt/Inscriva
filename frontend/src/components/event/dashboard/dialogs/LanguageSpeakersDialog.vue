@@ -10,10 +10,10 @@
       no-form
       @cancel="onDialogCancel"
     >
-      <!-- Which languages count: the groups' at first; English, say, can be
-           left out of a French-German event. Two stay, or no one bridges. -->
+      <!-- Which languages someone must speak: German and French, say, with
+           English left out. One always stays selected. -->
       <template
-        v-if="languages.length > 2"
+        v-if="languages.length > 1"
         #pinned
       >
         <div
@@ -26,7 +26,7 @@
             clickable
             :active="selected.includes(language)"
             :icon="selected.includes(language) ? 'check' : undefined"
-            :disable="selected.includes(language) && selected.length <= 2"
+            :disable="selected.includes(language) && selected.length <= 1"
             :data-test="`bridge-speakers-language-${language}`"
             @click="toggle(language)"
           >
@@ -92,11 +92,17 @@ import FilterChip from '@/components/common/FilterChip.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import RegistrationDetailsDialog from '@/components/event/table/dialogs/RegistrationDetailsDialog.vue';
 
-const { people, languages } = defineProps<{
+const {
+  people,
+  languages,
+  initial = undefined,
+} = defineProps<{
   /** Everyone who answered, of the participants or the staff. */
   people: Registration[];
   /** Every language they were asked, in display order. */
   languages: string[];
+  /** The languages selected at first; the groups' when not given. */
+  initial?: string[] | undefined;
 }>();
 
 defineEmits([...useDialogPluginComponent.emits]);
@@ -106,51 +112,48 @@ const { t, locale } = useI18n();
 const quasar = useQuasar();
 const helper = useRegistrationHelper();
 const eventDetailsStore = useEventDetailsStore();
-const { groupLanguages, nameOf } = useLanguageSkills();
+const { groupLanguages, nameOf, speaksAll } = useLanguageSkills();
 
-// The groups' languages to begin with, as the count on the dashboard has it.
-const ownLanguages = languages.filter((language) =>
-  groupLanguages.value.includes(language),
-);
+// Kept in display order, so the subtitle reads as the chips do.
+const inOrder = (picked: readonly string[]) =>
+  languages.filter((language) => picked.includes(language));
+
+// The groups' languages unless told otherwise, as the dashboard counts them.
 const selected = ref<string[]>(
-  ownLanguages.length >= 2 ? ownLanguages : [...languages],
+  inOrder(initial ?? groupLanguages.value).length > 0
+    ? inOrder(initial ?? groupLanguages.value)
+    : languages.slice(0, 1),
 );
 
 function toggle(language: string): void {
   if (!selected.value.includes(language)) {
-    // Kept in display order, so the subtitle reads as the chips do.
-    selected.value = languages.filter(
-      (other) => other === language || selected.value.includes(other),
-    );
-  } else if (selected.value.length > 2) {
+    selected.value = inOrder([...selected.value, language]);
+  } else if (selected.value.length > 1) {
     selected.value = selected.value.filter((other) => other !== language);
   }
 }
 
-const subtitle = computed<string>(() => {
-  const names = selected.value.map(nameOf);
-  if (names.length === 2) {
-    return t('subtitle.both', { first: names[0], second: names[1] });
-  }
-  return t('subtitle.any', {
+const subtitle = computed<string>(() =>
+  t('subtitle', {
     languages: new Intl.ListFormat(locale.value, {
       type: 'conjunction',
-    }).format(names),
-  });
-});
+    }).format(selected.value.map(nameOf)),
+  }),
+);
 
 const multiGroup = computed<boolean>(
   () => (eventDetailsStore.data?.countries.length ?? 0) > 1,
 );
 
+// Every asked language they speak well, not only the selected ones.
 function spoken(person: Registration): string[] {
-  return spokenLanguages(person.computedData.languageSkills, selected.value);
+  return spokenLanguages(person.computedData.languageSkills, languages);
 }
 
-// Two of the selected languages spoken well: with two selected, both.
+// Every selected language spoken well; others they speak are listed too.
 const matches = computed<Registration[]>(() =>
   people
-    .filter((person) => spoken(person).length >= 2)
+    .filter((person) => speaksAll(person, selected.value))
     .sort(
       (a, b) =>
         (helper.group(a) ?? '').localeCompare(helper.group(b) ?? '') ||
@@ -174,43 +177,33 @@ function showDetails(person: Registration): void {
 </script>
 
 <i18n lang="yaml" locale="en">
-title: 'Bridge speakers'
-subtitle:
-  both: 'Speak {first} and {second} well'
-  any: 'Speak at least two of {languages} well'
-empty: 'Nobody speaks these languages well enough yet.'
+title: 'Who speaks what'
+subtitle: 'Speak {languages} well'
+empty: 'Nobody speaks these languages well yet.'
 </i18n>
 
 <i18n lang="yaml" locale="de">
-title: 'Mehrsprachige'
-subtitle:
-  both: 'Sprechen {first} und {second} gut'
-  any: 'Sprechen mindestens zwei von {languages} gut'
-empty: 'Noch niemand spricht diese Sprachen gut genug.'
+title: 'Wer spricht was'
+subtitle: 'Sprechen {languages} mindestens gut'
+empty: 'Noch niemand spricht diese Sprachen gut.'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-title: 'Personnes relais'
-subtitle:
-  both: 'Parlent bien {first} et {second}'
-  any: 'Parlent bien au moins deux langues parmi {languages}'
-empty: 'Personne ne parle encore assez bien ces langues.'
+title: 'Qui parle quoi'
+subtitle: 'Parlent bien {languages}'
+empty: 'Personne ne parle encore bien ces langues.'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-title: 'Osoby łączące'
-subtitle:
-  both: 'Dobrze mówią w językach: {first} i {second}'
-  any: 'Dobrze mówią co najmniej dwoma z języków: {languages}'
-empty: 'Nikt jeszcze nie mówi tymi językami wystarczająco dobrze.'
+title: 'Kto mówi czym'
+subtitle: 'Mówią dobrze: {languages}'
+empty: 'Nikt jeszcze nie mówi dobrze tymi językami.'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-title: 'Zprostředkovatelé'
-subtitle:
-  both: 'Dobře mluví jazyky {first} a {second}'
-  any: 'Dobře mluví alespoň dvěma z jazyků {languages}'
-empty: 'Zatím nikdo nemluví těmito jazyky dost dobře.'
+title: 'Kdo mluví čím'
+subtitle: 'Dobře mluví: {languages}'
+empty: 'Zatím nikdo nemluví dobře těmito jazyky.'
 </i18n>
 
 <style scoped>

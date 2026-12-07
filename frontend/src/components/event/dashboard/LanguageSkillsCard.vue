@@ -137,7 +137,7 @@ import type { Registration } from '@inscriva/common/entities';
 import { useLanguageSkills } from '@/composables/languageSkills';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import DashboardCardHeader from '@/components/event/dashboard/DashboardCardHeader.vue';
-import BridgeSpeakersDialog from '@/components/event/dashboard/dialogs/BridgeSpeakersDialog.vue';
+import LanguageSpeakersDialog from '@/components/event/dashboard/dialogs/LanguageSpeakersDialog.vue';
 import LanguageSkillsExplorer from '@/components/event/dashboard/LanguageSkillsExplorer.vue';
 
 // A digest; the explorer opens on demand.
@@ -182,7 +182,7 @@ function showBridgeSpeakers(): void {
     return;
   }
   quasar.dialog({
-    component: BridgeSpeakersDialog,
+    component: LanguageSpeakersDialog,
     componentProps: {
       people: participantStats.value.answered,
       languages: participantStats.value.languages,

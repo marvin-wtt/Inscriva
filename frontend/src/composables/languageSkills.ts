@@ -39,6 +39,33 @@ export interface LanguageLevelSegment {
   count: number;
 }
 
+/** How many answered each level for a language, weakest first. */
+export interface LanguageLevels {
+  language: string;
+  name: string;
+  segments: LanguageLevelSegment[];
+}
+
+/** A language's levels, once per group. */
+export interface LanguageLevelsByGroup {
+  language: string;
+  name: string;
+  /** Everyone answering, for the language's heading. */
+  speakers: LanguageShare;
+  groups: {
+    group: string;
+    segments: LanguageLevelSegment[];
+    /** How many of the group speak it well. */
+    speakers: LanguageShare;
+  }[];
+}
+
+/** People speaking exactly these languages well, and no other asked one. */
+export interface LanguageCombination {
+  languages: string[];
+  count: number;
+}
+
 export interface LanguageStatistics {
   /** Those who answered the question. */
   answered: Registration[];
@@ -47,19 +74,14 @@ export interface LanguageStatistics {
   /** Per language, how many speak it well enough to talk. */
   speakers: LanguageShare[];
   /** Per language, how many answered each level. */
-  levels: {
-    language: string;
-    name: string;
-    segments: LanguageLevelSegment[];
-  }[];
-  /** Those speaking two or more group languages well; see `bilingual`. */
+  levels: LanguageLevels[];
+  /** The same, per group of the event. */
+  levelsByGroup: LanguageLevelsByGroup[];
+  /** Most languages first, then the most people; nobody's set left out. */
+  combinations: LanguageCombination[];
+  /** Those speaking every group language well; see `speaksAll`. */
   bridgeSpeakers: Registration[];
-  /** Per group, the share speaking each language well. */
-  groups: { group: string; cells: LanguageShare[] }[];
 }
-
-/** From this share on, the group table marks a language as spoken in a group. */
-export const COMMON_SHARE = 0.5;
 
 /**
  * Language skills as answered, read against the event's groups. A group's
@@ -149,6 +171,60 @@ export function useLanguageSkills() {
     };
   }
 
+  /** Whether someone speaks every one of `languages` well. */
+  function speaksAll(registration: Registration, languages: string[]): boolean {
+    const skills = registration.computedData.languageSkills;
+    return (
+      languages.length > 0 &&
+      languages.every((language) => speaksLanguage(skills, language))
+    );
+  }
+
+  function segmentsOf(
+    people: Registration[],
+    language: string,
+  ): LanguageLevelSegment[] {
+    const counts = new Map<LanguageLevel, number>();
+    for (const person of people) {
+      const level = person.computedData.languageSkills?.[language];
+      if (level) {
+        counts.set(level, (counts.get(level) ?? 0) + 1);
+      }
+    }
+
+    return LANGUAGE_LEVELS.filter((level) => counts.has(level)).map(
+      (level) => ({
+        level,
+        label: levelLabel(level),
+        count: counts.get(level) ?? 0,
+      }),
+    );
+  }
+
+  function combinationsOf(
+    people: Registration[],
+    languages: string[],
+  ): LanguageCombination[] {
+    const counts = new Map<string, LanguageCombination>();
+    for (const person of people) {
+      const spoken = spokenLanguages(
+        person.computedData.languageSkills,
+        languages,
+      );
+      const key = spoken.join(' ');
+      const combination = counts.get(key) ?? { languages: spoken, count: 0 };
+      combination.count += 1;
+      counts.set(key, combination);
+    }
+
+    return [...counts.values()].sort(
+      (a, b) =>
+        b.languages.length - a.languages.length ||
+        b.count - a.count ||
+        a.languages.join().localeCompare(b.languages.join()),
+    );
+  }
+
   /**
    * What `people` answered, counted per language and per group. Plain values,
    * so a caller computes it once per change of its people.
@@ -167,50 +243,42 @@ export function useLanguageSkills() {
         ),
       ),
     ]);
-
-    const levels = languages.map((language) => {
-      const counts = new Map<LanguageLevel, number>();
-      for (const person of answered) {
-        const level = person.computedData.languageSkills?.[language];
-        if (level) {
-          counts.set(level, (counts.get(level) ?? 0) + 1);
-        }
-      }
-
-      return {
-        language,
-        name: nameOf(language),
-        segments: LANGUAGE_LEVELS.filter((level) => counts.has(level)).map(
-          (level) => ({
-            level,
-            label: levelLabel(level),
-            count: counts.get(level) ?? 0,
-          }),
-        ),
-      };
-    });
-
-    const groups = (eventDetailsStore.data?.countries ?? []).map((group) => {
-      const inGroup = answered.filter((person) => groupOf(person) === group);
-      return {
-        group,
-        cells: languages.map((language) => shareOf(inGroup, language)),
-      };
-    });
+    const groups = (eventDetailsStore.data?.countries ?? []).map((group) => ({
+      group,
+      people: answered.filter((person) => groupOf(person) === group),
+    }));
 
     return {
       answered,
       languages,
       speakers: languages.map((language) => shareOf(answered, language)),
-      levels,
-      bridgeSpeakers: answered.filter(bilingual),
-      groups,
+      levels: languages.map((language) => ({
+        language,
+        name: nameOf(language),
+        segments: segmentsOf(answered, language),
+      })),
+      levelsByGroup: languages.map((language) => ({
+        language,
+        name: nameOf(language),
+        speakers: shareOf(answered, language),
+        groups: groups.map(({ group, people }) => ({
+          group,
+          segments: segmentsOf(people, language),
+          speakers: shareOf(people, language),
+        })),
+      })),
+      combinations: combinationsOf(answered, languages),
+      bridgeSpeakers:
+        groupLanguages.value.length > 1
+          ? answered.filter((person) => speaksAll(person, groupLanguages.value))
+          : [],
     };
   }
 
   return {
     groupLanguages,
     statistics,
+    speaksAll,
     nameOf,
     levelLabel,
     order,

@@ -62,6 +62,11 @@ describe('translate', () => {
 
   it('should resolve nothing for no value', () => {
     expect(translate(null, 'de')).toBeUndefined();
+    expect(translate('', 'de')).toBeUndefined();
+  });
+
+  it('should read a bare string as untranslated text', () => {
+    expect(translate('Name', 'de')).toBe('Name');
   });
 });
 

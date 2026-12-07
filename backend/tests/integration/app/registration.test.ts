@@ -844,6 +844,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
           city: 'Somecity',
           zipCode: '12356',
           country: 'de',
+          languageSkills: { de: 'native', fr: 'basic' },
         };
 
         const { body } = await request()
@@ -866,6 +867,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
             zipCode: '12356',
             country: 'de',
           },
+          languageSkills: { de: 'native', fr: 'basic' },
         });
       });
 
@@ -2020,6 +2022,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
           city: 'Somecity',
           zipCode: '12356',
           country: 'de',
+          languageSkills: { de: 'native', fr: 'basic' },
         };
 
         const { body } = await request()
@@ -2043,6 +2046,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
             zipCode: '12356',
             country: 'de',
           },
+          languageSkills: { de: 'native', fr: 'basic' },
         });
       });
 

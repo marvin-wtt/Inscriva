@@ -50,12 +50,12 @@ message names the limit. The range comes from the event's details
 
 How well someone speaks each of a list of languages, on five levels: _None_,
 _Basic_, _Good_, _Fluent_ and _Native_. The answers show in the registration
-details and on the dashboard. The dashboard card warns when no staff member
-speaks one of the groups' languages. _Explore_ shows the levels, how many
-speak each language well, and who speaks what in each group, for participants
-or, under _Staff_, for every other [role](#role). Select the bridge speakers,
-those speaking two group languages well, to list them; leave out a language
-there, such as English at a French-German event, to see who speaks the others.
+details and on the dashboard. The dashboard card counts those who speak every
+group language well and warns when no staff member speaks one of them.
+_Explore_ shows, for participants or, under _Staff_, every other
+[role](#role), the levels per language, in total or per group, and which
+languages people speak well together. Select a combination to list its people,
+then add or leave out languages, such as English at a French-German event.
 
 The languages are those of the event's groups, filled in when the question is
 added; the camp preset includes it when the groups speak more than one

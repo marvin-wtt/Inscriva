@@ -59,75 +59,99 @@
     </q-card-section>
 
     <template v-else>
-      <!-- Who bridges between groups: the count here, the names on demand. -->
-      <q-card-section
-        v-if="multilingual"
-        class="q-pt-none"
-      >
-        <q-item
-          class="bridge-tile"
-          clickable
-          :disable="stats.bridgeSpeakers.length === 0"
-          data-test="language-skills-bridge"
-          @click="showBridgeSpeakers"
-        >
-          <q-item-section
-            avatar
-            class="bridge-count"
-          >
-            {{ stats.bridgeSpeakers.length }}
-          </q-item-section>
-          <q-item-section>
-            <q-item-label class="text-weight-medium">
-              {{ t('bridge.title', stats.bridgeSpeakers.length) }}
-            </q-item-label>
-            <q-item-label caption>{{ t('bridge.caption') }}</q-item-label>
-          </q-item-section>
-          <q-item-section
-            v-if="stats.bridgeSpeakers.length > 0"
-            side
-          >
-            <q-icon name="chevron_right" />
-          </q-item-section>
-        </q-item>
-      </q-card-section>
-
-      <!-- Levels per language, as answered; one hue, stronger with the level. -->
+      <!-- Levels as answered, in total or per group: measured, never assumed
+           from a group's country. -->
       <q-card-section class="q-pt-none">
-        <div class="section-label">{{ t('levels') }}</div>
-        <div
-          v-for="row in stats.levels"
-          :key="row.language"
-          class="level-row"
-          :data-test="`language-skills-levels-${row.language}`"
-        >
-          <div class="ellipsis">{{ row.name }}</div>
-          <div class="level-bar">
+        <div class="section-head row items-center no-wrap">
+          <div class="section-label col">{{ t('levels') }}</div>
+          <m-btn-group
+            v-if="multiGroup"
+            connected
+            :aria-label="t('view.label')"
+          >
+            <m-btn
+              v-for="option in VIEWS"
+              :key="option"
+              class="q-btn--toggle"
+              :class="{ 'q-btn--selected': view === option }"
+              :aria-pressed="view === option"
+              :label="t(`view.${option}`)"
+              :data-test="`language-skills-view-${option}`"
+              size="sm"
+              primary
+              no-caps
+              @click="view = option"
+            />
+          </m-btn-group>
+        </div>
+
+        <template v-if="byGroup">
+          <div
+            v-for="block in stats.levelsByGroup"
+            :key="block.language"
+            class="language-block"
+            :data-test="`language-skills-levels-${block.language}`"
+          >
+            <div class="language-head row items-baseline no-wrap">
+              <span class="col ellipsis">{{ block.name }}</span>
+              <span class="level-count">
+                {{ block.speakers.count }} / {{ block.speakers.total }}
+                <q-tooltip>{{ speakWell(block.speakers) }}</q-tooltip>
+              </span>
+            </div>
             <div
-              v-for="segment in [...row.segments].reverse()"
-              :key="segment.level"
-              class="level-segment"
-              :class="`level-segment--${segment.level}`"
-              :style="{ flexGrow: segment.count }"
+              v-for="row in block.groups"
+              :key="row.group"
+              class="level-row level-row--group"
             >
-              <q-tooltip>
-                {{ row.name }} · {{ segment.label }}: {{ segment.count }}
-              </q-tooltip>
+              <country-icon
+                :country="row.group"
+                class="group-flag"
+              >
+                <q-tooltip>{{ countryName(row.group, locale) }}</q-tooltip>
+              </country-icon>
+              <level-bar
+                v-if="row.speakers.total > 0"
+                :name="`${block.name} · ${countryName(row.group, locale)}`"
+                :segments="row.segments"
+              />
+              <div
+                v-else
+                class="level-bar level-bar--empty"
+              />
+              <span class="level-count">
+                {{ row.speakers.total > 0 ? percent(row.speakers.share) : '–' }}
+                <q-tooltip v-if="row.speakers.total > 0">
+                  {{ speakWell(row.speakers) }}
+                </q-tooltip>
+              </span>
             </div>
           </div>
-          <div class="level-count">
-            {{ speakersOf(row.language).count }} /
-            {{ speakersOf(row.language).total }}
-            <q-tooltip>
-              {{
-                t('speakWell', {
-                  count: speakersOf(row.language).count,
-                  total: speakersOf(row.language).total,
-                })
-              }}
-            </q-tooltip>
+        </template>
+
+        <template v-else>
+          <div
+            v-for="(row, index) in stats.levels"
+            :key="row.language"
+            class="level-row"
+            :data-test="`language-skills-levels-${row.language}`"
+          >
+            <div class="ellipsis">{{ row.name }}</div>
+            <level-bar
+              :name="row.name"
+              :segments="row.segments"
+            />
+            <span
+              v-if="stats.speakers[index]"
+              class="level-count"
+            >
+              {{ stats.speakers[index].count }} /
+              {{ stats.speakers[index].total }}
+              <q-tooltip>{{ speakWell(stats.speakers[index]) }}</q-tooltip>
+            </span>
           </div>
-        </div>
+        </template>
+
         <div class="legend row">
           <div
             v-for="level in STRONGEST_FIRST"
@@ -145,68 +169,27 @@
         </div>
       </q-card-section>
 
-      <!-- Who can talk in which language, by group: measured, never assumed
-           from the group's country. -->
+      <!-- Who speaks which languages well, together: one chip per set of two
+           or more, each opening its people and those speaking more besides. -->
       <q-card-section
-        v-if="multiGroup"
+        v-if="multilingualCombinations.length > 0"
         class="q-pt-none"
       >
-        <div class="section-label">{{ t('shared.title') }}</div>
-        <div class="table-scroll">
-          <table
-            class="shared-table"
-            data-test="language-skills-shared"
+        <div class="section-label">{{ t('combinations.title') }}</div>
+        <div
+          class="combinations row"
+          data-test="language-skills-combinations"
+        >
+          <filter-chip
+            v-for="combination in multilingualCombinations"
+            :key="combination.languages.join()"
+            clickable
+            :data-test="`language-skills-combination-${combination.languages.join('-')}`"
+            @click="showSpeakers(combination.languages)"
           >
-            <colgroup>
-              <col class="group-col" />
-              <col
-                v-for="language in stats.languages"
-                :key="language"
-              />
-            </colgroup>
-            <thead>
-              <tr>
-                <th />
-                <th
-                  v-for="language in stats.languages"
-                  :key="language"
-                  scope="col"
-                >
-                  <span>{{ nameOf(language) }}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="row in stats.groups"
-                :key="row.group"
-              >
-                <th scope="row">
-                  <div class="row items-center no-wrap q-gutter-x-xs">
-                    <country-icon :country="row.group" />
-                    <span class="ellipsis">
-                      {{ countryName(row.group, locale) }}
-                    </span>
-                  </div>
-                </th>
-                <td
-                  v-for="cell in row.cells"
-                  :key="cell.language"
-                  :class="{ 'cell--speaks': cell.share >= COMMON_SHARE }"
-                >
-                  {{ cell.total > 0 ? percent(cell.share) : '–' }}
-                  <q-tooltip v-if="cell.total > 0">
-                    {{
-                      t('shared.cell', { count: cell.count, total: cell.total })
-                    }}
-                  </q-tooltip>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="text-caption text-on-surface-variant q-mt-xs">
-          {{ t('shared.caption') }}
+            {{ combination.languages.map(nameOf).join(' + ') }}
+            <span class="combination-count">{{ combination.count }}</span>
+          </filter-chip>
         </div>
       </q-card-section>
     </template>
@@ -223,22 +206,25 @@ import type { Registration } from '@inscriva/common/entities';
 import { LANGUAGE_LEVELS } from '@inscriva/common/utils';
 import { countryName } from '@/utils/countries';
 import {
-  COMMON_SHARE,
   type LanguageShare,
   useLanguageSkills,
 } from '@/composables/languageSkills';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import DashboardCardHeader from '@/components/event/dashboard/DashboardCardHeader.vue';
+import LevelBar from '@/components/event/dashboard/LanguageLevelBar.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
-import BridgeSpeakersDialog from '@/components/event/dashboard/dialogs/BridgeSpeakersDialog.vue';
+import FilterChip from '@/components/common/FilterChip.vue';
+import LanguageSpeakersDialog from '@/components/event/dashboard/dialogs/LanguageSpeakersDialog.vue';
 
 const AUDIENCES = ['participants', 'staff'] as const;
-
-// Bars start with the strongest level, so those who speak a language well
-// read as one block from the left edge.
-const STRONGEST_FIRST = [...LANGUAGE_LEVELS].reverse();
 type Audience = (typeof AUDIENCES)[number];
+
+const VIEWS = ['total', 'byGroup'] as const;
+type View = (typeof VIEWS)[number];
+
+// The legend reads as the bars do: strongest level first.
+const STRONGEST_FIRST = [...LANGUAGE_LEVELS].reverse();
 
 const { participants, staff } = defineProps<{
   /** Accepted participants, as the demographics count them. */
@@ -253,9 +239,10 @@ const { t, n, locale } = useI18n();
 const quasar = useQuasar();
 const helper = useRegistrationHelper();
 const eventDetailsStore = useEventDetailsStore();
-const { groupLanguages, statistics, nameOf, levelLabel } = useLanguageSkills();
+const { statistics, nameOf, levelLabel } = useLanguageSkills();
 
 const audience = ref<Audience>('participants');
+const view = ref<View>('total');
 
 const people = computed<Registration[]>(() =>
   audience.value === 'staff' ? staff : participants,
@@ -265,31 +252,36 @@ const stats = computed(() =>
   statistics(people.value, (registration) => helper.group(registration)),
 );
 
-const multilingual = computed<boolean>(() => groupLanguages.value.length > 1);
-
 const multiGroup = computed<boolean>(
   () => (eventDetailsStore.data?.countries.length ?? 0) > 1,
 );
 
-// How many speak a language well, shown at the end of its bar.
-function speakersOf(language: string): LanguageShare {
-  return (
-    stats.value.speakers.find((cell) => cell.language === language) ?? {
-      language,
-      name: nameOf(language),
-      count: 0,
-      total: stats.value.answered.length,
-      share: 0,
-    }
-  );
+// Per group only where there are groups to tell apart.
+const byGroup = computed<boolean>(
+  () => multiGroup.value && view.value === 'byGroup',
+);
+
+// Sets of one say little the bars don't; the largest groups first.
+const multilingualCombinations = computed(() =>
+  stats.value.combinations
+    .filter((combination) => combination.languages.length > 1)
+    .sort((a, b) => b.count - a.count),
+);
+
+function speakWell(share: LanguageShare): string {
+  return t('speakWell', { count: share.count, total: share.total });
 }
 
-function showBridgeSpeakers(): void {
+function showSpeakers(languages: string[]): void {
+  if (languages.length === 0) {
+    return;
+  }
   quasar.dialog({
-    component: BridgeSpeakersDialog,
+    component: LanguageSpeakersDialog,
     componentProps: {
       people: stats.value.answered,
       languages: stats.value.languages,
+      initial: languages,
     },
   });
 }
@@ -308,16 +300,15 @@ audience:
   label: 'Show'
   participants: 'Participants'
   staff: 'Staff'
+view:
+  label: 'Levels'
+  byGroup: 'By group'
+  total: 'Total'
 empty:
   participants: 'No participant has answered the language skills question yet.'
   staff: 'No staff member has answered the language skills question yet.'
-bridge:
-  title: 'bridge speaker | bridge speakers'
-  caption: 'speak at least two languages of the groups well'
-shared:
-  title: 'Who speaks what, by group'
-  caption: 'Share of each group speaking the language well or better.'
-  cell: '{count} of {total}'
+combinations:
+  title: 'Speak well, together'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -330,16 +321,15 @@ audience:
   label: 'Anzeigen'
   participants: 'Teilnehmende'
   staff: 'Betreuende'
+view:
+  label: 'Niveaus'
+  byGroup: 'Nach Gruppe'
+  total: 'Gesamt'
 empty:
   participants: 'Noch niemand hat die Frage zu Sprachkenntnissen beantwortet.'
   staff: 'Noch keine Betreuenden haben die Frage zu Sprachkenntnissen beantwortet.'
-bridge:
-  title: 'Mehrsprachige Person | Mehrsprachige'
-  caption: 'sprechen mindestens zwei Sprachen der Gruppen gut'
-shared:
-  title: 'Wer spricht was, nach Gruppe'
-  caption: 'Anteil jeder Gruppe, der die Sprache mindestens gut spricht.'
-  cell: '{count} von {total}'
+combinations:
+  title: 'Sprechen gut zusammen'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -352,16 +342,15 @@ audience:
   label: 'Afficher'
   participants: 'Participants'
   staff: 'Encadrement'
+view:
+  label: 'Niveaux'
+  byGroup: 'Par groupe'
+  total: 'Total'
 empty:
   participants: 'Aucun participant n’a encore répondu à la question sur les langues.'
   staff: 'Personne dans l’encadrement n’a encore répondu à la question sur les langues.'
-bridge:
-  title: 'personne relais | personnes relais'
-  caption: 'parlent bien au moins deux langues des groupes'
-shared:
-  title: 'Qui parle quoi, par groupe'
-  caption: 'Part de chaque groupe qui parle la langue au moins bien.'
-  cell: '{count} sur {total}'
+combinations:
+  title: 'Parlent bien ensemble'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -374,16 +363,15 @@ audience:
   label: 'Pokaż'
   participants: 'Uczestnicy'
   staff: 'Kadra'
+view:
+  label: 'Poziomy'
+  byGroup: 'Według grup'
+  total: 'Łącznie'
 empty:
   participants: 'Żaden uczestnik nie odpowiedział jeszcze na pytanie o znajomość języków.'
   staff: 'Nikt z kadry nie odpowiedział jeszcze na pytanie o znajomość języków.'
-bridge:
-  title: 'osoba łącząca | osoby łączące | osób łączących'
-  caption: 'dobrze mówią co najmniej dwoma językami grup'
-shared:
-  title: 'Kto mówi jakim językiem, według grup'
-  caption: 'Odsetek każdej grupy mówiący w danym języku co najmniej dobrze.'
-  cell: '{count} z {total}'
+combinations:
+  title: 'Mówią dobrze łącznie'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -396,22 +384,26 @@ audience:
   label: 'Zobrazit'
   participants: 'Účastníci'
   staff: 'Vedoucí'
+view:
+  label: 'Úrovně'
+  byGroup: 'Podle skupin'
+  total: 'Celkem'
 empty:
   participants: 'Na otázku o jazykových znalostech zatím žádný účastník neodpověděl.'
   staff: 'Na otázku o jazykových znalostech zatím neodpověděl žádný vedoucí.'
-bridge:
-  title: 'zprostředkovatel | zprostředkovatelé | zprostředkovatelů'
-  caption: 'dobře mluví alespoň dvěma jazyky skupin'
-shared:
-  title: 'Kdo mluví čím, podle skupin'
-  caption: 'Podíl každé skupiny, který jazykem mluví alespoň dobře.'
-  cell: '{count} z {total}'
+combinations:
+  title: 'Mluví dobře zároveň'
 </i18n>
 
 <style scoped>
 .language-card {
   border-radius: 28px;
   background: var(--md3-surface-container);
+}
+
+.section-head {
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .section-label {
@@ -421,19 +413,20 @@ shared:
   color: var(--md3-on-surface-variant);
 }
 
-.bridge-tile {
-  padding: 8px 16px;
-  border-radius: 16px;
-  background: var(--md3-surface-container-high);
-  color: var(--md3-on-surface);
+.section-head .section-label {
+  margin-bottom: 0;
 }
 
-.bridge-count {
-  min-width: 2ch;
-  padding-right: 12px;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: var(--md3-primary);
+.language-block + .language-block {
+  margin-top: 10px;
+}
+
+.language-head {
+  gap: 12px;
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--md3-on-surface);
 }
 
 .level-row {
@@ -446,27 +439,32 @@ shared:
   color: var(--md3-on-surface);
 }
 
-/* Strongest level first; segments separated by a 2px gap. */
-.level-bar {
-  display: flex;
-  gap: 2px;
+/* Under its language: a flag instead of a name. */
+.level-row--group {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  margin-bottom: 6px;
+  padding-left: 4px;
+}
+
+.group-flag {
+  font-size: 0.75rem;
+  cursor: default;
+}
+
+.level-bar--empty {
   height: 10px;
-  overflow: hidden;
   border-radius: 4px;
+  background: var(--md3-surface-container-high);
 }
 
 .level-count {
   min-width: 5ch;
   font-size: 0.8125rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   text-align: right;
   color: var(--md3-on-surface-variant);
   cursor: default;
-}
-
-.level-segment {
-  flex-basis: 0;
-  min-width: 4px;
 }
 
 .legend {
@@ -481,7 +479,7 @@ shared:
   border-radius: 2px;
 }
 
-/* One hue, stronger with the level; none stays a visible neutral. */
+/* The same steps as the bars: one hue, stronger with the level. */
 .level-segment--none {
   background: var(--md3-outline-variant);
 }
@@ -514,66 +512,14 @@ shared:
   background: var(--md3-primary);
 }
 
-.table-scroll {
-  overflow-x: auto;
+.combinations {
+  gap: 8px;
 }
 
-/* Even language columns; the group column takes what its names need. */
-.shared-table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0 2px;
-  font-size: 0.875rem;
-  color: var(--md3-on-surface);
-}
-
-.group-col {
-  width: 34%;
-}
-
-.shared-table th,
-.shared-table td {
-  padding: 6px 10px;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.shared-table thead th {
-  padding-bottom: 4px;
-  white-space: normal;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--md3-on-surface-variant);
-  vertical-align: bottom;
-}
-
-.shared-table tbody th {
-  overflow: hidden;
-  font-weight: 500;
-  text-align: left;
-}
-
-.shared-table tbody tr {
-  background: var(--md3-surface-container-high);
-}
-
-.shared-table tbody tr th {
-  border-radius: 12px 0 0 12px;
-}
-
-.shared-table tbody tr td:last-child {
-  border-radius: 0 12px 12px 0;
-}
-
-.shared-table td {
-  color: var(--md3-on-surface-variant);
-}
-
-/* Spoken across the group: the value reads stronger, the cell barely tinted. */
-.cell--speaks {
+.combination-count {
+  margin-left: 8px;
   font-weight: 600;
-  color: var(--md3-primary);
-  background: color-mix(in srgb, var(--md3-primary) 10%, transparent);
+  font-variant-numeric: tabular-nums;
+  color: var(--md3-on-surface);
 }
 </style>
