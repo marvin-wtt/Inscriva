@@ -58,10 +58,21 @@ export default defineConfig({
           text: 'Events',
           items: [
             {
+              text: 'Basics',
+              collapsed: false,
+              items: [
+                { text: 'Lifecycle & presets', link: '/events/lifecycle' },
+                { text: 'Registrations', link: '/events/registrations' },
+                { text: 'Groups', link: '/events/groups' },
+                { text: 'Money', link: '/events/money' },
+              ],
+            },
+            {
               text: 'Registration form',
               collapsed: false,
               items: [
                 { text: 'The form editor', link: '/events/form/' },
+                { text: 'Editor controls', link: '/events/form/controls' },
                 { text: 'Data tags', link: '/events/form/data-tags' },
                 { text: 'Built-in questions', link: '/events/form/questions' },
                 {

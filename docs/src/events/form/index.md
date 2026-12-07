@@ -6,6 +6,8 @@ general-purpose form builder, and Inscriva adds what a registration needs on
 top of it. Most of those additions aren't visible at first glance, so this
 section explains them:
 
+- [Editor controls](./controls): every setting, button and note Inscriva adds,
+  where to find it and what it does.
 - [Data tags](./data-tags): how Inscriva knows which answer is the name, the
   email address or the date of birth.
 - [Built-in questions](./questions): address, country, date of birth and role.
@@ -15,6 +17,13 @@ section explains them:
 - [Privacy in the form](./privacy): sensitive data and consent questions.
 - [Multilingual forms](./languages) and [Files in forms](./files).
 - [Changing a form that has registrations](./changing).
+
+::: tip The editor itself
+For the editor's own interface (adding and arranging questions, the property
+grid, the Logic, Translation and Theme tabs), see SurveyJS's
+[end-user guide to the Survey Creator](https://surveyjs.io/survey-creator/documentation/end-user-guide/user-interface).
+These pages cover only what Inscriva adds.
+:::
 
 A new event starts with the form of its preset (camp, seminar or general
 event) or of the event it was copied from. Adapt it rather than starting from
