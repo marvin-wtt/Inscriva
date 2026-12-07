@@ -7,27 +7,45 @@ import { useEventDetailsStore } from '@/stores/event-details-store';
 
 const AMOUNT_KEYS = new Set(['amount', 'originalAmount']);
 
-// Amounts are logged in minor units of the event's currency.
-function useMoneyValue() {
+// Amounts are logged in minor units of the event's currency; the record's
+// number is shown as on paper, e.g. "#35" or "№ 6".
+function useFinanceValue(numberKey: string, numberPrefix: string) {
   const { locale } = useI18n({ useScope: 'global' });
   const { data: event } = storeToRefs(useEventDetailsStore());
 
-  return (key: string, value: AuditValue): string | undefined =>
-    AMOUNT_KEYS.has(key) && typeof value === 'number'
+  return (key: string, value: AuditValue): string | undefined => {
+    if (typeof value !== 'number') {
+      return undefined;
+    }
+    if (key === numberKey) {
+      return `${numberPrefix}${value.toString()}`;
+    }
+    return AMOUNT_KEYS.has(key)
       ? formatMoney(value, event.value?.currency ?? 'EUR', locale.value)
       : undefined;
+  };
+}
+
+// The number identifies the record, also once deleted. It is part of the
+// entry's context, which the subject line already lists — so the subject
+// only steps aside for it, instead of repeating it.
+function useNumberedFinanceView(
+  icon: string,
+  numberKey: string,
+  numberPrefix: string,
+): AuditEntityView {
+  return {
+    icon,
+    subject(entry) {
+      const number = entry.details?.context?.[numberKey];
+      return typeof number === 'number' ? null : undefined;
+    },
+    formatValue: useFinanceValue(numberKey, numberPrefix),
+  };
 }
 
 export function useExpenseAuditView(): AuditEntityView {
-  return {
-    icon: 'receipt_long',
-    // The receipt number identifies an expense on paper, also once deleted.
-    subject(entry) {
-      const number = entry.details?.context?.receiptNumber;
-      return typeof number === 'number' ? `#${number.toString()}` : undefined;
-    },
-    formatValue: useMoneyValue(),
-  };
+  return useNumberedFinanceView('receipt_long', 'receiptNumber', '#');
 }
 
 export function useFinanceCategoryAuditView(): AuditEntityView {
@@ -35,23 +53,9 @@ export function useFinanceCategoryAuditView(): AuditEntityView {
 }
 
 export function usePayoutAuditView(): AuditEntityView {
-  return {
-    icon: 'payments',
-    subject(entry) {
-      const number = entry.details?.context?.number;
-      return typeof number === 'number' ? `№ ${number.toString()}` : undefined;
-    },
-    formatValue: useMoneyValue(),
-  };
+  return useNumberedFinanceView('payments', 'number', '№ ');
 }
 
 export function useIncomeAuditView(): AuditEntityView {
-  return {
-    icon: 'savings',
-    subject(entry) {
-      const number = entry.details?.context?.number;
-      return typeof number === 'number' ? `№ ${number.toString()}` : undefined;
-    },
-    formatValue: useMoneyValue(),
-  };
+  return useNumberedFinanceView('savings', 'number', '№ ');
 }

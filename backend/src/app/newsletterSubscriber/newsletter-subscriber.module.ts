@@ -3,6 +3,7 @@ import type { JobScheduler } from '#core/scheduler/JobScheduler';
 import { NewsletterSubscriberRouter } from './newsletter-subscriber.routes.js';
 import { NewsletterUnsubscribeRouter } from './newsletter-unsubscribe.routes.js';
 import { NewsletterConfirmRouter } from './newsletter-confirm.routes.js';
+import { NewsletterSignupRouter } from './newsletter-signup.routes.js';
 import { NewsletterSubscriberService } from './newsletter-subscriber.service.js';
 import { NewsletterSubscriberController } from './newsletter-subscriber.controller.js';
 import { NewsletterConfirmationMail } from './newsletter-subscriber.mail.js';
@@ -27,6 +28,10 @@ export class NewsletterSubscriberModule implements AppModule {
       new NewsletterUnsubscribeRouter(),
     );
     router.useRouter('/newsletters/confirm', new NewsletterConfirmRouter());
+    router.useRouter(
+      '/newsletters/:newsletterId/signup',
+      new NewsletterSignupRouter(),
+    );
     router.useRouter(
       '/newsletters/:newsletterId/subscribers',
       new NewsletterSubscriberRouter(),

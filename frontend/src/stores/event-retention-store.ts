@@ -8,7 +8,7 @@ import { useRetentionService } from '@/services/RetentionService';
 import { useResource, useRouteKey } from '@/composables/resource';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 
-/** An event's retention deadlines (docs/privacy.md, 8). Purging is final. */
+/** An event's retention deadlines (architecture/privacy.md, 8). Purging is final. */
 export const useEventRetentionStore = defineStore('eventRetention', () => {
   const service = useRetentionService();
   const eventDetailsStore = useEventDetailsStore();

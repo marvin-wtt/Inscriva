@@ -7,7 +7,7 @@ import { joinPath, PATH_SEPARATOR } from './answerPaths.js';
 /**
  * Tells whether a stored field path (`allergies`, `kids.0.meds`,
  * `allergies-Comment`) reaches an answer "Delete sensitive data" clears
- * (docs/privacy.md, 8): one of a special-category question, or stored beneath
+ * (architecture/privacy.md, 8): one of a special-category question, or stored beneath
  * one. Read off the form, as the purge does.
  */
 export function specialCategoryFieldTest(

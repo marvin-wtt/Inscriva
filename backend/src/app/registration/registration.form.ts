@@ -320,7 +320,7 @@ export class RegistrationForm {
   }
 
   /**
-   * The columns the consents imply (docs/privacy.md, 5): `newsletterConsent`
+   * The columns the consents imply (architecture/privacy.md, 5): `newsletterConsent`
    * from the consent asked for the newsletter, null when the form never asks.
    * Any yes counts — the newsletter goes to the registration's address.
    */
@@ -348,7 +348,7 @@ export class RegistrationForm {
   }
 
   /**
-   * The response without answers to special-category questions (docs/privacy.md,
+   * The response without answers to special-category questions (architecture/privacy.md,
    * 6 and 8). Clears them in this form: what is read afterwards is the cleared
    * response, until the next `load`.
    */

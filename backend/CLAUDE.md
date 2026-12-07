@@ -197,10 +197,45 @@ Both run their handlers inside a job context (`core/context/jobContext.ts`,
 AsyncLocalStorage). The logger stamps it on every entry as `job`, including
 entries from shared code the job calls. Don't repeat queue/job ids in log messages.
 
+## Logging
+
+Pino (`#core/logger`), JSON lines to stdout; pretty-printed in development.
+Errors go in the first argument — `logger.error({ err }, 'msg')` — never after
+the message, where pino treats them as format arguments and drops them. An Error
+logged at `error` (as `err` or the sole argument) is reported to the error
+trackers. Every entry inside a request carries `requestId` and `userId` from the
+request context; don't repeat them in messages. One access line per request
+comes from `#core/router/request-log.middleware`.
+
+## Metrics
+
+`#core/metrics`: opt-in (`METRICS_ENABLED`), served by `MetricsModule` on its
+own port, outside Express. Record through the `metrics` singleton
+(`#core/metrics/metrics.registry`) — never import `prom-client` outside
+`prometheus.backend.ts`, so the backend can become OpenTelemetry by swapping
+that one file. Declare instruments at module level beside the code that records
+them, with OpenTelemetry-style names (`inscriva.mail.sent`) and the unit apart
+(`unit: 's'`); the backend derives the Prometheus name. Labels are a small fixed
+set — never ids. Current values (queue depth) are `observableGauge`s read at
+scrape time, not set by hand. Disabled, every instrument is a no-op.
+
+Request metrics come from `#core/metrics/http-metrics.middleware` (OpenTelemetry
+HTTP names). The `http_route` label is built from declared paths only, never
+the request: `mountRouter()` (which `useRouter()` calls) carries the declared
+mount pattern on each request entering the router, labelling it `<mount>/*`
+(so one router may be mounted at several paths), and every
+`get`/`post`/`put`/`patch`/`delete`/`all` route of a `createRouter()` router
+gets a first handler that refines it to the route's own pattern (given back if
+the route passes the request on, as a declining link preview does). Mount API
+routers through those, never a bare `router.use(path, child)`: the labels would
+lose the prefix (a warning is logged once). Health checks are left out and
+counted by `inscriva.health.checks`. A long-lived response (an SSE
+stream) calls `excludeFromRequestMetrics(res)` before writing its headers.
+
 ## Organizations
 
 Events and newsletters are owned by an `Organization`, moderated by system administrators — full design in
-`docs/organizations.md`. Roles are `ADMIN`/`MEMBER`, resolved through the
+`architecture/organizations.md`. Roles are `ADMIN`/`MEMBER`, resolved through the
 `organization` permission scope (see [Permission scopes](#permission-scopes)).
 
 - `organizationId` is **required** on `POST /events` and `POST /newsletters`; there is no server-side default. The id
@@ -230,7 +265,7 @@ Events and newsletters are owned by an `Organization`, moderated by system admin
 ## Realtime (SSE live updates)
 
 Permission-filtered, invalidation-only SSE — full design in
-`docs/live-updates-plan.md`. One stream per event
+`architecture/live-updates-plan.md`. One stream per event
 (`GET /events/:eventId/stream`); events carry `{resource, id, operation}` plus a
 `requiredPermission` that the stream handler enforces per subscriber; clients
 refetch via REST (single auth path). Echo suppression: the `X-Client-Id` header

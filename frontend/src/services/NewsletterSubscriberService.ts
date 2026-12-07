@@ -1,6 +1,8 @@
-import { api } from '@/services/api';
+import { api, withCaptcha } from '@/services/api';
 import type {
   NewsletterConfirmation,
+  NewsletterSignupData,
+  NewsletterSignupInfo,
   NewsletterSubscriber,
   NewsletterSubscriberCreateData,
   NewsletterSubscriberImportData,
@@ -56,6 +58,24 @@ export function useNewsletterSubscriberService() {
     return response?.data?.data;
   }
 
+  async function fetchNewsletterSignup(
+    newsletterId: string,
+  ): Promise<NewsletterSignupInfo> {
+    const response = await api.get(`newsletters/${newsletterId}/signup/`);
+    return response?.data?.data;
+  }
+
+  async function signupForNewsletter(
+    newsletterId: string,
+    data: NewsletterSignupData,
+  ): Promise<void> {
+    await api.post(
+      `newsletters/${newsletterId}/signup/`,
+      data,
+      withCaptcha('newsletter-signup'),
+    );
+  }
+
   async function fetchNewsletterConfirmation(
     token: string,
   ): Promise<NewsletterConfirmation> {
@@ -77,6 +97,8 @@ export function useNewsletterSubscriberService() {
     importNewsletterSubscribers,
     deleteNewsletterSubscriber,
     resendNewsletterConfirmation,
+    fetchNewsletterSignup,
+    signupForNewsletter,
     fetchNewsletterConfirmation,
     confirmNewsletterSubscription,
     unsubscribeByToken,

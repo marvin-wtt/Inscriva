@@ -1019,7 +1019,7 @@ verification:
   | `COORDINATOR` | full          | Organizes participants, rooms and program                         |
   | `COUNSELOR`   | full          | Supervises participants; needs allergies and medical restrictions |
   | `VIEWER`      | full          | Read-only team member, like `COUNSELOR` without creating          |
-  | `TREASURER`   | none          | Finances only (`docs/finances.md`); see "Treasurer" below         |
+  | `TREASURER`   | none          | Finances only (`architecture/finances.md`); see "Treasurer" below |
 
   **[dropped]** Field-level permissions (an `event.registrations.health.view`
   permission) and further roles: almost every holder would need the health data,
@@ -1089,7 +1089,7 @@ verification:
 - **[implemented]** `TREASURER` holds no registration permission. Nothing in
   finances, expenses or payouts reads registration data.
 - **[implemented]** A payout may carry the recipient's bank details (holder,
-  IBAN, BIC), always optional (`docs/finances.md`). Only who sees the payout sees
+  IBAN, BIC), always optional (`architecture/finances.md`). Only who sees the payout sees
   them — director and treasurer all, a recipient their own. They enter them, or
   the recipient does when signing; no profile keeps them across events. The audit log records
   that they changed, never their values. They live and go with the finance
@@ -1116,7 +1116,7 @@ verification:
   depend on it, and partners often collect their own group's fees. It is the
   group chosen before the form, never derived from an answer.
 
-- **[implemented]** Manual income (grants, donations, `docs/finances.md`) may
+- **[implemented]** Manual income (grants, donations, `architecture/finances.md`) may
   name its payer, and a donor can be a private person. The name is kept for
   the accounting retention period — ten years from the end of the year the
   money arrived (or was recorded, if it never did) — then the monthly
@@ -1143,7 +1143,9 @@ policy rather than the organization's notice.
   registrant data out: no request bodies, an allow-list of headers, no query data
   (`core/errorTracking/sentry.tracker.ts`).
 - **[implemented]** Request logs store anonymized IP addresses (`core/anonymizeIp.ts`,
-  used in `core/morgan.ts`).
+  used in `core/router/request-log.middleware.ts`), the path without its query
+  string, and the signed-in user's id (pseudonymous). Logs go to stdout only; the
+  app writes no log files, so retention is the host's log driver's.
 - **[review]** Turnstile involves a transfer to a US provider. It is a platform
   processor, so the organization notice only names "the operator of this
   registration platform"; the platform policy must name it.
@@ -1330,6 +1332,16 @@ keep data.
   after submitting (`RegistrationCopyDownload.vue`).
 - **[implemented]** Rights are exercised through the organizer; no self-service
   portal is planned.
+- **[implemented]** Access and portability (Art. 15, 20): the organizer downloads
+  everything stored about one registration as a ZIP from its details dialog
+  (`GET …/registrations/:id/export`, `registration.export.ts`). It holds
+  `registration.json` (machine-readable), `answers.csv` (labelled, in the
+  registration's locale), uploads, sent emails, payments, room, duties, consent
+  texts and the notice versions shown, and the audit history without actors
+  (Art. 15(4)). Own permission `event.registrations.export` (directors,
+  coordinators), since a complete answer includes payments and emails that
+  `registrations.view` alone does not show. Each download is audited as
+  `exported`.
 
 ## 10. Minors (Art. 8)
 
@@ -1377,6 +1389,7 @@ keep data.
 | Sensitive data survives form edits     | 5(1)(e), 32       | Confirmation before edits that orphan tagged answers     | implemented           |
 | Correct legal framework cited          | 91, 13            | Framework choice; GDPR, KDG and DSG-EKD records          | implemented / review  |
 | Storage limitation                     | 5(1)(e)           | Deadlines, reminders, two manual deletion actions        | implemented           |
+| Access and portability                 | 15, 20            | Per-registration ZIP export, audited                     | implemented           |
 | Erasure                                | 17                | Manager deletion, orphan file cleanup                    | implemented           |
 | Objection shown separately             | 21(4)             | List item plus note                                      | review                |
 | Children                               | 8                 | Guardian confirmation in preset                          | implemented / review  |

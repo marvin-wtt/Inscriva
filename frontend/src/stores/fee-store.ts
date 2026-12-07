@@ -21,7 +21,7 @@ import type {
  * Registration fees: each registration's balance and ledger, live by
  * registration id, and the payments of deleted registrations beside them.
  * Read through its own projection, so a treasurer without registration
- * access can work on it (docs/payments.md).
+ * access can work on it (architecture/payments.md).
  */
 export const useFeeStore = defineStore('fee', () => {
   const api = useAPIService();

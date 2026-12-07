@@ -38,6 +38,21 @@
                   {{ t('action.showFormData') }}
                 </q-item-section>
               </q-item>
+              <!-- Only here, not on every row: a data request is about one
+                   person, looked up first. -->
+              <q-item
+                v-if="can('event.registrations.export')"
+                clickable
+                data-test="registration-export"
+                @click="exportData"
+              >
+                <q-item-section>
+                  <q-item-label>{{ t('action.exportData') }}</q-item-label>
+                  <q-item-label caption>
+                    {{ t('action.exportDataCaption') }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
             </registration-action-list>
           </q-menu>
         </q-btn>
@@ -276,6 +291,7 @@ import { formatPhoneNumber } from '@/utils/formatPhoneNumber';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import { useRegistrationsStore } from '@/stores/registration-store';
 import { useEventDetailsStore } from '@/stores/event-details-store';
+import { usePermissions } from '@/composables/permissions';
 import RegistrationActionList from '@/components/event/table/RegistrationActionList.vue';
 import RegistrationDialogHeader from '@/components/event/table/dialogs/RegistrationDialogHeader.vue';
 import RegistrationFormViewDialog from '@/components/event/table/dialogs/RegistrationFormViewDialog.vue';
@@ -300,7 +316,9 @@ const { registrationId } = defineProps<{
   registrationId: string;
 }>();
 
-const { data: registrations } = storeToRefs(useRegistrationsStore());
+const registrationsStore = useRegistrationsStore();
+const { data: registrations } = storeToRefs(registrationsStore);
+const { can } = usePermissions();
 const { data: event } = storeToRefs(useEventDetailsStore());
 const eventId = String(route.params.eventId);
 
@@ -519,6 +537,11 @@ function showHistory(): void {
   });
 }
 
+function exportData(): void {
+  // Failures are reported by the store's toast.
+  void registrationsStore.exportData(registrationId).catch(() => undefined);
+}
+
 function showFormData(): void {
   if (!event.value || !registration.value) {
     return;
@@ -565,6 +588,8 @@ action:
   menu: 'More actions'
   copy: 'Copy'
   showFormData: 'Show form data'
+  exportData: 'Download all data (GDPR)'
+  exportDataCaption: 'For a request to access or move their data'
 
 history:
   title: 'History'
@@ -607,6 +632,8 @@ action:
   menu: 'Weitere Aktionen'
   copy: 'Kopieren'
   showFormData: 'Formulardaten anzeigen'
+  exportData: 'Alle Daten herunterladen (DSGVO)'
+  exportDataCaption: 'Für eine Anfrage auf Auskunft oder Datenübertragung'
 
 history:
   title: 'Verlauf'
@@ -649,6 +676,8 @@ action:
   menu: 'Plus d’actions'
   copy: 'Copier'
   showFormData: 'Afficher les données du formulaire'
+  exportData: 'Télécharger toutes les données (RGPD)'
+  exportDataCaption: 'Pour une demande d’accès ou de portabilité'
 
 history:
   title: 'Historique'
@@ -691,6 +720,8 @@ action:
   menu: 'Więcej działań'
   copy: 'Kopiuj'
   showFormData: 'Pokaż dane formularza'
+  exportData: 'Pobierz wszystkie dane (RODO)'
+  exportDataCaption: 'Na wniosek o dostęp do danych lub ich przeniesienie'
 
 history:
   title: 'Historia'
@@ -733,6 +764,8 @@ action:
   menu: 'Další akce'
   copy: 'Kopírovat'
   showFormData: 'Zobrazit data formuláře'
+  exportData: 'Stáhnout všechny údaje (GDPR)'
+  exportDataCaption: 'Pro žádost o přístup k údajům nebo jejich přenos'
 
 history:
   title: 'Historie'

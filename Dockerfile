@@ -1,11 +1,13 @@
 # syntax=docker/dockerfile:1
 
 # Production image: builds the monorepo and runs the backend, which also serves
-# the Quasar SPA. The same image runs migrations (`prisma`/`tsx` are runtime
-# deps); the migrate service in compose.yaml just overrides the command.
+# the Quasar SPA and the user documentation (/docs). The same image runs
+# migrations (`prisma`/`tsx` are runtime deps); the migrate service in
+# compose.yaml just overrides the command.
 # Build context is the repository root.
 
-# Stage 1 — build: install, compile common -> backend -> frontend, drop dev deps.
+# Stage 1 — build: install, compile common -> backend -> frontend -> docs, drop
+# dev deps.
 # Full source is copied before `npm ci` so package postinstalls (quasar prepare,
 # prisma engines, esbuild) have the files they need.
 FROM node:24-bookworm-slim AS build
@@ -42,11 +44,6 @@ RUN mkdir -p /data/uploads /data/tmp && chown -R node:node /data
 # Ship the whole pruned tree: preserves the workspace layout/symlinks and the
 # Prisma client + engine without enumerating files.
 COPY --from=build --chown=node:node /app /app
-
-# Pre-create the logs dir owned by node so a fresh `logs` named volume inherits
-# node ownership on first mount (same trick as /data above); otherwise Docker
-# creates the mount point root-owned and the node process hits EACCES.
-RUN mkdir -p /app/backend/logs && chown node:node /app/backend/logs
 
 USER node
 

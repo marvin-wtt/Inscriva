@@ -908,7 +908,7 @@ function onRowClick(evt: MouseEvent, row: Registration): void {
     background-color: var(--md3-surface-container);
   }
 
-  // Deleted answers (docs/privacy.md, 8): hatched so the column never reads
+  // Deleted answers (architecture/privacy.md, 8): hatched so the column never reads
   // as data. Over the background colours above, hover included.
   .purged-column {
     background-image: repeating-linear-gradient(

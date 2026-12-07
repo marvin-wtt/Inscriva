@@ -18,7 +18,7 @@ import {
 } from './accessors.js';
 import { taggedSpecialCategories } from '../privacyTags.js';
 
-/** The catalogue category a question collects (docs/privacy.md, section 5). */
+/** The catalogue category a question collects (architecture/privacy.md, section 5). */
 export const privacyCategory: PropertyDefinition = {
   className: 'question',
   propertyInfo: {

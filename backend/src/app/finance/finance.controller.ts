@@ -140,7 +140,7 @@ export class FinanceController extends BaseController {
         return;
       }
       // Headers are out: only a cut-off connection can signal the failure.
-      logger.error('Failed to stream the receipts ZIP', error);
+      logger.error({ err: error }, 'Failed to stream the receipts ZIP');
       res.destroy();
     }
   }

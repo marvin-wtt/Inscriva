@@ -99,6 +99,7 @@ export class NewsletterService extends BaseService {
       name?: string;
       description?: string | null;
       replyTo?: string | null;
+      publicSignup?: boolean;
     },
   ) {
     return this.prisma.newsletter.update({
@@ -107,6 +108,7 @@ export class NewsletterService extends BaseService {
         name: data.name,
         description: data.description,
         replyTo: data.replyTo,
+        publicSignup: data.publicSignup,
       },
       include: includeOrganization,
     });

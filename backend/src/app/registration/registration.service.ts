@@ -28,6 +28,7 @@ import type {
   RegistrationDeleteReason,
 } from '@inscriva/common/entities';
 import { PaymentService } from '#app/payment/payment.service';
+import { metrics } from '#core/metrics/metrics.registry';
 import {
   type AuditedRegistration,
   registrationAuditPolicy,
@@ -36,6 +37,7 @@ import type { PrismaTransaction } from '#core/database/transaction';
 import { batchesById } from '#core/database/batches';
 import { nextPaymentReference } from '#app/finance/finance.sequence';
 import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
+import type { RegistrationExportData } from '#app/registration/registration.export';
 import {
   assertConsentsGiven,
   assertConsentTextsUnchanged,
@@ -76,6 +78,16 @@ export interface NewRegistration extends Pick<
 function connectVersion(id: string | null) {
   return id ? { connect: { id } } : undefined;
 }
+
+const registrationsCreated = metrics.counter<'status'>({
+  name: 'inscriva.registrations.created',
+  description:
+    'Registrations submitted, by the status they started in: accepted, ' +
+    'pending or waitlisted. A drop to zero while registration is open means ' +
+    'the form is broken even if every request succeeds.',
+  unit: '{registration}',
+  labels: ['status'],
+});
 
 @injectable()
 export class RegistrationService extends BaseService {
@@ -157,7 +169,7 @@ export class RegistrationService extends BaseService {
     // Which privacy information this person was shown, resolved before the
     // transaction: it is a read of published state, and the create runs
     // Serializable. Sensitive answers need the consent they rest on
-    // (docs/privacy.md, 5), checked against that same notice.
+    // (architecture/privacy.md, 5), checked against that same notice.
     const { stamp: privacyStamp, notice } =
       await this.privacyNoticeService.getNoticeForRegistration(
         event.id,
@@ -169,7 +181,7 @@ export class RegistrationService extends BaseService {
 
     const fileIds = form.getFileIds();
 
-    return this.transaction(
+    const registration = await this.transaction(
       async (transaction) => {
         // Re-read inside the transaction: a deletion that started after this
         // request loaded the event must still stop it.
@@ -230,6 +242,10 @@ export class RegistrationService extends BaseService {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+
+    registrationsCreated.add(1, { status: registration.status.toLowerCase() });
+
+    return registration;
   }
 
   async updateRegistrationById(
@@ -327,7 +343,7 @@ export class RegistrationService extends BaseService {
           where: {
             id: registrationId,
             // Sensitive answers deleted for good never come back through an
-            // edit (docs/privacy.md, 8). Part of the write, so a deletion that
+            // edit (architecture/privacy.md, 8). Part of the write, so a deletion that
             // started since is caught too.
             ...(sensitive ? { event: notRetentionPurged } : {}),
           },
@@ -403,13 +419,60 @@ export class RegistrationService extends BaseService {
     );
   }
 
+  /**
+   * Everything stored about one registration, for an access or portability
+   * request (Art. 15, 20). The history leaves out who acted: staff names are
+   * other people's data (Art. 15(4)).
+   */
+  async getExportData(
+    eventId: string,
+    registrationId: string,
+  ): Promise<RegistrationExportData | null> {
+    const registration = await this.prisma.registration.findFirst({
+      where: { id: registrationId, eventId },
+      include: {
+        bed: { include: { room: true } },
+        files: {
+          where: { uploadStatus: 'READY' },
+          orderBy: { createdAt: 'asc' },
+        },
+        payments: { orderBy: [{ paidOn: 'asc' }, { createdAt: 'asc' }] },
+        deliveries: { orderBy: { createdAt: 'asc' } },
+        choreAssignmentMembers: {
+          include: { choreAssignment: { include: { chore: true } } },
+        },
+        organizationPrivacyNotice: true,
+        eventPrivacyNotice: true,
+      },
+    });
+    if (!registration) {
+      return null;
+    }
+
+    const history = await this.audit.listForRegistration(
+      eventId,
+      registrationId,
+    );
+
+    return { registration, history: history.reverse() };
+  }
+
+  /** Records that a registration's data was handed out (Art. 5(2)). */
+  async recordExport(registration: Registration): Promise<void> {
+    await this.audit.recordFor(
+      registrationAuditPolicy,
+      'exported',
+      registration,
+    );
+  }
+
   async deleteRegistration(
     registration: Registration,
     reason?: RegistrationDeleteReason,
     settlement?: PaymentSettlement,
   ) {
     await this.transaction(async (tx) => {
-      // Its payments stay as the accounting record (docs/payments.md).
+      // Its payments stay as the accounting record (architecture/payments.md).
       await this.paymentService.settleForDeletion(registration, settlement);
       const deleted = await tx.registration.delete({
         where: { id: registration.id },
@@ -560,7 +623,7 @@ export class RegistrationService extends BaseService {
   }
 }
 
-/** Deleted data is never restored (docs/privacy.md, 8). */
+/** Deleted data is never restored (architecture/privacy.md, 8). */
 async function assertNotPurged(
   tx: PrismaTransaction,
   eventId: string,
@@ -585,7 +648,7 @@ interface FileChange {
 /**
  * The uploads a change removed. Only these are detached: one the form doesn't
  * read any more (its question removed since) stays with the response, like its
- * other answers, until the registration is deleted (docs/privacy.md, 8).
+ * other answers, until the registration is deleted (architecture/privacy.md, 8).
  */
 function removedFiles({ previous, next }: FileChange): string[] {
   const kept = new Set(next);

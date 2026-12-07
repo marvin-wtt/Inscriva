@@ -149,11 +149,13 @@
 
       <q-space />
 
-      <!-- Rail footer: profile (desktop only — mobile uses the top bar) -->
+      <!-- Rail footer: help and profile (desktop only — mobile uses the top
+           bar, where help is an item of the profile menu) -->
       <div
         v-if="quasar.screen.gt.xs"
         class="rail-footer column items-center q-gutter-y-sm"
       >
+        <help-button />
         <admin-access-button
           v-if="adminAccess"
           :subject="adminAccess"
@@ -225,6 +227,7 @@ import { computed, ref, useSlots, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import NavigationItem from '@/components/NavigationItem.vue';
 import ProfileMenu from '@/components/common/ProfileMenu.vue';
+import HelpButton from '@/components/common/HelpButton.vue';
 import { useRoute, type RouteLocationRaw, useRouter } from 'vue-router';
 import { useMeta, useQuasar } from 'quasar';
 import type { NavigationItemProps } from '@/components/NavigationItemProps.ts';

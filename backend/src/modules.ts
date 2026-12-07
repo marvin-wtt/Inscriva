@@ -49,6 +49,7 @@ import { AdminAccessModule } from '#app/adminAccess/admin-access.module';
 import { PermissionModule } from '#app/permission/permission.module';
 import type { CoreModule } from '#core/base/CoreModule';
 import { ErrorTrackingModule } from '#core/errorTracking/errorTracking.module';
+import { MetricsModule } from '#core/metrics/metrics.module';
 import { DatabaseModule } from '#core/database/database.module';
 import { I18nModule } from '#core/i18n/i18n.module';
 import { QueueManagerModule } from '#core/queue/queue-manager.module';
@@ -62,6 +63,8 @@ import { CaptchaModule } from '#app/captcha/captcha.module';
 export const createCoreModules = (): CoreModule[] => [
   // First, so every other module's configure() can be captured if it fails.
   new ErrorTrackingModule(),
+  // Early, so instruments are live before any module starts working.
+  new MetricsModule(),
   new DatabaseModule(),
   new I18nModule(),
   new QueueManagerModule(),

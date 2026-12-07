@@ -33,6 +33,21 @@ export interface NewsletterSubscriberImportResult {
   skipped: number;
 }
 
+/** What the public sign-up page shows about the newsletter. */
+export interface NewsletterSignupInfo {
+  newsletterName: string;
+  description: string | null;
+  organizationName: string;
+}
+
+/** A self-sign-up; the person still confirms by email (double opt-in). */
+export interface NewsletterSignupData {
+  email: string;
+  name?: string | null;
+  consent: true;
+  locale?: string;
+}
+
 /** What the public confirmation page shows before the person confirms. */
 export interface NewsletterConfirmation {
   newsletterName: string;

@@ -1,0 +1,105 @@
+# Finances
+
+_Event → Finances_ records what the event spent and took in, who paid for what
+out of their own pocket, and who is still owed money, so the bookkeeping after
+an event takes an evening rather than a weekend. It isn't accounting software:
+no double-entry bookkeeping, VAT or tax reports. It produces the exports your
+treasurer's own tools take from there.
+
+The page has four tabs: **Expenses**, **Balances**, **Income** and **Summary**.
+Registration fees are explained in [Money](./money).
+
+## Expenses
+
+_Add expense_ is made for the till: from a phone, with a photo of the receipt.
+An expense records:
+
+- **Amount** and **Paid on**; **Paid to**, such as the shop;
+- **Paid by**: a team member, someone else by name, or **shared funds** (the
+  cash box or the association's account);
+- **Category**, **description** and an optional note;
+- the **receipt**: one or more files, and the receipt date.
+
+Each expense gets a **receipt number**. Write it on the paper receipt and keep
+the paper: the paper receipts and the export are the records, the files only a
+convenient copy. Numbers are never reused; a deleted receipt leaves a gap.
+
+- **Receipt still to come**: leave the receipt date empty, and the expense is
+  flagged until it arrives.
+- **Not paid yet**: an invoice to pay later. It's flagged, and the dashboard
+  lists it under _Invoices to pay_.
+- **Paid in another currency**: record the amount on the receipt in its
+  currency as well as what it cost in euros.
+- **Refunds**, money coming back for a purchase, such as a returned item, are
+  recorded as an expense of type _Refund_.
+
+Filters find receipts still to come, unpaid invoices, missing files and
+expenses without a category.
+
+## Balances and payouts
+
+When team members pay for the event themselves, the event owes them. A
+person's **balance** is what they paid, minus refunds they received, minus what
+was paid out to them, plus what they paid back. Expenses paid from shared funds
+don't move anyone's balance.
+
+- **Pay out** settles a balance, fully or in part. **Receive** records money a
+  person pays back, for example change from an advance.
+- A payout can be created **before the transfer**, as _To pay_, and marked as
+  paid once the money has gone.
+- An **advance**, a payout before any expense, makes the balance negative
+  until the receipts come in.
+
+### Payout slips
+
+Every payout has a **slip** with its own number (such as `P1`): the person's
+receipts, earlier payouts, this payout and the balance after it, and their
+declaration that the expenses are genuine. They **sign it on screen**, on your
+device or their own (full screen on phones), or on paper, which you scan and
+upload. _Print slip_ prints it.
+
+A slip is **fixed when it's created**. If one of its receipts changes later,
+the payout is marked _Outdated_ and can no longer be signed: undo it and create
+a new one. A payout that's already paid keeps its slip; the difference is
+settled with a new payout.
+
+## Income
+
+The _Income_ tab shows the [registration fees](./money#recording-payments)
+received, per group; open them to record payments. _Record income_ adds other
+money coming in, such as grants and donations, each with its own number for
+filing the letter or receipt.
+
+## Summary and export
+
+**Summary** shows the result: income against expenses, totals per category and
+group.
+
+**Export for the treasurer** downloads every expense with its receipt number,
+category and payer, the payouts, and totals per category, as XLSX or CSV. A
+second export downloads all **receipt files** as a ZIP, named by receipt number,
+in one folder or one per category group.
+
+## Settings
+
+_Finance settings_ hold the categories (with groups, captions and an archive),
+the number prefixes of payouts and income, and whether expenses without a
+category are flagged. Categories and prefixes are copied when the next event is
+created from this one. A prefix is fixed once the first payout or income
+exists, so printed documents keep matching.
+
+## Who can do what
+
+| Role                   | Finances                                                                 |
+| ---------------------- | ------------------------------------------------------------------------ |
+| Director, treasurer    | Everything                                                               |
+| Coordinator, counselor | Record their own expenses, see their own balance, sign their own payouts |
+| Viewer                 | Nothing                                                                  |
+
+## Good to know
+
+- **Deleting the event deletes its finances.** Export first.
+- **Fees are shared funds**: money taken at check-in by a team member doesn't
+  count towards their balance.
+- **An unsaved expense survives a reload**: the form keeps it until you save or
+  discard it.

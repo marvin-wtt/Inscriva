@@ -14,7 +14,11 @@ import { EventManagerService } from '#app/eventManager/event-manager.service';
 import { UserService } from '#app/user/user.service';
 import type { NewsletterSubscriber } from '#generated/prisma/client';
 import type { NewsletterWithOrganization } from '#app/newsletter/newsletter.types';
-import type { NewsletterConfirmation } from '@inscriva/common/entities';
+import type {
+  NewsletterConfirmation,
+  NewsletterSignupInfo,
+} from '@inscriva/common/entities';
+import { Prisma } from '#generated/prisma/client';
 
 @injectable()
 export class NewsletterSubscriberController extends BaseController {
@@ -144,6 +148,57 @@ export class NewsletterSubscriberController extends BaseController {
     res.sendStatus(httpStatus.NO_CONTENT);
   }
 
+  async showSignup(req: Request, res: Response) {
+    const newsletter = req.modelOrFail('newsletter');
+    await req.validate(validator.showSignup);
+
+    res.json({
+      data: {
+        newsletterName: newsletter.name,
+        description: newsletter.description ?? null,
+        organizationName: newsletter.organization.name,
+      } satisfies NewsletterSignupInfo,
+    });
+  }
+
+  /**
+   * Self-sign-up from the public page. Always answers the same, so the form
+   * can't tell anyone whether an address is already on the list; at most it
+   * (re)sends the confirmation mail, which the cooldown caps per address.
+   */
+  async signup(req: Request, res: Response) {
+    const newsletter = req.modelOrFail('newsletter');
+    const { body } = await req.validate(validator.signup);
+    const email = body.email;
+
+    // The column's collation compares case-insensitively.
+    const existing = await this.subscriberService.getSubscriberByEmail(
+      newsletter.id,
+      email,
+    );
+
+    if (!existing) {
+      const subscriber = await this.createSignupSubscriber(newsletter.id, {
+        email,
+        name: body.name ?? null,
+        locale: body.locale ?? null,
+      });
+      if (subscriber) {
+        await this.sendConfirmation(newsletter, subscriber);
+      }
+    } else if (
+      !existing.confirmedAt &&
+      this.subscriberService.canResendConfirmation(existing)
+    ) {
+      const renewed = await this.subscriberService.renewConfirmation(
+        existing.id,
+      );
+      await this.sendConfirmation(newsletter, renewed);
+    }
+
+    res.sendStatus(httpStatus.ACCEPTED);
+  }
+
   async showConfirmation(req: Request, res: Response) {
     const {
       params: { token },
@@ -189,6 +244,27 @@ export class NewsletterSubscriberController extends BaseController {
     await this.subscriberService.unsubscribeByToken(token);
 
     res.sendStatus(httpStatus.NO_CONTENT);
+  }
+
+  /** `null` when a parallel sign-up for the same address won the race. */
+  private async createSignupSubscriber(
+    newsletterId: string,
+    data: { email: string; name: string | null; locale: string | null },
+  ): Promise<NewsletterSubscriber | null> {
+    try {
+      return await this.subscriberService.createPendingSubscriber(
+        newsletterId,
+        data,
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   private async findByConfirmationTokenOrFail(token: string) {

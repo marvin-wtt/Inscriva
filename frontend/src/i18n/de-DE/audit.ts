@@ -47,6 +47,7 @@ export default {
         payment_settled: 'Zahlungen beim Löschen abgerechnet',
         amount_due_adjusted: 'Offener Betrag festgelegt',
         amount_due_reset: 'Offener Betrag auf das Angebot zurückgesetzt',
+        exported: 'Daten exportiert',
       },
       fields: {
         data: 'Formularantwort',

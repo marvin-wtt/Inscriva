@@ -54,7 +54,7 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
     });
 
     this.bull.on('error', (error) => {
-      logger.error(`Error in queue ${queue}:`, error);
+      logger.error({ err: error }, `Error in queue ${queue}`);
     });
 
     this.events = new QueueEvents(this.queue, {
@@ -74,7 +74,7 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
     });
 
     this.events.on('error', (err) => {
-      logger.error(`QueueEvents error ${queue}`, err);
+      logger.error({ err }, `QueueEvents error ${queue}`);
     });
   }
 
@@ -149,6 +149,11 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
           name: job.name,
           payload: job.data,
           attempt: job.attemptsMade + 1,
+          // BullMQ keeps no due time for a retry's backoff: first attempts only.
+          readyAt:
+            job.attemptsMade === 0
+              ? new Date(job.timestamp + (job.opts.delay ?? 0))
+              : undefined,
         }),
       {
         connection: this.connection,
@@ -166,6 +171,12 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
 
   public async count(): Promise<number> {
     return this.bull.count();
+  }
+
+  public async ping(): Promise<void> {
+    const client = await this.bull.getBackend().client;
+    // Lowercase: the ioredis adapter calls the client method of that name.
+    await client.runCommand('ping', []);
   }
 
   public async jobCounts(): Promise<QueueJobCounts> {

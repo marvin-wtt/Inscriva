@@ -23,7 +23,16 @@
           "path": "frontend/package.json",
           "jsonpath": "$.version"
         },
-        { "type": "json", "path": "e2e/package.json", "jsonpath": "$.version" },
+        {
+          "type": "json",
+          "path": "e2e/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "docs/package.json",
+          "jsonpath": "$.version"
+        },
         {
           "type": "json",
           "path": "package-lock.json",
@@ -43,6 +52,11 @@
           "type": "json",
           "path": "package-lock.json",
           "jsonpath": "$.packages.e2e.version"
+        },
+        {
+          "type": "json",
+          "path": "package-lock.json",
+          "jsonpath": "$.packages.docs.version"
         }
       ]
     }

@@ -10,6 +10,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * {@link getRequestContext} returns `undefined` there.
  */
 export interface RequestContext {
+  /** Correlates every log line, error report and response of one request. */
+  requestId: string;
   /** Originating client id (X-Client-Id header), for realtime echo suppression. */
   clientId?: string;
   /** Authenticated user, set once authentication has run; absent for anonymous requests. */

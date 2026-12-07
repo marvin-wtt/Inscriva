@@ -1,6 +1,35 @@
 import { runWithJobContext } from '#core/context/jobContext';
 import logger from '#core/logger';
 import { describeError } from '#utils/errors';
+import { metrics } from '#core/metrics/metrics.registry';
+
+const jobAttempts = metrics.counter<'queue' | 'outcome'>({
+  name: 'inscriva.queue.job.attempts',
+  description:
+    'Job attempts run by this instance, by outcome: completed, retried ' +
+    '(failed with attempts left) or failed (no attempts left).',
+  unit: '{attempt}',
+  labels: ['queue', 'outcome'],
+});
+
+const jobDuration = metrics.histogram<'queue'>({
+  name: 'inscriva.queue.job.duration',
+  description: 'How long job attempts on this instance took to run.',
+  unit: 's',
+  labels: ['queue'],
+  buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300],
+});
+
+const jobWait = metrics.histogram<'queue'>({
+  name: 'inscriva.queue.job.wait_time',
+  description:
+    'How long job attempts waited between becoming due (enqueued, or their ' +
+    'delay or retry backoff over) and starting on this instance. The redis ' +
+    'driver reports first attempts only.',
+  unit: 's',
+  labels: ['queue'],
+  buckets: [0.1, 0.5, 1, 2.5, 5, 10, 30, 60, 300, 900, 1800, 3600],
+});
 
 /** How long finished jobs are kept, in milliseconds; 0 deletes them at once. */
 export interface QueueRetention {
@@ -60,6 +89,8 @@ export interface QueuedJob<T> extends SimpleJob<T> {
   id: string;
   /** 1-based, including the current attempt. */
   attempt: number;
+  /** When the attempt became due, if the driver knows it. */
+  readyAt?: Date;
 }
 
 export interface Job<T> extends SimpleJob<T> {
@@ -129,16 +160,37 @@ export abstract class Queue<P, R = void, N extends string = string> {
     };
 
     return runWithJobContext(context, async () => {
+      const labels = { queue: this.queue };
+      if (job.readyAt) {
+        jobWait.record(
+          Math.max(0, Date.now() - job.readyAt.getTime()) / 1000,
+          labels,
+        );
+      }
+      const start = performance.now();
+      logger.debug('Job started');
       try {
-        return await handler({ name: job.name, payload: job.payload });
+        const result = await handler({ name: job.name, payload: job.payload });
+        const elapsed = performance.now() - start;
+        const durationMs = Math.round(elapsed);
+        logger.debug(
+          { durationMs },
+          `Job completed after ${durationMs.toString()} ms`,
+        );
+        jobDuration.record(elapsed / 1000, labels);
+        jobAttempts.add(1, { ...labels, outcome: 'completed' });
+        return result;
       } catch (error) {
+        jobDuration.record((performance.now() - start) / 1000, labels);
         const attempt = job.attempt.toString();
         if (job.attempt < this.options.maxAttempts) {
           logger.warn(
             `Job failed on attempt ${attempt}, retrying: ${describeError(error)}`,
           );
+          jobAttempts.add(1, { ...labels, outcome: 'retried' });
         } else {
-          logger.error(`Job failed after ${attempt} attempts:`, error);
+          logger.error({ err: error }, `Job failed after ${attempt} attempts`);
+          jobAttempts.add(1, { ...labels, outcome: 'failed' });
         }
         throw error;
       }
@@ -152,6 +204,9 @@ export abstract class Queue<P, R = void, N extends string = string> {
   public abstract count(): Promise<number>;
 
   public abstract jobCounts(): Promise<QueueJobCounts>;
+
+  /** Throws when the queue's store can't be reached; reads no jobs. */
+  public abstract ping(): Promise<void>;
 
   public abstract retryFailed(): Promise<void>;
 

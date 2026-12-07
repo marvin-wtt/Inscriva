@@ -439,7 +439,7 @@ const { can } = usePermissions();
 const eventStore = useEventDetailsStore();
 const { data, error, isLoading } = storeToRefs(eventStore);
 
-// After a deletion the window is frozen (docs/privacy.md, 8).
+// After a deletion the window is frozen (architecture/privacy.md, 8).
 const windowFrozen = computed<boolean>(
   () =>
     !!data.value?.sensitiveDataPurgedAt ||

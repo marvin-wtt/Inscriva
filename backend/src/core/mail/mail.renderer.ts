@@ -76,10 +76,8 @@ export class MailRenderer {
       return html;
     } catch (error) {
       logger.error(
+        { err: error },
         `MJML compile failed while rendering "${options.template}"`,
-        {
-          error,
-        },
       );
       throw error;
     }

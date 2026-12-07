@@ -64,21 +64,21 @@ In order to allow customizable fields while still providing the required data to
 event data type (`eventDataType`) for each field.
 The value can be set by the specified field types or by an expression.
 
-| Name           | EventDataType  | Field                                                        | Default     | Required          | Alternative | Description                                                         |
-| -------------- | -------------- | ------------------------------------------------------------ | ----------- | ----------------- | ----------- | ------------------------------------------------------------------- |
-| Address        | address        | addressQuestion                                              |             | If international  | country     | The address of the person                                           |
-| Country        | country        | dropdown \| country                                          |             | If international  | address     | The country of the person                                           |
-| City           | city           | text                                                         |             | No                | address     | The city of the address                                             |
-| Date of Birth  | date_of_birth  | date_of_birth \| text + date                                 |             | If age restricted |             | The date of birth of the person                                     |
-| E-mail         | email          | text + email                                                 |             | Yes               |             | The primary email of the person                                     |
-| First Name     | first_name     | text                                                         |             | Yes               |             | The persons first name                                              |
-| Gender         | gender         | dropdown \| radiogroup \| buttongroup                        |             | For room planner  |             | The persons gender                                                  |
-| Last Name      | last_name      | text                                                         |             | Yes               |             | The persons family name                                             |
-| Payment Amount | payment_amount | expression \| calculatedvalue \| boolean \| choice questions |             | No                |             | An amount the registration owes (see [pricing](../docs/pricing.md)) |
-| Phone          | phone          | text + tel \| text                                           |             | No                |             | The phone number of the person                                      |
-| Role           | role           | dropdown \| role                                             | participant | No                |             | The role of the person                                              |
-| Street         | street         | text                                                         |             | No                | address     | The street of the address                                           |
-| Zip Code       | zip_code       | text                                                         |             | No                | address     | The zip code of the address                                         |
+| Name           | EventDataType  | Field                                                        | Default     | Required          | Alternative | Description                                                                 |
+| -------------- | -------------- | ------------------------------------------------------------ | ----------- | ----------------- | ----------- | --------------------------------------------------------------------------- |
+| Address        | address        | addressQuestion                                              |             | If international  | country     | The address of the person                                                   |
+| Country        | country        | dropdown \| country                                          |             | If international  | address     | The country of the person                                                   |
+| City           | city           | text                                                         |             | No                | address     | The city of the address                                                     |
+| Date of Birth  | date_of_birth  | date_of_birth \| text + date                                 |             | If age restricted |             | The date of birth of the person                                             |
+| E-mail         | email          | text + email                                                 |             | Yes               |             | The primary email of the person                                             |
+| First Name     | first_name     | text                                                         |             | Yes               |             | The persons first name                                                      |
+| Gender         | gender         | dropdown \| radiogroup \| buttongroup                        |             | For room planner  |             | The persons gender                                                          |
+| Last Name      | last_name      | text                                                         |             | Yes               |             | The persons family name                                                     |
+| Payment Amount | payment_amount | expression \| calculatedvalue \| boolean \| choice questions |             | No                |             | An amount the registration owes (see [pricing](../architecture/pricing.md)) |
+| Phone          | phone          | text + tel \| text                                           |             | No                |             | The phone number of the person                                              |
+| Role           | role           | dropdown \| role                                             | participant | No                |             | The role of the person                                                      |
+| Street         | street         | text                                                         |             | No                | address     | The street of the address                                                   |
+| Zip Code       | zip_code       | text                                                         |             | No                | address     | The zip code of the address                                                 |
 
 #### Variables
 

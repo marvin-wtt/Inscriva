@@ -2,7 +2,7 @@ import type { Identifiable } from './Identifiable.js';
 import type { Timestamps } from './Timestamps.js';
 import type { Registration } from './Registration.js';
 
-/** Where a payment came from; providers join later (docs/payments.md). */
+/** Where a payment came from; providers join later (architecture/payments.md). */
 export type PaymentSource = 'MANUAL';
 
 /** Manual payments are recorded once the money arrived. */
@@ -93,7 +93,7 @@ export interface AmountDueDetails {
 
 /**
  * A registration as the fees view sees it: a fixed allowlist, never the
- * answers (docs/payments.md, "Treasurer's view").
+ * answers (architecture/payments.md, "Treasurer's view").
  */
 export interface RegistrationFee extends Identifiable {
   /** The transfer reference: `K7MX-0042`. */

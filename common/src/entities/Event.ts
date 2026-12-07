@@ -48,7 +48,7 @@ export interface Event extends Identifiable {
   freePlaces: PerGroup<number> | null;
   freePlacesTotal: number;
   registrationStatus: EventRegistrationStatus;
-  /** When deleting the sensitive answers began, for good (docs/privacy.md, 8). */
+  /** When deleting the sensitive answers began, for good (architecture/privacy.md, 8). */
   sensitiveDataPurgedAt: string | null;
   /** When every registration's sensitive answers were cleared. */
   sensitiveDataClearedAt: string | null;

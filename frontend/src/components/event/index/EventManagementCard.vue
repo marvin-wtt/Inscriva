@@ -330,7 +330,7 @@ interface Status {
 }
 
 const status = computed<Status>(() => {
-  // Closed for good, whatever else holds (docs/privacy.md, 8).
+  // Closed for good, whatever else holds (architecture/privacy.md, 8).
   if (event.registrationDataPurgedAt) {
     return {
       kind: 'purged',
@@ -440,7 +440,7 @@ const quickLinks = computed<QuickLink[]>(() => {
 
 const canEdit = computed<boolean>(() => canFor(event.id, 'event.edit'));
 
-// After a deletion the window is frozen (docs/privacy.md, 8).
+// After a deletion the window is frozen (architecture/privacy.md, 8).
 const canEditWindow = computed<boolean>(
   () => canEdit.value && !isRetentionPurged(event),
 );

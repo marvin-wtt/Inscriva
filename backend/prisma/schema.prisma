@@ -53,7 +53,7 @@ enum AdminAccessScope {
 }
 
 /// Temporary access of a system administrator to an event, newsletter or
-/// organization beyond their own role. See docs/admin-access.md.
+/// organization beyond their own role. See architecture/admin-access.md.
 model AdminAccessGrant {
   id        String           @id @unique(map: "admin_access_grants_id_unique") @default(ulid()) @db.Char(26)
   userId    String           @map("user_id") @db.Char(26)
@@ -218,7 +218,7 @@ model Event {
   /// ![Record<string, unknown>]
   themes                   Json             @default("{}") @db.Json
   /// When deleting the answers to special-category questions began, for good
-  /// (docs/privacy.md, 8): no edit brings them back. Implied by
+  /// (architecture/privacy.md, 8): no edit brings them back. Implied by
   /// `registrationDataPurgedAt`.
   sensitiveDataPurgedAt    DateTime?        @map("sensitive_data_purged_at") @db.DateTime(0)
   /// When every registration's sensitive answers were cleared. Until then the
@@ -354,7 +354,7 @@ model Registration {
   // submission, so each amount says what it is in.
   currency                           String?            @db.Char(3)
   // Set by hand in place of the quote; what is owed is this (or the quote)
-  // minus what refunds cancelled (docs/payments.md).
+  // minus what refunds cancelled (architecture/payments.md).
   amountDueOverride                  Int?               @map("amount_due_override") @db.UnsignedInt
   amountDueNote                      String?            @map("amount_due_note") @db.VarChar(255)
   amountDueAdjustedAt                DateTime?          @map("amount_due_adjusted_at")
@@ -532,7 +532,7 @@ enum FinanceCategoryKind {
   INCOME
 }
 
-// Per event, never shared: see docs/finances.md. One level of grouping — a
+// Per event, never shared: see architecture/finances.md. One level of grouping — a
 // category with a `parentId` is a leaf, and only leaves hold records. Expense
 // and income categories are separate lists, each grouped within itself.
 model FinanceCategory {
@@ -608,7 +608,7 @@ model Expense {
 }
 
 // Money the event receives other than registration fees: grants, donations.
-// See "Income" in docs/finances.md. Always shared funds, never a balance.
+// See "Income" in architecture/finances.md. Always shared funds, never a balance.
 model Income {
   id               String    @id @unique(map: "incomes_id_unique") @default(ulid()) @db.Char(26)
   eventId          String    @map("event_id") @db.Char(26)
@@ -669,7 +669,7 @@ model Payout {
   signature         String?         @db.Text
   signedAt          DateTime?       @map("signed_at")
   // `{ content, basis }`, frozen at creation and never written again: see
-  // "Frozen statements" in docs/finances.md.
+  // "Frozen statements" in architecture/finances.md.
   statement         Json
   createdByUserId   String?         @map("created_by_user_id") @db.Char(26)
   createdAt         DateTime        @default(now()) @map("created_at")
@@ -688,7 +688,7 @@ model Payout {
   @@map("payouts")
 }
 
-// Where a payment came from. Providers join `MANUAL` later (docs/payments.md).
+// Where a payment came from. Providers join `MANUAL` later (architecture/payments.md).
 enum PaymentSource {
   MANUAL
 }
@@ -901,6 +901,8 @@ model Newsletter {
   name           String    @db.VarChar(255)
   description    String?   @db.Text
   replyTo        String?   @map("reply_to") @db.Char(255)
+  // Whether anyone with the link may subscribe themselves (still double opt-in).
+  publicSignup   Boolean   @default(false) @map("public_signup")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime? @updatedAt @map("updated_at")
 
@@ -1206,7 +1208,7 @@ enum EventRetentionDeadlineKind {
 }
 
 /// What an event's deadline of one kind cannot be computed from: its
-/// postponement and the reminders sent (docs/privacy.md, 8). The deadline
+/// postponement and the reminders sent (architecture/privacy.md, 8). The deadline
 /// itself is derived from the stamped notices whenever it is needed. Dates are
 /// calendar dates (`YYYY-MM-DD`) in the event's time zone.
 model EventRetentionState {

@@ -45,9 +45,12 @@ services:
       APP_NAME: ${APP_NAME:-}
       TRUST_PROXY: ${TRUST_PROXY:-}
       LOG_LEVEL: ${LOG_LEVEL:-}
-      LOG_FILES: ${LOG_FILES:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
       ERROR_TRACKING_DRIVERS: ${ERROR_TRACKING_DRIVERS:-}
+      METRICS_ENABLED: ${METRICS_ENABLED:-}
+      METRICS_PORT: ${METRICS_PORT:-}
+      METRICS_HOST: ${METRICS_HOST:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
       TOKEN_EXPIRATION_ACCESS: ${TOKEN_EXPIRATION_ACCESS:-}
       TOKEN_EXPIRATION_REFRESH: ${TOKEN_EXPIRATION_REFRESH:-}
       TOKEN_EXPIRATION_RESET_PASSWORD: ${TOKEN_EXPIRATION_RESET_PASSWORD:-}
@@ -104,10 +107,14 @@ services:
     restart: unless-stopped
 
     # Scale out on a single host: uncomment and keep `expose` (not `ports`).
-    # Check docs/self-hosting.md ("Running several instances") first: replicas
+    # Check docs/src/self-hosting/several-instances.md first: replicas
     # need Redis for live updates and shared rate limits.
     # deploy:
     #   replicas: 3
 
 volumes:
   storage:
+
+networks:
+  coolify:
+    external: true

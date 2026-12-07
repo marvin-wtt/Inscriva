@@ -45,7 +45,7 @@ const store = (event: EventWithRelations, fallbackLocale: string) =>
           .string()
           .toLowerCase()
           .refine((group) => event.countries.includes(group), {
-            message: 'Not a group of the event',
+            error: 'Not a group of the event',
           })
           .nullable()
           .optional()
@@ -112,7 +112,7 @@ const update = (event: EventWithRelations) =>
           .string()
           .toLowerCase()
           .refine((group) => event.countries.includes(group), {
-            message: 'Not a group of the event',
+            error: 'Not a group of the event',
           }),
       })
       .partial() satisfies ZodType<RegistrationUpdateData>,
@@ -139,6 +139,7 @@ const destroy = z.object({
 
 export default {
   show,
+  export: show,
   index,
   store,
   update,

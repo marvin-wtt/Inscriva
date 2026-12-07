@@ -8,7 +8,7 @@ import {
   type RegistrationUpdateData,
   type RegistrationUpdateQuery,
 } from '@inscriva/common/entities';
-import { api, withCaptcha } from '@/services/api';
+import { api, downloadFile, withCaptcha } from '@/services/api';
 import axios from 'axios';
 
 export function useRegistrationService() {
@@ -67,7 +67,15 @@ export function useRegistrationService() {
     });
   }
 
+  /** Everything stored about one registration, as a ZIP (GDPR Art. 15, 20). */
+  function downloadRegistrationExport(eventId: string, registrationId: string) {
+    return downloadFile(
+      `events/${eventId}/registrations/${registrationId}/export/`,
+    );
+  }
+
   return {
+    downloadRegistrationExport,
     fetchRegistrations,
     fetchRegistration,
     createRegistration,
@@ -88,7 +96,7 @@ function hasRegistrationErrorCode(error: unknown, code: string): boolean {
 
 // Refusals the form explains itself. A changed price or consent text means
 // the page is outdated; a missing consent, a form the organizer still has to
-// fix (docs/privacy.md, 5).
+// fix (architecture/privacy.md, 5).
 const REFUSALS = {
   [REGISTRATION_PRICE_CHANGED]: 'priceChanged',
   [REGISTRATION_CONSENT_CHANGED]: 'consentChanged',

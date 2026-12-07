@@ -1,5 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { env } from '#config/environment';
 import { appPath } from '#utils/paths';
+
+// release-please bumps the workspace's package.json on every release, and the
+// image ships it, so it is the deployed version.
+function appVersion(): string {
+  const manifest = JSON.parse(
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    readFileSync(appPath('package.json'), 'utf8'),
+  ) as { version?: unknown };
+
+  return typeof manifest.version === 'string' ? manifest.version : 'unknown';
+}
 
 interface S3Config {
   endpoint: string;
@@ -171,6 +183,7 @@ function trustProxy(value: string): boolean | number | string {
 
 const config = {
   env: env.NODE_ENV,
+  version: appVersion(),
   appName: env.APP_NAME,
   port: env.APP_PORT,
   origin: env.APP_URL,
@@ -195,7 +208,9 @@ const config = {
     smtp: {
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
-      secure: env.SMTP_SECURE,
+      // Implicit TLS only pairs with 465; 587 and others speak plain SMTP and
+      // upgrade with STARTTLS, so a fixed default would break one of them.
+      secure: env.SMTP_SECURE ?? env.SMTP_PORT === 465,
       auth: {
         user: env.SMTP_USERNAME,
         pass: env.SMTP_PASSWORD,
@@ -253,7 +268,12 @@ const config = {
   },
   log: {
     level: env.LOG_LEVEL,
-    files: env.LOG_FILES,
+  },
+  metrics: {
+    enabled: env.METRICS_ENABLED,
+    port: env.METRICS_PORT,
+    host: env.METRICS_HOST,
+    token: env.METRICS_TOKEN,
   },
   rateLimit: {
     disabled: env.RATE_LIMIT_DISABLED,

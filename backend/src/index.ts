@@ -1,7 +1,19 @@
 import config from '#config/index';
 import logger from '#core/logger';
+import { errorTrackingRegistry } from '#core/errorTracking/errorTracking.registry';
 import { createApp } from './app.js';
 import { boot, shutdown } from './boot.js';
+
+const FLUSH_TIMEOUT_MS = 2_000;
+
+// Error trackers send asynchronously: give the reports of a crash (or of a
+// failed shutdown) a moment to leave before the process ends.
+async function exit(code: number): Promise<never> {
+  // Kept if the event loop drains during the flush and Node exits on its own.
+  process.exitCode = code;
+  await errorTrackingRegistry.flush(FLUSH_TIMEOUT_MS);
+  process.exit(code);
+}
 
 async function main() {
   // Boot must happen before the app is created is it registers routes and middlewares
@@ -10,7 +22,10 @@ async function main() {
   const app = createApp();
 
   const server = app.listen(config.port, () => {
-    logger.info(`Listening to port ${config.port.toString()}`);
+    logger.info(
+      { version: config.version },
+      `Inscriva ${config.version} listening on port ${config.port.toString()}`,
+    );
   });
 
   const exitHandler = (signalOrErr?: unknown) => {
@@ -19,7 +34,7 @@ async function main() {
     // an actual failure — a plain SIGTERM/SIGINT is a normal shutdown.
     const isError = signalOrErr instanceof Error;
     if (isError) {
-      logger.error(signalOrErr);
+      logger.fatal(signalOrErr);
     } else if (typeof signalOrErr === 'string') {
       logger.info(`Received ${signalOrErr}, shutting down`);
     }
@@ -28,11 +43,10 @@ async function main() {
       logger.info('HTTP server closed');
       shutdown()
         .catch((err: unknown) => {
-          logger.error('Failed to shutdown', err);
+          logger.error({ err }, 'Failed to shutdown');
         })
         .finally(() => {
-          logger.close();
-          process.exit(isError ? 1 : 0);
+          void exit(isError ? 1 : 0);
         });
     });
 
@@ -49,9 +63,8 @@ async function main() {
     }, 5_000).unref();
 
     setTimeout(() => {
-      logger.error('Forcing process exit');
-      logger.close();
-      process.exit(1);
+      logger.fatal('Forcing process exit');
+      void exit(1);
     }, 10_000).unref();
   };
 
@@ -63,6 +76,6 @@ async function main() {
 }
 
 main().catch((err: unknown) => {
-  logger.error('Failed to start:', err);
-  process.exit(1);
+  logger.fatal({ err }, 'Failed to start');
+  void exit(1);
 });

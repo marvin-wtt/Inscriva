@@ -27,7 +27,7 @@ function complete(
 
 const authority = { name: 'Datenschutzaufsicht', website: null };
 
-// docs/privacy.md, 4, "Verified citations" — read from the official texts.
+// architecture/privacy.md, 4, "Verified citations" — read from the official texts.
 describe('church framework citations', () => {
   it.each([
     ['legalBasis.consent', '§ 6 Abs. 1 lit. b KDG', '§ 6 Nr. 2 DSG-EKD'],

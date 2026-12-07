@@ -33,8 +33,11 @@ export const EmailEnvSchema = z.object({
     .default(587),
   SMTP_SECURE: z
     .stringbool()
-    .describe('Encrypt the connection to the server')
-    .default(true),
+    .optional()
+    .describe(
+      'TLS from the first byte (port 465). False upgrades with STARTTLS when ' +
+        'the server offers it (port 587). Defaults to true only on port 465.',
+    ),
   SMTP_USERNAME: z.string().optional().describe('Username for email server'),
   SMTP_PASSWORD: z.string().optional().describe('Password for email server'),
   EMAIL_BOUNCE_IMAP_HOST: z

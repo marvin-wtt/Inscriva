@@ -47,6 +47,7 @@ export default {
         payment_settled: 'Platby vyúčtovány při smazání',
         amount_due_adjusted: 'Dlužná částka stanovena',
         amount_due_reset: 'Dlužná částka vrácena na nabídku',
+        exported: 'Údaje exportovány',
       },
       fields: {
         data: 'Odpověď z formuláře',

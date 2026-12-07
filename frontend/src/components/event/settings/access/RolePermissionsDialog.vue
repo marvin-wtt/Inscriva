@@ -230,6 +230,7 @@ const ACTION_ICONS: Record<string, string> = {
   create: 'add_circle',
   edit: 'edit',
   delete: 'delete',
+  export: 'download',
   sign: 'draw',
   configure: 'tune',
 };
@@ -549,6 +550,7 @@ permissions:
     create: 'Create'
     edit: 'Edit'
     delete: 'Delete'
+    export: 'Export'
     configure: 'Configure'
     sign: 'Sign'
   own: 'own'
@@ -596,6 +598,7 @@ permissions:
     create: 'Erstellen'
     edit: 'Bearbeiten'
     delete: 'Löschen'
+    export: 'Exportieren'
     configure: 'Einrichten'
     sign: 'Unterschreiben'
   own: 'eigene'
@@ -643,6 +646,7 @@ permissions:
     create: 'Créer'
     edit: 'Modifier'
     delete: 'Supprimer'
+    export: 'Exporter'
     configure: 'Configurer'
     sign: 'Signer'
   own: 'les siens'
@@ -690,6 +694,7 @@ permissions:
     create: 'Tworzenie'
     edit: 'Edycja'
     delete: 'Usuwanie'
+    export: 'Eksport'
     configure: 'Konfigurowanie'
     sign: 'Podpisywanie'
   own: 'własne'
@@ -737,6 +742,7 @@ permissions:
     create: 'Vytvořit'
     edit: 'Upravit'
     delete: 'Smazat'
+    export: 'Exportovat'
     configure: 'Nastavit'
     sign: 'Podepsat'
   own: 'vlastní'

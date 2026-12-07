@@ -4,8 +4,8 @@ import type { Readable, Writable } from 'node:stream';
 
 export interface ZipEntry {
   name: string;
-  /** Opened only when the archive gets to it. */
-  open: () => Promise<Readable>;
+  /** Opened only when the archive gets to it; text is written as UTF-8. */
+  open: () => Promise<Readable | Buffer | string>;
 }
 
 /**

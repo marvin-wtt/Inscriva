@@ -12,6 +12,20 @@ import { getRequestContext } from '#core/context/requestContext';
 import { Config } from '#core/ioc/decorators';
 import type { AppConfig } from '#config';
 import logger from '#core/logger';
+import { metrics } from '#core/metrics/metrics.registry';
+
+const subscribers = metrics.upDownCounter({
+  name: 'inscriva.realtime.subscribers',
+  description: 'Live-update streams open on this instance.',
+  unit: '{subscriber}',
+});
+
+const published = metrics.counter<'outcome'>({
+  name: 'inscriva.realtime.events',
+  description: 'Live-update events published by this instance, by outcome.',
+  unit: '{event}',
+  labels: ['outcome'],
+});
 
 @injectable()
 export class RealtimeService {
@@ -79,14 +93,27 @@ export class RealtimeService {
         origin: getRequestContext()?.clientId,
         at: new Date().toISOString(),
       });
+      published.add(1, { outcome: 'published' });
     } catch (err) {
-      logger.error('Failed to emit realtime event', err);
+      published.add(1, { outcome: 'failed' });
+      logger.error({ err }, 'Failed to emit realtime event');
     }
   }
 
   /** Subscribe to a event's events. Returns an unsubscribe function. */
   subscribe(eventId: string, listener: RealtimeListener): () => void {
-    return this.bus.subscribe(eventId, listener);
+    const unsubscribe = this.bus.subscribe(eventId, listener);
+    subscribers.add(1);
+
+    let subscribed = true;
+    return () => {
+      // Callers may unsubscribe more than once (close and error both fire).
+      if (subscribed) {
+        subscribed = false;
+        subscribers.add(-1);
+      }
+      unsubscribe();
+    };
   }
 
   async shutdown(): Promise<void> {

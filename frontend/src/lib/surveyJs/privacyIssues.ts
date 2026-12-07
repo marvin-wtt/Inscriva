@@ -109,7 +109,7 @@ function questionPrivacyIssue(
 
 /**
  * Marks every question that keeps the event from taking registrations
- * (docs/privacy.md, 5) with a message panel on the design surface, linking to
+ * (architecture/privacy.md, 5) with a message panel on the design surface, linking to
  * the fix: the privacy settings, or a consent question for its category. A
  * required consent-based question gets a note, never a block.
  * Marks are recomputed on `refresh()`, which the editor calls after each save.

@@ -12,6 +12,8 @@ import {
 type InternalJob<P> = Job<P> & {
   priority: number; // default 100
   stalledCount: number;
+  /** When it last became PENDING. */
+  readyAt: Date;
 };
 
 export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
@@ -76,6 +78,7 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
         job.error = null;
         job.finishedAt = null;
         job.runAt = delay > 0 ? new Date(now + delay) : null;
+        job.readyAt = job.runAt ?? new Date(now);
         i++;
       }
     }
@@ -111,6 +114,10 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
     }
 
     return Promise.resolve(pruned);
+  }
+
+  public ping(): Promise<void> {
+    return Promise.resolve();
   }
 
   public jobCounts(): Promise<QueueJobCounts> {
@@ -158,6 +165,7 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
       attempts: 0,
       priority,
       stalledCount: 0,
+      readyAt: runAt ?? new Date(now),
     };
 
     this.jobs.set(job.id, job);
@@ -266,6 +274,7 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
     for (const job of this.jobs.values()) {
       if (job.status === 'DELAYED' && job.runAt && job.runAt.getTime() <= now) {
         job.status = 'PENDING';
+        job.readyAt = job.runAt;
         job.runAt = null;
       }
     }
@@ -297,6 +306,7 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
         name: next.name,
         payload: next.payload,
         attempt: next.attempts,
+        readyAt: next.readyAt,
       });
 
       if (this.options.retention.completed === 0) {

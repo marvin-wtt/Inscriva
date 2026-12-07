@@ -81,7 +81,7 @@ export class FileController extends BaseController {
 
       // Mid-stream failure: the status is already out, so destroying the
       // socket is the only way to signal a truncated response.
-      logger.error(`Failed to stream file "${file.id}"`, error);
+      logger.error({ err: error }, `Failed to stream file "${file.id}"`);
       res.destroy();
     }
   }

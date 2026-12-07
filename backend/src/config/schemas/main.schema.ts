@@ -25,15 +25,11 @@ export const MainEnvSchema = z.object({
     )
     .meta({ examples: ['sentry'] }),
   LOG_LEVEL: z
-    .enum(['error', 'warn', 'info', 'http', 'debug'])
+    // No `fatal` or `silent`: errors reach the trackers through the
+    // logger's `error` method, which a stricter level turns into a no-op.
+    .enum(['error', 'warn', 'info', 'debug', 'trace'])
     .optional()
     .describe('Override the default log level.'),
-  LOG_FILES: z
-    .stringbool()
-    .default(false)
-    .describe(
-      'Also write rotating log files to `logs/`. Console logging is always on.',
-    ),
   RATE_LIMIT_DISABLED: z
     .stringbool()
     .default(false)

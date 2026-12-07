@@ -8,7 +8,7 @@ description: Wire a resource into the SSE live-update stream — the RealtimeRes
 The stream is **permission-filtered and invalidation-only**: events carry
 `{resource, id, operation}` plus a `requiredPermission` the stream handler enforces
 per subscriber, and clients refetch through REST so there is a single auth path.
-No model data ever rides on an event. Full design: `docs/live-updates-plan.md`.
+No model data ever rides on an event. Full design: `architecture/live-updates-plan.md`.
 
 Adding a resource needs no routing or stream changes — three steps:
 

@@ -383,7 +383,7 @@ function canLeave(manager: EventManager): boolean {
 }
 
 // The caption says what each role sees of registrations, health data included
-// (docs/privacy.md, 6); the permissions dialog has the full matrix.
+// (architecture/privacy.md, 6); the permissions dialog has the full matrix.
 function getRoleOptions(): QSelectOption<EventManagerRole>[] {
   return EVENT_MANAGER_ROLES.map((role) => ({
     label: t('role.' + role.toLocaleLowerCase()),
