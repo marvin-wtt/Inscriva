@@ -40,8 +40,12 @@ before filling in the form.
 
 ## Automatic translation
 
-When the instance has a translation service configured, every multilingual
-field has a button that translates the text into the event's other languages.
-Translations are suggestions: check them, especially legal texts such as
-consent wording. Text is only sent to the translation service when someone uses
-the button.
+When the instance has a translation service configured, multilingual input
+fields, such as an event's name and location, have a button that translates the
+text into the event's other languages. Translations are suggestions: check
+them. Text is only sent to the translation service when someone uses the
+button.
+
+The registration form is the exception: its translations are entered in the
+form editor, without automatic translation. See
+[Multilingual forms](../events/form/languages).

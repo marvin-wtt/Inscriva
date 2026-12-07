@@ -55,6 +55,32 @@ export default defineConfig({
           ],
         },
         {
+          text: 'Events',
+          items: [
+            {
+              text: 'Registration form',
+              collapsed: false,
+              items: [
+                { text: 'The form editor', link: '/events/form/' },
+                { text: 'Data tags', link: '/events/form/data-tags' },
+                { text: 'Built-in questions', link: '/events/form/questions' },
+                {
+                  text: 'Variables & functions',
+                  link: '/events/form/variables',
+                },
+                { text: 'Prices', link: '/events/form/prices' },
+                { text: 'Privacy in the form', link: '/events/form/privacy' },
+                { text: 'Multilingual forms', link: '/events/form/languages' },
+                { text: 'Files in forms', link: '/events/form/files' },
+                {
+                  text: 'Changing a form with registrations',
+                  link: '/events/form/changing',
+                },
+              ],
+            },
+          ],
+        },
+        {
           text: 'For participants',
           items: [
             { text: 'Registering for an event', link: '/participants/' },

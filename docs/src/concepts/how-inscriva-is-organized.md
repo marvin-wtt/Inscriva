@@ -59,11 +59,36 @@ Like events, newsletters have a team of their own.
 
 ## Where to find things
 
-The profile menu (your initials, bottom left on large screens and top right on
-phones) leads to the three areas you work in:
+Your work happens in three **areas**:
 
 - **Events**: the events you're on the team of.
-- **Newsletters**: the newsletters you're on the team of.
-- **Organizations**: the organizations you're a member of.
+- **Newsletters**: the newsletters you're on the team of (shown once you have
+  one).
+- **Organizations**: the organizations you're a member of (shown once you have
+  one).
 
-System administrators also find **Administration** there.
+System administrators also have **Administration**.
+
+### The workspace switcher
+
+The **workspace switcher** takes you between them, and between the events,
+newsletters and organizations inside them. On large screens it's at the top
+left, showing where you are; on phones it's in the top bar and opens as a
+sheet from the bottom.
+
+- Each area lists your items, up to a handful; _All events_ (and so on) opens
+  the full list, where you also create new ones.
+- Archived events are marked _Archived_, and organizations that aren't
+  verified yet show their status (_Not submitted_, _Awaiting review_,
+  _Rejected_).
+- _Event overview_ leads back to the public list of events.
+- System administrators with [temporary access](./roles-and-permissions#system-administrators)
+  to an item see it in a section of its own, with the time it ends and a way
+  to end it early.
+
+### The profile menu
+
+The profile menu (your initials, bottom left on large screens and top right on
+phones) has the same three areas, plus your account settings, the language,
+light or dark mode and signing out. On phones it also has _Help_, which sits
+next to it on large screens.
