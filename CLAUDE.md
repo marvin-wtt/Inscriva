@@ -147,4 +147,5 @@ scripts) before finishing.
    `ORGANIZATION_EVENT_PERMISSIONS` on their org's events and `ORGANIZATION_NEWSLETTER_PERMISSIONS` on its newsletters —
    never registrations, never subscribers
 9. **MD3 colors**: style with `var(--md3-*)` tokens (never hardcoded hex/light-dark colors); use `<m-btn>`/`<m-toolbar>`
-   and `.rounded-*`/`.elevation-*` utilities. Don't edit the patched `@anoyomoose/q2-fresh-paint-md3e` in `node_modules`
+   and `.rounded-*`/`.elevation-*` utilities. A bug in the `@anoyomoose/q2-fresh-paint-md3e` theme itself is fixed in
+   `patches/` (patch-package), not worked around in app CSS — never leave a hand edit in `node_modules` without one

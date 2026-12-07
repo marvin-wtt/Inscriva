@@ -50,10 +50,23 @@ index 1203629..de6b96e 100644
  .q-item--active .q-item__label--caption,
  .q-item--active .q-item__label--overline,
 diff --git a/node_modules/@anoyomoose/q2-fresh-paint-md3e/dist/theme/components/QMenu.scss b/node_modules/@anoyomoose/q2-fresh-paint-md3e/dist/theme/components/QMenu.scss
-index 770dbf0..9b31364 100644
+index 770dbf0..25d3ecc 100644
 --- a/node_modules/@anoyomoose/q2-fresh-paint-md3e/dist/theme/components/QMenu.scss
 +++ b/node_modules/@anoyomoose/q2-fresh-paint-md3e/dist/theme/components/QMenu.scss
-@@ -109,6 +109,12 @@ body.desktop .q-menu .q-item.q-focusable:focus > .q-focus-helper {
+@@ -36,6 +36,12 @@
+   flex-direction: column;
+ }
+ 
++// A list with a max-height would otherwise shrink its items below their
++// content once it scrolls, folding a two-line item into one row.
++.q-menu > .q-list > * {
++  flex-shrink: 0;
++}
++
+ // === Menu Items ===
+ // MD3E menu items: 48dp height, 12dp horizontal padding
+ .q-menu .q-item {
+@@ -109,6 +115,19 @@ body.desktop .q-menu .q-item.q-focusable:focus > .q-focus-helper {
    color: var(--md3-on-tertiary-container);
  }
  
@@ -63,10 +76,17 @@ index 770dbf0..9b31364 100644
 +  color: var(--md3-on-tertiary-container);
 +}
 +
++// QSelect marks its chosen option with `options-selected-class`, by default
++// `text-<color>`: an `!important` utility that would otherwise beat the text
++// color above on the tertiary-container background.
++.q-menu .q-item--active[class*="text-"] {
++  color: var(--md3-on-tertiary-container) !important;
++}
++
  // === Disabled Menu Items ===
  // MD3E: on-surface at 38% opacity for disabled content
  .q-menu .q-item.disabled {
-@@ -175,3 +181,18 @@ body.desktop .q-menu .q-item.q-focusable:focus > .q-focus-helper {
+@@ -175,3 +194,18 @@ body.desktop .q-menu .q-item.q-focusable:focus > .q-focus-helper {
  .q-menu--vibrant .q-separator {
    background: var(--md3-on-tertiary-container);
  }
