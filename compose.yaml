@@ -105,6 +105,11 @@ services:
     expose:
       - '3000'
     restart: unless-stopped
+    networks:
+      default: { }
+      coolify:
+        aliases:
+          - inscriva-production
 
     # Scale out on a single host: uncomment and keep `expose` (not `ports`).
     # Check docs/self-hosting.md ("Running several instances") first: replicas
@@ -114,3 +119,7 @@ services:
 
 volumes:
   storage:
+
+networks:
+  coolify:
+    external: true
