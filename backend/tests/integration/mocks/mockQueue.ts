@@ -94,6 +94,10 @@ class TestQueue<P, R, N extends string> extends Queue<P, R, N> {
     return Promise.resolve([]);
   }
 
+  ping(): Promise<void> {
+    return Promise.resolve();
+  }
+
   jobCounts(): Promise<QueueJobCounts> {
     return Promise.resolve({ active: 0, failed: 0, pending: 0, delayed: 0 });
   }
