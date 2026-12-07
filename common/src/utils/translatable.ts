@@ -94,11 +94,3 @@ export function mapTranslatable<T, U>(
     Object.entries(value).map(([key, entry]) => [key, fn(entry)]),
   );
 }
-
-/**
- * A SurveyJS localizable text, which SurveyJS stores bare until it is
- * translated, as a `Translatable`.
- */
-export function fromSurveyText(value: string | Translatable): Translatable {
-  return typeof value === 'string' ? untranslated(value) : value;
-}

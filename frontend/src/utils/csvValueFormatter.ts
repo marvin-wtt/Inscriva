@@ -1,13 +1,12 @@
 import { isoToLocalDate } from '@/utils/date';
 import type { Translatable } from '@inscriva/common/entities';
-import { fromSurveyText } from '@inscriva/common/utils';
 import {
   formSelectLabels,
   type SelectOptions,
 } from '@/utils/formatters/formSelectLabels';
 
 export interface CsvFormatContext {
-  translate: (value: Translatable | null | undefined) => string;
+  translate: (value: Translatable | string | null | undefined) => string;
   translateCountry: (country: string) => string;
   getFormSelectOptions: (fieldName: string) => SelectOptions | undefined;
   /** Exported for a deleted answer, so it never reads as an empty one. */
@@ -64,6 +63,6 @@ export function formatFormSelectCsvValue(
   const labels = formSelectLabels(value, options);
 
   return labels
-    ? labels.map((label) => ctx.translate(fromSurveyText(label))).join('; ')
+    ? labels.map((label) => ctx.translate(label)).join('; ')
     : stringifyCsvValue(value);
 }
