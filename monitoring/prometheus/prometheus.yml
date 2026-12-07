@@ -14,4 +14,4 @@ scrape_configs:
       credentials_file: /run/secrets/inscriva_metrics_token
     static_configs:
       - targets:
-          - inscriva-production:9464
+          - app:9464
