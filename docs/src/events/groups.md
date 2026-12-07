@@ -12,14 +12,16 @@ The countries are chosen when the event is created and
 
 These can be set once for every group, or separately for each:
 
-| Setting                             | Where                                              |
-| ----------------------------------- | -------------------------------------------------- |
-| Organizer                           | _Settings → Edit_                                  |
-| Contact email                       | _Settings → Edit_                                  |
-| Maximum number of participants      | _Settings → Edit_                                  |
-| Price                               | _Settings → Edit_                                  |
-| Automated emails                    | _Settings → Automated emails_, one group at a time |
-| Files, such as terms and conditions | _Settings → Files_, with a group per file          |
+| Setting                             | Where                                     |
+| ----------------------------------- | ----------------------------------------- |
+| Organizer                           | _Settings → Edit_                         |
+| Contact email                       | _Settings → Edit_                         |
+| Maximum number of participants      | _Settings → Edit_                         |
+| Price                               | _Settings → Edit_                         |
+| Files, such as terms and conditions | _Settings → Files_, with a group per file |
+
+**Automated emails are always per group**: each group has its own set, in its
+language (_Settings → Automated emails_). See [Automated emails](./automated-emails).
 
 Everything a registrant sees resolves to their group: the organizer and contact
 in the form ([group variables](./form/variables#group-variables)), the price,
