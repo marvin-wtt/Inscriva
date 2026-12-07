@@ -130,6 +130,17 @@ export default defineConfig({
           ],
         },
         {
+          text: 'Organizations',
+          items: [
+            { text: 'Managing an organization', link: '/organizations/' },
+            { text: 'Privacy notice', link: '/organizations/privacy-notice' },
+          ],
+        },
+        {
+          text: 'Newsletters',
+          items: [{ text: 'Newsletters', link: '/newsletters/' }],
+        },
+        {
           text: 'For participants',
           items: [
             { text: 'Registering for an event', link: '/participants/' },

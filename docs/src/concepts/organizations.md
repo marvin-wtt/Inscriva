@@ -24,12 +24,12 @@ An instance's system administrators review each organization before its events
 and newsletters reach anyone. This keeps personal data from being collected on
 behalf of someone nobody has checked.
 
-| Status       | Meaning                                                                  |
-| ------------ | ------------------------------------------------------------------------ |
-| **Draft**    | Created, but no privacy notice published yet. Nobody is reviewing it.    |
-| **Pending**  | Waiting for a system administrator's review.                             |
-| **Verified** | Its events and newsletters can go public.                                |
-| **Rejected** | Not verified; the reviewer's note says why. You can fix it and resubmit. |
+| Status       | Meaning                                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| **Draft**    | Created, but no privacy notice published yet. Nobody is reviewing it.                                          |
+| **Pending**  | Waiting for a system administrator's review.                                                                   |
+| **Verified** | Its events and newsletters can go public.                                                                      |
+| **Rejected** | Not verified; the reviewer's note says why. Fix it, then use _Request review_ on the organization's dashboard. |
 
 **Publishing the organization's first privacy notice submits it for review.** A
 review can't pass without one, so this is the step that starts it: _Organization

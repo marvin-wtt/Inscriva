@@ -27,7 +27,7 @@ features:
     linkText: Getting started
   - title: I manage an organization
     details: Verification, members and roles, and why organization admins don't see registrations.
-    link: /concepts/organizations
+    link: /organizations/
     linkText: Organizations
   - title: I run an Inscriva server
     details: Install, configure and maintain your own instance with Docker.
