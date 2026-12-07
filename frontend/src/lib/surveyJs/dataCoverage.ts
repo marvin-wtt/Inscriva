@@ -12,6 +12,7 @@ import {
   eventDataTagPrivacyCategory,
   eventDataTypeOf,
   formDataCoverage,
+  type DataCoverageContext,
   type DataQuestionIssue,
   type EssentialDataTag,
   type FormDataCoverage,
@@ -46,6 +47,8 @@ export interface DataCoverageOptions {
    * fix touches either.
    */
   restricted?: boolean;
+  /** The event the form is checked against, as its groups' languages. */
+  context?: DataCoverageContext;
   /** Opens a property in the grid, in a mode that shows it. */
   openProperty: (element: Base, property: string) => void;
   /** The title of an added question, by locale. */
@@ -94,7 +97,7 @@ export function attachDataCoverage(
 ) {
   const setMessage = addQuestionMessages(creator, 'dataCoverage');
   const restricted = options.restricted ?? false;
-  let coverage = formDataCoverage(creator.survey);
+  let coverage = formDataCoverage(creator.survey, options.context);
 
   const open =
     (element: Base, property: string): Fix['apply'] =>
@@ -249,7 +252,10 @@ export function attachDataCoverage(
     const update = () => {
       action.visible =
         creator.activeTab === 'designer' &&
-        warnings() + coverage.uncollected.length > 0;
+        warnings() +
+          coverage.uncollected.length +
+          coverage.unaskedLanguages.length >
+          0;
       action.title = options.label(warnings());
       action.tooltip = action.title;
       action.innerCss = warnings() > 0 ? WARNING_CSS : '';
@@ -273,7 +279,7 @@ export function attachDataCoverage(
   }
 
   function refresh() {
-    coverage = formDataCoverage(creator.survey);
+    coverage = formDataCoverage(creator.survey, options.context);
     markQuestions();
     updateActions();
   }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Prisma } from '#generated/prisma/client';
 import { computedRegistrationData } from '#app/registration/registration.columns';
 
 describe('computedRegistrationData', () => {
@@ -16,6 +17,7 @@ describe('computedRegistrationData', () => {
         phone: ['+49 151 23456789'],
         role: ['participant'],
         gender: ['f'],
+        language_skills: [{ de: 'native', fr: 'basic' }],
       }),
     ).toEqual({
       firstName: 'Ann',
@@ -29,6 +31,7 @@ describe('computedRegistrationData', () => {
       phoneNumbers: ['+49 151 23456789'],
       role: 'participant',
       gender: 'f',
+      languageSkills: { de: 'native', fr: 'basic' },
     });
   });
 
@@ -45,6 +48,27 @@ describe('computedRegistrationData', () => {
       phoneNumbers: [],
       role: null,
       gender: null,
+      languageSkills: Prisma.DbNull,
+    });
+  });
+
+  describe('language skills', () => {
+    it('stores the first answer, known languages and levels only', () => {
+      expect(
+        computedRegistrationData({
+          language_skills: [
+            { de: 'native', fr: 'B2', xx: 'good' },
+            { en: 'fluent' },
+          ],
+        }).languageSkills,
+      ).toEqual({ de: 'native' });
+    });
+
+    it('stores no answer as SQL null', () => {
+      expect(
+        computedRegistrationData({ language_skills: ['fluent'] })
+          .languageSkills,
+      ).toBe(Prisma.DbNull);
     });
   });
 

@@ -111,6 +111,11 @@ export function useEventStatistics() {
     participants.value.filter((r) => r.status === 'ACCEPTED'),
   );
 
+  /** Accepted staff: every role but participant, actually attending. */
+  const acceptedStaff = computed<Registration[]>(() =>
+    staff.value.filter((r) => r.status === 'ACCEPTED'),
+  );
+
   /** Non-participant registrations grouped by their role string. */
   const staffByRole = computed<Record<string, Registration[]>>(() => {
     const groups: Record<string, Registration[]> = {};
@@ -398,6 +403,7 @@ export function useEventStatistics() {
     registrations,
     participants,
     acceptedParticipants,
+    acceptedStaff,
     staff,
     staffByRole,
     counts,

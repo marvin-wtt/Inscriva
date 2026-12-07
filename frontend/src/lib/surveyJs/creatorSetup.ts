@@ -17,6 +17,7 @@ import {
 import { SvgRegistry } from 'survey-core';
 import { REGISTRATION_PROPERTY_CATEGORY } from '@inscriva/common/form';
 import eventDataMapping from '@/lib/surveyJs/properties/eventDataMapping';
+import languages from '@/lib/surveyJs/properties/languages';
 import { hideIrrelevantProperties } from '@/lib/surveyJs/hiddenProperties';
 import { surveyCreatorCustomLocaleConfig } from '@/components/event/settings/form/form-editor-translations';
 
@@ -29,6 +30,7 @@ AceJsonEditorModel.aceBasePath = new URL(
 ).href;
 
 PropertyGridEditorCollection.register(eventDataMapping);
+PropertyGridEditorCollection.register(languages);
 
 hideIrrelevantProperties();
 

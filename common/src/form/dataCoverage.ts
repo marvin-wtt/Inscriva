@@ -13,6 +13,11 @@ import {
   EVENT_DATA_TYPE_PROPERTY,
   eventDataTypeOf,
 } from './properties/accessors.js';
+import { groupLanguages } from '../utils/languages.js';
+import {
+  askedLanguagesOf,
+  LANGUAGE_SKILLS_TYPE,
+} from './questions/languageSkills.question.js';
 
 /** What the registration lists, the emails and the team tools rely on. */
 export const ESSENTIAL_DATA_TAGS = [
@@ -32,6 +37,8 @@ export const SUPPLEMENTARY_DATA = {
   role: ['role'],
   address: ['address', 'street', 'zip_code', 'city', 'country'],
   phone: ['phone'],
+  // Only where the event's groups speak more than one language.
+  language_skills: ['language_skills'],
 } as const satisfies Record<string, readonly EventDataTag[]>;
 
 export type SupplementaryData = keyof typeof SUPPLEMENTARY_DATA;
@@ -87,6 +94,17 @@ export interface FormDataCoverage {
   /** Supplementary data no shown question collects. */
   uncollected: SupplementaryData[];
   questions: DataQuestionIssue[];
+  /**
+   * Languages of the event's groups no shown language skills question asks —
+   * as when a group was added after the question. Empty without one.
+   */
+  unaskedLanguages: string[];
+}
+
+/** What the form is checked against beyond itself. */
+export interface DataCoverageContext {
+  /** The event's groups; without them, nothing depends on its languages. */
+  countries?: readonly string[];
 }
 
 interface Tagged {
@@ -264,16 +282,26 @@ function causeOf(
  * or required only under one counts as one that may be left empty. Hints only,
  * nothing is refused for them.
  */
-export function formDataCoverage(survey: SurveyModel): FormDataCoverage {
+export function formDataCoverage(
+  survey: SurveyModel,
+  context: DataCoverageContext = {},
+): FormDataCoverage {
   const tagged = taggedElements(survey);
   const shown = tagged.filter((question) => !question.hiddenBy);
   const collects = (tags: readonly string[]) =>
     shown.some((question) => tags.includes(question.tag));
 
+  // Language skills matter where the groups speak several languages.
+  const languages = groupLanguages(context.countries ?? []);
+  const multilingual = languages.length > 1;
+  const applies = (data: SupplementaryData) =>
+    data !== 'language_skills' || multilingual;
+
   const missing = ESSENTIAL_DATA_TAGS.filter((tag) => !collects([tag]));
   const uncollected = (
     Object.keys(SUPPLEMENTARY_DATA) as SupplementaryData[]
-  ).filter((data) => !collects(SUPPLEMENTARY_DATA[data]));
+  ).filter((data) => applies(data) && !collects(SUPPLEMENTARY_DATA[data]));
+  const unaskedLanguages = multilingual ? unasked(languages, shown) : [];
 
   const answered = new Set(
     tagged.filter((question) => !question.emptyBy).map(({ tag }) => tag),
@@ -305,5 +333,23 @@ export function formDataCoverage(survey: SurveyModel): FormDataCoverage {
     questions.push({ element, question: ownerOf(element), kind, tag, cause });
   }
 
-  return { missing, uncollected, questions };
+  return { missing, uncollected, questions, unaskedLanguages };
+}
+
+/** The languages no shown language skills question asks; none without one. */
+function unasked(languages: string[], shown: Tagged[]): string[] {
+  const questions = shown
+    .map(({ element }) => element)
+    .filter(
+      (element): element is Question =>
+        !!element &&
+        !(element instanceof MatrixDropdownColumn) &&
+        element.getType() === LANGUAGE_SKILLS_TYPE,
+    );
+  if (questions.length === 0) {
+    return [];
+  }
+
+  const asked = new Set(questions.flatMap(askedLanguagesOf));
+  return languages.filter((language) => !asked.has(language));
 }

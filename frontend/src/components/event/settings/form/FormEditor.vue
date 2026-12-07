@@ -40,6 +40,7 @@ import { usePrivacyNoticeService } from '@/services/PrivacyNoticeService';
 import type { ConsentQuestionTexts } from '@/lib/surveyJs/consentQuestion';
 import { attachPrivacyIssues } from '@/lib/surveyJs/privacyIssues';
 import { attachDataCoverage } from '@/lib/surveyJs/dataCoverage';
+import { prefillLanguageSkills } from '@/lib/surveyJs/languageSkills';
 import { lostSensitiveQuestions } from '@/lib/surveyJs/sensitiveAnswers';
 import { isSensitiveDataCleared } from '@inscriva/common/privacy';
 import { APP_LOCALES } from '@/i18n/locales';
@@ -167,6 +168,10 @@ if (props.event.countries.length > 1) {
     groupActions.forEach((action) => action.update(previewGroup.value ?? ''));
   });
 }
+
+// A language skills question asks the groups' languages until its author
+// changes them, as the preset's does.
+prefillLanguageSkills(creator, props.event.countries);
 
 addConditionBadge(creator, {
   title: () => t('mode.condition'),
@@ -306,6 +311,7 @@ const dataCoverage = attachDataCoverage(creator, {
   message: coverageMessage,
   fix: (fix) => t(`check.fix.${fix}`),
   restricted: props.restrictedAccess,
+  context: { countries: props.event.countries },
   label: (warnings) => t('check.label', { count: warnings }, warnings),
   // Simple hides conditions, entry counts and tags.
   openProperty: (element, property) => {

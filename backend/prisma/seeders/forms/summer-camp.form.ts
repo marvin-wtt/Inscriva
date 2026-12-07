@@ -238,6 +238,30 @@ export const summerCampForm = {
             default: 'dd.mm.yyyy',
           },
         },
+        {
+          // The groups' languages, and German added by the author.
+          type: 'language_skills',
+          name: 'language_skills',
+          languages: ['en', 'fr', 'de'],
+          title: {
+            en: 'Language skills',
+            de: 'Sprachkenntnisse',
+            fr: 'Compétences linguistiques',
+            pl: 'Znajomość języków',
+            cs: 'Jazykové znalosti',
+            default: 'Language skills',
+          },
+          description: {
+            en: 'How well does {first_name} speak these languages?',
+            de: 'Wie gut spricht {first_name} diese Sprachen?',
+            fr: 'Quel est le niveau de {first_name} dans ces langues ?',
+            pl: 'Jak dobrze {first_name} mówi w tych językach?',
+            cs: 'Jak dobře {first_name} mluví těmito jazyky?',
+            default: 'How well does {first_name} speak these languages?',
+          },
+          isRequired: true,
+          eachRowRequired: true,
+        },
       ],
       title: {
         en: 'General Information',
