@@ -150,7 +150,11 @@ export default defineConfig({
         },
         {
           text: 'Help',
-          items: [{ text: 'Feedback & support', link: '/feedback' }],
+          items: [
+            { text: 'Your account', link: '/account' },
+            { text: 'Common questions', link: '/faq' },
+            { text: 'Feedback & support', link: '/feedback' },
+          ],
         },
       ],
       '/self-hosting/': [
@@ -172,6 +176,10 @@ export default defineConfig({
             },
             { text: 'Backups', link: '/self-hosting/backups' },
             { text: 'Upgrading', link: '/self-hosting/upgrading' },
+            {
+              text: 'Administration',
+              link: '/self-hosting/administration',
+            },
           ],
         },
         {
