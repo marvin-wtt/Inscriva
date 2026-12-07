@@ -228,6 +228,30 @@ export default {
             default: 'dd.mm.yyyy',
           },
         },
+        {
+          // Its languages are the event's groups', filled in when the event
+          // is created; left out when the groups share one language.
+          type: 'language_skills',
+          name: 'language_skills',
+          title: {
+            en: 'Language skills',
+            de: 'Sprachkenntnisse',
+            fr: 'Compétences linguistiques',
+            pl: 'Znajomość języków',
+            cs: 'Jazykové znalosti',
+            default: 'Language skills',
+          },
+          description: {
+            en: 'How well does {first_name} speak these languages?',
+            de: 'Wie gut spricht {first_name} diese Sprachen?',
+            fr: 'Quel est le niveau de {first_name} dans ces langues ?',
+            pl: 'Jak dobrze {first_name} mówi w tych językach?',
+            cs: 'Jak dobře {first_name} mluví těmito jazyky?',
+            default: 'How well does {first_name} speak these languages?',
+          },
+          isRequired: true,
+          eachRowRequired: true,
+        },
       ],
       title: {
         en: 'General Information',

@@ -108,6 +108,26 @@
             </q-item-section>
           </q-item>
         </template>
+
+        <template v-if="coverage.unaskedLanguages.length > 0">
+          <q-item-label header>
+            {{ t('section.unaskedLanguages') }}
+          </q-item-label>
+          <q-item data-test="form-check-unasked-languages">
+            <q-item-section avatar>
+              <q-icon
+                name="translate"
+                color="on-surface-variant"
+              />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label>{{ unaskedLanguageNames }}</q-item-label>
+              <q-item-label caption>
+                {{ t('effect.unaskedLanguages') }}
+              </q-item-label>
+            </q-item-section>
+          </q-item>
+        </template>
       </q-list>
 
       <template #actions>
@@ -134,6 +154,7 @@ import type {
 } from '@inscriva/common/form';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
+import { languageName } from '@inscriva/common/utils';
 
 const { coverage, canAdd } = defineProps<{
   coverage: FormDataCoverage;
@@ -153,7 +174,13 @@ defineEmits([...useDialogPluginComponent.emits]);
 
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
-const { t } = useI18n();
+const { t, locale } = useI18n();
+
+const unaskedLanguageNames = computed<string>(() =>
+  coverage.unaskedLanguages
+    .map((code) => languageName(code, locale.value))
+    .join(', '),
+);
 </script>
 
 <i18n lang="yaml" locale="en">
@@ -168,6 +195,7 @@ section:
   missing: 'Not collected'
   questions: 'Questions to check'
   uncollected: 'Not asked for'
+  unaskedLanguages: 'Group languages not asked'
 missing:
   first_name: 'No question asks for the first name'
   last_name: 'No question asks for the last name'
@@ -184,6 +212,7 @@ data:
   role: 'Role'
   address: 'Address'
   phone: 'Phone number'
+  language_skills: 'Language skills'
 effect:
   first_name: 'Lists, rooms, chores and finances show registrations without a name.'
   last_name: 'Registrations with the same first name are hard to tell apart.'
@@ -193,6 +222,8 @@ effect:
   role: 'Everyone counts as a participant.'
   address: 'No address in the registration details and emails.'
   phone: 'No phone number in the registration details and emails.'
+  language_skills: 'No language skills in the details and the dashboard.'
+  unaskedLanguages: 'Add them to the language skills question, under “Languages”.'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -207,6 +238,7 @@ section:
   missing: 'Nicht erfasst'
   questions: 'Zu prüfende Fragen'
   uncollected: 'Nicht abgefragt'
+  unaskedLanguages: 'Nicht abgefragte Gruppensprachen'
 missing:
   first_name: 'Keine Frage erfasst den Vornamen'
   last_name: 'Keine Frage erfasst den Nachnamen'
@@ -223,6 +255,7 @@ data:
   role: 'Rolle'
   address: 'Adresse'
   phone: 'Telefonnummer'
+  language_skills: 'Sprachkenntnisse'
 effect:
   first_name: 'Listen, Zimmer, Dienste und Finanzen zeigen Anmeldungen ohne Namen.'
   last_name: 'Anmeldungen mit gleichem Vornamen sind schwer zu unterscheiden.'
@@ -232,6 +265,8 @@ effect:
   role: 'Alle zählen als Teilnehmende.'
   address: 'Keine Adresse in den Anmeldedetails und E-Mails.'
   phone: 'Keine Telefonnummer in den Anmeldedetails und E-Mails.'
+  language_skills: 'Keine Sprachkenntnisse in den Details und im Dashboard.'
+  unaskedLanguages: 'Füge sie der Frage zu Sprachkenntnissen unter „Sprachen“ hinzu.'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -246,6 +281,7 @@ section:
   missing: 'Non collecté'
   questions: 'Questions à vérifier'
   uncollected: 'Non demandé'
+  unaskedLanguages: 'Langues des groupes non demandées'
 missing:
   first_name: 'Aucune question ne demande le prénom'
   last_name: 'Aucune question ne demande le nom'
@@ -262,6 +298,7 @@ data:
   role: 'Rôle'
   address: 'Adresse'
   phone: 'Numéro de téléphone'
+  language_skills: 'Compétences linguistiques'
 effect:
   first_name: 'Les listes, chambres, tâches et finances affichent les inscriptions sans nom.'
   last_name: 'Les inscriptions avec le même prénom sont difficiles à distinguer.'
@@ -271,6 +308,8 @@ effect:
   role: 'Tout le monde compte comme participant.'
   address: 'Pas d’adresse dans les détails d’inscription ni dans les e-mails.'
   phone: 'Pas de numéro de téléphone dans les détails d’inscription ni dans les e-mails.'
+  language_skills: 'Pas de compétences linguistiques dans les détails ni dans le tableau de bord.'
+  unaskedLanguages: 'Ajoutez-les à la question sur les compétences linguistiques, sous « Langues ».'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -285,6 +324,7 @@ section:
   missing: 'Niezbierane'
   questions: 'Pytania do sprawdzenia'
   uncollected: 'Niepytane'
+  unaskedLanguages: 'Języki grup, o które nie pytamy'
 missing:
   first_name: 'Żadne pytanie nie pyta o imię'
   last_name: 'Żadne pytanie nie pyta o nazwisko'
@@ -301,6 +341,7 @@ data:
   role: 'Rola'
   address: 'Adres'
   phone: 'Numer telefonu'
+  language_skills: 'Znajomość języków'
 effect:
   first_name: 'Listy, pokoje, dyżury i finanse pokazują zgłoszenia bez imienia.'
   last_name: 'Zgłoszenia z tym samym imieniem trudno odróżnić.'
@@ -310,6 +351,8 @@ effect:
   role: 'Wszyscy liczą się jako uczestnicy.'
   address: 'Brak adresu w szczegółach zgłoszenia i w e-mailach.'
   phone: 'Brak numeru telefonu w szczegółach zgłoszenia i w e-mailach.'
+  language_skills: 'Brak znajomości języków w szczegółach i na pulpicie.'
+  unaskedLanguages: 'Dodaj je do pytania o znajomość języków w polu „Języki”.'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -324,6 +367,7 @@ section:
   missing: 'Nezjišťováno'
   questions: 'Otázky ke kontrole'
   uncollected: 'Nedotazováno'
+  unaskedLanguages: 'Nedotazované jazyky skupin'
 missing:
   first_name: 'Žádná otázka se neptá na jméno'
   last_name: 'Žádná otázka se neptá na příjmení'
@@ -340,6 +384,7 @@ data:
   role: 'Role'
   address: 'Adresa'
   phone: 'Telefonní číslo'
+  language_skills: 'Jazykové znalosti'
 effect:
   first_name: 'Seznamy, pokoje, služby a finance zobrazují přihlášky bez jména.'
   last_name: 'Přihlášky se stejným jménem se těžko rozlišují.'
@@ -349,4 +394,6 @@ effect:
   role: 'Všichni se počítají jako účastníci.'
   address: 'Žádná adresa v detailech přihlášky ani v e-mailech.'
   phone: 'Žádné telefonní číslo v detailech přihlášky ani v e-mailech.'
+  language_skills: 'Žádné jazykové znalosti v podrobnostech ani na přehledu.'
+  unaskedLanguages: 'Přidejte je k otázce na jazykové znalosti v poli „Jazyky“.'
 </i18n>

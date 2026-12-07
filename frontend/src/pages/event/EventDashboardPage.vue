@@ -131,6 +131,13 @@
               :loading
               :style="card.style"
             />
+            <language-skills-card
+              v-else-if="card.key === 'languages'"
+              :participants="stats.acceptedParticipants.value"
+              :staff="stats.acceptedStaff.value"
+              :loading
+              :style="card.style"
+            />
           </template>
         </div>
       </div>
@@ -155,6 +162,8 @@ import RegistrationOverviewCard from '@/components/event/dashboard/RegistrationO
 import ReadinessCard from '@/components/event/dashboard/ReadinessCard.vue';
 import DemographicsCard from '@/components/event/dashboard/DemographicsCard.vue';
 import RetentionCard from '@/components/event/dashboard/RetentionCard.vue';
+import LanguageSkillsCard from '@/components/event/dashboard/LanguageSkillsCard.vue';
+import { extractEventDataTypes } from '@inscriva/common/form';
 import OrganizationUnverifiedNotice from '@/components/organization/OrganizationUnverifiedNotice.vue';
 import PrivacyComplianceNotice from '@/components/privacy/PrivacyComplianceNotice.vue';
 import PurgedBanner from '@/components/privacy/PurgedBanner.vue';
@@ -183,6 +192,7 @@ type CardKey =
   | 'registrations'
   | 'readiness'
   | 'demographics'
+  | 'languages'
   | 'retention';
 
 type Column = 'main' | 'side';
@@ -202,6 +212,7 @@ const LAYOUTS: Record<EventPhase, [CardKey, Column][]> = {
     ['tasks', 'side'],
     ['registrations', 'main'],
     ['demographics', 'main'],
+    ['languages', 'main'],
   ],
   preparation: [
     ['attention', 'side'],
@@ -210,6 +221,7 @@ const LAYOUTS: Record<EventPhase, [CardKey, Column][]> = {
     ['registrations', 'main'],
     ['readiness', 'side'],
     ['demographics', 'main'],
+    ['languages', 'main'],
   ],
   running: [
     ['attention', 'side'],
@@ -218,6 +230,7 @@ const LAYOUTS: Record<EventPhase, [CardKey, Column][]> = {
     ['tasks', 'side'],
     ['registrations', 'main'],
     ['demographics', 'main'],
+    ['languages', 'main'],
   ],
   wrapUp: [
     ['attention', 'side'],
@@ -349,6 +362,13 @@ fetchWhen(
   () => financeStore.loadSummary(),
 );
 
+// Only where the form asks: an event without the question has nothing to show.
+const asksLanguageSkills = computed<boolean>(
+  () =>
+    !!event.value?.form &&
+    extractEventDataTypes(event.value.form).includes('language_skills'),
+);
+
 function isAvailable(key: CardKey): boolean {
   const registrations =
     features.value.registrations || permissionsLoading.value;
@@ -364,6 +384,8 @@ function isAvailable(key: CardKey): boolean {
     case 'registrations':
     case 'demographics':
       return registrations;
+    case 'languages':
+      return registrations && asksLanguageSkills.value;
     case 'onboarding':
       // Set up by those who may change the event.
       return can('event.edit');

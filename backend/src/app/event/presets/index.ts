@@ -6,7 +6,12 @@ import {
   localeForCountry,
   localesForCountries,
 } from '@inscriva/common/locales';
-import { SurveyModel } from 'survey-core';
+import { type Question, SurveyModel } from 'survey-core';
+import {
+  LANGUAGE_SKILLS_TYPE,
+  LANGUAGES_PROPERTY,
+} from '@inscriva/common/form';
+import { groupLanguages } from '@inscriva/common/utils';
 import type { EventPresetName } from '@inscriva/common/entities';
 
 export const EVENT_PRESETS: Record<EventPresetName, EventPreset> = {
@@ -118,6 +123,41 @@ export function defaultSettingsForPreset(preset: EventPreset) {
   }));
 }
 
+/**
+ * A preset's language skills questions, asking the languages of the event's
+ * groups — or left out when those share one. Filled in once: from then on the
+ * form is its author's, and a group added later changes no question.
+ */
+export function withGroupLanguages(
+  form: Record<string, unknown>,
+  countries: string[],
+): Record<string, unknown> {
+  const model = new SurveyModel(form);
+  const questions = model
+    .getAllQuestions(false, undefined, true)
+    .filter((question) => question.getType() === LANGUAGE_SKILLS_TYPE);
+  if (questions.length === 0) {
+    return form;
+  }
+
+  const languages = groupLanguages(countries);
+  for (const question of questions) {
+    if (languages.length < 2) {
+      remove(question);
+    } else {
+      question.setPropertyValue(LANGUAGES_PROPERTY, languages);
+    }
+  }
+
+  return model.toJSON() as Record<string, unknown>;
+}
+
+function remove(question: Question) {
+  // Typed as always set, but null outside a page or panel.
+  const parent = question.parent as Question['parent'] | null;
+  parent?.removeElement(question);
+}
+
 /** Everything a preset contributes to a new event, in the event's languages. */
 export function presetSeed(
   name: EventPresetName | null | undefined,
@@ -126,7 +166,7 @@ export function presetSeed(
   const preset = getEventPreset(name, localesForCountries(countries));
 
   return {
-    form: preset.form,
+    form: withGroupLanguages(preset.form, countries),
     themes: preset.themes,
     tableTemplates: preset.tableTemplates.map((data) => ({ data })),
     messageTemplates: messageTemplatesForCountries(

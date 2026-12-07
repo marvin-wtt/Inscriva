@@ -10,3 +10,5 @@ export * from './party.js';
 export * from './iban.js';
 export * from './paymentBalance.js';
 export * from './paymentReference.js';
+export * from './languages.js';
+export * from './languageSkills.js';

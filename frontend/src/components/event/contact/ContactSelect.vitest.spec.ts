@@ -44,6 +44,7 @@ function baseComputedData(): Registration['computedData'] {
     address: { street: null, city: null, zipCode: null, country: null },
     emails: [],
     phoneNumbers: [],
+    languageSkills: null,
   };
 }
 

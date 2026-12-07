@@ -339,6 +339,9 @@ model Registration {
   city                               String?
   zipCode                            String?            @map("zip_code")
   country                            String?
+  // Each asked language's level, by ISO 639-1 code (`{ "de": "native" }`).
+  /// ![PrismaJson.LanguageSkills]
+  languageSkills                     Json?              @map("language_skills")
   // The group the registration belongs to, by its country code. The address's
   // own country is `country`, and may differ.
   group                              String?            @db.VarChar(2)

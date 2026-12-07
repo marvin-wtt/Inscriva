@@ -23,6 +23,7 @@ export {
   type DataQuestionIssue,
   type DataQuestionIssueKind,
   type DataElement,
+  type DataCoverageContext,
   type DataIssueCause,
   type EssentialDataTag,
   type FormDataCoverage,
@@ -94,6 +95,12 @@ export {
 } from './eventSurvey.js';
 export type { GroupCountryMatch } from './questions/groupCountryMatch.js';
 export { PARTICIPANT_ROLE, isParticipant } from './questions/role.question.js';
+export {
+  LANGUAGES_EDITOR,
+  LANGUAGES_PROPERTY,
+  LANGUAGE_SKILLS_TYPE,
+  askedLanguagesOf,
+} from './questions/languageSkills.question.js';
 export {
   PAYMENT_TOTAL_MODES,
   type PaymentTotalMode,

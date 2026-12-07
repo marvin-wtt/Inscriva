@@ -236,4 +236,51 @@ describe('formDataCoverage', () => {
       causeOf({ elements: [...essentials, text('x', 'shoe_size')] }),
     ).toEqual(['x.eventDataType']);
   });
+
+  describe('language skills', () => {
+    const multilingual = { countries: ['de', 'fr'] };
+    const languageSkills = (languages: string[], extra: object = {}) => ({
+      type: 'language_skills',
+      name: 'languages',
+      languages,
+      ...extra,
+    });
+    const coverageIn = (
+      elements: object[],
+      context: { countries?: string[] } = multilingual,
+    ) => coverageOf(new SurveyModel({ elements }), context);
+
+    it('is not asked for where the groups speak one language', () => {
+      expect(
+        coverageIn(essentials, { countries: ['de'] }).uncollected,
+      ).not.toContain('language_skills');
+      expect(coverageIn(essentials, {}).uncollected).not.toContain(
+        'language_skills',
+      );
+    });
+
+    it('is asked for where the groups speak several', () => {
+      expect(coverageIn(essentials).uncollected).toContain('language_skills');
+      expect(
+        coverageIn([...essentials, languageSkills(['de', 'fr'])]).uncollected,
+      ).not.toContain('language_skills');
+    });
+
+    it("lists the groups' languages no question asks", () => {
+      const coverage = coverageIn([
+        ...essentials,
+        languageSkills(['de', 'en']),
+      ]);
+
+      expect(coverage.unaskedLanguages).toEqual(['fr']);
+    });
+
+    it('lists no language without a shown question', () => {
+      expect(coverageIn(essentials).unaskedLanguages).toEqual([]);
+      expect(
+        coverageIn([...essentials, languageSkills(['de'], { visible: false })])
+          .unaskedLanguages,
+      ).toEqual([]);
+    });
+  });
 });

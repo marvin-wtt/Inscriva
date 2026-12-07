@@ -2,6 +2,7 @@ import { Identifiable } from './Identifiable.js';
 import { Timestamps } from './Timestamps.js';
 import { Translatable } from './Translatable.js';
 import type { PaymentSettlement } from './Payment.js';
+import type { LanguageSkills } from '../utils/languageSkills.js';
 
 export interface Registration extends Identifiable, Timestamps {
   data: Record<string, unknown>;
@@ -19,6 +20,7 @@ export interface Registration extends Identifiable, Timestamps {
       zipCode: string | null;
       country: string | null;
     };
+    languageSkills: LanguageSkills | null;
   };
   customData: Record<string, unknown>;
   // The group, by its country code; the address's own country is in

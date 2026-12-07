@@ -34,7 +34,7 @@ export interface EditorModeContext {
 const SIMPLE_TOOLBOX_CATEGORIES = [
   {
     category: 'registration',
-    items: ['address', 'country', 'date_of_birth', 'role'],
+    items: ['address', 'country', 'date_of_birth', 'role', 'language_skills'],
   },
   {
     category: 'choice',
@@ -75,6 +75,7 @@ const SIMPLE_PROPERTY_GRID: ISurveyPropertyGridDefinition = {
     html: { properties: ['html'] },
     country: { properties: ['groupCountryMatch'] },
     address: { properties: ['groupCountryMatch'] },
+    language_skills: { properties: ['languages', 'eachRowRequired'] },
   },
 };
 
@@ -235,6 +236,7 @@ const REGISTRATION_TAB: IPropertyTabInfo = {
 const REGISTRATION_PROPERTIES = [
   'eventDataType',
   'groupCountryMatch',
+  'languages',
   'price',
   'privacyCategory',
   'privacyConsent',

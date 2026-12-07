@@ -149,117 +149,167 @@
             </section>
           </div>
 
-          <section
-            v-if="emails?.length || phoneNumbers.length || hasAddress"
-            class="area-main"
+          <!-- One column beside the fee: its sections stack, not each sized
+               to the row of the side column. -->
+          <div
+            v-if="
+              languages.length ||
+              emails?.length ||
+              phoneNumbers.length ||
+              hasAddress
+            "
+            class="area-main main-column"
           >
-            <div class="section-title">{{ t('section.contact') }}</div>
-            <q-list class="segmented-list">
-              <q-item
-                v-for="email in emails"
-                :key="email"
-                :href="`mailto:${email}`"
-                class="segment"
-                clickable
-                tag="a"
-              >
-                <q-item-section avatar>
-                  <div class="row-icon">
-                    <q-icon
-                      name="email"
-                      size="20px"
-                    />
-                  </div>
-                </q-item-section>
-                <q-item-section class="overflow-hidden">
-                  <q-item-label class="row-label">
-                    {{ t('field.email') }}
-                  </q-item-label>
-                  <q-item-label class="row-value row-value--link ellipsis">
-                    {{ email }}
-                  </q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <q-btn
-                    class="row-action"
-                    flat
-                    icon="content_copy"
-                    round
-                    size="sm"
-                    @click.stop.prevent="copy(email)"
+            <!-- As answered: no level is assumed from the group. -->
+            <section
+              v-if="languages.length"
+              data-test="registration-languages"
+            >
+              <div class="section-title row items-baseline no-wrap">
+                <span>{{ t('section.languages') }}</span>
+                <span
+                  v-if="isBilingual"
+                  class="section-note q-ml-sm"
+                >
+                  · {{ t('field.bilingual') }}
+                  <q-tooltip>{{ t('field.bilingualHint') }}</q-tooltip>
+                </span>
+              </div>
+              <div class="language-list segmented-list">
+                <div
+                  v-for="entry in languages"
+                  :key="entry.language"
+                  class="language-row row items-center no-wrap"
+                >
+                  <span class="language-name col ellipsis">
+                    {{ entry.name }}
+                  </span>
+                  <span class="language-level">{{ entry.label }}</span>
+                  <div
+                    class="level-meter row no-wrap"
+                    role="img"
+                    :aria-label="entry.label"
                   >
-                    <q-tooltip>
-                      {{ t('action.copy') }}
-                    </q-tooltip>
-                  </q-btn>
-                </q-item-section>
-              </q-item>
-
-              <q-item
-                v-for="phoneNumber in phoneNumbers"
-                :key="phoneNumber"
-                :href="`tel:${phoneNumber.replace(/\s/g, '')}`"
-                class="segment"
-                clickable
-                tag="a"
-              >
-                <q-item-section avatar>
-                  <div class="row-icon">
-                    <q-icon
-                      name="phone"
-                      size="20px"
+                    <span
+                      v-for="step in LEVEL_STEPS"
+                      :key="step"
+                      class="level-step rounded-full"
+                      :class="{ 'level-step--on': step <= entry.rank }"
                     />
                   </div>
-                </q-item-section>
-                <q-item-section class="overflow-hidden">
-                  <q-item-label class="row-label">
-                    {{ t('field.phone') }}
-                  </q-item-label>
-                  <q-item-label class="row-value row-value--link ellipsis">
-                    {{ phoneNumber }}
-                  </q-item-label>
-                </q-item-section>
-                <q-item-section side>
-                  <q-btn
-                    class="row-action"
-                    flat
-                    icon="content_copy"
-                    round
-                    size="sm"
-                    @click.stop.prevent="copy(phoneNumber)"
-                  >
-                    <q-tooltip>
-                      {{ t('action.copy') }}
-                    </q-tooltip>
-                  </q-btn>
-                </q-item-section>
-              </q-item>
+                </div>
+              </div>
+            </section>
 
-              <q-item
-                v-if="hasAddress"
-                class="segment"
-              >
-                <q-item-section avatar>
-                  <div class="row-icon">
-                    <q-icon
-                      name="home"
-                      size="20px"
-                    />
-                  </div>
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label class="row-label">
-                    {{ t('section.address') }}
-                  </q-item-label>
-                  <q-item-label class="row-value">
-                    <div v-if="street">{{ street }}</div>
-                    <div v-if="city">{{ city }}</div>
-                    <div v-if="country">{{ country }}</div>
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-            </q-list>
-          </section>
+            <section v-if="emails?.length || phoneNumbers.length || hasAddress">
+              <div class="section-title">{{ t('section.contact') }}</div>
+              <q-list class="segmented-list">
+                <q-item
+                  v-for="email in emails"
+                  :key="email"
+                  :href="`mailto:${email}`"
+                  class="segment"
+                  clickable
+                  tag="a"
+                >
+                  <q-item-section avatar>
+                    <div class="row-icon">
+                      <q-icon
+                        name="email"
+                        size="20px"
+                      />
+                    </div>
+                  </q-item-section>
+                  <q-item-section class="overflow-hidden">
+                    <q-item-label class="row-label">
+                      {{ t('field.email') }}
+                    </q-item-label>
+                    <q-item-label class="row-value row-value--link ellipsis">
+                      {{ email }}
+                    </q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <q-btn
+                      class="row-action"
+                      flat
+                      icon="content_copy"
+                      round
+                      size="sm"
+                      @click.stop.prevent="copy(email)"
+                    >
+                      <q-tooltip>
+                        {{ t('action.copy') }}
+                      </q-tooltip>
+                    </q-btn>
+                  </q-item-section>
+                </q-item>
+
+                <q-item
+                  v-for="phoneNumber in phoneNumbers"
+                  :key="phoneNumber"
+                  :href="`tel:${phoneNumber.replace(/\s/g, '')}`"
+                  class="segment"
+                  clickable
+                  tag="a"
+                >
+                  <q-item-section avatar>
+                    <div class="row-icon">
+                      <q-icon
+                        name="phone"
+                        size="20px"
+                      />
+                    </div>
+                  </q-item-section>
+                  <q-item-section class="overflow-hidden">
+                    <q-item-label class="row-label">
+                      {{ t('field.phone') }}
+                    </q-item-label>
+                    <q-item-label class="row-value row-value--link ellipsis">
+                      {{ phoneNumber }}
+                    </q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <q-btn
+                      class="row-action"
+                      flat
+                      icon="content_copy"
+                      round
+                      size="sm"
+                      @click.stop.prevent="copy(phoneNumber)"
+                    >
+                      <q-tooltip>
+                        {{ t('action.copy') }}
+                      </q-tooltip>
+                    </q-btn>
+                  </q-item-section>
+                </q-item>
+
+                <q-item
+                  v-if="hasAddress"
+                  class="segment"
+                >
+                  <q-item-section avatar>
+                    <div class="row-icon">
+                      <q-icon
+                        name="home"
+                        size="20px"
+                      />
+                    </div>
+                  </q-item-section>
+                  <q-item-section>
+                    <q-item-label class="row-label">
+                      {{ t('section.address') }}
+                    </q-item-label>
+                    <q-item-label class="row-value">
+                      <div v-if="street">{{ street }}</div>
+                      <div v-if="city">{{ city }}</div>
+                      <div v-if="country">{{ country }}</div>
+                    </q-item-label>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </section>
+          </div>
 
           <div
             v-if="!hasDetails"
@@ -289,6 +339,10 @@ import { useObjectTranslation } from '@/composables/objectTranslation';
 import { countryName } from '@/utils/countries';
 import { formatPhoneNumber } from '@/utils/formatPhoneNumber';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
+import {
+  type LanguageSkillEntry,
+  useLanguageSkills,
+} from '@/composables/languageSkills';
 import { useRegistrationsStore } from '@/stores/registration-store';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { usePermissions } from '@/composables/permissions';
@@ -496,9 +550,23 @@ const personalRows = computed<DetailRow[]>(() => {
   return rows;
 });
 
+const languageSkills = useLanguageSkills();
+
+// One step per level above none: none shows no step lit.
+const LEVEL_STEPS = [1, 2, 3, 4];
+
+const languages = computed<LanguageSkillEntry[]>(() =>
+  registration.value ? languageSkills.entries(registration.value) : [],
+);
+
+const isBilingual = computed<boolean>(
+  () => !!registration.value && languageSkills.bilingual(registration.value),
+);
+
 const hasDetails = computed<boolean>(
   () =>
     personalRows.value.length > 0 ||
+    languages.value.length > 0 ||
     !!emails.value?.length ||
     phoneNumbers.value.length > 0 ||
     hasAddress.value,
@@ -563,6 +631,7 @@ section:
   personal: 'Personal'
   contact: 'Contact'
   address: 'Address'
+  languages: 'Languages'
 
 field:
   group: 'Group'
@@ -573,6 +642,8 @@ field:
   email: 'Email'
   phone: 'Phone'
   room: 'Room'
+  bilingual: 'Bilingual'
+  bilingualHint: 'Speaks at least two languages of the groups well'
 
 gender:
   m: 'Male'
@@ -607,6 +678,7 @@ section:
   personal: 'Persönliches'
   contact: 'Kontakt'
   address: 'Adresse'
+  languages: 'Sprachen'
 
 field:
   group: 'Gruppe'
@@ -617,6 +689,8 @@ field:
   email: 'E-Mail'
   phone: 'Telefon'
   room: 'Zimmer'
+  bilingual: 'Mehrsprachig'
+  bilingualHint: 'Spricht mindestens zwei Sprachen der Gruppen gut'
 
 gender:
   m: 'Männlich'
@@ -651,6 +725,7 @@ section:
   personal: 'Informations personnelles'
   contact: 'Contact'
   address: 'Adresse'
+  languages: 'Langues'
 
 field:
   group: 'Groupe'
@@ -661,6 +736,8 @@ field:
   email: 'E-mail'
   phone: 'Téléphone'
   room: 'Chambre'
+  bilingual: 'Bilingue'
+  bilingualHint: 'Parle bien au moins deux langues des groupes'
 
 gender:
   m: 'Masculin'
@@ -695,6 +772,7 @@ section:
   personal: 'Dane osobowe'
   contact: 'Kontakt'
   address: 'Adres'
+  languages: 'Języki'
 
 field:
   group: 'Grupa'
@@ -705,6 +783,8 @@ field:
   email: 'E-mail'
   phone: 'Telefon'
   room: 'Pokój'
+  bilingual: 'Dwujęzyczność'
+  bilingualHint: 'Dobrze mówi co najmniej dwoma językami grup'
 
 gender:
   m: 'Mężczyzna'
@@ -739,6 +819,7 @@ section:
   personal: 'Osobní údaje'
   contact: 'Kontakt'
   address: 'Adresa'
+  languages: 'Jazyky'
 
 field:
   group: 'Skupina'
@@ -749,6 +830,8 @@ field:
   email: 'E-mail'
   phone: 'Telefon'
   room: 'Pokoj'
+  bilingual: 'Dvojjazyčnost'
+  bilingualHint: 'Dobře mluví alespoň dvěma jazyky skupin'
 
 gender:
   m: 'Muž'
@@ -984,6 +1067,59 @@ empty: 'Pro tuto registraci nejsou k dispozici žádné podrobnosti'
   white-space: nowrap;
   background: var(--md3-tertiary-container);
   color: var(--md3-on-tertiary-container);
+}
+
+.main-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.section-note {
+  font-weight: 400;
+  color: var(--md3-on-surface-variant);
+  cursor: default;
+}
+
+/* One line per language: denser than the contact rows. */
+.language-row {
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 16px;
+  background: var(--md3-surface-container-high);
+  border-radius: 4px;
+  font-size: 0.875rem;
+  color: var(--md3-on-surface);
+}
+
+.language-row:first-child {
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+
+.language-row:last-child {
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+
+.language-level {
+  color: var(--md3-on-surface-variant);
+  white-space: nowrap;
+}
+
+.level-meter {
+  gap: 4px;
+}
+
+.level-step {
+  width: 8px;
+  height: 8px;
+  background: var(--md3-outline-variant);
+}
+
+.level-step--on {
+  background: var(--md3-primary);
 }
 
 .row-value--link {

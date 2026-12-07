@@ -7,7 +7,8 @@ export function useObjectTranslation() {
     useScope: 'global',
   });
 
-  function to(value: Translatable | undefined | null): string {
+  // A bare string is untranslated text, as SurveyJS stores it until translated.
+  function to(value: Translatable | string | undefined | null): string {
     const fallback =
       typeof fallbackLocale.value === 'string' ? fallbackLocale.value : 'en';
 
@@ -15,9 +16,12 @@ export function useObjectTranslation() {
   }
 
   /** Every distinct text, for where no single locale applies. */
-  function toAll(value: Translatable | undefined | null): string {
+  function toAll(value: Translatable | string | undefined | null): string {
     if (value == null) {
       return '';
+    }
+    if (typeof value === 'string') {
+      return value;
     }
 
     return [...new Set(Object.values(value).filter(Boolean))].join(' / ');

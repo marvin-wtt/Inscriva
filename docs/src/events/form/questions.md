@@ -1,7 +1,7 @@
 # Built-in questions
 
 Besides the usual SurveyJS question types, the editor's toolbox has a
-_Registration_ category with four questions made for registration forms. They
+_Registration_ category with five questions made for registration forms. They
 come with their data tag set and with behaviour a plain question would need
 conditions and validators for.
 
@@ -45,6 +45,26 @@ registrants must have reached the **minimum age by the first day** of the event
 and must not be older than the **maximum age on its last day**. The error
 message names the limit. The range comes from the event's details
 (_Settings → Edit_), so changing it there changes the check.
+
+## Language skills
+
+How well someone speaks each of a list of languages, on five levels: _None_,
+_Basic_, _Good_, _Fluent_ and _Native_. The answers show in the registration
+details and on the dashboard. The dashboard card counts those who speak every
+group language well and warns when no staff member speaks one of them.
+_Explore_ shows, for participants or, under _Staff_, every other
+[role](#role), the levels per language, in total or per group, and which
+languages people speak well together. Select a combination to list its people,
+then add or leave out languages, such as English at a French-German event.
+
+The languages are those of the event's groups, filled in when the question is
+added; the camp preset includes it when the groups speak more than one
+language. Change them under _Languages_ (_Registration_ tab): add English as a
+common language, or the other languages of a country that has several. A
+group added later doesn't change the question: the [form
+check](./data-tags#form-check) lists the group languages it doesn't ask.
+
+Nothing is assumed from someone's group or country: only the answers count.
 
 ## Role
 

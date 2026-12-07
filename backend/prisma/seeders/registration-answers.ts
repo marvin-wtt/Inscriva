@@ -8,7 +8,12 @@ import type {
   QuestionSelectBase,
   QuestionTextModel,
 } from 'survey-core';
-import { prepareEventSurvey } from '@inscriva/common/form';
+import { askedLanguagesOf, prepareEventSurvey } from '@inscriva/common/form';
+import {
+  primaryLanguage,
+  type LanguageLevel,
+  type LanguageSkills,
+} from '@inscriva/common/utils';
 import type { Event } from '#generated/prisma/client.js';
 
 /** A registrant as the seeder invents them, before any form is involved. */
@@ -203,6 +208,8 @@ function answerFor(
     case 'imagepicker':
     case 'role':
       return faker.helpers.arrayElement(choiceValues(question));
+    case 'language_skills':
+      return languageSkillsAnswer(question, registrant);
     case 'rating':
       return faker.number.int({ min: 1, max: 5 });
     case 'comment':
@@ -236,6 +243,40 @@ function panelAnswer(
         .filter(([, answer]) => answer !== undefined),
     ) as Record<string, unknown>;
   });
+}
+
+// How well children speak a language other than their home one: most a
+// little, some well, a few grew up with it.
+const OTHER_LANGUAGE_LEVELS: { weight: number; value: LanguageLevel }[] = [
+  { weight: 30, value: 'none' },
+  { weight: 35, value: 'basic' },
+  { weight: 20, value: 'good' },
+  { weight: 10, value: 'fluent' },
+  { weight: 5, value: 'native' },
+];
+
+/**
+ * A level for every language the question asks. Seed data only: the group's
+ * language makes a plausible home language here, which the platform itself
+ * never assumes.
+ */
+function languageSkillsAnswer(
+  question: Question,
+  registrant: Registrant,
+): LanguageSkills {
+  const home = primaryLanguage(registrant.group);
+
+  return Object.fromEntries(
+    askedLanguagesOf(question).map((language) => [
+      language,
+      language === home
+        ? faker.helpers.weightedArrayElement<LanguageLevel>([
+            { weight: 9, value: 'native' },
+            { weight: 1, value: 'fluent' },
+          ])
+        : faker.helpers.weightedArrayElement(OTHER_LANGUAGE_LEVELS),
+    ]),
+  );
 }
 
 /**
