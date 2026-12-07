@@ -1506,7 +1506,7 @@ group:
   special:
     title: 'Besondere Kategorien'
     hint: 'Gesundheit, Religion und Ähnliches brauchen eine zusätzliche Rechtsgrundlage – meist eine Einwilligungsfrage im Formular.'
-readOnly: 'Du kannst diese Datenschutzinformationen ansehen, aber nicht ändern. Das können Administrator:innen der Organisation.'
+readOnly: 'Du kannst diese Datenschutzinformationen ansehen, aber nicht ändern. Das kann die Administration der Organisation.'
 </i18n>
 
 <i18n lang="yaml" locale="fr">

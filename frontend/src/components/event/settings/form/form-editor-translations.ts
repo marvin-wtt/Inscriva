@@ -9,11 +9,13 @@ import privacyEn from '@/i18n/en-US/privacy';
 import privacyFr from '@/i18n/fr-FR/privacy';
 import privacyPl from '@/i18n/pl-PL/privacy';
 
-type QtKey = 'address' | 'country' | 'date_of_birth' | 'role';
+type QtKey =
+  'address' | 'country' | 'date_of_birth' | 'role' | 'language_skills';
 type PropertyKey =
   | 'showPaymentTotal'
   | 'eventDataType'
   | 'groupCountryMatch'
+  | 'languages'
   | 'price'
   | 'privacyCategory'
   | 'privacyConsent'
@@ -49,6 +51,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         country: 'Land',
         date_of_birth: 'Geburtsdatum',
         role: 'Rolle',
+        language_skills: 'Sprachkenntnisse',
       },
       toolboxCategories: {
         registration: 'Anmeldung',
@@ -61,6 +64,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         privacyConsentFor: 'Gibt sensible Daten frei',
         eventDataType: 'Daten-Tag',
         groupCountryMatch: 'Abgleich mit der Gruppe',
+        languages: 'Sprachen',
         price: 'Preis',
         showPaymentTotal: 'Gesamtbetrag',
       },
@@ -84,6 +88,8 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           '„Beeinflusst den Preis“ gibt den Antworten einen Preis.',
         price:
           'Wird zum Preis der Veranstaltung addiert, solange die Antwort gewählt und sichtbar ist. Ein negativer Betrag ist ein Rabatt.',
+        languages:
+          'Die Sprachen, nach denen gefragt wird, in dieser Reihenfolge. Beim Hinzufügen sind es die Sprachen der Gruppen; spätere Gruppen kommen nicht von selbst hinzu.',
         groupCountryMatch:
           'Wie sich das Land zur gewählten Gruppe verhält. ' +
           'Streng: das Land der Gruppe, nicht änderbar. ' +
@@ -108,6 +114,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           date_of_birth: 'Geburtsdatum',
           gender: 'Geschlecht',
           role: 'Rolle',
+          language_skills: 'Sprachkenntnisse',
           payment_amount: 'Beeinflusst den Preis',
         },
         showPaymentTotal: {
@@ -129,6 +136,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         country: 'Country',
         date_of_birth: 'Date of birth',
         role: 'Role',
+        language_skills: 'Language skills',
       },
       toolboxCategories: {
         registration: 'Registration',
@@ -141,6 +149,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         privacyConsentFor: 'Unlocks sensitive data',
         eventDataType: 'Data Tag',
         groupCountryMatch: 'Match with group',
+        languages: 'Languages',
         price: 'Price',
         showPaymentTotal: 'Total amount',
       },
@@ -164,6 +173,8 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           '"Affects the price" gives the answers a price.',
         price:
           'Added to the event price while this answer is selected and shown. A negative amount is a discount.',
+        languages:
+          'The languages asked about, in this order. When added, they are the languages of the groups; groups added later are not added by themselves.',
         groupCountryMatch:
           'How the country relates to the chosen group. ' +
           "Strict: the group's country, read-only. " +
@@ -188,6 +199,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           date_of_birth: 'Date of birth',
           gender: 'Gender',
           role: 'Role',
+          language_skills: 'Language skills',
           payment_amount: 'Affects the price',
         },
         showPaymentTotal: {
@@ -208,6 +220,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         country: 'Pays',
         date_of_birth: 'Date de naissance',
         role: 'Rôle',
+        language_skills: 'Compétences linguistiques',
       },
       toolboxCategories: {
         registration: 'Inscription',
@@ -220,6 +233,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         privacyConsentFor: 'Débloque les données sensibles',
         eventDataType: 'Étiquette de données',
         groupCountryMatch: 'Correspondance avec le groupe',
+        languages: 'Langues',
         price: 'Prix',
         showPaymentTotal: 'Montant total',
       },
@@ -243,6 +257,8 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           '« Modifie le prix » donne un prix aux réponses.',
         price:
           "Ajouté au prix de l'événement tant que cette réponse est choisie et affichée. Un montant négatif est une réduction.",
+        languages:
+          'Les langues demandées, dans cet ordre. À l’ajout, ce sont les langues des groupes ; les groupes ajoutés plus tard ne s’ajoutent pas d’eux-mêmes.',
         groupCountryMatch:
           'Comment le pays se rapporte au groupe choisi. ' +
           'Strict : le pays du groupe, non modifiable. ' +
@@ -267,6 +283,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           date_of_birth: 'Date de naissance',
           gender: 'Sexe',
           role: 'Rôle',
+          language_skills: 'Compétences linguistiques',
           payment_amount: 'Modifie le prix',
         },
         showPaymentTotal: {
@@ -288,6 +305,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         country: 'Kraj',
         date_of_birth: 'Data urodzenia',
         role: 'Rola',
+        language_skills: 'Znajomość języków',
       },
       toolboxCategories: {
         registration: 'Rejestracja',
@@ -300,6 +318,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         privacyConsentFor: 'Odblokowuje dane wrażliwe',
         eventDataType: 'Tag danych',
         groupCountryMatch: 'Zgodność z grupą',
+        languages: 'Języki',
         price: 'Cena',
         showPaymentTotal: 'Kwota całkowita',
       },
@@ -323,6 +342,8 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           '„Wpływa na cenę” nadaje odpowiedziom cenę.',
         price:
           'Dodawana do ceny wydarzenia, dopóki ta odpowiedź jest wybrana i widoczna. Kwota ujemna oznacza zniżkę.',
+        languages:
+          'Języki, o które pytamy, w tej kolejności. Przy dodaniu są to języki grup; grupy dodane później nie są dodawane automatycznie.',
         groupCountryMatch:
           'Jak kraj odnosi się do wybranej grupy. ' +
           'Ścisły: kraj grupy, bez możliwości zmiany. ' +
@@ -347,6 +368,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           date_of_birth: 'Data urodzenia',
           gender: 'Płeć',
           role: 'Rola',
+          language_skills: 'Znajomość języków',
           payment_amount: 'Wpływa na cenę',
         },
         showPaymentTotal: {
@@ -368,6 +390,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         country: 'Země',
         date_of_birth: 'Datum narození',
         role: 'Role',
+        language_skills: 'Jazykové znalosti',
       },
       toolboxCategories: {
         registration: 'Registrace',
@@ -380,6 +403,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         privacyConsentFor: 'Odemyká citlivé údaje',
         eventDataType: 'Datový štítek',
         groupCountryMatch: 'Shoda se skupinou',
+        languages: 'Jazyky',
         price: 'Cena',
         showPaymentTotal: 'Celková částka',
       },
@@ -403,6 +427,8 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           '„Ovlivňuje cenu“ dává odpovědím cenu.',
         price:
           'Připočítá se k ceně akce, dokud je tato odpověď vybraná a zobrazená. Záporná částka je sleva.',
+        languages:
+          'Jazyky, na které se ptáme, v tomto pořadí. Při přidání jsou to jazyky skupin; skupiny přidané později se nepřidají samy.',
         groupCountryMatch:
           'Jak se země vztahuje ke zvolené skupině. ' +
           'Přísný: země skupiny, nelze změnit. ' +
@@ -427,6 +453,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           date_of_birth: 'Datum narození',
           gender: 'Pohlaví',
           role: 'Role',
+          language_skills: 'Jazykové znalosti',
           payment_amount: 'Ovlivňuje cenu',
         },
         showPaymentTotal: {

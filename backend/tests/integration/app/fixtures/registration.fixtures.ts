@@ -332,6 +332,12 @@ export const eventWithAllEventDataTypes = {
       type: 'text',
       eventDataType: 'country',
     },
+    {
+      // Tagged by its type alone.
+      name: 'languageSkills',
+      type: 'language_skills',
+      languages: ['de', 'fr'],
+    },
   ]),
 };
 

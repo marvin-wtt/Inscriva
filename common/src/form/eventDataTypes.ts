@@ -51,6 +51,8 @@ export const EVENT_DATA_TYPES = {
     privacyCategory: 'gender',
   },
   role: { fits: ofType('role', 'dropdown') },
+  // A standard format, so answers of every form can be counted alike.
+  language_skills: { fits: ofType('language_skills') },
   // Never a typed answer, or the registrant would set their own price
   // (architecture/pricing.md).
   [PAYMENT_AMOUNT_TAG]: {

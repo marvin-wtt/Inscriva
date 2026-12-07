@@ -59,24 +59,24 @@ Further settings of a column:
 
 ### Display types (_Render As_)
 
-| Type                        | Shows                                                                                                                    |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| **Default**                 | The value as it is                                                                                                       |
-| **Text**                    | Text, optionally cut to a maximum length                                                                                 |
-| **Name**                    | A name                                                                                                                   |
-| **Email**, **Phone Number** | A clickable address or number                                                                                            |
-| **Address**                 | A formatted address                                                                                                      |
-| **Date**, **Time Ago**      | A date, or how long ago it was ("3 days ago")                                                                            |
-| **Age**                     | The age at the start of the event, from a date of birth; a cake marks birthdays during the event (_Highlight birthdays_) |
-| **Gender**                  | An icon for the gender                                                                                                   |
-| **Status**                  | The registration status as a colored badge                                                                               |
-| **Country Flag**            | A flag for a country code                                                                                                |
-| **Icon Mapping**            | An icon and color per value, such as a green check for "yes": set _Value mappings_ and a _Default_                       |
-| **Translated Value**        | The text in the reader's language, for multilingual values                                                               |
-| **Form Select**             | The text of the chosen option, instead of its stored value                                                               |
-| **Hidden Text**             | A button that reveals the text, for long answers                                                                         |
-| **Language Skills**         | Language levels as compact badges (A1–C2)                                                                                |
-| **File**                    | A button to open an uploaded file                                                                                        |
+| Type                        | Shows                                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Default**                 | The value as it is                                                                                                             |
+| **Text**                    | Text, optionally cut to a maximum length                                                                                       |
+| **Name**                    | A name                                                                                                                         |
+| **Email**, **Phone Number** | A clickable address or number                                                                                                  |
+| **Address**                 | A formatted address                                                                                                            |
+| **Date**, **Time Ago**      | A date, or how long ago it was ("3 days ago")                                                                                  |
+| **Age**                     | The age at the start of the event, from a date of birth; a cake marks birthdays during the event (_Highlight birthdays_)       |
+| **Gender**                  | An icon for the gender                                                                                                         |
+| **Status**                  | The registration status as a colored badge                                                                                     |
+| **Country Flag**            | A flag for a country code                                                                                                      |
+| **Icon Mapping**            | An icon and color per value, such as a green check for "yes": set _Value mappings_ and a _Default_                             |
+| **Translated Value**        | The text in the reader's language, for multilingual values                                                                     |
+| **Form Select**             | The text of the chosen option, instead of its stored value                                                                     |
+| **Hidden Text**             | A button that reveals the text, for long answers                                                                               |
+| **Language Skills**         | Each language from the [language skills question](./form/questions#language-skills) with its level as dots, _None_ to _Native_ |
+| **File**                    | A button to open an uploaded file                                                                                              |
 
 ## Expressions
 

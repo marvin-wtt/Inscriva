@@ -22,6 +22,7 @@ their questions already.
 | **Date of birth**                                        | the built-in [date of birth question](./questions#date-of-birth), or a text question of type _date_ | No ages in the room planner and the statistics                               |
 | **Gender**                                               | a dropdown or radio group                                                                           | No gender in the room planner and the statistics                             |
 | **Role**                                                 | the built-in [role question](./questions#role), or a dropdown                                       | Everyone counts as a participant                                             |
+| **Language skills**                                      | the built-in [language skills question](./questions#language-skills)                                | No languages in the registration details and on the dashboard                |
 | **Affects the price**                                    | choice questions, yes/no, expressions                                                               | See [Prices](./prices)                                                       |
 
 The editor only offers the tags that fit the selected question. An
@@ -48,6 +49,9 @@ open, with a fix for each:
   fine if another question covers the same people.
 - **Not asked for**: other data no question collects, such as date of birth or
   gender, and what you miss without it.
+- **Group languages not asked**: languages of the event's groups the language
+  skills question leaves out, for example after a group was added. Language
+  skills only count as not asked for when the groups speak several languages.
 
 The form check gives advice; it never stops you from saving or registrations
 from coming in.

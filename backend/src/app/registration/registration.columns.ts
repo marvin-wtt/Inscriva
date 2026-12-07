@@ -1,5 +1,6 @@
-import type { Prisma } from '#generated/prisma/client.js';
+import { Prisma } from '#generated/prisma/client.js';
 import type { EventDataTag } from '@inscriva/common/form';
+import { normalizeLanguageSkills } from '@inscriva/common/utils';
 import type { RegistrationForm } from '#app/registration/registration.form';
 
 /** The answers of a form's tagged questions, by `eventDataType`. */
@@ -82,6 +83,9 @@ export function computedRegistrationData(
     // An empty answer is no role: the registration is a participant's.
     role: all(answers, 'role')[0] ?? null,
     gender: first(answers, 'gender'),
+    // The first answer, like an address; Prisma takes `DbNull` for no JSON.
+    languageSkills:
+      normalizeLanguageSkills(answers.language_skills?.[0]) ?? Prisma.DbNull,
   };
 }
 

@@ -274,4 +274,25 @@ describe('presetSeed', () => {
   it('defaults to the camp preset', () => {
     expect(presetSeed(null, ['de'])).toEqual(presetSeed('camp', ['de']));
   });
+
+  describe('language skills', () => {
+    it("asks the languages of the event's groups", () => {
+      const seed = presetSeed('camp', ['fr', 'de', 'gb']);
+
+      expect(findElement(seed.form, 'language_skills')?.languages).toEqual([
+        'fr',
+        'de',
+        'en',
+      ]);
+    });
+
+    it('is left out when the groups share one language', () => {
+      expect(
+        findElement(presetSeed('camp', ['de']).form, 'language_skills'),
+      ).toBeUndefined();
+      expect(
+        findElement(presetSeed('camp', ['de', 'at']).form, 'language_skills'),
+      ).toBeUndefined();
+    });
+  });
 });

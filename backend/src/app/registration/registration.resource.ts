@@ -40,6 +40,7 @@ export class RegistrationResource extends JsonResource<
         role: this.data.role,
         emails: this.data.emails,
         phoneNumbers: this.data.phoneNumbers,
+        languageSkills: this.data.languageSkills,
       },
       customData: this.data.customData ?? {},
       group: this.data.group,

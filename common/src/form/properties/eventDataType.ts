@@ -32,3 +32,11 @@ export const calculatedValueDataType: PropertyDefinition = {
   className: 'calculatedvalue',
   propertyInfo: { ...propertyInfo },
 };
+
+/**
+ * The tag a question type carries unasked: its default on that type. For a
+ * type only one tag fits, so its answers fill their column untagged.
+ */
+export function defaultDataType(tag: string): IJsonPropertyInfo {
+  return { ...propertyInfo, default: tag };
+}
