@@ -28,6 +28,7 @@ import type {
   RegistrationDeleteReason,
 } from '@inscriva/common/entities';
 import { PaymentService } from '#app/payment/payment.service';
+import { metrics } from '#core/metrics/metrics.registry';
 import {
   type AuditedRegistration,
   registrationAuditPolicy,
@@ -76,6 +77,16 @@ export interface NewRegistration extends Pick<
 function connectVersion(id: string | null) {
   return id ? { connect: { id } } : undefined;
 }
+
+const registrationsCreated = metrics.counter<'status'>({
+  name: 'inscriva.registrations.created',
+  description:
+    'Registrations submitted, by the status they started in: accepted, ' +
+    'pending or waitlisted. A drop to zero while registration is open means ' +
+    'the form is broken even if every request succeeds.',
+  unit: '{registration}',
+  labels: ['status'],
+});
 
 @injectable()
 export class RegistrationService extends BaseService {
@@ -169,7 +180,7 @@ export class RegistrationService extends BaseService {
 
     const fileIds = form.getFileIds();
 
-    return this.transaction(
+    const registration = await this.transaction(
       async (transaction) => {
         // Re-read inside the transaction: a deletion that started after this
         // request loaded the event must still stop it.
@@ -230,6 +241,10 @@ export class RegistrationService extends BaseService {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+
+    registrationsCreated.add(1, { status: registration.status.toLowerCase() });
+
+    return registration;
   }
 
   async updateRegistrationById(

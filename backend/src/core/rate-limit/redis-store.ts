@@ -16,7 +16,7 @@ function redis(): Redis {
       db: config.redis.db,
     });
     client.on('error', (error) => {
-      logger.error('Rate limit store error', error);
+      logger.error({ err: error }, 'Rate limit store error');
     });
   }
 

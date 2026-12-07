@@ -1,10 +1,7 @@
 import { generalLimiter } from '#core/rate-limit/limiters';
 import maintenance from '#core/router/maintenance.middleware';
 import passport from 'passport';
-import { successHandler, clientErrorHandler } from '#core/morgan';
-import context, {
-  authenticatedUserContext,
-} from '#core/context/context.middleware';
+import { authenticatedUserContext } from '#core/context/context.middleware';
 import extensions from '#core/router/extension.middleware';
 import { createRouter } from '#core/router/router';
 import { csrfProtection } from '#core/auth/csrf.middleware';
@@ -16,19 +13,12 @@ import { initializePassport } from '#core/passport';
 initializePassport();
 
 const router = createRouter()
-  // logging
-  .use(successHandler)
-  .use(clientErrorHandler)
-
   // global rate‐limit & maintenance‐mode
   .use(maintenance)
   .use(generalLimiter)
 
   // session management
   .use(sessionId)
-
-  // ambient request context (AsyncLocalStorage) for the rest of the chain
-  .use(context)
 
   // custom request‐extensions
   .use(extensions)

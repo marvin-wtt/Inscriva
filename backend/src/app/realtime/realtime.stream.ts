@@ -1,4 +1,5 @@
 import type { Request, RequestHandler, Response } from 'express';
+import { excludeFromRequestMetrics } from '#core/metrics/http-metrics.middleware';
 import httpStatus from 'http-status';
 import type { RealtimeEvent } from '@inscriva/common/realtime';
 import type { ScopeGrant } from '@inscriva/common/permissions';
@@ -151,6 +152,8 @@ export function realtimeStream(
       }
     };
 
+    // Open for minutes: counted by the realtime subscriber gauge instead.
+    excludeFromRequestMetrics(res);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
@@ -201,8 +204,8 @@ export function realtimeStream(
           // client's EventSource reconnects and the connect guard
           // re-validates.
           logger.warn(
+            { err: error },
             'Failed to refresh realtime subscriber permissions — ending stream',
-            error,
           );
           close();
         })

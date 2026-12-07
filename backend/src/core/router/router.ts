@@ -1,13 +1,16 @@
 import express, {
   type Request,
   type RequestHandler,
+  type Response,
   type Router,
   type RouterOptions,
 } from 'express';
+import { stampRoute } from '#core/metrics/http-metrics.middleware';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import type { AppRouter } from '#core/base/AppModule';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
+import logger from '#core/logger';
 
 type Models = Request['models'];
 export type ModelKey = keyof Models;
@@ -38,9 +41,10 @@ export function createRouter(
   },
 ): AppRouter {
   const router = express.Router(options) as AppRouter;
+  labelRoutes(router);
   router.useRouter = (path, moduleRouter) => {
     moduleRouter.build();
-    router.use(path, moduleRouter.router);
+    mountRouter(router, path, moduleRouter.router);
   };
 
   Object.entries(handlers).forEach(([model, handler]) => {
@@ -50,6 +54,118 @@ export function createRouter(
   routers.push(router);
 
   return router;
+}
+
+type Mountable = Pick<Router, 'use'>;
+
+// The declared mount pattern of the router a request is in. Kept per request,
+// not per router: one router mounted at two paths has two patterns.
+const MOUNT = Symbol('mountPattern');
+const PREVIOUS_STAMP = Symbol('previousRouteStamp');
+type MountedResponse = Response & {
+  [MOUNT]?: string;
+  [PREVIOUS_STAMP]?: unknown;
+};
+
+const warnedUnmounted = new WeakSet<object>();
+
+/**
+ * Mounts `child` at `path` and records the pattern, so route labels can be
+ * built from declared paths. Use it instead of `parent.use(path, child)` for
+ * every router that serves API routes.
+ *
+ * Requests entering the child are labelled `<pattern>/*` until one of its
+ * routes takes them: a request its own middleware rejects (auth, CSRF, rate
+ * limits) is still counted against the part of the API it was meant for.
+ */
+export function mountRouter(
+  parent: Mountable,
+  path: string,
+  child: Router,
+): void {
+  const enter: RequestHandler = (req, res, next) => {
+    const mounted = res as MountedResponse;
+    const outer = mounted[MOUNT];
+    const outerStamp: unknown = res.locals.metricsRoute;
+    const pattern = joinPaths(outer ?? '', path);
+
+    mounted[MOUNT] = pattern;
+    stampRoute(res, `${pattern}/*`, 'mount');
+    child(req, res, (err?: unknown) => {
+      mounted[MOUNT] = outer;
+      // Passed on without an error: a sibling may still take the request.
+      if (!err) {
+        res.locals.metricsRoute = outerStamp;
+      }
+      next(err);
+    });
+  };
+  parent.use(path, enter);
+}
+
+// A router of ours mounted with a bare `use(path, router)` leaves part of the
+// real mount path out of its labels, and nothing else would say so.
+function warnIfUnmounted(router: object, pattern: string, baseUrl: string) {
+  if (warnedUnmounted.has(router) || segments(pattern) === segments(baseUrl)) {
+    return;
+  }
+  warnedUnmounted.add(router);
+  logger.warn(
+    'A router was mounted without mountRouter()/useRouter(); its request ' +
+      'metrics labels lack the mount path.',
+  );
+}
+
+const segments = (path: string) => path.split('/').filter(Boolean).length;
+
+function joinPaths(base: string, path: string): string {
+  const joined = `${base}/${path}`.replace(/\/{2,}/g, '/');
+  return joined.length > 1 ? joined.replace(/\/$/, '') : joined;
+}
+
+const ROUTE_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'all'] as const;
+
+/**
+ * Puts a first handler on every route that records its full pattern
+ * (`/api/v1/events/:eventId/rooms/:roomId`) for the request metrics. The
+ * pattern comes from the declared mount paths, never from the request, so no
+ * id can end up in a label; and it is recorded as the route is entered, so an
+ * error response written later by the app-level handler still carries it.
+ *
+ * A route that passes the request on (a link preview declining) gives its
+ * label back, so whatever takes the request instead labels it.
+ *
+ * Routes declared another way (`router.route(path)`, a RegExp path) keep their
+ * router's `<mount>/*` label.
+ */
+function labelRoutes(router: Router): void {
+  for (const method of ROUTE_METHODS) {
+    const register = router[method].bind(router) as (
+      path: unknown,
+      ...handlers: unknown[]
+    ) => Router;
+
+    router[method] = ((path: unknown, ...handlers: unknown[]) => {
+      if (typeof path !== 'string') {
+        return register(path, ...handlers);
+      }
+
+      const labelRoute: RequestHandler = (req, res, next) => {
+        const mounted = res as MountedResponse;
+        warnIfUnmounted(router, mounted[MOUNT] ?? '', req.baseUrl);
+        mounted[PREVIOUS_STAMP] = res.locals.metricsRoute;
+        stampRoute(res, joinPaths(mounted[MOUNT] ?? '', path), 'route');
+        next();
+      };
+      // Reached only when the route's last handler calls next() without an
+      // error; an error keeps the label, to count against this route.
+      const unlabelRoute: RequestHandler = (_req, res, next) => {
+        res.locals.metricsRoute = (res as MountedResponse)[PREVIOUS_STAMP];
+        next();
+      };
+      return register(path, labelRoute, ...handlers, unlabelRoute);
+    }) as Router[typeof method];
+  }
 }
 
 /**

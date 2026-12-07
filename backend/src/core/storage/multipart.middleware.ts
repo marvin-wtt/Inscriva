@@ -116,14 +116,12 @@ const formatterMiddleware = async (
 
   const removeTmpFile = async (f: Express.Multer.File) => {
     if (!isPathInside(f.path, config.storage.tmpDir)) {
-      logger.warn('Refusing to remove file outside tmpDir', {
-        path: f.path,
-      });
+      logger.warn({ path: f.path }, 'Refusing to remove file outside tmpDir');
       return;
     }
 
     return remove(f.path).catch((e: unknown) => {
-      logger.warn('Failed to remove tmp file', e);
+      logger.warn({ err: e }, 'Failed to remove tmp file');
     });
   };
 

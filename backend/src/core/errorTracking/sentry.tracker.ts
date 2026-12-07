@@ -11,6 +11,7 @@ export class SentryTracker implements ErrorTracker {
     Sentry.init({
       dsn: config.errorTracking.sentry.dsn,
       environment: config.env,
+      release: `inscriva@${config.version}`,
       // v11 collects everything by default; keep registrant data out of Sentry.
       dataCollection: {
         userInfo: false,
@@ -38,19 +39,23 @@ export class SentryTracker implements ErrorTracker {
 
   captureException(error: unknown, context?: ErrorContext): void {
     const job = context?.job;
-    if (!job) {
-      Sentry.captureException(error);
-      return;
-    }
+    const requestId = context?.requestId;
 
     Sentry.captureException(error, {
       tags: {
-        'job.source': job.source,
-        'job.queue': job.queue,
-        'job.name': job.name,
+        ...(requestId && { request_id: requestId }),
+        ...(job && {
+          'job.source': job.source,
+          'job.queue': job.queue,
+          'job.name': job.name,
+        }),
       },
-      contexts: { job: { ...job } },
+      ...(job && { contexts: { job: { ...job } } }),
     });
+  }
+
+  async flush(timeoutMs: number): Promise<void> {
+    await Sentry.flush(timeoutMs);
   }
 
   // Sentry has no ping endpoint, so this only confirms the ingest host is

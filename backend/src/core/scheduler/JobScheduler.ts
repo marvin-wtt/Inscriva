@@ -2,9 +2,19 @@ import { Cron, type CronOptions } from 'croner';
 import { inject, injectable } from 'inversify';
 import moment from 'moment';
 import logger from '#core/logger';
-import { describeError } from '#utils/errors';
 import { runWithJobContext } from '#core/context/jobContext';
 import { RunClaims } from '#core/scheduler/RunClaims';
+import { metrics } from '#core/metrics/metrics.registry';
+
+const jobRuns = metrics.counter<'job' | 'outcome'>({
+  name: 'inscriva.scheduler.runs',
+  description:
+    'Scheduled job runs on this instance, by outcome: completed, failed, or ' +
+    'overlapped (skipped because the previous run was still going). Ticks ' +
+    'claimed by another instance are not counted.',
+  unit: '{run}',
+  labels: ['job', 'outcome'],
+});
 
 export type JobHandler = () => void | Promise<void>;
 
@@ -87,6 +97,7 @@ export class JobScheduler {
       this.onExecution();
       await fn();
       this.onCompletion(job);
+      jobRuns.add(1, { job: job.name ?? '??', outcome: 'completed' });
       if (!job.nextRun()) {
         this.onTermination('No further executions scheduled');
       }
@@ -103,13 +114,15 @@ export class JobScheduler {
   }
 
   private onError(error: unknown, job: Cron): void {
+    jobRuns.add(1, { job: job.name ?? '??', outcome: 'failed' });
     this.withContext(job, () => {
-      logger.error(`Job failed. ${describeError(error)}`);
+      logger.error({ err: error }, 'Job failed');
     });
   }
 
   private onProtected(job: Cron): void {
     const startTime = job.currentRun()?.toISOString();
+    jobRuns.add(1, { job: job.name ?? '??', outcome: 'overlapped' });
     this.withContext(job, () => {
       logger.warn(`Job was blocked by call started at ${startTime ?? '??'}`);
     });

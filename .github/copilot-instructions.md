@@ -25,7 +25,7 @@ This is an **npm workspaces monorepo** with the following workspaces:
 - **Queue**: driver-based (`database`, Redis/BullMQ, `memory`) + croner scheduler
 - **Auth**: Passport.js + JWT + TOTP 2FA
 - **Email**: Nodemailer + MJML templates
-- **Logging**: Winston
+- **Logging**: Pino
 - **Validation**: Zod
 - **Testing**: Vitest (unit + integration)
 

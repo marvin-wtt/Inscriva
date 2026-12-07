@@ -2,7 +2,6 @@ import fs from 'node:fs/promises';
 import type { PublicConfig, ShellContext } from '@inscriva/common/shell';
 import { compileTemplate } from '#core/mail/templating';
 import { spaIndexPath } from '#utils/paths';
-import { describeError } from '#utils/errors';
 import logger from '#core/logger';
 import config from '#config/index';
 
@@ -58,7 +57,8 @@ async function loadShell(indexPath: string): Promise<ShellRenderer | null> {
     render(defaultShellContext());
   } catch (error) {
     logger.error(
-      `The SPA shell ${indexPath} is not a valid template, serving it unrendered: ${describeError(error)}`,
+      { err: error },
+      `The SPA shell ${indexPath} is not a valid template, serving it unrendered`,
     );
     render = null;
   }
@@ -86,9 +86,7 @@ export async function renderShell(
   try {
     return render({ ...context, config: JSON.stringify(publicConfig()) });
   } catch (error) {
-    logger.error(
-      `Failed to render the SPA shell ${indexPath}: ${describeError(error)}`,
-    );
+    logger.error({ err: error }, `Failed to render the SPA shell ${indexPath}`);
 
     return null;
   }

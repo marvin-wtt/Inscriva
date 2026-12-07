@@ -168,11 +168,14 @@ describe('RealtimeService', () => {
     service.subscribe('event-a', (e) => received.push(e));
 
     await new Promise<void>((resolve, reject) => {
-      runWithRequestContext({ clientId: 'client-42' }, () => {
-        service
-          .emit('event-a', 'task', 'task-1', 'created')
-          .then(resolve, reject);
-      });
+      runWithRequestContext(
+        { requestId: 'req-1', clientId: 'client-42' },
+        () => {
+          service
+            .emit('event-a', 'task', 'task-1', 'created')
+            .then(resolve, reject);
+        },
+      );
     });
 
     expect(received[0]?.origin).toBe('client-42');
@@ -195,9 +198,12 @@ describe('RealtimeService', () => {
     service.subscribe('event-a', (e) => received.push(e));
 
     await new Promise<void>((resolve, reject) => {
-      runWithRequestContext({ clientId: 'client-42' }, () => {
-        service.emitInvalidation('event-a', 'room').then(resolve, reject);
-      });
+      runWithRequestContext(
+        { requestId: 'req-1', clientId: 'client-42' },
+        () => {
+          service.emitInvalidation('event-a', 'room').then(resolve, reject);
+        },
+      );
     });
 
     expect(received).toEqual([

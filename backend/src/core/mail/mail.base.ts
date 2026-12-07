@@ -246,7 +246,7 @@ export abstract class MailBase<P> {
     const mailService = resolve(MailService);
 
     await mailService.dispatchMail(this, payload).catch((error: unknown) => {
-      logger.error('Failed to enqueue mail job:', error);
+      logger.error({ err: error }, 'Failed to enqueue mail job');
     });
   }
 
@@ -271,7 +271,7 @@ export abstract class MailBase<P> {
     await mailService
       .dispatchMailBulk(this, payloads)
       .catch((error: unknown) => {
-        logger.error('Failed to bulk-enqueue mail jobs:', error);
+        logger.error({ err: error }, 'Failed to bulk-enqueue mail jobs');
       });
   }
 

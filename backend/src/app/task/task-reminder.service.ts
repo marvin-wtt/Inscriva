@@ -86,8 +86,8 @@ export class TaskReminderService extends BaseService {
         }
       } catch (error: unknown) {
         logger.error(
-          `Failed to claim the reminder for task ${task.id}:`,
-          error,
+          { err: error },
+          `Failed to claim the reminder for task ${task.id}`,
         );
         continue;
       }

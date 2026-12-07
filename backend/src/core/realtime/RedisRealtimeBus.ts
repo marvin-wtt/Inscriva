@@ -42,10 +42,10 @@ export class RedisRealtimeBus implements RealtimeBus {
     this.emitter.setMaxListeners(0);
 
     this.publisher.on('error', (err) => {
-      logger.error('Realtime publisher error', err);
+      logger.error({ err }, 'Realtime publisher error');
     });
     this.subscriber.on('error', (err) => {
-      logger.error('Realtime subscriber error', err);
+      logger.error({ err }, 'Realtime subscriber error');
     });
 
     this.subscriber.on('pmessage', (_pattern, channel, message) => {
@@ -53,12 +53,12 @@ export class RedisRealtimeBus implements RealtimeBus {
         const event = JSON.parse(message) as RealtimeEvent;
         this.emitter.emit(eventIdFromChannel(channel), event);
       } catch (err) {
-        logger.error('Failed to parse realtime message', err);
+        logger.error({ err }, 'Failed to parse realtime message');
       }
     });
 
     void this.subscriber.psubscribe(CHANNEL_PATTERN).catch((err: unknown) => {
-      logger.error('Failed to subscribe to realtime channel', err);
+      logger.error({ err }, 'Failed to subscribe to realtime channel');
     });
   }
 

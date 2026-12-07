@@ -132,8 +132,8 @@ async function shutdownModules(modules: Module[]) {
       await module.shutdown?.();
     } catch (err: unknown) {
       logger.error(
+        { err },
         `Failed to shut down module ${module.constructor.name}`,
-        err,
       );
     }
   }

@@ -1143,7 +1143,9 @@ policy rather than the organization's notice.
   registrant data out: no request bodies, an allow-list of headers, no query data
   (`core/errorTracking/sentry.tracker.ts`).
 - **[implemented]** Request logs store anonymized IP addresses (`core/anonymizeIp.ts`,
-  used in `core/morgan.ts`).
+  used in `core/router/request-log.middleware.ts`), the path without its query
+  string, and the signed-in user's id (pseudonymous). Logs go to stdout only; the
+  app writes no log files, so retention is the host's log driver's.
 - **[review]** Turnstile involves a transfer to a US provider. It is a platform
   processor, so the organization notice only names "the operator of this
   registration platform"; the platform policy must name it.

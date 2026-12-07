@@ -7,7 +7,7 @@ import logger from '#core/logger';
 /**
  * Fans out captured exceptions to every configured tracker. A plain
  * module-level singleton rather than an injectable service: it must be
- * reachable from the logger's transport (core/errorTracking/errorTracking.transport.ts),
+ * reachable from the logger's hook (core/errorTracking/errorTracking.hook.ts),
  * which is wired up long before the DI container boots.
  *
  * Failures here are logged with `warn`, never `error` — `error` is what
@@ -35,6 +35,25 @@ class ErrorTrackingRegistry {
     }
   }
 
+  /**
+   * Gives reports still in flight up to `timeoutMs` to leave, in parallel
+   * across trackers. Never throws: it runs on the way out of the process.
+   */
+  async flush(timeoutMs: number): Promise<void> {
+    await Promise.all(
+      this.trackers.map(async (tracker) => {
+        try {
+          await tracker.flush?.(timeoutMs);
+        } catch (err) {
+          logger.warn(
+            { err },
+            `Error tracker '${tracker.name()}' failed to flush.`,
+          );
+        }
+      }),
+    );
+  }
+
   async checkAvailability(): Promise<void> {
     for (const tracker of this.trackers) {
       if (!tracker.isAvailable) {
@@ -52,8 +71,8 @@ class ErrorTrackingRegistry {
         }
       } catch (err) {
         logger.warn(
+          { err },
           `Error tracker '${tracker.name()}' availability check failed.`,
-          err,
         );
       }
     }
@@ -61,8 +80,8 @@ class ErrorTrackingRegistry {
 
   private logFailure(tracker: ErrorTracker, err: unknown) {
     logger.warn(
+      { err },
       `Error tracker '${tracker.name()}' failed to capture an exception.`,
-      err,
     );
   }
 }

@@ -1,42 +1,34 @@
-import { inspect } from 'node:util';
-import winston from 'winston';
-import 'winston-daily-rotate-file';
+import pino, { type DestinationStream, type LoggerOptions } from 'pino';
+import pretty from 'pino-pretty';
 import config from '#config/index';
-import { appPath } from '#utils/paths';
-import { ErrorTrackingTransport } from '#core/errorTracking/errorTracking.transport';
+import { reportLoggedError } from '#core/errorTracking/errorTracking.hook';
 import { getJobContext, type JobContext } from '#core/context/jobContext';
+import { getRequestContext } from '#core/context/requestContext';
 
-// Appends each `cause` in the chain, so a wrapping ApiError still shows the
-// error that actually failed. Bounded in case of a cyclic chain.
-const stackWithCauses = (error: Error): string => {
-  let output = error.stack ?? String(error);
-  let cause: unknown = error.cause;
+/**
+ * Ambient fields stamped onto every entry, read from the job and request
+ * contexts (AsyncLocalStorage). The mixin runs synchronously inside the log
+ * call, so the caller's context is still active. Fields the call passes
+ * itself take precedence.
+ */
+export function contextFields(): Record<string, unknown> {
+  const fields: Record<string, unknown> = {};
 
-  for (let depth = 0; cause !== undefined && depth < 10; depth++) {
-    const text = cause instanceof Error ? cause.stack : undefined;
-    output += `\nCaused by: ${text ?? inspect(cause)}`;
-    cause = cause instanceof Error ? cause.cause : undefined;
-  }
-
-  return output;
-};
-
-const enumerateErrorFormat = winston.format((info) => {
-  if (info instanceof Error) {
-    Object.assign(info, { message: stackWithCauses(info) });
-  }
-  return info;
-});
-
-// Formats run synchronously inside `logger.log()`, so the caller's job
-// context is still active here — transports may run later and must read `info.job`.
-export const jobContextFormat = winston.format((info) => {
   const job = getJobContext();
   if (job) {
-    info.job = job;
+    fields.job = job;
   }
-  return info;
-});
+
+  const request = getRequestContext();
+  if (request) {
+    fields.requestId = request.requestId;
+    if (request.userId) {
+      fields.userId = request.userId;
+    }
+  }
+
+  return fields;
+}
 
 export function formatJobTag(job: JobContext): string {
   if (job.source === 'scheduler') {
@@ -50,66 +42,51 @@ export function formatJobTag(job: JobContext): string {
 
 const isDevEnv = config.env === 'development';
 
-const devFormat = winston.format.combine(
-  jobContextFormat(),
-  enumerateErrorFormat(),
-  winston.format.colorize(),
-  winston.format.splat(),
-  winston.format.timestamp(),
-  winston.format.printf(({ level, message, timestamp, job }) => {
-    const tag = job ? `${formatJobTag(job as JobContext)} ` : '';
-    return `${String(timestamp)} ${level}: ${tag}${String(message)}`;
-  }),
-);
+export const loggerOptions: LoggerOptions = {
+  level: config.log.level ?? (isDevEnv ? 'debug' : 'info'),
+  // Level names rather than numbers: the lines are read by people, too.
+  formatters: {
+    level: (label) => ({ level: label }),
+  },
+  timestamp: pino.stdTimeFunctions.isoTime,
+  mixin: contextFields,
+  hooks: {
+    logMethod(args, method, level) {
+      reportLoggedError(args, level, () => {
+        const request = getRequestContext();
+        return {
+          job: getJobContext(),
+          requestId: request?.requestId,
+        };
+      });
+      method.apply(this, args);
+    },
+  },
+};
 
-const prodFormat = winston.format.combine(
-  jobContextFormat(),
-  enumerateErrorFormat(),
-  winston.format.splat(),
-  winston.format.timestamp(),
-  winston.format.json(),
-);
-
-// Opt-in (`LOG_FILES`): containers log to stdout, and a transport creates its
-// directory as soon as it is constructed.
-function fileTransports(): winston.transport[] {
-  if (!config.log.files) {
-    return [];
-  }
-
-  const rotation = {
-    datePattern: 'YYYY-MM-DD',
-    maxSize: '20m',
-    maxFiles: '14d',
-    zippedArchive: true,
-    dirname: appPath('logs'),
-  };
-
-  return [
-    new winston.transports.DailyRotateFile({
-      ...rotation,
-      filename: '%DATE%-app.log',
-    }),
-    new winston.transports.DailyRotateFile({
-      ...rotation,
-      level: 'error',
-      filename: '%DATE%-app-error.log',
-    }),
-  ];
+// One line per entry in development, tagged with the job it ran in; the request
+// log's own fields are already in its message.
+function devDestination(): DestinationStream {
+  return pretty({
+    sync: true,
+    colorize: true,
+    translateTime: 'SYS:HH:MM:ss.l',
+    ignore: 'pid,hostname,job,requestId,userId,req,res,responseTime,durationMs',
+    messageFormat: (log, messageKey) => {
+      const job = log.job as JobContext | undefined;
+      const tag = job ? `${formatJobTag(job)} ` : '';
+      return `${tag}${String(log[messageKey])}`;
+    },
+  });
 }
 
-const consoleTransport = new winston.transports.Console({
-  stderrLevels: ['error'],
-});
+// JSON lines to stdout everywhere else, written synchronously: nothing is lost
+// when the process exits right after logging.
+const logger = pino(
+  loggerOptions,
+  isDevEnv ? devDestination() : pino.destination({ dest: 1, sync: true }),
+);
 
-// Inert until ErrorTrackingModule configures a tracker (see #modules) — safe
-// to always attach.
-const errorTrackingTransport = new ErrorTrackingTransport({ level: 'error' });
-
-const logger = winston.createLogger({
-  level: config.log.level ?? (isDevEnv ? 'debug' : 'info'),
-  format: isDevEnv ? devFormat : prodFormat,
-  transports: [consoleTransport, ...fileTransports(), errorTrackingTransport],
-});
+export type Logger = typeof logger;
 
 export default logger;
