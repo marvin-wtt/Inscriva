@@ -205,6 +205,9 @@ export abstract class Queue<P, R = void, N extends string = string> {
 
   public abstract jobCounts(): Promise<QueueJobCounts>;
 
+  /** Throws when the queue's store can't be reached; reads no jobs. */
+  public abstract ping(): Promise<void>;
+
   public abstract retryFailed(): Promise<void>;
 
   public abstract deleteFailed(): Promise<void>;

@@ -129,6 +129,18 @@ overrides the default level (`info`); the strictest is `error`, so errors
 always reach the error trackers. Errors reach Sentry when
 `ERROR_TRACKING_DRIVERS=sentry` and `SENTRY_DSN` are set.
 
+## Health check
+
+`GET /api/v1/health` answers `200` when the app can serve and `503` when the
+database or a queue store can't be reached within three seconds. The image's
+`HEALTHCHECK` and uptime monitors use it. It is public, so it says only that:
+
+```json
+{ "status": "ok", "checks": { "database": "ok", "queues": "ok" } }
+```
+
+Which queue failed, job counts and memory are in the metrics below.
+
 ## Metrics
 
 Off by default. `METRICS_ENABLED=true` serves Prometheus metrics at

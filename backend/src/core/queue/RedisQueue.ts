@@ -173,6 +173,12 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
     return this.bull.count();
   }
 
+  public async ping(): Promise<void> {
+    const client = await this.bull.getBackend().client;
+    // Lowercase: the ioredis adapter calls the client method of that name.
+    await client.runCommand('ping', []);
+  }
+
   public async jobCounts(): Promise<QueueJobCounts> {
     const counts = await this.bull.getJobCounts(
       'active',

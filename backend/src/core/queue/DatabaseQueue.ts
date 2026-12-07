@@ -288,6 +288,10 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
     return pruneFinished({ queue: { notIn: registered } }, DEFAULT_RETENTION);
   }
 
+  public async ping(): Promise<void> {
+    await prisma.$queryRaw`SELECT 1`;
+  }
+
   public async jobCounts(): Promise<QueueJobCounts> {
     const now = new Date();
     const [active, failed, pending, delayed] = await Promise.all([

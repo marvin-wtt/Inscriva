@@ -116,6 +116,10 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
     return Promise.resolve(pruned);
   }
 
+  public ping(): Promise<void> {
+    return Promise.resolve();
+  }
+
   public jobCounts(): Promise<QueueJobCounts> {
     const counts: QueueJobCounts = {
       active: 0,
