@@ -9,6 +9,9 @@ scrape_configs:
           - localhost:9090
 
   - job_name: inscriva
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/inscriva_metrics_token
     static_configs:
       - targets:
           - inscriva-production:9464
