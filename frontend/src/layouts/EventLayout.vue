@@ -93,10 +93,11 @@
         >
           {{ t('footer.contact') }}
         </router-link>
-        <!-- A plain href: the docs are a separate site, not a route. -->
+        <!-- A plain href: the docs are a separate site, not a route. Public pages
+             are mostly visited by participants, so it opens their section. -->
         <a
           class="event-footer__link"
-          :href="docsUrl()"
+          :href="docsUrl('participants/')"
           target="_blank"
           rel="noopener"
         >

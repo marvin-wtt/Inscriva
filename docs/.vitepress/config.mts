@@ -22,11 +22,51 @@ export default defineConfig({
   themeConfig: {
     logo: '/logo.svg',
     nav: [
+      { text: 'Guide', link: '/getting-started' },
+      { text: 'For participants', link: '/participants/' },
       { text: 'Self-hosting', link: '/self-hosting/' },
       { text: 'Feedback', link: '/feedback' },
       { text: `v${pkg.version}`, link: '/' },
     ],
     sidebar: {
+      // Everything outside Self-hosting; the longer prefix below wins there.
+      '/': [
+        {
+          text: 'Start here',
+          items: [{ text: 'Getting started', link: '/getting-started' }],
+        },
+        {
+          text: 'Concepts',
+          items: [
+            {
+              text: 'How Inscriva is organized',
+              link: '/concepts/how-inscriva-is-organized',
+            },
+            {
+              text: 'Organizations & verification',
+              link: '/concepts/organizations',
+            },
+            {
+              text: 'Roles & permissions',
+              link: '/concepts/roles-and-permissions',
+            },
+            { text: 'Privacy & your data', link: '/concepts/privacy' },
+            { text: 'Languages', link: '/concepts/languages' },
+          ],
+        },
+        {
+          text: 'For participants',
+          items: [
+            { text: 'Registering for an event', link: '/participants/' },
+            { text: 'Your data', link: '/participants/your-data' },
+            { text: 'Newsletters', link: '/participants/newsletters' },
+          ],
+        },
+        {
+          text: 'Help',
+          items: [{ text: 'Feedback & support', link: '/feedback' }],
+        },
+      ],
       '/self-hosting/': [
         {
           text: 'Self-hosting',

@@ -1,0 +1,47 @@
+# Languages
+
+Inscriva is built for international events. Three different things have a
+language, and it helps to keep them apart.
+
+## The app
+
+The app itself is available in **English, German, French, Polish and Czech**.
+Each person chooses their language in the profile menu; visitors without an
+account can switch it on public pages. This only changes the app's own texts,
+such as buttons and menus.
+
+## An event's content
+
+An event is written in the languages of its **countries**. An event for Germany
+and France has every text (name, form, emails) in German and French; one for
+Poland only in Polish.
+
+| Country        | Language |
+| -------------- | -------- |
+| Germany        | German   |
+| France         | French   |
+| United Kingdom | English  |
+| Poland         | Polish   |
+| Czechia        | Czech    |
+
+::: warning An event's countries are fixed
+You choose them when creating the event, and they can't be changed afterwards.
+They also decide the event's [groups](#countries-are-also-groups).
+:::
+
+Visitors see an event in their own language when the event has it.
+
+## Countries are also groups
+
+An event with several countries runs **one group per country**. Some details
+can differ per group, such as the organizer, the contact email, the number of
+places and documents like terms and conditions. Registrants choose their group
+before filling in the form.
+
+## Automatic translation
+
+When the instance has a translation service configured, every multilingual
+field has a button that translates the text into the event's other languages.
+Translations are suggestions: check them, especially legal texts such as
+consent wording. Text is only sent to the translation service when someone uses
+the button.

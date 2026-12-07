@@ -10,9 +10,27 @@ hero:
     alt: Inscriva
   actions:
     - theme: brand
-      text: Self-hosting
-      link: /self-hosting/
+      text: Getting started
+      link: /getting-started
     - theme: alt
-      text: Feedback & support
-      link: /feedback
+      text: How Inscriva works
+      link: /concepts/how-inscriva-is-organized
+
+features:
+  - title: I registered for an event
+    details: How registering works, what your status means, and who to contact about changes or your data.
+    link: /participants/
+    linkText: For participants
+  - title: I organize events
+    details: Set up your first event, from the organization and the registration form to the first registrations.
+    link: /getting-started
+    linkText: Getting started
+  - title: I manage an organization
+    details: Verification, members and roles, and why organization admins don't see registrations.
+    link: /concepts/organizations
+    linkText: Organizations
+  - title: I run an Inscriva server
+    details: Install, configure and maintain your own instance with Docker.
+    link: /self-hosting/
+    linkText: Self-hosting
 ---
