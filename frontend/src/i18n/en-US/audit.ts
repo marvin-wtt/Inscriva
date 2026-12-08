@@ -127,6 +127,7 @@ export default {
     expense: {
       label: 'Expense',
       fields: {
+        fundId: 'Fund',
         type: 'Type',
         amount: 'Amount',
         originalAmount: 'Original amount',
@@ -156,6 +157,31 @@ export default {
         archivedAt: 'Archived',
       },
     },
+    financeFund: {
+      label: 'Fund',
+      fields: {
+        name: 'Name',
+        kind: 'Type',
+        bankAccountHolder: 'Account holder',
+        bankIban: 'IBAN',
+        bankBic: 'BIC',
+        openingBalance: 'Opening balance',
+        position: 'Position',
+        archivedAt: 'Archived',
+      },
+    },
+    fundTransfer: {
+      label: 'Transfer between funds',
+      fields: {
+        fromFundId: 'From',
+        toFundId: 'To',
+        amount: 'Amount',
+        transferredOn: 'Transferred on',
+        note: 'Note',
+        locale: 'Document language',
+        files: 'Documents',
+      },
+    },
     retention: {
       label: 'Data retention',
       actions: {
@@ -175,6 +201,7 @@ export default {
     income: {
       label: 'Income',
       fields: {
+        fundId: 'Fund',
         amount: 'Amount',
         originalAmount: 'Original amount',
         originalCurrency: 'Original currency',
@@ -192,6 +219,7 @@ export default {
         unsigned: 'Signature removed',
       },
       fields: {
+        fundId: 'Fund',
         scans: 'Scans',
         recipientUserId: 'Recipient',
         recipientName: 'Recipient (name)',

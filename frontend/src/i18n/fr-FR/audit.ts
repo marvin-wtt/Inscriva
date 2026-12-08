@@ -127,6 +127,7 @@ export default {
     expense: {
       label: 'Dépense',
       fields: {
+        fundId: 'Caisse',
         type: 'Type',
         amount: 'Montant',
         originalAmount: "Montant d'origine",
@@ -156,6 +157,31 @@ export default {
         archivedAt: 'Archivée',
       },
     },
+    financeFund: {
+      label: 'Caisse',
+      fields: {
+        name: 'Nom',
+        kind: 'Type',
+        bankAccountHolder: 'Titulaire du compte',
+        bankIban: 'IBAN',
+        bankBic: 'BIC',
+        openingBalance: 'Solde initial',
+        position: 'Position',
+        archivedAt: 'Archivée',
+      },
+    },
+    fundTransfer: {
+      label: 'Virement interne',
+      fields: {
+        fromFundId: 'De',
+        toFundId: 'Vers',
+        amount: 'Montant',
+        transferredOn: 'Viré le',
+        note: 'Note',
+        locale: 'Langue du document',
+        files: 'Documents',
+      },
+    },
     retention: {
       label: 'Conservation des données',
       actions: {
@@ -175,6 +201,7 @@ export default {
     income: {
       label: 'Recette',
       fields: {
+        fundId: 'Caisse',
         amount: 'Montant',
         originalAmount: 'Montant d’origine',
         originalCurrency: 'Devise d’origine',
@@ -192,6 +219,7 @@ export default {
         unsigned: 'Signature retirée',
       },
       fields: {
+        fundId: 'Caisse',
         scans: 'Numérisations',
         recipientUserId: 'Bénéficiaire',
         recipientName: 'Bénéficiaire (nom)',

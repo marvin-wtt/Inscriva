@@ -127,6 +127,7 @@ export default {
     expense: {
       label: 'Wydatek',
       fields: {
+        fundId: 'Kasa',
         type: 'Rodzaj',
         amount: 'Kwota',
         originalAmount: 'Kwota pierwotna',
@@ -156,6 +157,31 @@ export default {
         archivedAt: 'Zarchiwizowana',
       },
     },
+    financeFund: {
+      label: 'Kasa',
+      fields: {
+        name: 'Nazwa',
+        kind: 'Rodzaj',
+        bankAccountHolder: 'Właściciel konta',
+        bankIban: 'IBAN',
+        bankBic: 'BIC',
+        openingBalance: 'Saldo początkowe',
+        position: 'Pozycja',
+        archivedAt: 'Zarchiwizowana',
+      },
+    },
+    fundTransfer: {
+      label: 'Przeniesienie między kasami',
+      fields: {
+        fromFundId: 'Z',
+        toFundId: 'Do',
+        amount: 'Kwota',
+        transferredOn: 'Data przeniesienia',
+        note: 'Notatka',
+        locale: 'Język dokumentu',
+        files: 'Dokumenty',
+      },
+    },
     retention: {
       label: 'Przechowywanie danych',
       actions: {
@@ -175,6 +201,7 @@ export default {
     income: {
       label: 'Przychód',
       fields: {
+        fundId: 'Kasa',
         amount: 'Kwota',
         originalAmount: 'Kwota pierwotna',
         originalCurrency: 'Waluta pierwotna',
@@ -192,6 +219,7 @@ export default {
         unsigned: 'Podpis usunięty',
       },
       fields: {
+        fundId: 'Kasa',
         scans: 'Skany',
         recipientUserId: 'Odbiorca',
         recipientName: 'Odbiorca (nazwa)',

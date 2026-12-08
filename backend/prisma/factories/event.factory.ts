@@ -58,6 +58,8 @@ export const EventFactory = {
       },
       registrationOpensAt: faker.date.past(),
       finance: { create: { referenceCode: randomReferenceCode() } },
+      // Fees without a group default fall back to the first fund.
+      financeFunds: { create: { name: { en: 'Shared funds' } } },
       ...data,
     };
   },

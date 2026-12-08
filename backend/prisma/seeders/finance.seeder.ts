@@ -52,6 +52,8 @@ interface SeedLedger {
   payouts: SeedPayout[];
   /** Receipt numbers to delete afterwards, leaving a visible gap. */
   deleted?: number[];
+  /** A second fund, filled from the first by a transfer. */
+  cashBox?: { opening: number; transfer: number; day: number; note: string };
 }
 
 /**
@@ -60,6 +62,12 @@ interface SeedLedger {
  * every balance state shows — owed, settled, owing the event.
  */
 const SPRING: SeedLedger = {
+  cashBox: {
+    opening: 80,
+    transfer: 300,
+    day: -1,
+    note: 'Cash withdrawn for the trip',
+  },
   categories: [
     {
       group: 'Eligible (funder)',
@@ -360,6 +368,23 @@ class FinanceSeeder extends BaseSeeder {
     const events = await prisma.event.findMany({
       select: { id: true, countries: true },
     });
+    // Each group's fees go to the event's fund, as an event created in the app.
+    const funds = await prisma.financeFund.findMany({
+      where: { eventId: { in: events.map((e) => e.id) } },
+      orderBy: { position: 'asc' },
+    });
+    await prisma.financeFeeFund.createMany({
+      data: events.flatMap((event) => {
+        const fund = funds.find((f) => f.eventId === event.id);
+        return fund
+          ? (event.countries as string[]).map((group) => ({
+              eventId: event.id,
+              group,
+              fundId: fund.id,
+            }))
+          : [];
+      }),
+    });
     for (const event of events) {
       if (event.id === EVENT_IDS.spring) {
         continue;
@@ -389,6 +414,10 @@ class FinanceSeeder extends BaseSeeder {
     if (!finance) {
       throw new Error(`Event ${eventId} has no finance row.`);
     }
+    const fund = await prisma.financeFund.findFirstOrThrow({
+      where: { eventId },
+      orderBy: { position: 'asc' },
+    });
 
     // Custom categories replace nothing: only Spring defines its own.
     let position = 0;
@@ -463,6 +492,7 @@ class FinanceSeeder extends BaseSeeder {
           categoryId: categoryId(item.category),
           paidByUserId: payer.userId,
           paidByName: payer.name,
+          fundId: payer.userId || payer.name ? null : fund.id,
           createdByUserId: payer.userId ?? USER_IDS.john,
         },
       });
@@ -535,10 +565,38 @@ class FinanceSeeder extends BaseSeeder {
           amount: minor(item.amount),
           paidOn: item.day === null ? null : date(item.day),
           note: item.note ?? null,
+          fundId: fund.id,
           bankAccountHolder: item.iban ? (recipient.name ?? null) : null,
           bankIban: item.iban ?? null,
           signature: item.signed ? SEED_SIGNATURE : null,
           signedAt: item.signed ? event.endAt : null,
+          createdByUserId: USER_IDS.john,
+        },
+      });
+    }
+
+    let transferNumber = 0;
+    if (ledger.cashBox) {
+      const cashBox = await prisma.financeFund.create({
+        data: {
+          eventId,
+          name: { en: 'Cash box', de: 'Barkasse' },
+          kind: 'CASH',
+          openingBalance: minor(ledger.cashBox.opening),
+          position: fund.position + 1,
+        },
+      });
+      transferNumber++;
+      await prisma.fundTransfer.create({
+        data: {
+          eventId,
+          number: transferNumber,
+          fromFundId: fund.id,
+          toFundId: cashBox.id,
+          amount: minor(ledger.cashBox.transfer),
+          transferredOn: date(ledger.cashBox.day),
+          note: ledger.cashBox.note,
+          locale: 'de',
           createdByUserId: USER_IDS.john,
         },
       });
@@ -550,6 +608,7 @@ class FinanceSeeder extends BaseSeeder {
       data: {
         lastReceiptNumber: receiptNumber,
         lastPayoutNumber: payoutNumber,
+        lastTransferNumber: transferNumber,
       },
     });
   }

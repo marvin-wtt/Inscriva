@@ -80,6 +80,21 @@ export class PaymentController extends BaseController {
     res.resource(new PaymentResource(updated));
   }
 
+  async moveFunds(req: Request, res: Response) {
+    const { body } = await req.validate(validator.moveFunds);
+    const event = req.modelOrFail('event');
+
+    const registrationIds = await this.paymentService.movePaymentFunds(
+      event.id,
+      body.moves,
+    );
+
+    if (registrationIds.length > 0) {
+      void this.realtimeService.emitInvalidation(event.id, 'registration_fee');
+    }
+    res.status(httpStatus.NO_CONTENT).send();
+  }
+
   async destroy(req: Request, res: Response) {
     await req.validate(validator.destroy);
     const payment = req.modelOrFail('payment');

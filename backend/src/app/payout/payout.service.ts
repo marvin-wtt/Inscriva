@@ -1,3 +1,7 @@
+import {
+  bankAccountColumns,
+  readBankAccount,
+} from '#app/finance/finance.bank-account';
 import type { File, Payout, Prisma } from '#generated/prisma/client';
 import { BaseService } from '#core/base/BaseService';
 import { inject, injectable } from 'inversify';
@@ -7,13 +11,16 @@ import ApiError from '#core/router/ApiError';
 import { AuditService } from '#app/audit/audit.service';
 import { FileService } from '#app/file/file.service';
 import { FinancePartyService } from '#app/finance/finance-party.service';
+import { FinanceFundService } from '#app/financeFund/finance-fund.service';
 import { nextFinanceNumber } from '#app/finance/finance.sequence';
 import { payoutAuditPolicy } from '#app/payout/payout.audit';
 import {
   freezeStatement,
   isStatementOutdated,
   readStatement,
+  restateStatement,
   statementWordingChanges,
+  type StatementContext,
   type StatementExpense,
   type StatementPayout,
 } from '#app/payout/payout.statement';
@@ -73,6 +80,7 @@ export interface PayoutCreateInput {
   amount: number;
   paidOn?: string | null | undefined;
   note?: string | null | undefined;
+  fundId?: string | undefined;
   bankAccount?: PayoutBankAccount | null | undefined;
 }
 
@@ -80,8 +88,11 @@ export interface PayoutCreateInput {
 export interface PayoutUpdateInput {
   paidOn?: string | null | undefined;
   note?: string | null | undefined;
+  fundId?: string | undefined;
   bankAccount?: PayoutBankAccount | null | undefined;
   fileIds?: string[] | undefined;
+  /** Restates an unsigned, current statement in this language. */
+  locale?: string | undefined;
 }
 
 @injectable()
@@ -91,6 +102,8 @@ export class PayoutService extends BaseService {
     @inject(FileService) private readonly fileService: FileService,
     @inject(FinancePartyService)
     private readonly partyService: FinancePartyService,
+    @inject(FinanceFundService)
+    private readonly fundService: FinanceFundService,
   ) {
     super();
   }
@@ -133,6 +146,8 @@ export class PayoutService extends BaseService {
     data: PayoutCreateInput,
     createdByUserId: string,
     locale: string,
+    /** A regenerated slip keeps its fund, archived since or not. */
+    { keepsFund = false }: { keepsFund?: boolean } = {},
   ) {
     assertBankAccountAllowed(data.direction, data.bankAccount);
 
@@ -141,25 +156,12 @@ export class PayoutService extends BaseService {
       // receipts up to `lastReceiptNumber`, none committed in between.
       const number = await nextFinanceNumber(tx, eventId, 'payout');
       const recipient = await this.resolveRecipient(eventId, data);
-      const [event, finance, ledger, categories] = await Promise.all([
-        tx.event.findUniqueOrThrow({
-          where: { id: eventId },
-          select: {
-            name: true,
-            organizer: true,
-            currency: true,
-            timezone: true,
-          },
-        }),
-        tx.eventFinance.findUniqueOrThrow({
-          where: { eventId },
-          select: { payoutNumberPrefix: true, lastReceiptNumber: true },
-        }),
+      const fundId = await this.fundService.resolveFund(eventId, data.fundId, {
+        allowArchived: keepsFund,
+      });
+      const [{ context, lastReceiptNumber }, ledger] = await Promise.all([
+        this.statementContext(tx, eventId, locale),
         this.loadLedger(tx, eventId),
-        tx.financeCategory.findMany({
-          where: { eventId, kind: 'EXPENSE' },
-          select: { id: true, parentId: true, name: true, position: true },
-        }),
       ]);
 
       // Set here so the statement and the record agree on "as of when".
@@ -177,16 +179,8 @@ export class PayoutService extends BaseService {
         },
         ledger.expenses,
         ledger.payouts,
-        finance.lastReceiptNumber,
-        {
-          locale,
-          currency: event.currency,
-          timezone: event.timezone,
-          payoutNumberPrefix: finance.payoutNumberPrefix,
-          eventName: event.name,
-          organizer: event.organizer,
-          categories,
-        },
+        lastReceiptNumber,
+        context,
       );
 
       const payout = await tx.payout.create({
@@ -199,6 +193,7 @@ export class PayoutService extends BaseService {
           amount: data.amount,
           paidOn: data.paidOn ?? null,
           note: data.note ?? null,
+          fundId,
           ...bankAccountColumns(data.bankAccount ?? null),
           statement: statement as unknown as Prisma.InputJsonValue,
           createdByUserId,
@@ -243,6 +238,14 @@ export class PayoutService extends BaseService {
       if (added.length > 0) {
         this.assertSignable({ ...before, files: [] });
       }
+      if (data.fundId && data.fundId !== before.fundId) {
+        await this.fundService.assertAssignable(before.eventId, data.fundId);
+      }
+      const statement =
+        data.locale &&
+        data.locale !== readStatement(before.statement).content.locale
+          ? await this.restate(tx, before, data.locale)
+          : undefined;
 
       const files = data.fileIds
         ? await this.fileService.syncFilesForOwner(
@@ -259,7 +262,11 @@ export class PayoutService extends BaseService {
         data: {
           paidOn: data.paidOn,
           note: data.note,
+          fundId: data.fundId,
           ...(bankAccount !== undefined ? bankAccountColumns(bankAccount) : {}),
+          ...(statement && {
+            statement: statement as unknown as Prisma.InputJsonValue,
+          }),
           files,
         },
         include,
@@ -393,12 +400,80 @@ export class PayoutService extends BaseService {
           direction: before.direction,
           amount: before.amount,
           note: before.note,
+          fundId: before.fundId,
           bankAccount: readBankAccount(before),
         },
         createdByUserId,
         readStatement(before.statement).content.locale,
+        { keepsFund: true },
       );
     });
+  }
+
+  /**
+   * The statement in another language. What was signed stays as signed, and
+   * an outdated one would come out with other figures.
+   */
+  private async restate(
+    tx: PrismaTransaction,
+    payout: PayoutWithPrefix,
+    locale: string,
+  ) {
+    if (payout.signature !== null || payout.files.length > 0) {
+      throw new ApiError(
+        httpStatus.CONFLICT,
+        'A signed statement keeps the language it was signed in.',
+        { code: 'PAYOUT_STATEMENT_SIGNED' },
+      );
+    }
+    const [{ context }, ledger] = await Promise.all([
+      this.statementContext(tx, payout.eventId, locale),
+      this.loadLedger(tx, payout.eventId),
+    ]);
+    if (isStatementOutdated(payout, ledger.expenses, ledger.payouts)) {
+      throw new ApiError(
+        httpStatus.CONFLICT,
+        'The statement is outdated; delete the payout and create a new one.',
+        { code: 'PAYOUT_STATEMENT_OUTDATED' },
+      );
+    }
+
+    return restateStatement(payout, ledger.expenses, ledger.payouts, context);
+  }
+
+  /** What a statement is written with, besides the records it lists. */
+  private async statementContext(
+    tx: PrismaTransaction,
+    eventId: string,
+    locale: string,
+  ): Promise<{ context: StatementContext; lastReceiptNumber: number }> {
+    const [event, finance, categories] = await Promise.all([
+      tx.event.findUniqueOrThrow({
+        where: { id: eventId },
+        select: { name: true, organizer: true, currency: true, timezone: true },
+      }),
+      tx.eventFinance.findUniqueOrThrow({
+        where: { eventId },
+        select: { payoutNumberPrefix: true, lastReceiptNumber: true },
+      }),
+      tx.financeCategory.findMany({
+        where: { eventId, kind: 'EXPENSE' },
+        select: { id: true, parentId: true, name: true, position: true },
+      }),
+    ]);
+
+    return {
+      context: {
+        locale,
+        currency: event.currency,
+        timezone: event.timezone,
+        payoutNumberPrefix: finance.payoutNumberPrefix,
+        eventName: event.name,
+        organizer: event.organizer,
+        categories,
+      },
+      lastReceiptNumber: finance.lastReceiptNumber,
+    };
   }
 
   async deletePayout(payout: PayoutWithPrefix) {
@@ -506,34 +581,11 @@ function statementState(
   };
 }
 
-/** The columns as one value; `null` unless all required ones are set. */
-export function readBankAccount(
-  payout: Pick<Payout, 'bankAccountHolder' | 'bankIban' | 'bankBic'>,
-): PayoutBankAccount | null {
-  if (!payout.bankAccountHolder || !payout.bankIban) {
-    return null;
-  }
-
-  return {
-    holder: payout.bankAccountHolder,
-    iban: payout.bankIban,
-    bic: payout.bankBic,
-  };
-}
-
 /** Signed on screen, they were confirmed with it; paid, the money went there. */
 export function isBankAccountLocked(
   payout: Pick<Payout, 'signature' | 'paidOn'>,
 ): boolean {
   return payout.signature !== null || payout.paidOn !== null;
-}
-
-function bankAccountColumns(bankAccount: PayoutBankAccount | null) {
-  return {
-    bankAccountHolder: bankAccount?.holder ?? null,
-    bankIban: bankAccount?.iban ?? null,
-    bankBic: bankAccount?.bic ?? null,
-  };
 }
 
 /** `undefined` when nothing changes: resending the same details is no edit. */

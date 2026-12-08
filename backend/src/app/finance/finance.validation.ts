@@ -40,6 +40,7 @@ const updateSettings = z.object({
     // Written by hand on paper slips: short, no spaces. Empty means bare numbers.
     payoutNumberPrefix: NUMBER_PREFIX.optional(),
     incomeNumberPrefix: NUMBER_PREFIX.optional(),
+    transferNumberPrefix: NUMBER_PREFIX.optional(),
   }) satisfies ZodType<FinanceSettingsUpdateData>,
 });
 

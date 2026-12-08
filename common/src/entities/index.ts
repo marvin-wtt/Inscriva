@@ -15,6 +15,8 @@ export * from './EventManager.js';
 export * from './EventSetting.js';
 export * from './Expense.js';
 export * from './FinanceCategory.js';
+export * from './FinanceFund.js';
+export * from './FundTransfer.js';
 export * from './Finance.js';
 export * from './Income.js';
 export * from './Payout.js';

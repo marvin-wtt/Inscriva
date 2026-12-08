@@ -91,6 +91,21 @@
             </template>
           </detail-row>
           <detail-row
+            v-if="fundStore.hasChoice"
+            icon="savings"
+            :label="t('finance.field.fund')"
+            :value="fundName(payout.fundId)"
+          />
+          <!-- Rewriting the statement keeps its figures: unsigned and current only. -->
+          <document-locale-row
+            :model-value="payout.statement.locale"
+            :editable="
+              !signed && !payout.outdated && actions.edit !== undefined
+            "
+            :loading="relocating"
+            @update:model-value="relocate"
+          />
+          <detail-row
             v-if="payout.note"
             icon="notes"
             :label="t('finance.payout.details.note')"
@@ -205,7 +220,8 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, watch } from 'vue';
+import { useFundStore } from '@/stores/fund-store';
+import { computed, ref, watch } from 'vue';
 import { copyToClipboard, useDialogPluginComponent, useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
@@ -217,6 +233,7 @@ import ResponsiveMenu, {
   type ResponsiveMenuItem,
 } from '@/components/common/ResponsiveMenu.vue';
 import DetailRow from '@/components/event/finances/DetailRow.vue';
+import DocumentLocaleRow from '@/components/event/finances/DocumentLocaleRow.vue';
 import FinanceHero from '@/components/event/finances/FinanceHero.vue';
 import PayoutStatementView from '@/components/event/finances/PayoutStatementView.vue';
 import { useFinanceFormat } from '@/composables/financeFormat';
@@ -237,8 +254,9 @@ defineEmits([...useDialogPluginComponent.emits]);
 
 const { dialogRef, onDialogHide, onDialogCancel } = useDialogPluginComponent();
 
+const fundStore = useFundStore();
 const { t, d } = useI18n();
-const { money } = useFinanceFormat();
+const { money, fundName } = useFinanceFormat();
 const { paidText, signedText, outdatedHint, rewordedHint } = usePayoutStatus();
 const { actionsFor } = usePayoutActions();
 const financeStore = useFinanceStore();
@@ -277,6 +295,18 @@ watch(current, (found) => {
     onDialogCancel();
   }
 });
+
+const relocating = ref(false);
+async function relocate(locale: string) {
+  relocating.value = true;
+  try {
+    await financeStore.updatePayout(payout.value.id, { locale });
+  } catch {
+    // Reported by the store.
+  } finally {
+    relocating.value = false;
+  }
+}
 
 // The next step leads: signing, then paying, then the slip.
 const primary = computed(

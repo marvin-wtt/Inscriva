@@ -13,6 +13,7 @@ import type {
   PaymentCreateData,
   PaymentCreateQuery,
   PaymentRefundCreateData,
+  PaymentFundMove,
   PaymentUpdateData,
   RegistrationFee,
 } from '@inscriva/common/entities';
@@ -121,6 +122,15 @@ export const useFeeStore = defineStore('fee', () => {
     );
   }
 
+  /** Many registrations change at once: the whole ledger is read again. */
+  function moveFunds(moves: PaymentFundMove[]) {
+    return registrations.mutate(
+      'moveFunds',
+      (eventId) => api.movePaymentFunds(eventId, { moves }),
+      { reload: true, feedback: 'result', multiWrite: true },
+    );
+  }
+
   function deletePayment(payment: Payment) {
     return onPayment('deletePayment', payment, (eventId) =>
       api.deletePayment(eventId, payment.id),
@@ -149,6 +159,7 @@ export const useFeeStore = defineStore('fee', () => {
     recordPayment,
     updateAmountDue,
     updatePayment,
+    moveFunds,
     deletePayment,
     refundPayment,
     deleteRefund,

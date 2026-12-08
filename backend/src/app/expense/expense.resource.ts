@@ -23,6 +23,7 @@ export class ExpenseResource extends JsonResource<
       categoryId: this.data.categoryId,
       paidByUserId: this.data.paidByUserId,
       paidByName: this.data.paidByName,
+      fundId: this.data.fundId,
       createdByUserId: this.data.createdByUserId,
       owned: ownedByRequester('expense', this.data),
       files: FileResource.collection(this.data.files).transform(),

@@ -127,6 +127,7 @@ export default {
     expense: {
       label: 'Ausgabe',
       fields: {
+        fundId: 'Kasse',
         type: 'Art',
         amount: 'Betrag',
         originalAmount: 'Ursprünglicher Betrag',
@@ -156,6 +157,31 @@ export default {
         archivedAt: 'Archiviert',
       },
     },
+    financeFund: {
+      label: 'Kasse',
+      fields: {
+        name: 'Name',
+        kind: 'Art',
+        bankAccountHolder: 'Kontoinhaber',
+        bankIban: 'IBAN',
+        bankBic: 'BIC',
+        openingBalance: 'Anfangsbestand',
+        position: 'Position',
+        archivedAt: 'Archiviert',
+      },
+    },
+    fundTransfer: {
+      label: 'Umbuchung',
+      fields: {
+        fromFundId: 'Von',
+        toFundId: 'An',
+        amount: 'Betrag',
+        transferredOn: 'Umgebucht am',
+        note: 'Notiz',
+        locale: 'Sprache des Belegs',
+        files: 'Dokumente',
+      },
+    },
     retention: {
       label: 'Speicherfristen',
       actions: {
@@ -175,6 +201,7 @@ export default {
     income: {
       label: 'Einnahme',
       fields: {
+        fundId: 'Kasse',
         amount: 'Betrag',
         originalAmount: 'Originalbetrag',
         originalCurrency: 'Originalwährung',
@@ -192,6 +219,7 @@ export default {
         unsigned: 'Unterschrift entfernt',
       },
       fields: {
+        fundId: 'Kasse',
         scans: 'Scans',
         recipientUserId: 'Empfänger:in',
         recipientName: 'Empfänger:in (Name)',

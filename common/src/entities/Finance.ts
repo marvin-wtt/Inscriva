@@ -1,9 +1,11 @@
 import type { EventManagerRole } from './EventManager.js';
+import type { FinanceFundBalance } from './FinanceFund.js';
+import type { Translatable } from './Translatable.js';
 
 /**
  * One person's standing with the event, in minor units. People are grouped by
- * user id, else by exact name. `balance` = paid − refunds − paidOut + paidBack:
- * positive, the event owes them; negative, they owe the event.
+ * user id, else by exact name. `balance` = paid − refunds + unpaid − paidOut
+ * + paidBack: positive, the event owes them; negative, they owe the event.
  */
 export interface FinanceBalance {
   userId: string | null;
@@ -75,6 +77,8 @@ export interface FinanceSummary {
   /** Gross, before refunds; paid ones only. */
   paidByPeople: number;
   paidByFunds: number;
+  /** What each fund holds now, in fund order, archived ones included. */
+  funds: FinanceFundBalance[];
   receiptCount: number;
   receiptsWithoutFile: number[];
   /** Receipt numbers whose receipt is still to come (no date yet). */
@@ -117,11 +121,15 @@ export interface FinanceSettings {
   incomeNumberPrefix: string;
   /** Likewise, once an income exists: filed documents carry its number. */
   incomeNumberPrefixLocked: boolean;
+  transferNumberPrefix: string;
+  /** Likewise, once a transfer exists: its slip carries the number. */
+  transferNumberPrefixLocked: boolean;
 }
 
 export interface FinanceSettingsUpdateData {
   payoutNumberPrefix?: string | undefined;
   incomeNumberPrefix?: string | undefined;
+  transferNumberPrefix?: string | undefined;
 }
 
 /** Files a typed name's expenses and payouts under a manager's account. */
@@ -149,4 +157,6 @@ export interface FinanceParties {
   names: string[];
   /** The requester's own user id: the default payer. */
   selfUserId: string;
+  /** The active funds, in order: what a fund-paid expense can name. */
+  funds: { id: string; name: Translatable }[];
 }

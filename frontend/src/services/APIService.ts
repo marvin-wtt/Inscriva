@@ -32,6 +32,7 @@ import { useOrganizationMemberService } from '@/services/OrganizationMemberServi
 import { useTranslationService } from '@/services/TranslationService';
 import { useAuditService } from '@/services/AuditService';
 import { useFinanceService } from '@/services/FinanceService';
+import { useFundService } from '@/services/FundService';
 import { usePaymentService } from '@/services/PaymentService';
 
 export function useAPIService() {
@@ -69,6 +70,7 @@ export function useAPIService() {
     ...useTranslationService(),
     ...useAuditService(),
     ...useFinanceService(),
+    ...useFundService(),
     ...usePaymentService(),
   };
 }

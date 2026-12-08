@@ -60,6 +60,12 @@
             :value="category"
           />
           <detail-row
+            v-if="fundStore.hasChoice"
+            icon="account_balance"
+            :label="t('finance.field.fund')"
+            :value="fundName(income.fundId)"
+          />
+          <detail-row
             v-for="file in income.files"
             :key="file.id"
             :icon="file.type === 'application/pdf' ? 'picture_as_pdf' : 'image'"
@@ -99,6 +105,7 @@
 </template>
 
 <script lang="ts" setup>
+import { useFundStore } from '@/stores/fund-store';
 import { computed, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useDialogPluginComponent, useQuasar } from 'quasar';
@@ -132,10 +139,11 @@ defineEmits([...useDialogPluginComponent.emits]);
 const { dialogRef, onDialogHide, onDialogCancel } = useDialogPluginComponent();
 
 const quasar = useQuasar();
+const fundStore = useFundStore();
 const { t, d } = useI18n();
 const { to } = useObjectTranslation();
 const { can } = usePermissions();
-const { money } = useFinanceFormat();
+const { money, fundName } = useFinanceFormat();
 const incomeStore = useIncomeStore();
 const { incomeCategoriesById } = storeToRefs(useFinanceStore());
 

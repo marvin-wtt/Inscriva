@@ -4,6 +4,7 @@ import type {
   PaymentCreateData,
   PaymentCreateQuery,
   PaymentRefundCreateData,
+  PaymentFundMoveData,
   PaymentUpdateData,
   RegistrationFee,
 } from '@inscriva/common/entities';
@@ -63,6 +64,13 @@ export function usePaymentService() {
     return response?.data?.data;
   }
 
+  async function movePaymentFunds(
+    eventId: string,
+    data: PaymentFundMoveData,
+  ): Promise<void> {
+    await api.post(`events/${eventId}/payments/move-funds`, data);
+  }
+
   async function updatePayment(
     eventId: string,
     paymentId: string,
@@ -115,6 +123,7 @@ export function usePaymentService() {
     recordPayment,
     updateAmountDue,
     updatePayment,
+    movePaymentFunds,
     deletePayment,
     refundPayment,
     deletePaymentRefund,

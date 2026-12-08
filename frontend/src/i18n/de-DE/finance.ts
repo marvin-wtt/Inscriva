@@ -34,6 +34,7 @@ export default {
       'Erfasse den ersten Beleg direkt an der Kasse — mit Foto, vom Handy aus.',
   },
   field: {
+    fund: 'Kasse',
     vendor: 'Bezahlt an',
     vendorRefund: 'Erstattet von',
     vendorHint: 'z. B. das Geschäft oder die Firma',
@@ -240,6 +241,9 @@ export default {
     recordsNote:
       'Die Papierbelege und der Export sind die Unterlagen; Dateien sind eine Kopie zur Bequemlichkeit.',
   },
+  funds: {
+    title: 'Kassen',
+  },
   categories: {
     caption: 'Beschreibung',
     addCaption: 'Beschreibung hinzufügen',
@@ -318,6 +322,11 @@ export default {
       'Einnahmen werden wie Auszahlungen eigenständig nummeriert, damit ein Bewilligungsbescheid oder eine Spendenquittung unter ihrer Nummer abgelegt werden kann.',
     incomeLocked:
       'Das Präfix ist fest, sobald die erste Einnahme existiert, damit abgelegte Dokumente weiter passen.',
+    transferNumbers: 'Umbuchungsnummern',
+    transferPrefixHint:
+      'Umbuchungen zwischen Kassen werden eigenständig nummeriert, damit der unterschriebene Beleg unter seiner Nummer abgelegt werden kann.',
+    transferLocked:
+      'Das Präfix ist fest, sobald die erste Umbuchung existiert, damit abgelegte Belege weiter passen.',
     payoutNumbers: 'Auszahlungsnummern',
     flagMissingCategories: 'Ausgaben ohne Kategorie markieren',
     flagMissingCategoriesHint:
@@ -338,6 +347,7 @@ export default {
     recipient: 'Wähle, wer das Geld bekommt',
   },
   fee: {
+    funds: 'Kassen für Teilnahmebeiträge',
     allGroups: 'Alle Gruppen',
     title: 'Teilnahmebeiträge',
     status: {

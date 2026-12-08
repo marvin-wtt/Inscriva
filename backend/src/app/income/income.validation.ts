@@ -26,6 +26,7 @@ const fields = {
     .nullable()
     .transform((value) => (value === '' ? null : value)),
   categoryId: z.ulid().nullable(),
+  fundId: z.ulid(),
   fileIds: z.array(z.ulid()).max(20),
 };
 
@@ -63,6 +64,7 @@ const store = z.object({
       description: fields.description,
       payerName: fields.payerName.optional(),
       categoryId: fields.categoryId.optional(),
+      fundId: fields.fundId.optional(),
       fileIds: fields.fileIds.optional(),
     })
     .superRefine((value, ctx) => {

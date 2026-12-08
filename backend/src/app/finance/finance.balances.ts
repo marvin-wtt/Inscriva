@@ -2,6 +2,7 @@ import type {
   FinanceBalance,
   FinanceCategoryTotal,
   FinanceFeeGroupTotal,
+  FinanceFundBalance,
   FinanceIncomeCategoryTotal,
   FinanceSummary,
 } from '@inscriva/common/entities';
@@ -33,8 +34,8 @@ export interface BalancePayout {
 /**
  * balance = paid − refunds received + unpaid − paid out + paid back. Invoices
  * still to pay count, so the balance matches the person's receipts; whether a
- * payout covers them is decided when it is made. Expenses paid from event
- * funds move nobody's balance. Records come oldest first, so the latest name
+ * payout covers them is decided when it is made. Expenses paid from a fund
+ * move nobody's balance. Records come oldest first, so the latest name
  * snapshot wins for an account.
  */
 export function computeBalances(
@@ -285,4 +286,123 @@ export function summaryResults(
       totals.feesOutstanding -
       totals.feesToRefund,
   };
+}
+
+export interface FundLedger {
+  expenses: readonly {
+    fundId: string | null;
+    type: 'EXPENSE' | 'REFUND';
+    amount: number;
+    paidOn: string | null;
+  }[];
+  incomes: readonly {
+    fundId: string;
+    amount: number;
+    receivedOn: string | null;
+  }[];
+  payments: readonly {
+    fundId: string;
+    amount: number;
+    currency: string;
+    refunds: { amount: number }[];
+  }[];
+  payouts: readonly {
+    fundId: string;
+    direction: 'OUT' | 'IN';
+    amount: number;
+    paidOn: string | null;
+  }[];
+  transfers: readonly {
+    fromFundId: string;
+    toFundId: string;
+    amount: number;
+    /** `null` while a bank transfer is still to be made. */
+    transferredOn: string | null;
+  }[];
+}
+
+/**
+ * What each fund holds, in the order given. Only money that moved counts:
+ * unpaid invoices, promised income and agreed payouts wait until they happen.
+ * Fees in another currency can't be added up, like in the fee totals.
+ */
+export function computeFundBalances(
+  funds: readonly { id: string; openingBalance: number }[],
+  ledger: FundLedger,
+  eventCurrency: string,
+): FinanceFundBalance[] {
+  const byId = new Map(
+    funds.map((fund) => [
+      fund.id,
+      {
+        fundId: fund.id,
+        opening: fund.openingBalance,
+        income: 0,
+        fees: 0,
+        expenses: 0,
+        refunds: 0,
+        paidOut: 0,
+        paidBack: 0,
+        transfersOut: 0,
+        transfersIn: 0,
+        balance: 0,
+      } satisfies FinanceFundBalance,
+    ]),
+  );
+  const fund = (id: string | null) => (id ? byId.get(id) : undefined);
+
+  for (const expense of ledger.expenses) {
+    const total = fund(expense.fundId);
+    if (total && expense.paidOn !== null) {
+      total[expense.type === 'REFUND' ? 'refunds' : 'expenses'] +=
+        expense.amount;
+    }
+  }
+  for (const income of ledger.incomes) {
+    const total = fund(income.fundId);
+    if (total && income.receivedOn !== null) {
+      total.income += income.amount;
+    }
+  }
+  for (const payment of ledger.payments) {
+    const total = fund(payment.fundId);
+    if (total && payment.currency === eventCurrency) {
+      total.fees +=
+        payment.amount - payment.refunds.reduce((a, r) => a + r.amount, 0);
+    }
+  }
+  for (const payout of ledger.payouts) {
+    const total = fund(payout.fundId);
+    if (total && payout.paidOn !== null) {
+      total[payout.direction === 'OUT' ? 'paidOut' : 'paidBack'] +=
+        payout.amount;
+    }
+  }
+  for (const transfer of ledger.transfers) {
+    if (transfer.transferredOn === null) {
+      continue;
+    }
+    const from = fund(transfer.fromFundId);
+    const to = fund(transfer.toFundId);
+    if (from) {
+      from.transfersOut += transfer.amount;
+    }
+    if (to) {
+      to.transfersIn += transfer.amount;
+    }
+  }
+
+  return [...byId.values()].map((t) => ({
+    ...t,
+    balance:
+      t.opening +
+      t.income +
+      t.fees -
+      t.expenses +
+      t.refunds -
+      t.paidOut +
+      t.paidBack -
+      t.transfersOut +
+      t.transfersIn,
+  }));
 }

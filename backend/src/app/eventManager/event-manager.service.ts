@@ -116,7 +116,7 @@ export class EventManagerService extends BaseService {
   getAdminAuthorization(): ManagerAuthorization {
     return {
       managerId: '',
-      permissions: new Set(Object.values(RESOURCE_VIEW_PERMISSION)),
+      permissions: new Set(Object.values(RESOURCE_VIEW_PERMISSION).flat()),
       expiresAt: null,
     };
   }

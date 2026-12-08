@@ -4,6 +4,8 @@ import RegistrationFeeDialog from '@/components/event/finances/fees/dialogs/Regi
 import RecordPaymentDialog from '@/components/event/finances/fees/dialogs/RecordPaymentDialog.vue';
 import RefundPaymentDialog from '@/components/event/finances/fees/dialogs/RefundPaymentDialog.vue';
 import AmountDueDialog from '@/components/event/finances/fees/dialogs/AmountDueDialog.vue';
+import PaymentFundDialog from '@/components/event/finances/fees/dialogs/PaymentFundDialog.vue';
+import FeeFundsDialog from '@/components/event/finances/fees/dialogs/FeeFundsDialog.vue';
 import { useMessageTemplateService } from '@/services/MessageTemplateService';
 import { usePermissions } from '@/composables/permissions';
 import { useRouteKey } from '@/composables/routeKey';
@@ -59,5 +61,34 @@ export function useFeeDialogs() {
     quasar.dialog({ component: AmountDueDialog, componentProps: { fee } });
   }
 
-  return { details, record, refund, refundFee, amountDue };
+  function paymentFund(payment: Payment) {
+    quasar.dialog({
+      component: PaymentFundDialog,
+      componentProps: { payment },
+    });
+  }
+
+  /** Where each group's fees go, and moving what is already recorded. */
+  function feeFunds() {
+    quasar.dialog({ component: FeeFundsDialog });
+  }
+
+  /** Only with funds to choose from, and a right to change either part. */
+  function canChangeFeeFunds(hasChoice: boolean) {
+    return (
+      hasChoice &&
+      (can('event.finances.configure') || can('event.payments.adjust'))
+    );
+  }
+
+  return {
+    details,
+    record,
+    refund,
+    refundFee,
+    amountDue,
+    paymentFund,
+    feeFunds,
+    canChangeFeeFunds,
+  };
 }

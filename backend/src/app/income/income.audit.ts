@@ -15,6 +15,7 @@ const FIELD_ALLOWLIST: (keyof Income)[] = [
   'description',
   'payerName',
   'categoryId',
+  'fundId',
 ];
 
 // Amount and arrival are what a treasurer reconciles; names and descriptions

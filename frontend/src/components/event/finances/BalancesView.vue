@@ -96,6 +96,25 @@
       />
     </div>
 
+    <!-- Where the event's own money is, beside what is owed to people. -->
+    <template v-if="viewsAll && fundStore.activeFunds.length > 0">
+      <div class="text-subtitle1 text-weight-medium q-mt-md">
+        {{ t('funds') }}
+      </div>
+      <div class="balance-grid">
+        <fund-card
+          v-for="fund in fundStore.activeFunds"
+          :key="fund.id"
+          :fund
+          :balance="fundBalances.get(fund.id)"
+          :transferable="fundStore.hasChoice && can('event.transfers.create')"
+          :transfers="fundStore.transfers ?? []"
+          @transfer="(toZero) => transferFrom(fund, toZero)"
+          @open="dialogs.transferDetails"
+        />
+      </div>
+    </template>
+
     <!-- Explains the cards; with none, the empty state says enough. -->
     <p
       v-if="balances.length > 0"
@@ -115,11 +134,14 @@ import { useRoute, useRouter } from 'vue-router';
 import { useQuasar } from 'quasar';
 import type {
   FinanceBalance,
+  FinanceFund,
   Payout,
   PayoutDirection,
 } from '@inscriva/common/entities';
 import { partyKey, partyNameKey, recipientKey } from '@inscriva/common/utils';
 import BalanceCard from '@/components/event/finances/BalanceCard.vue';
+import FundCard from '@/components/event/finances/FundCard.vue';
+import { useFundStore } from '@/stores/fund-store';
 import FinanceHeadline from '@/components/event/finances/FinanceHeadline.vue';
 import FinanceTabLayout from '@/components/event/finances/FinanceTabLayout.vue';
 import { useFinanceDialogs } from '@/composables/financeDialogs';
@@ -136,6 +158,7 @@ const { balances, payouts } = defineProps<{
 const { t } = useI18n();
 const { can } = usePermissions();
 const { money } = useFinanceFormat();
+const fundStore = useFundStore();
 const { create } = usePayoutActions();
 const dialogs = useFinanceDialogs();
 const financeStore = useFinanceStore();
@@ -143,6 +166,18 @@ const route = useRoute();
 const router = useRouter();
 const quasar = useQuasar();
 const viewsAll = computed(() => can('event.expenses.view'));
+// From a fund's card: out of it, or into it when it is short.
+function transferFrom(fund: FinanceFund, toZero: boolean) {
+  dialogs.fundTransfer({
+    fundId: fund.id,
+    balance: fundBalances.value.get(fund.id)?.balance ?? fund.openingBalance,
+    toZero,
+  });
+}
+
+const fundBalances = computed(
+  () => new Map((financeStore.summary?.funds ?? []).map((f) => [f.fundId, f])),
+);
 
 function payoutsOf(balance: FinanceBalance): Payout[] {
   const key = partyKey(balance.userId, balance.name);
@@ -236,6 +271,7 @@ function pay(balance: FinanceBalance, direction: PayoutDirection) {
 </style>
 
 <i18n lang="yaml" locale="en">
+funds: 'Funds'
 headline:
   toPay: 'Still to pay out'
   allSettled: 'All settled'
@@ -247,6 +283,7 @@ ownTypedName: "Some records are filed under the name “{name}”, not your acco
 </i18n>
 
 <i18n lang="yaml" locale="de">
+funds: 'Kassen'
 headline:
   toPay: 'Noch auszuzahlen'
   allSettled: 'Alles ausgeglichen'
@@ -258,6 +295,7 @@ ownTypedName: 'Einige Einträge laufen unter dem Namen „{name}“ statt unter 
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+funds: 'Caisses'
 headline:
   toPay: 'Encore à rembourser'
   allSettled: 'Tout est réglé'
@@ -269,6 +307,7 @@ ownTypedName: 'Des écritures sont enregistrées sous le nom « {name} » et non
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+funds: 'Kasy'
 headline:
   toPay: 'Jeszcze do wypłaty'
   allSettled: 'Wszystko rozliczone'
@@ -280,6 +319,7 @@ ownTypedName: 'Część wpisów jest zapisana pod nazwą „{name}”, a nie na 
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+funds: 'Pokladny'
 headline:
   toPay: 'Zbývá vyplatit'
   allSettled: 'Vše vyrovnáno'

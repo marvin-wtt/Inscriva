@@ -32,6 +32,7 @@ export class PaymentResource extends JsonResource<
       method: this.data.method,
       paidOn: this.data.paidOn,
       note: this.data.note,
+      fundId: this.data.fundId,
       settlement: this.data.settlement,
       refunds: this.data.refunds.map(refundData),
       refundable: refundableAmount(this.data),

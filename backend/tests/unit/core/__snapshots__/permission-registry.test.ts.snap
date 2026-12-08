@@ -158,6 +158,9 @@ exports[`the assembled permission policy > grants event roles exactly these perm
     "event.tasks.delete",
     "event.tasks.edit",
     "event.tasks.view",
+    "event.transfers.create",
+    "event.transfers.delete",
+    "event.transfers.edit",
     "event.view",
   ],
   "TREASURER": [
@@ -178,6 +181,9 @@ exports[`the assembled permission policy > grants event roles exactly these perm
     "event.payouts.edit",
     "event.payouts.sign",
     "event.payouts.view",
+    "event.transfers.create",
+    "event.transfers.delete",
+    "event.transfers.edit",
     "event.view",
   ],
   "VIEWER": [

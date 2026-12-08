@@ -446,6 +446,31 @@ export function freezeStatement(
   };
 }
 
+/**
+ * The statement rebuilt from what it was frozen from, e.g. in another
+ * language. Same figures only while it isn't outdated: check that first.
+ */
+export function restateStatement(
+  payout: StatementPayout & { statement: unknown },
+  expenses: readonly StatementExpense[],
+  payouts: readonly StatementPayout[],
+  context: StatementContext,
+): FrozenStatement {
+  const frozen = readStatement(payout.statement);
+  const statement = buildPayoutStatement(
+    payout,
+    expenses,
+    payouts,
+    frozen.basis.receiptsUpTo,
+    frozen.basis.includesUnpaid ?? false,
+  );
+
+  return {
+    content: renderStatementContent(payout, statement, context),
+    basis: statementBasis(statement),
+  };
+}
+
 /** Whether the data behind a frozen statement has changed since. */
 export function isStatementOutdated(
   payout: StatementPayout & { statement: unknown },

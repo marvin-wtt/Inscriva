@@ -31,6 +31,8 @@ const fields = {
   categoryId: z.ulid().nullable(),
   paidByUserId: z.ulid().nullable(),
   paidByName: NAME.nullable(),
+  // Ignored when a person paid.
+  fundId: z.ulid().nullable(),
   fileIds: FILE_IDS,
 };
 
@@ -82,6 +84,7 @@ const store = z.object({
       categoryId: fields.categoryId.optional(),
       paidByUserId: fields.paidByUserId.optional(),
       paidByName: fields.paidByName.optional(),
+      fundId: fields.fundId.optional(),
       fileIds: fields.fileIds.optional(),
     })
     .superRefine((value, ctx) => {

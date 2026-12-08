@@ -81,6 +81,16 @@
           <div class="slip-due">
             <div class="slip-label slip-due-label">{{ transferLabel }}</div>
             <div class="slip-due-amount num">{{ transferAmount }}</div>
+            <div
+              v-if="data.fundName"
+              class="slip-due-fund"
+            >
+              {{
+                t(data.direction === 'OUT' ? 'fundOut' : 'fundIn', {
+                  fund: data.fundName,
+                })
+              }}
+            </div>
           </div>
         </section>
 
@@ -472,6 +482,11 @@ function t(key: string, named: Record<string, unknown> = {}): string {
   text-align: right;
 }
 
+.slip-due-fund {
+  font-size: 9pt;
+  color: var(--slip-muted);
+}
+
 .slip-due-label {
   color: var(--slip-accent);
 }
@@ -708,6 +723,8 @@ function t(key: string, named: Record<string, unknown> = {}): string {
 </style>
 
 <i18n lang="yaml" locale="en">
+fundOut: 'Paid from {fund}'
+fundIn: 'Paid into {fund}'
 titleOut: 'Reimbursement statement'
 titleIn: 'Receipt for money returned'
 number: 'No.'
@@ -738,6 +755,8 @@ bic: 'BIC'
 </i18n>
 
 <i18n lang="yaml" locale="de">
+fundOut: 'Ausgezahlt aus {fund}'
+fundIn: 'Eingezahlt in {fund}'
 titleOut: 'Auslagenerstattung'
 titleIn: 'Quittung über zurückgezahltes Geld'
 number: 'Nr.'
@@ -768,6 +787,8 @@ bic: 'BIC'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+fundOut: 'Payé depuis {fund}'
+fundIn: 'Versé dans {fund}'
 titleOut: 'Note de remboursement'
 titleIn: "Reçu d'argent restitué"
 number: 'N°'
@@ -798,6 +819,8 @@ bic: 'BIC'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+fundOut: 'Wypłacono z: {fund}'
+fundIn: 'Wpłacono do: {fund}'
 titleOut: 'Rozliczenie wydatków'
 titleIn: 'Pokwitowanie zwrotu pieniędzy'
 number: 'Nr'
@@ -828,6 +851,8 @@ bic: 'BIC'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+fundOut: 'Vyplaceno z: {fund}'
+fundIn: 'Vloženo do: {fund}'
 titleOut: 'Vyúčtování výdajů'
 titleIn: 'Potvrzení o vrácených penězích'
 number: 'Č.'

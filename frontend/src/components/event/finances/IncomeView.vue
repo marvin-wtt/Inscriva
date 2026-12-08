@@ -73,8 +73,22 @@
 
       <!-- Fees, a row per group and a total: each opens the ledger. -->
       <template v-if="canSeeFees">
-        <div class="text-subtitle1 text-weight-medium q-mt-sm">
-          {{ t('fees') }}
+        <div class="row items-center no-wrap q-mt-sm">
+          <div class="col text-subtitle1 text-weight-medium">
+            {{ t('fees') }}
+          </div>
+          <m-btn
+            v-if="feeDialogs.canChangeFeeFunds(fundStore.hasChoice)"
+            :label="t('finance.fee.funds')"
+            icon="savings"
+            color="primary"
+            text
+            rounded
+            no-caps
+            dense
+            data-test="income-fee-funds"
+            @click="feeDialogs.feeFunds()"
+          />
         </div>
         <q-list class="income-list rounded-xl">
           <q-item
@@ -96,6 +110,9 @@
               </q-item-label>
               <q-item-label caption>
                 {{ t('registrations', row.count) }}
+                <template v-if="fundStore.hasChoice && row.group">
+                  · {{ fundName(fundStore.feeFunds?.[row.group]) }}
+                </template>
                 <template v-if="row.outstanding > 0">
                   ·
                   <span class="text-warning">
@@ -229,10 +246,13 @@ import { useFinanceStore } from '@/stores/finance-store';
 import { LEDGER_SORTS, type LedgerSort, sortLedger } from '@/utils/ledgerSort';
 import { matchesText } from '@/utils/textSearch';
 import { useFinanceDialogs } from '@/composables/financeDialogs';
+import { useFeeDialogs } from '@/composables/feeDialogs';
+import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { usePermissions } from '@/composables/permissions';
 import { useIncomeStore } from '@/stores/income-store';
 import { useFeeStore } from '@/stores/fee-store';
+import { useFundStore } from '@/stores/fund-store';
 import {
   feeTotalsByCurrency,
   feeTotalsByGroup,
@@ -246,12 +266,14 @@ const emit = defineEmits<{ openFees: [group: string | null] }>();
 const quasar = useQuasar();
 const { t } = useI18n();
 const dialogs = useFinanceDialogs();
+const feeDialogs = useFeeDialogs();
 const { to } = useObjectTranslation();
 const financeStore = useFinanceStore();
 const { can } = usePermissions();
-const { money, currency, percent } = useFinanceFormat();
+const { money, currency, percent, fundName } = useFinanceFormat();
 const incomeStore = useIncomeStore();
 const feeStore = useFeeStore();
+const fundStore = useFundStore();
 
 const canSeeIncome = computed(() => can('event.expenses.view'));
 const canSeeFees = computed(() => can('event.payments.view'));

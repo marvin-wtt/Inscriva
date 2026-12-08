@@ -1,6 +1,6 @@
 /**
  * Who paid or receives: an account, else a free-text name. Records name the
- * same party when their keys match; `null` is nobody (event funds).
+ * same party when their keys match; `null` is nobody (one of the funds).
  */
 export function partyKey(
   userId: string | null | undefined,
