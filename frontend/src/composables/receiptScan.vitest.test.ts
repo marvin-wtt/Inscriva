@@ -7,12 +7,11 @@ function setup({ enabled = true, results = [] as ReceiptScanResult[] } = {}) {
   const uploadedIds = ref<string[]>([]);
   // The total found so far, as the form would hold it.
   let amount: number | undefined;
-  const scan = vi.fn(async (fileId: string) => {
+  const scan = vi.fn((fileId: string) => {
     const result = results.shift();
-    if (!result) {
-      throw new Error(`nothing for ${fileId}`);
-    }
-    return result;
+    return result
+      ? Promise.resolve(result)
+      : Promise.reject(new Error(`nothing for ${fileId}`));
   });
   const apply = vi.fn((result: ReceiptScanResult) => {
     amount ??= result.amount;
