@@ -10,7 +10,7 @@ import { MessageDeliveryModule } from '#app/messageDelivery/message-delivery.mod
 import { MessageTemplateModule } from '#app/messageTemplate/message-template.module';
 import { MessageModule } from '#app/message/message.module';
 import { RoomModule } from '#app/room/room.module';
-import { RoommatePreferenceModule } from '#app/roommate-preference/roommate-preference.module';
+import { RoommatePreferenceModule } from '#app/roommatePreference/roommate-preference.module';
 import { BedModule } from '#app/bed/bed.module';
 import { FeedbackModule } from '#app/feedback/feedback.module';
 import { ProfileModule } from '#app/profile/profile.module';
@@ -31,7 +31,7 @@ import { SeoModule } from '#app/seo/seo.module';
 import { ProgramPublishedDayModule } from '#app/programPublishedDay/program-published-day.module';
 import { TaskModule } from '#app/task/task.module';
 import { ChoreModule } from '#app/chore/chore.module';
-import { ChoreAssignmentModule } from '#app/chore-assignment/chore-assignment.module';
+import { ChoreAssignmentModule } from '#app/choreAssignment/chore-assignment.module';
 import { SettingModule } from '#app/setting/setting.module';
 import { NewsletterModule } from '#app/newsletter/newsletter.module';
 import { NewsletterSubscriberModule } from '#app/newsletterSubscriber/newsletter-subscriber.module';
@@ -41,6 +41,7 @@ import { AuditModule } from '#app/audit/audit.module';
 import { FinanceModule } from '#app/finance/finance.module';
 import { FinanceCategoryModule } from '#app/financeCategory/finance-category.module';
 import { ExpenseModule } from '#app/expense/expense.module';
+import { ReceiptScanModule } from '#app/receiptScan/receipt-scan.module';
 import { PaymentModule } from '#app/payment/payment.module';
 import { PayoutModule } from '#app/payout/payout.module';
 import { IncomeModule } from '#app/income/income.module';
@@ -116,6 +117,7 @@ export const createAppModules = (): AppModule[] => [
   new FinanceModule(),
   new FinanceCategoryModule(),
   new ExpenseModule(),
+  new ReceiptScanModule(),
   new PayoutModule(),
   new IncomeModule(),
   new FinanceFundModule(),

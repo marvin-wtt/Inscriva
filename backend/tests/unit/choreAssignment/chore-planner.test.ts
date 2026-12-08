@@ -12,7 +12,7 @@ import {
   planRebalance,
   type PoolPerson,
   rankPeople,
-} from '#app/chore-assignment/chore-planner';
+} from '#app/choreAssignment/chore-planner';
 
 const participant = (
   id: string,

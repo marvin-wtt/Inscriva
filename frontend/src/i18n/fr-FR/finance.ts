@@ -90,6 +90,7 @@ export default {
     expense: 'Dépense',
     addFile: 'Autre fichier',
     addReceipt: 'Ajouter le justificatif',
+    enterManually: 'Saisir manuellement',
     markPaid: 'Marquer comme payé',
     markReceived: 'Marquer comme reçu',
     removeFile: 'Retirer le fichier',
@@ -114,6 +115,11 @@ export default {
   },
   capture: {
     keepOriginal: "Conservez l'original papier.",
+    scanTitle: 'D’abord le justificatif',
+    scanHint:
+      'Le montant, la date et le magasin en sont lus. Vous pouvez tout vérifier avant d’enregistrer.',
+    scanning: 'Lecture du justificatif…',
+    scanned: 'Lu sur le justificatif – à vérifier',
     newExpense: 'Nouvelle dépense',
     newRefund: 'Nouveau remboursement',
     editTitle: 'Modifier la dépense',

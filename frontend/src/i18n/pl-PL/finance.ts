@@ -90,6 +90,7 @@ export default {
     expense: 'Wydatek',
     addFile: 'Kolejny plik',
     addReceipt: 'Dodaj paragon',
+    enterManually: 'Wpisz ręcznie',
     markPaid: 'Oznacz jako opłacone',
     markReceived: 'Oznacz jako otrzymane',
     removeFile: 'Usuń plik',
@@ -114,6 +115,11 @@ export default {
   },
   capture: {
     keepOriginal: 'Zachowaj oryginał paragonu.',
+    scanTitle: 'Najpierw paragon',
+    scanHint:
+      'Kwota, data i sklep zostaną z niego odczytane. Przed zapisaniem możesz wszystko sprawdzić.',
+    scanning: 'Odczytywanie paragonu…',
+    scanned: 'Odczytane z paragonu – sprawdź',
     newExpense: 'Nowy wydatek',
     newRefund: 'Nowy zwrot',
     editTitle: 'Edytuj wydatek',

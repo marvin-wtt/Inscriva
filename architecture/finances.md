@@ -118,7 +118,8 @@ File     … expenseId?   (the receipt files)
   hotel invoice is several photos of one receipt. They are a convenience
   copy: the paper receipt and the export are the records (a scan only
   replaces the original under GoBD procedures, which the app doesn't claim).
-  A file can be added after the expense is saved. No OCR.
+  A file can be added after the expense is saved. Receipts can be read
+  automatically; see [Receipt scanning](#receipt-scanning).
 
 ### Refunds
 
@@ -406,13 +407,19 @@ them (`?tab=expenses&filter=pending`).
   in the order they are at hand at the till: amount (digits only, cash-register
   style: `4780` reads `47,80`; focused), receipt date (defaults to today,
   `DateInput`, clearable; read off the receipt with the amount, since
-  yesterday's receipts are common), receipt photos (opens the camera, several
+  yesterday's receipts are common), receipt photos (camera or files, several
   allowed), description, category (one compact select, grouped under their
   parents and searchable, so a funder's long list doesn't fill the sheet),
   vendor (optional), paid by (defaults to me). The original currency is a toggle
   inside the amount field. Saving shows the receipt number to write on the
   paper, with "Next receipt" for a stack of them. A **Refund** toggle switches
   the type, so nobody types a minus; "Paid by" becomes "Received by".
+- **Scan first.** When [receipt scanning](#receipt-scanning) is available,
+  a new expense opens on one step: **Add receipt** (one file input without
+  `capture`, so the phone offers camera or files) or **Enter manually**. A
+  receipt added there leads to the form with the photos on top, to check the
+  values against. Editing, a restored draft, a prefill and **Enter manually**
+  go straight to the form, photos last; "Next receipt" returns to the step.
 - **Online only.** Saving needs a connection, since the server assigns the
   receipt number. Photos upload as soon as they are taken, as temporary
   files of the session. A failed save keeps the draft in `localStorage` —
@@ -554,3 +561,30 @@ Funder-specific report templates (a later, generic "fill an uploaded .xlsx"
 export at most), budgets, cost-splitting between people, shared or
 organization-wide category lists, OCR, exchange-rate lookups, offline capture, linking payers to registrations, and locking
 or closing the books (beyond a payout's frozen statement).
+
+## Receipt scanning
+
+The receipt files of a new expense are read by a provider
+(`RECEIPT_SCAN_DRIVER`; Azure Document Intelligence today) for the total,
+currency, date and vendor: the first file always, further ones only while the
+total is still missing — a long invoice photographed page by page has it on
+the last. Results fill only fields still at their default — an empty amount
+and vendor, a date still at today — and mark them "read from the receipt"
+until edited. A total in another currency fills the original amount and
+currency; the event's amount is left to convert. Fields read with low
+confidence are dropped, and a failed scan says nothing: the values are typed
+as before.
+
+- **Receipt or invoice.** The prebuilt models can't tell them apart, and the
+  file type doesn't either (scanner apps save till receipts as PDFs). A file is
+  read with the receipt model, and again with the invoice model only when no
+  total was found; the second fills what the first left empty.
+- **Quota.** Providers charge per page (Azure's free tier: 500 a month, files
+  up to 4 MB, two pages a document). A scan reads at most pages 1–3, an
+  expense at most 3 files, and `POST /events/:eventId/expenses/scan` is
+  rate-limited.
+- **Per event.** `GET /events/:eventId/expenses/scan` reports availability,
+  decided by `ReceiptScanService.isAvailableFor(event)`: the one place an
+  organization's own toggle will narrow it.
+- **Which files.** Only a temporary upload of the caller's session, so a scan
+  can't read someone else's file.

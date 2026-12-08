@@ -9,6 +9,7 @@ import { RedisEnvSchema } from './redis.schema.js';
 import { QueueEnvSchema } from './queue.schema.js';
 import { RealtimeEnvSchema } from './realtime.schema.js';
 import { TranslationEnvSchema } from './translation.schema.js';
+import { ReceiptScanEnvSchema } from './receipt-scan.schema.js';
 import { CaptchaEnvSchema } from './captcha.schema.js';
 import { MetricsEnvSchema } from './metrics.schema.js';
 
@@ -24,6 +25,7 @@ export const EnvSchema = z
   .and(QueueEnvSchema)
   .and(RealtimeEnvSchema)
   .and(TranslationEnvSchema)
+  .and(ReceiptScanEnvSchema)
   .and(CaptchaEnvSchema)
   .and(MetricsEnvSchema)
   .readonly();

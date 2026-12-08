@@ -90,6 +90,7 @@ export default {
     expense: 'Expense',
     addFile: 'Another file',
     addReceipt: 'Add receipt',
+    enterManually: 'Enter manually',
     markPaid: 'Mark as paid',
     markReceived: 'Mark as received',
     removeFile: 'Remove file',
@@ -114,6 +115,11 @@ export default {
   },
   capture: {
     keepOriginal: 'Keep the paper original.',
+    scanTitle: 'Add the receipt first',
+    scanHint:
+      'Amount, date and shop are read from it. You can check everything before saving.',
+    scanning: 'Reading the receipt…',
+    scanned: 'Read from the receipt – please check',
     newExpense: 'New expense',
     newRefund: 'New refund',
     editTitle: 'Edit expense',

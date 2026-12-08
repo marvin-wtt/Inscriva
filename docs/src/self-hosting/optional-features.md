@@ -33,6 +33,25 @@ GOOGLE_TRANSLATE_API_KEY=…
 Texts are sent to the provider when someone uses the button, and only then.
 Mention the provider in your privacy policy.
 
+## Receipt scanning
+
+With [Azure Document Intelligence](https://azure.microsoft.com/products/ai-services/ai-document-intelligence),
+_Add expense_ starts with a photo of the receipt and fills in the amount, date
+and shop from it. Without it, expenses are typed in.
+
+```ini
+RECEIPT_SCAN_DRIVER=azure
+AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT=https://<name>.cognitiveservices.azure.com
+AZURE_DOCUMENT_INTELLIGENCE_KEY=…
+```
+
+Up to three pages of each file are read, and up to three files per expense.
+Each page counts against your Azure quota, twice when a document without a
+receipt total is read again as an invoice. The free tier covers 500 pages a month.
+
+Receipt files are sent to Azure when an expense is captured from them, and only
+then. Mention the provider in your privacy policy.
+
 ## Bot protection
 
 Sign-up, "forgot password", event registrations and the contact form are open

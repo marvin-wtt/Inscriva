@@ -89,6 +89,7 @@ export default {
     expense: 'Výdaj',
     addFile: 'Další soubor',
     addReceipt: 'Přidat doklad',
+    enterManually: 'Zadat ručně',
     markPaid: 'Označit jako zaplacené',
     markReceived: 'Označit jako přijaté',
     removeFile: 'Odebrat soubor',
@@ -113,6 +114,11 @@ export default {
   },
   capture: {
     keepOriginal: 'Papírový originál si ponech.',
+    scanTitle: 'Nejdřív doklad',
+    scanHint:
+      'Částka, datum a obchod se z něj přečtou. Před uložením můžeš vše zkontrolovat.',
+    scanning: 'Čtu doklad…',
+    scanned: 'Přečteno z dokladu – zkontroluj',
     newExpense: 'Nový výdaj',
     newRefund: 'Nová vratka',
     editTitle: 'Upravit výdaj',
