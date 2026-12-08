@@ -125,26 +125,6 @@
             </template>
           </q-banner>
 
-          <!-- Taken first, the receipt stays on top to check the values against. -->
-          <receipt-file-strip
-            v-if="stripOnTop"
-            :files
-            @add="addFiles"
-            @remove="removeFile"
-          />
-
-          <div
-            v-if="scanning"
-            class="row items-center no-wrap q-gutter-x-sm text-body2 text-on-surface-variant"
-            data-test="expense-scanning"
-          >
-            <q-spinner
-              color="primary"
-              size="20px"
-            />
-            <span>{{ t('finance.capture.scanning') }}</span>
-          </div>
-
           <q-btn-toggle
             v-model="form.type"
             :options="typeOptions"
@@ -159,7 +139,6 @@
           />
 
           <q-input
-            ref="descriptionRef"
             v-model="form.description"
             :label="t('finance.field.description')"
             :rules="[
@@ -167,7 +146,7 @@
                 !!val?.trim() || t('finance.validation.description'),
             ]"
             maxlength="255"
-            :autofocus="!expense && !stripOnTop"
+            :autofocus="!expense"
             enterkeyhint="done"
             hide-bottom-space
             outlined
@@ -179,7 +158,8 @@
             v-model="form.amount"
             :currency
             :label="t('finance.field.amount')"
-            :hint="isScanned('amount') ? scannedHint : undefined"
+            :hint="scanHint('amount')"
+            :loading="awaitsScan('amount')"
             hide-bottom-space
             large
             data-test="expense-amount"
@@ -224,7 +204,7 @@
                 v-model="form.originalAmount"
                 :currency="form.originalCurrency ?? currency"
                 :label="t('finance.field.originalAmount')"
-                :hint="isScanned('originalAmount') ? scannedHint : undefined"
+                :hint="scanHint('originalAmount')"
                 :required="!!form.originalCurrency"
                 class="col"
                 dense
@@ -250,9 +230,8 @@
                   : t('finance.field.vendor'),
               )
             "
-            :hint="
-              isScanned('vendor') ? scannedHint : t('finance.field.vendorHint')
-            "
+            :hint="scanHint('vendor') ?? t('finance.field.vendorHint')"
+            :loading="awaitsScan('vendor')"
             maxlength="255"
             list="expense-vendors"
             autocomplete="off"
@@ -278,12 +257,10 @@
               v-model="form.date"
               :label="t('finance.field.receiptDate')"
               :hint="
-                isScanned('date')
-                  ? scannedHint
-                  : form.date
-                    ? undefined
-                    : t('finance.field.receiptPending')
+                scanHint('date') ??
+                (form.date ? undefined : t('finance.field.receiptPending'))
               "
+              :loading="awaitsScan('date')"
               :max="formatLocalDate(new Date())"
               class="col"
               open-on-today
@@ -335,7 +312,6 @@
           />
 
           <receipt-file-strip
-            v-if="!stripOnTop"
             :files
             @add="addFiles"
             @remove="removeFile"
@@ -396,14 +372,9 @@ export interface ExpensePrefill {
 </script>
 
 <script lang="ts" setup>
-import { computed, nextTick, reactive, ref, useTemplateRef, watch } from 'vue';
+import { computed, reactive, ref, useTemplateRef, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import {
-  type QForm,
-  type QInput,
-  useDialogPluginComponent,
-  useQuasar,
-} from 'quasar';
+import { type QForm, useDialogPluginComponent, useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import type {
@@ -475,7 +446,6 @@ const { currency, signedMoney, categoryName, payerName } = useFinanceFormat();
 const eventId = useRouteKey('eventId');
 
 const formRef = useTemplateRef<QForm>('formRef');
-const descriptionRef = useTemplateRef<QInput>('descriptionRef');
 
 const categories = computed(() => storeCategories.value ?? []);
 
@@ -711,21 +681,40 @@ const scanAvailable = computed(
 const step = ref<'capture' | 'form'>(
   scanAvailable.value && !prefill && !restored.value ? 'capture' : 'form',
 );
-const stripOnTop = ref(false);
 
 function startFromReceipt(list: File[]) {
-  stripOnTop.value = true;
   step.value = 'form';
   addFiles(list);
 }
 
 type ScannedField = 'amount' | 'originalAmount' | 'date' | 'vendor';
 const scanned = reactive<Partial<Record<ScannedField, string | number>>>({});
-const scannedHint = computed(() => t('finance.capture.scanned'));
 
 /** Filled from the receipt and not changed since. */
 function isScanned(field: ScannedField): boolean {
   return scanned[field] !== undefined && form[field] === scanned[field];
+}
+
+/** A scan is running and would still fill this field (see `applyScan`). */
+function awaitsScan(field: 'amount' | 'date' | 'vendor'): boolean {
+  if (!scanning.value) {
+    return false;
+  }
+  switch (field) {
+    case 'amount':
+      return form.amount === null && form.originalAmount === null;
+    case 'date':
+      return form.date === formatLocalDate(new Date());
+    case 'vendor':
+      return !form.vendor?.trim();
+  }
+}
+
+function scanHint(field: ScannedField): string | undefined {
+  if (field !== 'originalAmount' && awaitsScan(field)) {
+    return t('finance.capture.scanning');
+  }
+  return isScanned(field) ? t('finance.capture.scanned') : undefined;
 }
 
 /** Fills what is still at its default; what the user entered stays. */
@@ -753,10 +742,6 @@ function applyScan(result: ReceiptScanResult) {
     scanned.vendor = result.vendor;
     form.vendor = result.vendor;
   }
-
-  if (stripOnTop.value && !form.description.trim()) {
-    void nextTick(() => descriptionRef.value?.focus());
-  }
 }
 
 const { scanning, reset: resetScan } = useReceiptScan({
@@ -773,7 +758,6 @@ function startOver() {
   for (const field of Object.keys(scanned) as ScannedField[]) {
     delete scanned[field];
   }
-  stripOnTop.value = false;
   step.value = scanAvailable.value ? 'capture' : 'form';
 }
 
