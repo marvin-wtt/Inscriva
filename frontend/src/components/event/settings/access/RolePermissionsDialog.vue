@@ -46,61 +46,70 @@
           v-else
           class="pm-wrap"
         >
-          <div class="pm-grid">
-            <section
-              v-for="row in orderedRows"
-              :key="row.group"
-              class="pm-card"
-            >
-              <div class="pm-feature">
-                <q-avatar
-                  size="34px"
-                  class="pm-feature-avatar"
-                >
-                  <q-icon
-                    :name="groupIcon(row.group)"
-                    size="18px"
-                  />
-                </q-avatar>
-                <span class="pm-feature-label">
-                  {{ groupLabel(row.group) }}
-                </span>
-              </div>
-
-              <div
-                v-for="role in roles"
-                :key="role"
-                class="pm-role-row"
-                :class="{ 'pm-role-row--none': !row.actions[role]?.length }"
+          <div
+            v-for="feature in features"
+            :key="feature.key"
+            class="pm-feature-section"
+          >
+            <div class="pm-feature-heading">
+              {{ t(`feature.${feature.key}`) }}
+            </div>
+            <div class="pm-grid">
+              <section
+                v-for="row in feature.rows"
+                :key="row.group"
+                class="pm-card"
               >
-                <span
-                  class="md3-chip role-chip"
-                  :class="roleClass(role)"
-                >
-                  {{ roleLabel(role) }}
-                </span>
+                <div class="pm-feature">
+                  <q-avatar
+                    size="34px"
+                    class="pm-feature-avatar"
+                  >
+                    <q-icon
+                      :name="groupIcon(row.group)"
+                      size="18px"
+                    />
+                  </q-avatar>
+                  <span class="pm-feature-label">
+                    {{ groupLabel(row.group) }}
+                  </span>
+                </div>
+
                 <div
-                  v-if="row.actions[role]?.length"
-                  class="pm-actions"
+                  v-for="role in roles"
+                  :key="role"
+                  class="pm-role-row"
+                  :class="{ 'pm-role-row--none': !row.actions[role]?.length }"
                 >
-                  <q-chip
-                    v-for="action in row.actions[role]"
-                    :key="action"
-                    dense
-                    class="pm-action-chip"
-                    :icon="actionIcon(action)"
-                    :label="actionLabel(action)"
+                  <span
+                    class="md3-chip role-chip"
+                    :class="roleClass(role)"
+                  >
+                    {{ roleLabel(role) }}
+                  </span>
+                  <div
+                    v-if="row.actions[role]?.length"
+                    class="pm-actions"
+                  >
+                    <q-chip
+                      v-for="action in row.actions[role]"
+                      :key="action"
+                      dense
+                      class="pm-action-chip"
+                      :icon="actionIcon(action)"
+                      :label="actionLabel(action)"
+                    />
+                  </div>
+                  <q-icon
+                    v-else
+                    name="remove"
+                    size="18px"
+                    class="pm-none"
+                    :aria-label="t('noAccess')"
                   />
                 </div>
-                <q-icon
-                  v-else
-                  name="remove"
-                  size="18px"
-                  class="pm-none"
-                  :aria-label="t('noAccess')"
-                />
-              </div>
-            </section>
+              </section>
+            </div>
           </div>
 
           <!-- Access that no event role grants, so the matrix alone misleads. -->
@@ -173,29 +182,51 @@ onMounted(async () => {
 });
 
 /**
- * Display order. Groups the server sends that are not listed here still render,
- * appended at the end — a new permission must never silently vanish from the
- * matrix the way the previously hardcoded table let it.
+ * Features in display order, each with its groups in order. Groups the server
+ * sends that are not listed still render, under "Other" at the end: a new
+ * permission must never silently vanish from the matrix.
  */
-const GROUP_ORDER = [
-  'event',
-  'files',
-  'registrations',
-  'managers',
-  'messages',
-  'message_templates',
-  'table_templates',
-  'rooms',
-  'rooms.beds',
-  'program_items',
-  'tasks',
-  'chores',
-  'chore_assignments',
-  'expenses',
-  'payouts',
-  'income',
-  'finances',
-  'audit',
+const FEATURES: { key: string; groups: string[] }[] = [
+  { key: 'event', groups: ['event', 'managers', 'audit'] },
+  {
+    key: 'participants',
+    groups: [
+      'registrations',
+      'messages',
+      'message_templates',
+      'table_templates',
+      'files',
+    ],
+  },
+  { key: 'accommodation', groups: ['rooms', 'rooms.beds'] },
+  {
+    key: 'program',
+    groups: ['program_items', 'tasks', 'chores', 'chore_assignments'],
+  },
+  {
+    key: 'finances',
+    groups: [
+      'expenses',
+      'payouts',
+      'income',
+      'payments',
+      'transfers',
+      'finances',
+    ],
+  },
+];
+
+/** How a role's actions in one group read: from seeing to configuring. */
+const ACTION_ORDER = [
+  'view',
+  'create',
+  'edit',
+  'delete',
+  'export',
+  'sign',
+  'adjust',
+  'refund',
+  'configure',
 ];
 
 const GROUP_ICONS: Record<string, string> = {
@@ -215,6 +246,8 @@ const GROUP_ICONS: Record<string, string> = {
   expenses: 'receipt_long',
   payouts: 'payments',
   income: 'savings',
+  payments: 'point_of_sale',
+  transfers: 'sync_alt',
   finances: 'tune',
   audit: 'history',
 };
@@ -232,20 +265,40 @@ const ACTION_ICONS: Record<string, string> = {
   delete: 'delete',
   export: 'download',
   sign: 'draw',
-  configure: 'tune',
+  adjust: 'edit_note',
+  refund: 'undo',
+  configure: 'settings',
 };
 
-const orderedRows = computed(() =>
-  [...rows.value].sort((a, b) => {
-    const ai = GROUP_ORDER.indexOf(a.group);
-    const bi = GROUP_ORDER.indexOf(b.group);
+// `edit:own` sorts with `edit`; unknown verbs go last.
+function actionRank(action: string): number {
+  const index = ACTION_ORDER.indexOf(action.split(':')[0] ?? action);
+  return index === -1 ? ACTION_ORDER.length : index;
+}
 
-    return (
-      (ai === -1 ? GROUP_ORDER.length : ai) -
-      (bi === -1 ? GROUP_ORDER.length : bi)
-    );
-  }),
-);
+const features = computed(() => {
+  const sorted = rows.value.map((row) => ({
+    ...row,
+    actions: Object.fromEntries(
+      Object.entries(row.actions).map(([role, actions]) => [
+        role,
+        [...actions].sort((a, b) => actionRank(a) - actionRank(b)),
+      ]),
+    ),
+  }));
+  const listed = new Set(FEATURES.flatMap((f) => f.groups));
+  const other = sorted.filter((row) => !listed.has(row.group));
+
+  return [
+    ...FEATURES.map((feature) => ({
+      key: feature.key,
+      rows: feature.groups.flatMap(
+        (group) => sorted.find((row) => row.group === group) ?? [],
+      ),
+    })),
+    { key: 'other', rows: other },
+  ].filter((feature) => feature.rows.length > 0);
+});
 
 /**
  * The fixed set an administrator of the owning organization holds on every event
@@ -329,6 +382,19 @@ function actionIcon(action: string): string {
 }
 
 /* Columns rather than a grid, so cards of different heights pack without gaps. */
+.pm-feature-section + .pm-feature-section {
+  margin-top: 8px;
+}
+
+.pm-feature-heading {
+  margin: 0 0 8px;
+  color: var(--md3-on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .pm-grid {
   columns: 340px;
   column-gap: 12px;
@@ -518,6 +584,14 @@ title: 'Role permissions'
 close: 'Close'
 noAccess: 'No access'
 
+feature:
+  event: 'Event'
+  participants: 'Participants & communication'
+  accommodation: 'Accommodation'
+  program: 'Program & duties'
+  finances: 'Finances'
+  other: 'Other'
+
 role:
   coordinator: 'Coordinator'
   treasurer: 'Treasurer'
@@ -543,6 +617,8 @@ permissions:
     expenses: 'Expenses'
     payouts: 'Payouts'
     income: 'Income'
+    payments: 'Fee payments'
+    transfers: 'Transfers between funds'
     finances: 'Finance settings'
     audit: 'Audit log'
   action:
@@ -553,6 +629,8 @@ permissions:
     export: 'Export'
     configure: 'Configure'
     sign: 'Sign'
+    adjust: 'Adjust'
+    refund: 'Refund'
   own: 'own'
 
 organization:
@@ -565,6 +643,14 @@ organization:
 title: 'Rollenberechtigungen'
 close: 'Schließen'
 noAccess: 'Kein Zugriff'
+
+feature:
+  event: 'Veranstaltung'
+  participants: 'Teilnehmende & Kommunikation'
+  accommodation: 'Unterbringung'
+  program: 'Programm & Dienste'
+  finances: 'Finanzen'
+  other: 'Sonstiges'
 
 role:
   coordinator: 'Koordination'
@@ -591,6 +677,8 @@ permissions:
     expenses: 'Ausgaben'
     payouts: 'Auszahlungen'
     income: 'Einnahmen'
+    payments: 'Teilnahmebeiträge'
+    transfers: 'Umbuchungen'
     finances: 'Finanzeinstellungen'
     audit: 'Änderungsprotokoll'
   action:
@@ -601,6 +689,8 @@ permissions:
     export: 'Exportieren'
     configure: 'Einrichten'
     sign: 'Unterschreiben'
+    adjust: 'Anpassen'
+    refund: 'Erstatten'
   own: 'eigene'
 
 organization:
@@ -613,6 +703,14 @@ organization:
 title: 'Permissions par rôle'
 close: 'Fermer'
 noAccess: 'Aucun accès'
+
+feature:
+  event: 'Événement'
+  participants: 'Participants & communication'
+  accommodation: 'Hébergement'
+  program: 'Programme & services'
+  finances: 'Finances'
+  other: 'Autres'
 
 role:
   coordinator: 'Coordination'
@@ -639,6 +737,8 @@ permissions:
     expenses: 'Dépenses'
     payouts: 'Versements'
     income: 'Recettes'
+    payments: 'Paiements des participations'
+    transfers: 'Virements entre caisses'
     finances: 'Paramètres financiers'
     audit: 'Journal d’audit'
   action:
@@ -649,6 +749,8 @@ permissions:
     export: 'Exporter'
     configure: 'Configurer'
     sign: 'Signer'
+    adjust: 'Ajuster'
+    refund: 'Rembourser'
   own: 'les siens'
 
 organization:
@@ -661,6 +763,14 @@ organization:
 title: 'Uprawnienia ról'
 close: 'Zamknij'
 noAccess: 'Brak dostępu'
+
+feature:
+  event: 'Wydarzenie'
+  participants: 'Uczestnicy i komunikacja'
+  accommodation: 'Zakwaterowanie'
+  program: 'Program i dyżury'
+  finances: 'Finanse'
+  other: 'Inne'
 
 role:
   coordinator: 'Koordynacja'
@@ -687,6 +797,8 @@ permissions:
     expenses: 'Wydatki'
     payouts: 'Wypłaty'
     income: 'Przychody'
+    payments: 'Wpłaty opłat za udział'
+    transfers: 'Przeniesienia między kasami'
     finances: 'Ustawienia finansów'
     audit: 'Dziennik zmian'
   action:
@@ -697,6 +809,8 @@ permissions:
     export: 'Eksport'
     configure: 'Konfigurowanie'
     sign: 'Podpisywanie'
+    adjust: 'Korygowanie'
+    refund: 'Zwracanie'
   own: 'własne'
 
 organization:
@@ -709,6 +823,14 @@ organization:
 title: 'Oprávnění rolí'
 close: 'Zavřít'
 noAccess: 'Bez přístupu'
+
+feature:
+  event: 'Akce'
+  participants: 'Účastníci a komunikace'
+  accommodation: 'Ubytování'
+  program: 'Program a služby'
+  finances: 'Finance'
+  other: 'Ostatní'
 
 role:
   coordinator: 'Koordinace'
@@ -735,6 +857,8 @@ permissions:
     expenses: 'Výdaje'
     payouts: 'Výplaty'
     income: 'Příjmy'
+    payments: 'Platby poplatků'
+    transfers: 'Převody mezi pokladnami'
     finances: 'Nastavení financí'
     audit: 'Protokol změn'
   action:
@@ -745,6 +869,8 @@ permissions:
     export: 'Exportovat'
     configure: 'Nastavit'
     sign: 'Podepsat'
+    adjust: 'Upravit'
+    refund: 'Vrátit'
   own: 'vlastní'
 
 organization:
