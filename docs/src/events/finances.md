@@ -22,8 +22,10 @@ An expense records:
 
 Where receipt scanning is set up, _Add expense_ starts with the receipt: take
 a photo or pick a file, and the amount, date and shop are read from it. Check
-the values marked _read from the receipt_ before saving. _Enter manually_
-skips this, for a receipt that is still to come or a refund.
+the values marked _read from the receipt_ before saving. What you have typed
+already is kept. For a long invoice, add a photo of each page: the next pages
+are read until the total is found, up to three files. _Enter manually_ skips
+this, for a receipt that is still to come or a refund.
 
 Each expense gets a **receipt number**. Write it on the paper receipt and keep
 the paper: the paper receipts and the export are the records, the files only a

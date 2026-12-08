@@ -114,21 +114,24 @@ See [Several instances](./several-instances).
 
 See [Optional features](./optional-features).
 
-| Variable                    | Default                                         | Description                                               |
-| --------------------------- | ----------------------------------------------- | --------------------------------------------------------- |
-| `TRANSLATION_DRIVER`        |                                                 | `deepl`, `azure` or `google`. Unset hides auto-translate. |
-| `DEEPL_API_KEY`             |                                                 | DeepL key.                                                |
-| `DEEPL_API_URL`             | by key type                                     | DeepL API host, if not the standard free or Pro one.      |
-| `AZURE_TRANSLATOR_KEY`      |                                                 | Azure Translator key.                                     |
-| `AZURE_TRANSLATOR_REGION`   |                                                 | Azure region, e.g. `westeurope`.                          |
-| `AZURE_TRANSLATOR_ENDPOINT` | `https://api.cognitive.microsofttranslator.com` | Azure endpoint.                                           |
-| `GOOGLE_TRANSLATE_API_KEY`  |                                                 | Google Cloud Translation key.                             |
-| `CAPTCHA_DRIVER`            |                                                 | `turnstile`. Unset disables bot protection.               |
-| `TURNSTILE_SITE_KEY`        |                                                 | Turnstile site key.                                       |
-| `TURNSTILE_SECRET`          |                                                 | Turnstile secret.                                         |
-| `TURNSTILE_HOSTNAMES`       | hostname of `APP_URL`                           | Accepted hostnames, comma-separated.                      |
-| `ERROR_TRACKING_DRIVERS`    |                                                 | `sentry`. Unset disables error reporting.                 |
-| `SENTRY_DSN`                |                                                 | Sentry DSN.                                               |
+| Variable                               | Default                                         | Description                                               |
+| -------------------------------------- | ----------------------------------------------- | --------------------------------------------------------- |
+| `TRANSLATION_DRIVER`                   |                                                 | `deepl`, `azure` or `google`. Unset hides auto-translate. |
+| `DEEPL_API_KEY`                        |                                                 | DeepL key.                                                |
+| `DEEPL_API_URL`                        | by key type                                     | DeepL API host, if not the standard free or Pro one.      |
+| `AZURE_TRANSLATOR_KEY`                 |                                                 | Azure Translator key.                                     |
+| `AZURE_TRANSLATOR_REGION`              |                                                 | Azure region, e.g. `westeurope`.                          |
+| `AZURE_TRANSLATOR_ENDPOINT`            | `https://api.cognitive.microsofttranslator.com` | Azure endpoint.                                           |
+| `GOOGLE_TRANSLATE_API_KEY`             |                                                 | Google Cloud Translation key.                             |
+| `RECEIPT_SCAN_DRIVER`                  |                                                 | `azure`. Unset hides receipt scanning.                    |
+| `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT` |                                                 | Azure Document Intelligence endpoint.                     |
+| `AZURE_DOCUMENT_INTELLIGENCE_KEY`      |                                                 | Azure Document Intelligence key.                          |
+| `CAPTCHA_DRIVER`                       |                                                 | `turnstile`. Unset disables bot protection.               |
+| `TURNSTILE_SITE_KEY`                   |                                                 | Turnstile site key.                                       |
+| `TURNSTILE_SECRET`                     |                                                 | Turnstile secret.                                         |
+| `TURNSTILE_HOSTNAMES`                  | hostname of `APP_URL`                           | Accepted hostnames, comma-separated.                      |
+| `ERROR_TRACKING_DRIVERS`               |                                                 | `sentry`. Unset disables error reporting.                 |
+| `SENTRY_DSN`                           |                                                 | Sentry DSN.                                               |
 
 ## Metrics
 
