@@ -115,4 +115,32 @@ describe('useReceiptScan', () => {
     await nextTick();
     expect(scan).toHaveBeenLastCalledWith('b');
   });
+
+  it('drops a scan that finishes after a stop, without reading it again', async () => {
+    const uploadedIds = ref<string[]>([]);
+    let finish!: (result: ReceiptScanResult) => void;
+    const scan = vi
+      .fn<(fileId: string) => Promise<ReceiptScanResult>>()
+      .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+      .mockResolvedValue({});
+    const apply = vi.fn();
+    const { stop } = useReceiptScan({
+      uploadedIds,
+      enabled: () => true,
+      needsMore: () => true,
+      scan,
+      apply,
+    });
+
+    uploadedIds.value = ['a'];
+    await nextTick();
+    stop();
+    finish({ amount: 100 });
+    await Promise.resolve();
+    expect(apply).not.toHaveBeenCalled();
+
+    uploadedIds.value = ['a', 'b'];
+    await nextTick();
+    expect(scan.mock.calls).toEqual([['a'], ['b']]);
+  });
 });

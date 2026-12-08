@@ -586,5 +586,5 @@ as before.
 - **Per event.** `GET /events/:eventId/expenses/scan` reports availability,
   decided by `ReceiptScanService.isAvailableFor(event)`: the one place an
   organization's own toggle will narrow it.
-- **Which files.** Only a temporary upload of the caller's session or a file
-  of the event's own expenses, so a scan can't read someone else's file.
+- **Which files.** Only a temporary upload of the caller's session, so a scan
+  can't read someone else's file.

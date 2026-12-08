@@ -123,6 +123,9 @@ describe('toScanResult', () => {
     expect(toScanResult({ total: 5, currency: 'XX1' }, 'EUR').currency).toBe(
       'EUR',
     );
+    expect(toScanResult({ total: 5, currency: 'EUA' }, 'EUR').currency).toBe(
+      'EUR',
+    );
   });
 
   it('drops a total that is not a positive amount', () => {

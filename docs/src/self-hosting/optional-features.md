@@ -45,9 +45,9 @@ AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT=https://<name>.cognitiveservices.azure.com
 AZURE_DOCUMENT_INTELLIGENCE_KEY=…
 ```
 
-Only the first page of each file is read, and at most three files per
-expense, so each one counts as at most three pages against your Azure quota.
-The free tier covers 500 pages a month.
+Up to three pages of each file are read, and up to three files per expense.
+Each page counts against your Azure quota, twice when a document without a
+receipt total is read again as an invoice. The free tier covers 500 pages a month.
 
 Receipt files are sent to Azure when an expense is captured from them, and only
 then. Mention the provider in your privacy policy.

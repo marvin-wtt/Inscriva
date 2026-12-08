@@ -21,6 +21,7 @@ import type {
   IncomeUpdateData,
   Payout,
   PayoutCreateData,
+  ReceiptScanData,
   ReceiptScanResult,
   ReceiptScanStatus,
   PayoutSignatureData,
@@ -147,9 +148,8 @@ export function useFinanceService() {
     eventId: string,
     fileId: string,
   ): Promise<ReceiptScanResult> {
-    const response = await api.post(`events/${eventId}/expenses/scan`, {
-      fileId,
-    });
+    const data: ReceiptScanData = { fileId };
+    const response = await api.post(`events/${eventId}/expenses/scan`, data);
 
     return response?.data?.data;
   }

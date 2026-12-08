@@ -90,6 +90,7 @@
       ref="fileInput"
       type="file"
       accept="image/*,application/pdf"
+      capture="environment"
       multiple
       hidden
       @change="onFilesPicked"

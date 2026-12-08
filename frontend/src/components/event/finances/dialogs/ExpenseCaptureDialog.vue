@@ -93,6 +93,16 @@
         </q-banner>
       </div>
 
+      <div
+        v-else-if="step === 'pending'"
+        class="flex flex-center q-pa-xl"
+      >
+        <q-spinner
+          size="lg"
+          color="primary"
+        />
+      </div>
+
       <receipt-capture-step
         v-else-if="step === 'capture'"
         @add="startFromReceipt"
@@ -682,9 +692,30 @@ if (prefill) {
 const scanAvailable = computed(
   () => !expense && financeStore.receiptScanAvailable,
 );
-const step = ref<'capture' | 'form'>(
-  scanAvailable.value && !prefill && !restored.value ? 'capture' : 'form',
+// What the user typed before opening is theirs; the next receipt is scanned.
+const fromPrefill = ref(!!prefill);
+// Opened before the event's status is in, the sheet waits for it.
+const step = ref<'pending' | 'capture' | 'form'>(
+  expense || fromPrefill.value || restored.value
+    ? 'form'
+    : financeStore.receiptScanKnown
+      ? openingStep()
+      : 'pending',
 );
+if (step.value === 'pending') {
+  void financeStore.loadReceiptScan().then(() => {
+    if (step.value === 'pending') {
+      step.value = openingStep();
+    }
+  });
+}
+
+function openingStep(): 'capture' | 'form' {
+  return scanAvailable.value ? 'capture' : 'form';
+}
+// The date a scan may replace: today, or the one carried over from the
+// previous receipt of a stack.
+const scannableDate = ref(form.date);
 
 function startFromReceipt(list: File[]) {
   step.value = 'form';
@@ -708,7 +739,7 @@ function awaitsScan(field: 'amount' | 'date' | 'vendor'): boolean {
     case 'amount':
       return form.amount === null && form.originalAmount === null;
     case 'date':
-      return form.date === formatLocalDate(new Date());
+      return form.date === scannableDate.value;
     case 'vendor':
       return !form.vendor?.trim();
   }
@@ -738,7 +769,11 @@ function applyScan(result: ReceiptScanResult) {
       showOriginal.value = true;
     }
   }
-  if (result.date && result.date <= today && form.date === today) {
+  if (
+    result.date &&
+    result.date <= today &&
+    form.date === scannableDate.value
+  ) {
     scanned.date = result.date;
     form.date = result.date;
   }
@@ -748,9 +783,13 @@ function applyScan(result: ReceiptScanResult) {
   }
 }
 
-const { scanning, reset: resetScan } = useReceiptScan({
+const {
+  scanning,
+  stop: stopScan,
+  reset: resetScan,
+} = useReceiptScan({
   uploadedIds,
-  enabled: () => scanAvailable.value && !restored.value && !prefill,
+  enabled: () => scanAvailable.value && !restored.value && !fromPrefill.value,
   // The total is what a further page adds; vendor and date head the first.
   needsMore: () => form.amount === null && form.originalAmount === null,
   scan: (fileId) => financeStore.scanReceipt(fileId),
@@ -762,7 +801,9 @@ function startOver() {
   for (const field of Object.keys(scanned) as ScannedField[]) {
     delete scanned[field];
   }
-  step.value = scanAvailable.value ? 'capture' : 'form';
+  fromPrefill.value = false;
+  scannableDate.value = form.date;
+  step.value = openingStep();
 }
 
 // --- Saving ---------------------------------------------------------------
@@ -801,6 +842,9 @@ async function save() {
     return;
   }
 
+  // What is saved is what the user saw: a late result would otherwise land
+  // in the form and carry over to the next receipt.
+  stopScan();
   saving.value = true;
   try {
     if (expense) {

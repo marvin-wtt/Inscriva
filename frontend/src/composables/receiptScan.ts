@@ -67,10 +67,15 @@ export function useReceiptScan(options: ReceiptScanOptions) {
 
   /** For the next receipt. */
   function reset() {
-    generation += 1;
+    stop();
     scanned = new Set();
+  }
+
+  /** Drops a running scan's result; files already read stay read. */
+  function stop() {
+    generation += 1;
     scanning.value = false;
   }
 
-  return { scanning, reset };
+  return { scanning, stop, reset };
 }

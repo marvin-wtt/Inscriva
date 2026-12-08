@@ -197,23 +197,45 @@ export const useFinanceStore = defineStore('finance', () => {
       receiptScan.value.eventId === key() &&
       receiptScan.value.available,
   );
+  /** Whether the event's status is in, whatever it says. */
+  const receiptScanKnown = computed(
+    () =>
+      receiptScan.value !== undefined && receiptScan.value.eventId === key(),
+  );
 
-  async function loadReceiptScan() {
+  let receiptScanLoad: { eventId: string; promise: Promise<void> } | undefined;
+
+  /** Settles once the status is known; a request already running is shared. */
+  function loadReceiptScan(): Promise<void> {
     const eventId = key();
     if (!eventId || receiptScan.value?.eventId === eventId) {
-      return;
+      return Promise.resolve();
     }
-    if (profileStore.user === undefined) {
-      await profileStore.fetchProfile();
+    if (receiptScanLoad?.eventId !== eventId) {
+      const promise = fetchReceiptScan(eventId).finally(() => {
+        if (receiptScanLoad?.promise === promise) {
+          receiptScanLoad = undefined;
+        }
+      });
+      receiptScanLoad = { eventId, promise };
     }
-    if (!canFor(eventId, 'event.expenses.create')) {
-      return;
-    }
+    return receiptScanLoad.promise;
+  }
+
+  async function fetchReceiptScan(eventId: string) {
     try {
+      if (profileStore.user === undefined) {
+        await profileStore.fetchProfile();
+      }
+      if (!canFor(eventId, 'event.expenses.create')) {
+        receiptScan.value = { eventId, available: false };
+        return;
+      }
       const { available } = await api.fetchReceiptScanStatus(eventId);
       receiptScan.value = { eventId, available };
     } catch {
-      // Without it, expenses are typed in as before.
+      // Not remembered: the next capture sheet asks again. Until then,
+      // expenses are typed in as before.
     }
   }
 
@@ -589,6 +611,8 @@ export const useFinanceStore = defineStore('finance', () => {
     display,
     isMissingCategory,
     receiptScanAvailable,
+    receiptScanKnown,
+    loadReceiptScan,
     scanReceipt,
     isLoading: expenses.isLoading,
     error: expenses.error,

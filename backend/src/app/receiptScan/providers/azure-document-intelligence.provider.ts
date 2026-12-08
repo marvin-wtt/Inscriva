@@ -1,5 +1,6 @@
 import DocumentIntelligence, {
   type AnalyzedDocumentOutput,
+  type GetLongRunningPollerOptions,
   type AnalyzeOperationOutput,
   type DocumentFieldOutput,
   type DocumentIntelligenceClient,
@@ -23,6 +24,15 @@ export const MIN_CONFIDENCE = 0.5;
  * attached by mistake could have dozens. Enough for a long invoice.
  */
 const PAGES = '1-3';
+
+/** Per analysis, polling included; a receipt usually takes a few seconds. */
+const TIMEOUT_MS = 30_000;
+
+/** Refusals about the service itself; any other 4xx is about the document. */
+const SERVICE_STATUSES = new Set(['401', '403', '408', '429']);
+
+/** A failed analysis' code when the document, not the service, was at fault. */
+const DOCUMENT_ERROR = 'InvalidRequest';
 
 /** A prebuilt model and the names it gives the fields we read. */
 export interface PrebuiltModel {
@@ -91,9 +101,14 @@ export class AzureDocumentIntelligenceProvider extends ReceiptScanProvider {
       return receipt ?? {};
     }
 
-    const invoice = await this.analyze(INVOICE_MODEL, content, contentType);
-
-    return invoice ? mergeScans(receipt, invoice) : receipt;
+    try {
+      const invoice = await this.analyze(INVOICE_MODEL, content, contentType);
+      return invoice ? mergeScans(receipt, invoice) : receipt;
+    } catch (err) {
+      // What the receipt model read is still worth filling in.
+      logger.warn({ err }, 'Receipt scan kept the receipt fields only');
+      return receipt;
+    }
   }
 
   /** `undefined` when the document itself was refused. */
@@ -103,6 +118,7 @@ export class AzureDocumentIntelligenceProvider extends ReceiptScanProvider {
     contentType: ContentType,
   ): Promise<ScannedReceipt | undefined> {
     const client = this.getClient();
+    const abortSignal = AbortSignal.timeout(TIMEOUT_MS);
     let initial;
     try {
       initial = await client
@@ -111,41 +127,58 @@ export class AzureDocumentIntelligenceProvider extends ReceiptScanProvider {
           contentType,
           body: content,
           queryParameters: { pages: PAGES },
+          abortSignal,
         });
     } catch (error) {
       throw this.unavailableError(error);
     }
 
     if (isUnexpected(initial)) {
-      const { error } = initial.body;
-      // 400s are about the document (too large for the tier, unreadable):
-      // nothing the caller can do about it but type the values.
-      if (initial.status === '400') {
-        logger.warn(`Receipt could not be scanned: ${error.code}`);
+      // A gateway in between may answer with a page instead of JSON.
+      const error = (initial.body as Partial<typeof initial.body> | undefined)
+        ?.error;
+      const detail = `${initial.status} ${error?.code ?? ''}: ${error?.message ?? ''}`;
+      // About the document (too large for the tier, unreadable): nothing the
+      // caller can do about it but type the values.
+      if (
+        initial.status.startsWith('4') &&
+        !SERVICE_STATUSES.has(initial.status)
+      ) {
+        logger.warn(`Receipt could not be scanned: ${detail}`);
         return undefined;
       }
 
-      throw this.failedError(
-        `${initial.status} ${error.code}: ${error.message}`,
-      );
+      throw this.failedError(detail);
     }
 
+    // A failed analysis resolves too, so its error code can be read below.
+    // The option is passed on to core-lro but missing from the client's type.
+    const pollerOptions = {
+      resolveOnUnsuccessful: true,
+    } as GetLongRunningPollerOptions;
     let operation: AnalyzeOperationOutput;
     try {
       const output = await getLongRunningPoller(
         client,
         initial,
-      ).pollUntilDone();
+        pollerOptions,
+      ).pollUntilDone({ abortSignal });
       operation = output.body as AnalyzeOperationOutput;
     } catch (error) {
-      // The poller throws for a failed analysis as well as a lost connection.
+      if (abortSignal.aborted) {
+        throw this.unavailableError(error);
+      }
       throw this.failedError(String(error));
     }
 
     if (operation.status !== 'succeeded') {
-      throw this.failedError(
-        `${operation.status} ${operation.error?.code ?? ''}: ${operation.error?.message ?? ''}`,
-      );
+      const detail = `${operation.status} ${operation.error?.code ?? ''}: ${operation.error?.message ?? ''}`;
+      // Accepted, then found unreadable: about the document, as above.
+      if (operation.error?.code === DOCUMENT_ERROR) {
+        logger.warn(`Receipt could not be scanned: ${detail}`);
+        return undefined;
+      }
+      throw this.failedError(detail);
     }
 
     return scannedFrom(model, operation.analyzeResult?.documents ?? []);

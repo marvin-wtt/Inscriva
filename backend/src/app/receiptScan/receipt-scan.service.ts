@@ -35,8 +35,9 @@ export class ReceiptScanService extends BaseService {
   }
 
   /**
-   * Reads one receipt file: a temporary upload of this session, or a file
-   * of one of the event's expenses.
+   * Reads one receipt file just uploaded in this session. Files already on
+   * an expense are left out: their owner may be someone the requester can't
+   * see expenses of.
    */
   async scanFile(
     event: Event,
@@ -55,10 +56,8 @@ export class ReceiptScanService extends BaseService {
     const file = await this.prisma.file.findFirst({
       where: {
         id: fileId,
-        OR: [
-          { ...this.fileService.getUnreferencedModelArgs(), field: sessionId },
-          { expense: { eventId: event.id } },
-        ],
+        ...this.fileService.getUnreferencedModelArgs(),
+        field: sessionId,
       },
     });
     if (!file) {
