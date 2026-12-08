@@ -21,6 +21,8 @@ import type {
   IncomeUpdateData,
   Payout,
   PayoutCreateData,
+  ReceiptScanResult,
+  ReceiptScanStatus,
   PayoutSignatureData,
   PayoutUpdateData,
 } from '@inscriva/common/entities';
@@ -131,6 +133,25 @@ export function useFinanceService() {
     expenseId: string,
   ): Promise<void> {
     await api.delete(`events/${eventId}/expenses/${expenseId}/`);
+  }
+
+  async function fetchReceiptScanStatus(
+    eventId: string,
+  ): Promise<ReceiptScanStatus> {
+    const response = await api.get(`events/${eventId}/expenses/scan`);
+
+    return response?.data?.data;
+  }
+
+  async function scanReceipt(
+    eventId: string,
+    fileId: string,
+  ): Promise<ReceiptScanResult> {
+    const response = await api.post(`events/${eventId}/expenses/scan`, {
+      fileId,
+    });
+
+    return response?.data?.data;
   }
 
   async function fetchIncomes(eventId: string): Promise<Income[]> {
@@ -322,6 +343,8 @@ export function useFinanceService() {
   }
 
   return {
+    fetchReceiptScanStatus,
+    scanReceipt,
     fetchFinanceCategories,
     createFinanceCategory,
     updateFinanceCategory,

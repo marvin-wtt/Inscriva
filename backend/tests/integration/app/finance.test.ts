@@ -430,6 +430,37 @@ describe('finances', () => {
     });
   });
 
+  // Tests run without a scan provider: only the unavailable path is real.
+  describe('receipt scan', () => {
+    it('reports scanning unavailable and refuses a scan without a provider', async () => {
+      const { event, token } = await setup('COUNSELOR');
+      const own = await createExpense(event, token);
+      const file = await attachFile({ expenseId: own.id });
+
+      const { body } = await request()
+        .get(`/api/v1/events/${event.id}/expenses/scan`)
+        .auth(token, { type: 'bearer' })
+        .expect(200);
+      expect(body.data).toEqual({ available: false });
+
+      await request()
+        .post(`/api/v1/events/${event.id}/expenses/scan`)
+        .send({ fileId: file.id })
+        .auth(token, { type: 'bearer' })
+        .expect(503);
+    });
+
+    it('is only for those who may record expenses', async () => {
+      const { event } = await setup();
+      const viewer = await addManager(event, 'VIEWER');
+
+      await request()
+        .get(`/api/v1/events/${event.id}/expenses/scan`)
+        .auth(viewer.token, { type: 'bearer' })
+        .expect(403);
+    });
+  });
+
   describe('own expenses', () => {
     it('shows a counselor only what they recorded or paid', async () => {
       const { event, token: director } = await setup();

@@ -151,6 +151,26 @@ function googleTranslationConfig(): GoogleTranslationConfig | undefined {
   };
 }
 
+interface AzureDocumentIntelligenceConfig {
+  endpoint: string;
+  key: string;
+}
+
+function azureDocumentIntelligenceConfig():
+  AzureDocumentIntelligenceConfig | undefined {
+  if (
+    !env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT ||
+    !env.AZURE_DOCUMENT_INTELLIGENCE_KEY
+  ) {
+    return undefined;
+  }
+
+  return {
+    endpoint: env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT,
+    key: env.AZURE_DOCUMENT_INTELLIGENCE_KEY,
+  };
+}
+
 interface TurnstileConfig {
   siteKey: string;
   secret: string;
@@ -256,6 +276,10 @@ const config = {
     azure: azureTranslationConfig(),
     deepl: deeplTranslationConfig(),
     google: googleTranslationConfig(),
+  },
+  receiptScan: {
+    driver: env.RECEIPT_SCAN_DRIVER,
+    azure: azureDocumentIntelligenceConfig(),
   },
   errorTracking: {
     drivers:

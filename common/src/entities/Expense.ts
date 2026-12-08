@@ -61,3 +61,23 @@ export interface ExpenseQuery {
   paidByName?: string | undefined;
   missingFile?: boolean | undefined;
 }
+
+export interface ReceiptScanStatus {
+  available: boolean;
+}
+
+/**
+ * What a receipt scan read off the receipt; a field the scanner wasn't sure
+ * of is left out. `amount` is in minor units of `currency`.
+ */
+export interface ReceiptScanResult {
+  amount?: number | undefined;
+  currency?: string | undefined;
+  /** `YYYY-MM-DD` */
+  date?: string | undefined;
+  vendor?: string | undefined;
+}
+
+export interface ReceiptScanData {
+  fileId: string;
+}

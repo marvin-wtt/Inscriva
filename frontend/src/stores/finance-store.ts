@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { exportFile } from 'quasar';
 import { useAction } from '@/composables/action';
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useAPIService } from '@/services/APIService';
 import {
   useCollection,
@@ -38,6 +38,7 @@ import type {
   PayoutCreateData,
   PayoutSignatureData,
   PayoutUpdateData,
+  ReceiptScanResult,
 } from '@inscriva/common/entities';
 import { hasNoCategory } from '@/utils/expenseState';
 
@@ -187,6 +188,44 @@ export const useFinanceStore = defineStore('finance', () => {
     fetch: (eventId) => api.fetchFinanceSettings(eventId),
   });
 
+  // Asked once per event, and only by those who may record expenses: the
+  // capture sheet opens on the scan step when it is on.
+  const receiptScan = ref<{ eventId: string; available: boolean }>();
+  const receiptScanAvailable = computed(
+    () =>
+      receiptScan.value !== undefined &&
+      receiptScan.value.eventId === key() &&
+      receiptScan.value.available,
+  );
+
+  async function loadReceiptScan() {
+    const eventId = key();
+    if (!eventId || receiptScan.value?.eventId === eventId) {
+      return;
+    }
+    if (profileStore.user === undefined) {
+      await profileStore.fetchProfile();
+    }
+    if (!canFor(eventId, 'event.expenses.create')) {
+      return;
+    }
+    try {
+      const { available } = await api.fetchReceiptScanStatus(eventId);
+      receiptScan.value = { eventId, available };
+    } catch {
+      // Without it, expenses are typed in as before.
+    }
+  }
+
+  /** What could be read off an uploaded receipt file. */
+  function scanReceipt(fileId: string): Promise<ReceiptScanResult> {
+    const eventId = key();
+    if (!eventId) {
+      return Promise.resolve({});
+    }
+    return api.scanReceipt(eventId, fileId);
+  }
+
   // Derived data follows every change of what it is derived from, including
   // realtime ones; a first load (nothing before) has nothing to refresh.
   // `outdated` and `statementChanges` are computed by the server from other
@@ -253,6 +292,7 @@ export const useFinanceStore = defineStore('finance', () => {
 
   /** Everything the page shows except the summary, which needs its tab. */
   function fetchData() {
+    void loadReceiptScan();
     return Promise.all([
       expenses.load(),
       payouts.load(),
@@ -540,6 +580,8 @@ export const useFinanceStore = defineStore('finance', () => {
     settings: settings.data,
     display,
     isMissingCategory,
+    receiptScanAvailable,
+    scanReceipt,
     isLoading: expenses.isLoading,
     error: expenses.error,
     fetchData,

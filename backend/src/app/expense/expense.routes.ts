@@ -6,6 +6,8 @@ import { controller } from '#core/router/bindController';
 import { hasEventPermission, hasEventView } from '#app/event/event.guard';
 import { ExpenseService } from '#app/expense/expense.service';
 import { ExpenseController } from '#app/expense/expense.controller';
+import { ReceiptScanController } from '#app/receiptScan/receipt-scan.controller';
+import { receiptScanLimiter } from '#app/receiptScan/receipt-scan.middleware';
 
 @injectable()
 export class ExpenseRouter extends ModuleRouter {
@@ -13,6 +15,8 @@ export class ExpenseRouter extends ModuleRouter {
     @inject(ExpenseService) private readonly expenseService: ExpenseService,
     @inject(ExpenseController)
     private readonly expenseController: ExpenseController,
+    @inject(ReceiptScanController)
+    private readonly receiptScanController: ReceiptScanController,
   ) {
     super();
   }
@@ -35,6 +39,18 @@ export class ExpenseRouter extends ModuleRouter {
       '/',
       guard(hasEventView('event.expenses.view')),
       controller(this.expenseController, 'index'),
+    );
+    // Ahead of `/:expenseId`, which would take "scan" for an id.
+    this.router.get(
+      '/scan',
+      guard(hasEventPermission('event.expenses.create')),
+      controller(this.receiptScanController, 'status'),
+    );
+    this.router.post(
+      '/scan',
+      guard(hasEventPermission('event.expenses.create')),
+      receiptScanLimiter,
+      controller(this.receiptScanController, 'scan'),
     );
     this.router.get(
       '/:expenseId',

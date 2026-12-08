@@ -41,6 +41,7 @@ import { AuditModule } from '#app/audit/audit.module';
 import { FinanceModule } from '#app/finance/finance.module';
 import { FinanceCategoryModule } from '#app/financeCategory/finance-category.module';
 import { ExpenseModule } from '#app/expense/expense.module';
+import { ReceiptScanModule } from '#app/receiptScan/receipt-scan.module';
 import { PaymentModule } from '#app/payment/payment.module';
 import { PayoutModule } from '#app/payout/payout.module';
 import { IncomeModule } from '#app/income/income.module';
@@ -114,6 +115,7 @@ export const createAppModules = (): AppModule[] => [
   new FinanceModule(),
   new FinanceCategoryModule(),
   new ExpenseModule(),
+  new ReceiptScanModule(),
   new PayoutModule(),
   new IncomeModule(),
   new PaymentModule(),

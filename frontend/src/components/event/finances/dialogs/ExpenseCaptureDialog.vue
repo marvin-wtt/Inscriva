@@ -93,6 +93,12 @@
         </q-banner>
       </div>
 
+      <receipt-capture-step
+        v-else-if="step === 'capture'"
+        @add="startFromReceipt"
+        @manual="step = 'form'"
+      />
+
       <!-- Form -->
       <q-form
         v-else
@@ -119,6 +125,26 @@
             </template>
           </q-banner>
 
+          <!-- Taken first, the receipt stays on top to check the values against. -->
+          <receipt-file-strip
+            v-if="stripOnTop"
+            :files
+            @add="addFiles"
+            @remove="removeFile"
+          />
+
+          <div
+            v-if="scanning"
+            class="row items-center no-wrap q-gutter-x-sm text-body2 text-on-surface-variant"
+            data-test="expense-scanning"
+          >
+            <q-spinner
+              color="primary"
+              size="20px"
+            />
+            <span>{{ t('finance.capture.scanning') }}</span>
+          </div>
+
           <q-btn-toggle
             v-model="form.type"
             :options="typeOptions"
@@ -133,6 +159,7 @@
           />
 
           <q-input
+            ref="descriptionRef"
             v-model="form.description"
             :label="t('finance.field.description')"
             :rules="[
@@ -140,7 +167,7 @@
                 !!val?.trim() || t('finance.validation.description'),
             ]"
             maxlength="255"
-            :autofocus="!expense"
+            :autofocus="!expense && !stripOnTop"
             enterkeyhint="done"
             hide-bottom-space
             outlined
@@ -152,6 +179,7 @@
             v-model="form.amount"
             :currency
             :label="t('finance.field.amount')"
+            :hint="isScanned('amount') ? scannedHint : undefined"
             hide-bottom-space
             large
             data-test="expense-amount"
@@ -196,6 +224,7 @@
                 v-model="form.originalAmount"
                 :currency="form.originalCurrency ?? currency"
                 :label="t('finance.field.originalAmount')"
+                :hint="isScanned('originalAmount') ? scannedHint : undefined"
                 :required="!!form.originalCurrency"
                 class="col"
                 dense
@@ -221,7 +250,9 @@
                   : t('finance.field.vendor'),
               )
             "
-            :hint="t('finance.field.vendorHint')"
+            :hint="
+              isScanned('vendor') ? scannedHint : t('finance.field.vendorHint')
+            "
             maxlength="255"
             list="expense-vendors"
             autocomplete="off"
@@ -246,7 +277,13 @@
             <event-date-input
               v-model="form.date"
               :label="t('finance.field.receiptDate')"
-              :hint="form.date ? undefined : t('finance.field.receiptPending')"
+              :hint="
+                isScanned('date')
+                  ? scannedHint
+                  : form.date
+                    ? undefined
+                    : t('finance.field.receiptPending')
+              "
               :max="formatLocalDate(new Date())"
               class="col"
               open-on-today
@@ -298,6 +335,7 @@
           />
 
           <receipt-file-strip
+            v-if="!stripOnTop"
             :files
             @add="addFiles"
             @remove="removeFile"
@@ -328,6 +366,7 @@
             @click="onDialogCancel"
           />
           <m-btn
+            v-if="step === 'form'"
             :label="t('finance.action.save')"
             :loading="saving"
             :disable="saving || uploading"
@@ -357,18 +396,29 @@ export interface ExpensePrefill {
 </script>
 
 <script lang="ts" setup>
-import { computed, reactive, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, reactive, ref, useTemplateRef, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { type QForm, useDialogPluginComponent, useQuasar } from 'quasar';
+import {
+  type QForm,
+  type QInput,
+  useDialogPluginComponent,
+  useQuasar,
+} from 'quasar';
 import { useI18n } from 'vue-i18n';
 import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
-import type { Expense, ExpenseType } from '@inscriva/common/entities';
+import type {
+  Expense,
+  ExpenseType,
+  ReceiptScanResult,
+} from '@inscriva/common/entities';
 import { useConfirmStatementChange } from '@/composables/payoutStatements';
 import {
   type ReceiptFile,
   useReceiptUploads,
 } from '@/composables/receiptUploads';
+import { useReceiptScan } from '@/composables/receiptScan';
 import ReceiptFileStrip from '@/components/event/finances/ReceiptFileStrip.vue';
+import ReceiptCaptureStep from '@/components/event/finances/ReceiptCaptureStep.vue';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import AmountInput from '@/components/event/finances/AmountInput.vue';
@@ -425,6 +475,7 @@ const { currency, signedMoney, categoryName, payerName } = useFinanceFormat();
 const eventId = useRouteKey('eventId');
 
 const formRef = useTemplateRef<QForm>('formRef');
+const descriptionRef = useTemplateRef<QInput>('descriptionRef');
 
 const categories = computed(() => storeCategories.value ?? []);
 
@@ -629,6 +680,7 @@ function discardDraft() {
   Object.assign(form, emptyForm());
   paidTouched.value = false;
   resetFiles();
+  startOver();
 }
 
 // A prefill is what the user just typed: it wins over an older draft.
@@ -649,6 +701,78 @@ if (prefill) {
   );
 } else if (!expense) {
   restoreDraft();
+}
+
+// --- Receipt scan: the receipt first, then the form it fills ---------------
+
+const scanAvailable = computed(
+  () => !expense && financeStore.receiptScanAvailable,
+);
+const step = ref<'capture' | 'form'>(
+  scanAvailable.value && !prefill && !restored.value ? 'capture' : 'form',
+);
+const stripOnTop = ref(false);
+
+function startFromReceipt(list: File[]) {
+  stripOnTop.value = true;
+  step.value = 'form';
+  addFiles(list);
+}
+
+type ScannedField = 'amount' | 'originalAmount' | 'date' | 'vendor';
+const scanned = reactive<Partial<Record<ScannedField, string | number>>>({});
+const scannedHint = computed(() => t('finance.capture.scanned'));
+
+/** Filled from the receipt and not changed since. */
+function isScanned(field: ScannedField): boolean {
+  return scanned[field] !== undefined && form[field] === scanned[field];
+}
+
+/** Fills what is still at its default; what the user entered stays. */
+function applyScan(result: ReceiptScanResult) {
+  const today = formatLocalDate(new Date());
+  if (result.amount !== undefined && result.currency !== undefined) {
+    if (result.currency === currency.value) {
+      if (form.amount === null) {
+        scanned.amount = result.amount;
+        form.amount = result.amount;
+      }
+    } else if (form.amount === null && form.originalAmount === null) {
+      // Converted by hand: the event's amount is what was actually paid.
+      form.originalCurrency = result.currency;
+      scanned.originalAmount = result.amount;
+      form.originalAmount = result.amount;
+      showOriginal.value = true;
+    }
+  }
+  if (result.date && result.date <= today && form.date === today) {
+    scanned.date = result.date;
+    form.date = result.date;
+  }
+  if (result.vendor && !form.vendor?.trim()) {
+    scanned.vendor = result.vendor;
+    form.vendor = result.vendor;
+  }
+
+  if (stripOnTop.value && !form.description.trim()) {
+    void nextTick(() => descriptionRef.value?.focus());
+  }
+}
+
+const { scanning, reset: resetScan } = useReceiptScan({
+  uploadedIds,
+  enabled: () => scanAvailable.value && !restored.value && !prefill,
+  scan: (fileId) => financeStore.scanReceipt(fileId),
+  apply: applyScan,
+});
+
+function startOver() {
+  resetScan();
+  for (const field of Object.keys(scanned) as ScannedField[]) {
+    delete scanned[field];
+  }
+  stripOnTop.value = false;
+  step.value = scanAvailable.value ? 'capture' : 'form';
 }
 
 // --- Saving ---------------------------------------------------------------
@@ -713,6 +837,7 @@ function startNext() {
   paidTouched.value = false;
   resetFiles();
   showOriginal.value = false;
+  startOver();
 }
 </script>
 

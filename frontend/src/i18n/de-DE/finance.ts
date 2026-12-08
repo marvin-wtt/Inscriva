@@ -89,6 +89,7 @@ export default {
     expense: 'Ausgabe',
     addFile: 'Weitere Datei',
     addReceipt: 'Beleg hinzufügen',
+    enterManually: 'Manuell eingeben',
     markPaid: 'Als bezahlt markieren',
     markReceived: 'Als erhalten markieren',
     removeFile: 'Datei entfernen',
@@ -113,6 +114,11 @@ export default {
   },
   capture: {
     keepOriginal: 'Papierbeleg bitte aufbewahren.',
+    scanTitle: 'Zuerst den Beleg',
+    scanHint:
+      'Betrag, Datum und Geschäft werden daraus gelesen. Vor dem Speichern kannst du alles prüfen.',
+    scanning: 'Beleg wird gelesen…',
+    scanned: 'Vom Beleg gelesen – bitte prüfen',
     newExpense: 'Neue Ausgabe',
     newRefund: 'Neue Erstattung',
     editTitle: 'Ausgabe bearbeiten',
