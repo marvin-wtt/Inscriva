@@ -186,3 +186,6 @@ ALTER TABLE `payouts` ADD CONSTRAINT `payouts_fund_id_foreign` FOREIGN KEY (`fun
 -- AddForeignKey
 ALTER TABLE `payments` ADD CONSTRAINT `payments_fund_id_foreign` FOREIGN KEY (`fund_id`) REFERENCES `finance_funds`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 
+-- AddForeignKey
+ALTER TABLE `payments` ADD CONSTRAINT `payments_event_id_finance_foreign` FOREIGN KEY (`event_id`) REFERENCES `event_finances`(`event_id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
