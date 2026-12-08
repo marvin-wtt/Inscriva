@@ -114,7 +114,20 @@
             :aria-label="t('action.wishes')"
             @click="editWishes()"
           >
-            <q-tooltip>{{ t('action.wishes') }}</q-tooltip>
+            <q-badge
+              v-if="answersToReview > 0"
+              floating
+              rounded
+              color="error"
+              :label="answersToReview"
+            />
+            <q-tooltip>
+              {{
+                answersToReview > 0
+                  ? t('action.wishesToReview', { count: answersToReview })
+                  : t('action.wishes')
+              }}
+            </q-tooltip>
           </m-btn>
           <m-btn
             v-if="can('event.rooms.edit')"
@@ -485,6 +498,12 @@ const {
   preferences: () => preferenceStore.data,
   filters: () => settings,
   editWishes,
+});
+
+// Form answers about roommates that no one has looked at yet, or that changed.
+const answersToReview = computed<number>(() => {
+  const accepted = new Set(acceptedPeople.value.map((person) => person.id));
+  return preferenceStore.toReview.filter((id) => accepted.has(id)).length;
 });
 
 const sortByAge = (a: Roommate, b: Roommate) => (a.age ?? 999) - (b.age ?? 999);
@@ -918,6 +937,7 @@ action:
   add: 'Add room'
   reorder: 'Reorder rooms'
   wishes: 'Roommate wishes'
+  wishesToReview: 'Roommate wishes: {count} answers to review'
   clearHighlight: 'Show everyone'
   settings: 'Planner settings'
 
@@ -959,6 +979,7 @@ action:
   add: 'Zimmer hinzufügen'
   reorder: 'Zimmer sortieren'
   wishes: 'Zimmerwünsche'
+  wishesToReview: 'Zimmerwünsche: {count} Antworten zu prüfen'
   clearHighlight: 'Alle anzeigen'
   settings: 'Planer-Einstellungen'
 
@@ -1000,6 +1021,7 @@ action:
   add: 'Ajouter une chambre'
   reorder: 'Réorganiser les chambres'
   wishes: 'Souhaits de chambre'
+  wishesToReview: 'Souhaits de chambre : {count} réponses à vérifier'
   clearHighlight: 'Afficher tout le monde'
   settings: 'Paramètres du planificateur'
 
@@ -1041,6 +1063,7 @@ action:
   add: 'Dodaj pokój'
   reorder: 'Zmień kolejność pokoi'
   wishes: 'Życzenia dotyczące pokoi'
+  wishesToReview: 'Życzenia dotyczące pokoi: odpowiedzi do sprawdzenia: {count}'
   clearHighlight: 'Pokaż wszystkich'
   settings: 'Ustawienia planera'
 
@@ -1082,6 +1105,7 @@ action:
   add: 'Přidat pokoj'
   reorder: 'Změnit pořadí pokojů'
   wishes: 'Přání spolubydlících'
+  wishesToReview: 'Přání spolubydlících: odpovědi ke kontrole: {count}'
   clearHighlight: 'Zobrazit všechny'
   settings: 'Nastavení plánovače'
 

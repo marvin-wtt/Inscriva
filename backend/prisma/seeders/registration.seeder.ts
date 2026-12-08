@@ -166,6 +166,16 @@ export class RegistrationSeeder {
         faker.helpers.maybe(() => faker.lorem.sentence(), {
           probability: 0.1,
         }) ?? '',
+      roommateWishes:
+        faker.helpers.maybe(
+          () =>
+            faker.helpers.arrayElement([
+              faker.person.firstName(),
+              `${faker.person.firstName()} and ${faker.person.firstName()}`,
+              "Doesn't matter",
+            ]),
+          { probability: 0.4 },
+        ) ?? '',
     };
   }
 

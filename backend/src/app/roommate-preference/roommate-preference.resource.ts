@@ -11,6 +11,7 @@ export class RoommatePreferenceResource extends JsonResource<
       id: this.data.id,
       fromRegistrationId: this.data.fromRegistrationId,
       toRegistrationId: this.data.toRegistrationId,
+      answersFingerprint: this.data.answersFingerprint,
     };
   }
 }

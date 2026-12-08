@@ -1,5 +1,8 @@
 import { api } from '@/services/api';
-import type { RoommatePreference } from '@inscriva/common/entities';
+import type {
+  RoommatePreference,
+  RoommatePreferenceUpdateData,
+} from '@inscriva/common/entities';
 
 export function useRoommatePreferenceService() {
   async function fetchRoommatePreferences(
@@ -13,11 +16,11 @@ export function useRoommatePreferenceService() {
   async function updateRoommatePreferences(
     eventId: string,
     registrationId: string,
-    registrationIds: string[],
+    data: RoommatePreferenceUpdateData,
   ): Promise<RoommatePreference[]> {
     const response = await api.put(
       `events/${eventId}/roommate-preferences/${registrationId}/`,
-      { registrationIds },
+      data,
     );
 
     return response?.data?.data;

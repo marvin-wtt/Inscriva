@@ -80,7 +80,12 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
         .expect(200);
 
       expect(body.data).toEqual([
-        { id: own.id, fromRegistrationId: a.id, toRegistrationId: b.id },
+        {
+          id: own.id,
+          fromRegistrationId: a.id,
+          toRegistrationId: b.id,
+          answersFingerprint: null,
+        },
       ]);
     });
 
@@ -164,6 +169,72 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
         .expect(200);
 
       expect(await prisma.roommatePreference.count()).toBe(0);
+    });
+
+    it('should replace the wishes with a single row on nothing to link', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const [a, b] = await Promise.all([
+        createRegistration(event),
+        createRegistration(event),
+      ]);
+      await createPreference(event, a.id, b.id);
+      const fingerprint = 'f'.repeat(64);
+
+      const { body } = await request()
+        .put(`/api/v1/events/${event.id}/roommate-preferences/${a.id}`)
+        .send({
+          registrationIds: [],
+          nothingToLink: true,
+          answersFingerprint: fingerprint,
+        })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
+      expect(body.data).toEqual([
+        expect.objectContaining({
+          fromRegistrationId: a.id,
+          toRegistrationId: null,
+          answersFingerprint: fingerprint,
+        }),
+      ]);
+      expect(await prisma.roommatePreference.count()).toBe(1);
+    });
+
+    it('should replace nothing to link with the wishes saved later', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const [a, b] = await Promise.all([
+        createRegistration(event),
+        createRegistration(event),
+      ]);
+      const url = `/api/v1/events/${event.id}/roommate-preferences/${a.id}`;
+
+      await request()
+        .put(url)
+        .send({ registrationIds: [], nothingToLink: true })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+      await request()
+        .put(url)
+        .send({ registrationIds: [b.id] })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
+      const rows = await prisma.roommatePreference.findMany();
+      expect(rows.map((row) => row.toRegistrationId)).toEqual([b.id]);
+    });
+
+    it('should reject nothing to link together with wishes', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const [a, b] = await Promise.all([
+        createRegistration(event),
+        createRegistration(event),
+      ]);
+
+      await request()
+        .put(`/api/v1/events/${event.id}/roommate-preferences/${a.id}`)
+        .send({ registrationIds: [b.id], nothingToLink: true })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(400);
     });
 
     it('should reject a wish for oneself', async () => {

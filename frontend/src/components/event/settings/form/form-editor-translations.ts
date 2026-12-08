@@ -115,6 +115,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           gender: 'Geschlecht',
           role: 'Rolle',
           language_skills: 'Sprachkenntnisse',
+          roommate_wish: 'Zimmerwunsch',
           payment_amount: 'Beeinflusst den Preis',
         },
         showPaymentTotal: {
@@ -200,6 +201,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           gender: 'Gender',
           role: 'Role',
           language_skills: 'Language skills',
+          roommate_wish: 'Roommate wish',
           payment_amount: 'Affects the price',
         },
         showPaymentTotal: {
@@ -284,6 +286,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           gender: 'Sexe',
           role: 'Rôle',
           language_skills: 'Compétences linguistiques',
+          roommate_wish: 'Souhait de chambre',
           payment_amount: 'Modifie le prix',
         },
         showPaymentTotal: {
@@ -369,6 +372,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           gender: 'Płeć',
           role: 'Rola',
           language_skills: 'Znajomość języków',
+          roommate_wish: 'Życzenie dotyczące pokoju',
           payment_amount: 'Wpływa na cenę',
         },
         showPaymentTotal: {
@@ -454,6 +458,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
           gender: 'Pohlaví',
           role: 'Role',
           language_skills: 'Jazykové znalosti',
+          roommate_wish: 'Přání spolubydlícího',
           payment_amount: 'Ovlivňuje cenu',
         },
         showPaymentTotal: {

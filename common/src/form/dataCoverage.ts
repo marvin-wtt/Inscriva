@@ -47,6 +47,7 @@ export type SupplementaryData = keyof typeof SUPPLEMENTARY_DATA;
 const MULTI_VALUE_TAGS = new Set<string>([
   'email',
   'phone',
+  'roommate_wish',
   PAYMENT_AMOUNT_TAG,
 ]);
 

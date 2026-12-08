@@ -12,28 +12,42 @@ export class RoommatePreferenceService extends BaseService {
     });
   }
 
-  // Replaces the wishes the registration made; wishes made about it stay.
+  /**
+   * Replaces the wishes the registration made; wishes made about it stay.
+   * `nothingToLink` stores a single row without a partner instead.
+   */
   async replacePreferences(
     eventId: string,
     fromRegistrationId: string,
-    toRegistrationIds: string[],
+    data: {
+      registrationIds: string[];
+      nothingToLink?: boolean | undefined;
+      answersFingerprint?: string | null | undefined;
+    },
   ) {
+    const { registrationIds, nothingToLink, answersFingerprint = null } = data;
+
     return this.transaction(async (tx) => {
       const count = await tx.registration.count({
-        where: { eventId, id: { in: toRegistrationIds } },
+        where: { eventId, id: { in: registrationIds } },
       });
-      if (count !== toRegistrationIds.length) {
+      if (count !== registrationIds.length) {
         throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid registration id');
       }
+
+      const partners: (string | null)[] = nothingToLink
+        ? [null]
+        : registrationIds;
 
       await tx.roommatePreference.deleteMany({
         where: { fromRegistrationId },
       });
       await tx.roommatePreference.createMany({
-        data: toRegistrationIds.map((toRegistrationId) => ({
+        data: partners.map((toRegistrationId) => ({
           eventId,
           fromRegistrationId,
           toRegistrationId,
+          answersFingerprint,
         })),
       });
 

@@ -53,6 +53,8 @@ export const EVENT_DATA_TYPES = {
   role: { fits: ofType('role', 'dropdown') },
   // A standard format, so answers of every form can be counted alike.
   language_skills: { fits: ofType('language_skills') },
+  // Free text the room planner shows beside the person's roommate wishes.
+  roommate_wish: { fits: (obj) => plainText(obj) || ofType('comment')(obj) },
   // Never a typed answer, or the registrant would set their own price
   // (architecture/pricing.md).
   [PAYMENT_AMOUNT_TAG]: {

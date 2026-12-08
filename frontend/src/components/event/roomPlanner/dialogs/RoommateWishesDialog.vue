@@ -1,6 +1,7 @@
 <template>
   <responsive-dialog
     ref="dialogRef"
+    :snap-points="['full']"
     @hide="onDialogHide"
   >
     <dialog-card
@@ -8,154 +9,226 @@
       :subtitle="t('subtitle')"
       icon="group_add"
       :width="560"
-      @submit="onDialogOK"
+      no-form
+      closable
       @cancel="onDialogCancel"
     >
-      <div class="column no-wrap q-gutter-y-md">
-        <div class="wishes-dialog__add rounded-lg column no-wrap q-gutter-y-sm">
-          <div class="wishes-dialog__section-title">
-            {{ t('add.title') }}
-          </div>
-
-          <q-select
-            v-model="personId"
-            :label="t('fields.person')"
-            :options="personOptions"
-            color="primary"
-            emit-value
-            map-options
-            use-input
-            fill-input
-            hide-selected
-            input-debounce="0"
-            outlined
-            rounded
-            dense
-            hide-bottom-space
-            @filter="
-              (search, update) => update(() => (personFilter = clean(search)))
-            "
-          />
-
-          <q-select
-            v-model="selected"
-            :label="t('fields.wishes')"
-            :options="wishOptions"
-            :disable="personId === null"
-            color="primary"
-            emit-value
-            map-options
-            multiple
-            use-chips
-            use-input
-            input-debounce="0"
-            outlined
-            rounded
-            dense
-            hide-bottom-space
-            @filter="
-              (search, update) => update(() => (wishFilter = clean(search)))
-            "
-          />
-
-          <div class="row justify-end">
-            <q-btn
-              type="button"
-              icon="add"
-              rounded
-              unelevated
-              color="primary"
-              :label="t('add.action')"
-              :disable="selected.length === 0"
-              :loading="adding"
-              @click="add"
+      <template #pinned>
+        <q-select
+          :model-value="null"
+          :options="searchOptions"
+          :placeholder="t('search')"
+          emit-value
+          map-options
+          use-input
+          input-debounce="0"
+          outlined
+          rounded
+          dense
+          hide-bottom-space
+          hide-dropdown-icon
+          @filter="(input, update) => update(() => (needle = clean(input)))"
+          @update:model-value="jump"
+        >
+          <template #prepend>
+            <q-icon
+              name="search"
+              size="20px"
             />
+          </template>
+        </q-select>
+        <div
+          v-if="queue.length > 0"
+          class="wishes__progress q-mt-sm"
+        >
+          <div class="wishes__progress-label">
+            {{
+              remaining > 0
+                ? t('progress.left', { count: remaining }, remaining)
+                : t('progress.done')
+            }}
           </div>
+          <q-linear-progress
+            :value="(queue.length - remaining) / queue.length"
+            color="primary"
+            track-color="surface-container-highest"
+            rounded
+            size="4px"
+          />
+        </div>
+      </template>
+
+      <div
+        v-if="current"
+        class="wishes__person column no-wrap"
+      >
+        <div class="row items-center no-wrap q-gutter-x-sm">
+          <div class="col text-h6 ellipsis">{{ label(current.person) }}</div>
+          <q-chip
+            v-if="current.review"
+            dense
+            :icon="current.review === 'reviewed' ? 'check' : undefined"
+            :color="reviewColor[current.review][0]"
+            :text-color="reviewColor[current.review][1]"
+            :label="t(`review.${current.review}`)"
+          />
         </div>
 
-        <div class="column no-wrap">
-          <div class="row items-center no-wrap q-mb-xs">
-            <div class="wishes-dialog__section-title col">
-              {{ t('list.title', { count: rows.length }) }}
-            </div>
-            <q-input
-              v-if="rows.length > 5"
-              v-model="rowFilter"
-              class="wishes-dialog__search"
-              :placeholder="t('list.search')"
-              dense
-              outlined
-              rounded
-              clearable
+        <!-- In the participant's own words, so it reads as a quote. -->
+        <figure
+          v-if="current.answers.length > 0"
+          class="wishes__quote rounded-borders"
+        >
+          <q-icon
+            name="format_quote"
+            size="28px"
+            class="wishes__quote-mark"
+          />
+          <blockquote>
+            <p
+              v-for="(answer, i) in current.answers"
+              :key="i"
             >
-              <template #prepend>
-                <q-icon
-                  name="search"
-                  size="18px"
-                />
-              </template>
-            </q-input>
-          </div>
+              {{ answer }}
+            </p>
+          </blockquote>
+          <figcaption>
+            {{ t('quoteBy', { name: current.person.name }) }}
+          </figcaption>
+        </figure>
+        <div
+          v-else
+          class="wishes__muted"
+        >
+          {{ t('noAnswer') }}
+        </div>
 
-          <q-list
-            v-if="filteredRows.length > 0"
-            dense
-            separator
-            class="wishes-dialog__list rounded-md"
+        <section class="column no-wrap">
+          <div class="wishes__heading">{{ t('linked') }}</div>
+          <div
+            v-if="current.wishes.length > 0"
+            class="wishes__chips row items-center"
           >
-            <q-item
-              v-for="row in filteredRows"
-              :key="row.key"
+            <q-chip
+              v-for="person in current.wishes"
+              :key="person.id"
+              removable
+              color="secondary-container"
+              text-color="on-secondary-container"
+              :disable="saving"
+              @remove="remove(person.id)"
             >
-              <q-item-section>
-                <q-item-label class="ellipsis">
-                  {{ row.from.name }}
-                  <q-icon
-                    :name="row.mutual ? 'sync_alt' : 'arrow_forward'"
-                    size="14px"
-                    class="q-mx-xs"
-                  >
-                    <q-tooltip v-if="row.mutual">{{
-                      t('list.mutual')
-                    }}</q-tooltip>
-                  </q-icon>
-                  {{ row.to.name }}
-                </q-item-label>
-              </q-item-section>
-              <q-item-section side>
-                <q-btn
-                  type="button"
-                  icon="delete"
-                  flat
-                  round
-                  dense
-                  color="error"
-                  :aria-label="
-                    t('list.remove', { from: row.from.name, to: row.to.name })
-                  "
-                  :loading="removing.has(row.key)"
-                  @click="remove(row.from.id, row.to.id)"
-                />
-              </q-item-section>
-            </q-item>
-          </q-list>
-
+              {{ label(person) }}
+            </q-chip>
+          </div>
           <div
             v-else
-            class="wishes-dialog__empty"
+            class="wishes__muted q-mb-sm"
           >
-            {{ rows.length === 0 ? t('list.empty') : t('list.noMatch') }}
+            {{ needsReview(current) ? t('nobodyToConfirm') : t('nobody') }}
           </div>
-        </div>
+
+          <template v-if="suggestions.length > 0">
+            <div class="wishes__subheading">{{ t('suggestions') }}</div>
+            <div class="wishes__chips row items-center">
+              <q-chip
+                v-for="person in suggestions"
+                :key="person.id"
+                clickable
+                outline
+                color="primary"
+                icon="add"
+                :disable="saving"
+                @click="add(person.id)"
+              >
+                {{ label(person) }}
+              </q-chip>
+            </div>
+          </template>
+
+          <q-select
+            :model-value="null"
+            :options="addOptions"
+            :label="t('action.add')"
+            :disable="saving"
+            emit-value
+            map-options
+            use-input
+            input-debounce="0"
+            outlined
+            rounded
+            dense
+            hide-bottom-space
+            @filter="
+              (input, update) => update(() => (addNeedle = clean(input)))
+            "
+            @update:model-value="add"
+          >
+            <template #prepend>
+              <q-icon
+                name="person_add"
+                size="18px"
+              />
+            </template>
+          </q-select>
+        </section>
       </div>
 
-      <template #actions>
-        <q-btn
-          type="submit"
-          rounded
-          color="primary"
-          :label="t('action.done')"
+      <div
+        v-else
+        class="wishes__empty column flex-center text-center"
+      >
+        <q-icon
+          name="task_alt"
+          size="48px"
+          color="positive"
         />
+        <div class="text-subtitle1">{{ t('empty.title') }}</div>
+        <div class="text-body2">{{ t('empty.hint') }}</div>
+      </div>
+
+      <!-- In the queue: step through it, the main button names what's next.
+           On a looked-up person: only the way back, or out. -->
+      <template #actions>
+        <div class="row items-center no-wrap full-width">
+          <template v-if="inQueue">
+            <q-btn
+              icon="chevron_left"
+              flat
+              round
+              color="on-surface-variant"
+              :disable="index <= 0"
+              :aria-label="t('action.previous')"
+              @click="step(-1)"
+            />
+            <span class="wishes__position">
+              {{ t('position', { index: index + 1, total: queue.length }) }}
+            </span>
+            <q-btn
+              icon="chevron_right"
+              flat
+              round
+              color="on-surface-variant"
+              :disable="index >= queue.length - 1"
+              :aria-label="t('action.next')"
+              @click="step(1)"
+            />
+          </template>
+          <q-space />
+          <q-btn
+            class="wishes__primary"
+            rounded
+            unelevated
+            no-caps
+            color="primary"
+            text-color="on-primary"
+            :icon="primary === 'review' ? 'chevron_left' : undefined"
+            :icon-right="primaryIcon[primary]"
+            :label="t(`action.${primary}`, { count: remaining })"
+            :loading="saving"
+            @click="onPrimary"
+          />
+        </div>
       </template>
     </dialog-card>
   </responsive-dialog>
@@ -163,12 +236,25 @@
 
 <script lang="ts" setup>
 import { useDialogPluginComponent } from 'quasar';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Roommate } from '@/types/Room';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import { useRoommatePreferenceStore } from '@/stores/roommate-preference-store';
+import {
+  suggestFromAnswers,
+  type AnswerReview,
+} from '@/components/event/roomPlanner/roommateWishAnswers';
+
+type Primary = 'confirm' | 'next' | 'review' | 'close';
+
+interface Row {
+  person: Roommate;
+  answers: string[];
+  wishes: Roommate[];
+  review: AnswerReview | undefined;
+}
 
 const { people, initialPersonId = null } = defineProps<{
   /** The accepted registrations: the only people a wish can be made for. */
@@ -183,62 +269,127 @@ const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
 const store = useRoommatePreferenceStore();
 
-// Every change is saved right away; the dialog only collects the next one.
-const personId = ref<string | null>(initialPersonId);
-const selected = ref<string[]>([]);
-const adding = ref(false);
-const removing = reactive(new Set<string>());
-const personFilter = ref('');
-const wishFilter = ref('');
-const rowFilter = ref<string | null>('');
+// Background and text role of each review state's chip.
+const reviewColor: Record<AnswerReview, [string, string]> = {
+  open: ['secondary-container', 'on-secondary-container'],
+  changed: ['tertiary-container', 'on-tertiary-container'],
+  reviewed: ['surface-container-high', 'on-surface-variant'],
+};
+const primaryIcon: Record<Primary, string | undefined> = {
+  confirm: 'check',
+  next: 'chevron_right',
+  review: undefined,
+  close: undefined,
+};
 
 const byId = computed(() => new Map(people.map((p) => [p.id, p])));
 
-// All saved wishes of a person, including those for people who aren't
-// accepted (any more): they aren't listed here, but a save keeps them.
-function savedWishesOf(id: string): string[] {
-  return (store.data ?? [])
-    .filter((p) => p.fromRegistrationId === id)
-    .map((p) => p.toRegistrationId);
+function rowOf(person: Roommate): Row {
+  return {
+    person,
+    answers: store.answersOf(person.id),
+    wishes: store.wishesOf(person.id).flatMap((id) => byId.value.get(id) ?? []),
+    review: store.reviewOf(person.id),
+  };
 }
 
-watch(personId, () => {
-  selected.value = [];
+function needsReview(row: Row): boolean {
+  return row.review === 'open' || row.review === 'changed';
+}
+
+// Fixed when the dialog opens: a confirmed person stays in it, so previous
+// and next keep their meaning.
+const queue = store.toReview.filter((id) => byId.value.has(id));
+const remaining = computed<number>(
+  () => queue.filter((id) => store.toReview.includes(id)).length,
+);
+
+// A person looked up outside the queue is shown on their own.
+const currentId = ref<string | null>(initialPersonId ?? queue[0] ?? null);
+const inQueue = computed<boolean>(
+  () => !!currentId.value && queue.includes(currentId.value),
+);
+// Where in the queue a look-up left off.
+const queuePlace = ref<string | null>(inQueue.value ? currentId.value : null);
+
+const index = computed<number>(() =>
+  currentId.value ? queue.indexOf(currentId.value) : -1,
+);
+const current = computed<Row | undefined>(() => {
+  const person = currentId.value ? byId.value.get(currentId.value) : null;
+  return person ? rowOf(person) : undefined;
 });
 
-const rows = computed(() => {
-  const preferences = store.data ?? [];
-  const pairs = new Set(
-    preferences.map((p) => `${p.fromRegistrationId}>${p.toRegistrationId}`),
-  );
-  return preferences
-    .map((p) => ({
-      key: `${p.fromRegistrationId}>${p.toRegistrationId}`,
-      from: byId.value.get(p.fromRegistrationId),
-      to: byId.value.get(p.toRegistrationId),
-      mutual: pairs.has(`${p.toRegistrationId}>${p.fromRegistrationId}`),
-    }))
-    .filter(
-      (row): row is typeof row & { from: Roommate; to: Roommate } =>
-        !!row.from && !!row.to,
-    )
-    .sort(
-      (a, b) =>
-        a.from.name.localeCompare(b.from.name) ||
-        a.to.name.localeCompare(b.to.name),
-    );
+const primary = computed<Primary>(() => {
+  if (current.value && needsReview(current.value)) {
+    return 'confirm';
+  }
+  if (inQueue.value) {
+    return index.value < queue.length - 1 ? 'next' : 'close';
+  }
+  return current.value && remaining.value > 0 ? 'review' : 'close';
 });
 
-const filteredRows = computed(() => {
-  const needle = clean(rowFilter.value ?? '');
-  return needle
-    ? rows.value.filter(
-        (row) =>
-          row.from.name.toLowerCase().includes(needle) ||
-          row.to.name.toLowerCase().includes(needle),
-      )
-    : rows.value;
-});
+function onPrimary() {
+  switch (primary.value) {
+    case 'confirm':
+      void confirm();
+      break;
+    case 'next':
+      step(1);
+      break;
+    case 'review':
+      backToQueue();
+      break;
+    case 'close':
+      onDialogOK();
+  }
+}
+
+function step(by: number) {
+  currentId.value = queue[index.value + by] ?? currentId.value;
+}
+
+function isOpen(id: string): boolean {
+  return store.toReview.includes(id);
+}
+
+function backToQueue() {
+  const place = queuePlace.value;
+  currentId.value =
+    place && isOpen(place)
+      ? place
+      : nextOpen(place ? queue.indexOf(place) : -1);
+}
+
+// The next one still open after position `from`, wrapping around.
+function nextOpen(from: number): string | null {
+  const rest = [...queue.slice(from + 1), ...queue.slice(0, from + 1)];
+  return rest.find(isOpen) ?? null;
+}
+
+function advance() {
+  if (inQueue.value) {
+    currentId.value = nextOpen(index.value);
+  }
+}
+
+const needle = ref('');
+const searchOptions = computed(() =>
+  people
+    .filter((p) => !needle.value || p.name.toLowerCase().includes(needle.value))
+    .map((p) => ({ label: label(p), value: p.id })),
+);
+
+function jump(id: string | null) {
+  if (!id) {
+    return;
+  }
+  if (inQueue.value) {
+    queuePlace.value = currentId.value;
+  }
+  currentId.value = id;
+}
 
 function label(person: Roommate): string {
   return person.age === undefined
@@ -246,191 +397,341 @@ function label(person: Roommate): string {
     : `${person.name} (${person.age})`;
 }
 
-function clean(search: string): string {
-  return search.toLowerCase().trim();
+function clean(input: string): string {
+  return input.toLowerCase().trim();
 }
 
-function optionsFor(search: string, exclude: Set<string>) {
-  return people
-    .filter((p) => !exclude.has(p.id))
-    .filter((p) => !search || p.name.toLowerCase().includes(search))
-    .map((p) => ({ label: label(p), value: p.id }));
+function unlinked(row: Row): Roommate[] {
+  return people.filter(
+    (p) => p.id !== row.person.id && !row.wishes.some((w) => w.id === p.id),
+  );
 }
 
-const personOptions = computed(() => optionsFor(personFilter.value, new Set()));
+const suggestions = computed<Roommate[]>(() =>
+  current.value && current.value.answers.length > 0
+    ? suggestFromAnswers(current.value.answers, unlinked(current.value))
+    : [],
+);
 
-// Who the person already wishes for is listed below, not offered again.
-const wishOptions = computed(() => {
-  const id = personId.value;
-  return id === null
-    ? []
-    : optionsFor(wishFilter.value, new Set([id, ...savedWishesOf(id)]));
-});
+const addNeedle = ref('');
+const addOptions = computed(() =>
+  current.value
+    ? unlinked(current.value)
+        .filter(
+          (p) =>
+            !addNeedle.value || p.name.toLowerCase().includes(addNeedle.value),
+        )
+        .map((p) => ({ label: label(p), value: p.id }))
+    : [],
+);
 
-async function add() {
-  const id = personId.value;
-  if (id === null || selected.value.length === 0) {
-    return;
+const saving = ref(false);
+
+// Every change is saved at once, and marks the answers as read.
+async function save(wishes: string[]): Promise<boolean> {
+  const id = currentId.value;
+  if (!id) {
+    return false;
   }
-  adding.value = true;
-  try {
-    await store.updateWishes(id, [...savedWishesOf(id), ...selected.value]);
-    personId.value = null;
-    selected.value = [];
-  } catch {
-    // Reported by the store; the inputs stay for another try.
-  } finally {
-    adding.value = false;
-  }
-}
+  // Wishes for people who aren't accepted (any more) aren't shown, but stay.
+  const hidden = store.wishesOf(id).filter((other) => !byId.value.has(other));
 
-async function remove(fromId: string, toId: string) {
-  const key = `${fromId}>${toId}`;
-  removing.add(key);
+  saving.value = true;
   try {
-    await store.updateWishes(
-      fromId,
-      savedWishesOf(fromId).filter((id) => id !== toId),
-    );
+    await store.saveWishes(id, [...hidden, ...wishes]);
+    return true;
   } catch {
     // Reported by the store.
+    return false;
   } finally {
-    removing.delete(key);
+    saving.value = false;
+  }
+}
+
+function linkedIds(): string[] {
+  return current.value?.wishes.map((p) => p.id) ?? [];
+}
+
+function add(id: string | null) {
+  if (id) {
+    void save([...linkedIds(), id]);
+  }
+}
+
+function remove(id: string) {
+  void save(linkedIds().filter((other) => other !== id));
+}
+
+async function confirm() {
+  if (await save(linkedIds())) {
+    advance();
   }
 }
 </script>
 
 <style scoped>
-.wishes-dialog__add {
-  padding: 12px;
+.wishes__progress-label {
+  margin-bottom: 4px;
 
-  background: var(--md3-surface-container);
+  color: var(--md3-on-surface-variant);
+
+  font-size: 13px;
 }
 
-.wishes-dialog__section-title {
+.wishes__person {
+  gap: 16px;
+}
+
+/* A steady height, so the dialog doesn't jump between people. */
+@media (min-width: 600px) {
+  .wishes__person {
+    min-height: 360px;
+  }
+}
+
+.wishes__quote {
+  position: relative;
+  margin: 0;
+  padding: 12px 16px 12px 48px;
+
+  /* A tint, since the dialog itself is drawn in a surface container. */
+  background: rgba(var(--md3-primary-rgb), 0.08);
+}
+
+.wishes__quote-mark {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+
+  color: var(--md3-primary);
+}
+
+.wishes__quote blockquote {
+  margin: 0;
+}
+
+.wishes__quote p {
+  margin: 0;
+
+  font-size: 16px;
+  font-style: italic;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.wishes__quote p + p {
+  margin-top: 8px;
+}
+
+.wishes__quote figcaption {
+  margin-top: 8px;
+
+  color: var(--md3-on-surface-variant);
+
+  font-size: 13px;
+}
+
+.wishes__heading {
+  margin-bottom: 8px;
+
   color: var(--md3-on-surface-variant);
 
   font-size: 12px;
   font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-.wishes-dialog__search {
-  width: 180px;
+.wishes__subheading {
+  margin-bottom: 4px;
+
+  color: var(--md3-on-surface-variant);
+
+  font-size: 13px;
 }
 
-.wishes-dialog__list {
-  max-height: 280px;
-  overflow: auto;
-
-  border: 1px solid var(--md3-outline-variant);
+.wishes__muted {
+  color: var(--md3-on-surface-variant);
 }
 
-.wishes-dialog__empty {
-  padding: 16px;
+.wishes__chips {
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.wishes__chips :deep(.q-chip) {
+  margin: 0;
+}
+
+.wishes__position {
+  min-width: 56px;
 
   color: var(--md3-on-surface-variant);
 
   font-size: 13px;
   text-align: center;
+  white-space: nowrap;
+}
+
+/* Wide enough for every label, so it doesn't change size between people. */
+.wishes__primary {
+  min-width: 120px;
+}
+
+.wishes__empty {
+  gap: 12px;
+  min-height: 240px;
+
+  color: var(--md3-on-surface-variant);
 }
 </style>
 
 <i18n lang="yaml" locale="en">
 title: 'Roommate wishes'
-subtitle: 'Who wants to share a room with whom. Changes are saved right away.'
-add:
-  title: 'Add a wish'
-  action: 'Add'
-fields:
-  person: 'Person'
-  wishes: 'Wants to share a room with'
-list:
-  title: 'Wishes ({count})'
-  search: 'Search'
-  mutual: 'Mutual'
-  remove: 'Remove the wish of {from} for {to}'
-  empty: 'No wishes yet'
-  noMatch: 'No matching wishes'
+subtitle: 'Link the people each participant wants to share a room with. Changes are saved right away.'
+search: 'Jump to a person'
+quoteBy: '— {name}, in the registration form'
+noAnswer: 'No roommate wish in the registration form.'
+linked: 'Wants to share a room with'
+nobody: 'Nobody yet.'
+nobodyToConfirm: 'Nobody linked. Confirm if the answer names no one to link.'
+suggestions: 'Named in the answer — tap to link:'
+position: '{index} of {total}'
+review:
+  open: 'New'
+  changed: 'Answer changed'
+  reviewed: 'Reviewed'
+empty:
+  title: 'All answers are reviewed'
+  hint: 'Search above to look up anyone.'
+progress:
+  left: 'One answer left to review | {count} answers left to review'
+  done: 'All answers reviewed'
 action:
-  done: 'Done'
+  add: 'Link someone else'
+  confirm: 'Confirm'
+  next: 'Next'
+  review: 'Back to review ({count})'
+  close: 'Close'
+  previous: 'Previous'
 </i18n>
 
 <i18n lang="yaml" locale="de">
 title: 'Zimmerwünsche'
-subtitle: 'Wer mit wem in ein Zimmer möchte. Änderungen werden sofort gespeichert.'
-add:
-  title: 'Wunsch hinzufügen'
-  action: 'Hinzufügen'
-fields:
-  person: 'Person'
-  wishes: 'Möchte ein Zimmer teilen mit'
-list:
-  title: 'Wünsche ({count})'
-  search: 'Suchen'
-  mutual: 'Gegenseitig'
-  remove: 'Wunsch von {from} für {to} entfernen'
-  empty: 'Noch keine Wünsche'
-  noMatch: 'Keine passenden Wünsche'
+subtitle: 'Verknüpfe, mit wem die Teilnehmenden ein Zimmer teilen möchten. Änderungen werden sofort gespeichert.'
+search: 'Zu Person springen'
+quoteBy: '— {name}, im Anmeldeformular'
+noAnswer: 'Kein Zimmerwunsch im Anmeldeformular.'
+linked: 'Möchte ein Zimmer teilen mit'
+nobody: 'Noch niemandem.'
+nobodyToConfirm: 'Niemand verknüpft. Bestätige, wenn die Antwort niemanden zum Verknüpfen nennt.'
+suggestions: 'In der Antwort genannt – zum Verknüpfen antippen:'
+position: '{index} von {total}'
+review:
+  open: 'Neu'
+  changed: 'Antwort geändert'
+  reviewed: 'Geprüft'
+empty:
+  title: 'Alle Antworten sind geprüft'
+  hint: 'Über die Suche oben findest du jede Person.'
+progress:
+  left: 'Noch eine Antwort zu prüfen | Noch {count} Antworten zu prüfen'
+  done: 'Alle Antworten geprüft'
 action:
-  done: 'Fertig'
+  add: 'Weitere Person verknüpfen'
+  confirm: 'Bestätigen'
+  next: 'Weiter'
+  review: 'Zurück zur Prüfung ({count})'
+  close: 'Schließen'
+  previous: 'Zurück'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
 title: 'Souhaits de chambre'
-subtitle: 'Qui souhaite partager une chambre avec qui. Les modifications sont enregistrées immédiatement.'
-add:
-  title: 'Ajouter un souhait'
-  action: 'Ajouter'
-fields:
-  person: 'Personne'
-  wishes: 'Souhaite partager une chambre avec'
-list:
-  title: 'Souhaits ({count})'
-  search: 'Rechercher'
-  mutual: 'Réciproque'
-  remove: 'Supprimer le souhait de {from} pour {to}'
-  empty: 'Aucun souhait pour le moment'
-  noMatch: 'Aucun souhait correspondant'
+subtitle: 'Reliez les personnes avec qui chaque participant souhaite partager une chambre. Les modifications sont enregistrées immédiatement.'
+search: 'Aller à une personne'
+quoteBy: '— {name}, dans le formulaire d’inscription'
+noAnswer: 'Aucun souhait de chambre dans le formulaire d’inscription.'
+linked: 'Souhaite partager une chambre avec'
+nobody: 'Personne pour l’instant.'
+nobodyToConfirm: 'Personne n’est relié. Confirmez si la réponse ne nomme personne à relier.'
+suggestions: 'Cités dans la réponse — touchez pour relier :'
+position: '{index} sur {total}'
+review:
+  open: 'Nouveau'
+  changed: 'Réponse modifiée'
+  reviewed: 'Vérifié'
+empty:
+  title: 'Toutes les réponses sont vérifiées'
+  hint: 'Utilisez la recherche ci-dessus pour retrouver une personne.'
+progress:
+  left: 'Encore une réponse à vérifier | Encore {count} réponses à vérifier'
+  done: 'Toutes les réponses sont vérifiées'
 action:
-  done: 'Terminé'
+  add: 'Relier une autre personne'
+  confirm: 'Confirmer'
+  next: 'Suivant'
+  review: 'Retour à la vérification ({count})'
+  close: 'Fermer'
+  previous: 'Précédent'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
 title: 'Życzenia dotyczące pokoi'
-subtitle: 'Kto chce mieszkać z kim w pokoju. Zmiany są zapisywane od razu.'
-add:
-  title: 'Dodaj życzenie'
-  action: 'Dodaj'
-fields:
-  person: 'Osoba'
-  wishes: 'Chce dzielić pokój z'
-list:
-  title: 'Życzenia ({count})'
-  search: 'Szukaj'
-  mutual: 'Wzajemne'
-  remove: 'Usuń życzenie {from} dotyczące {to}'
-  empty: 'Brak życzeń'
-  noMatch: 'Brak pasujących życzeń'
+subtitle: 'Powiąż osoby, z którymi uczestnicy chcą dzielić pokój. Zmiany są zapisywane od razu.'
+search: 'Przejdź do osoby'
+quoteBy: '— {name}, w formularzu zgłoszeniowym'
+noAnswer: 'Brak życzenia dotyczącego pokoju w formularzu zgłoszeniowym.'
+linked: 'Chce dzielić pokój z'
+nobody: 'Na razie z nikim.'
+nobodyToConfirm: 'Nikt nie jest powiązany. Potwierdź, jeśli odpowiedź nie wymienia nikogo do powiązania.'
+suggestions: 'Wymienieni w odpowiedzi — dotknij, aby powiązać:'
+position: '{index} z {total}'
+review:
+  open: 'Nowe'
+  changed: 'Odpowiedź zmieniona'
+  reviewed: 'Sprawdzone'
+empty:
+  title: 'Wszystkie odpowiedzi są sprawdzone'
+  hint: 'Użyj wyszukiwarki powyżej, aby znaleźć dowolną osobę.'
+progress:
+  left: 'Odpowiedzi do sprawdzenia: {count}'
+  done: 'Wszystkie odpowiedzi sprawdzone'
 action:
-  done: 'Gotowe'
+  add: 'Powiąż inną osobę'
+  confirm: 'Potwierdź'
+  next: 'Dalej'
+  review: 'Wróć do sprawdzania ({count})'
+  close: 'Zamknij'
+  previous: 'Wstecz'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
 title: 'Přání spolubydlících'
-subtitle: 'Kdo chce bydlet s kým na pokoji. Změny se ukládají hned.'
-add:
-  title: 'Přidat přání'
-  action: 'Přidat'
-fields:
-  person: 'Osoba'
-  wishes: 'Chce sdílet pokoj s'
-list:
-  title: 'Přání ({count})'
-  search: 'Hledat'
-  mutual: 'Vzájemné'
-  remove: 'Odebrat přání osoby {from} ohledně {to}'
-  empty: 'Zatím žádná přání'
-  noMatch: 'Žádná odpovídající přání'
+subtitle: 'Propojte, s kým chtějí účastníci sdílet pokoj. Změny se ukládají hned.'
+search: 'Přejít na osobu'
+quoteBy: '— {name}, v přihlašovacím formuláři'
+noAnswer: 'Žádné přání spolubydlícího v přihlašovacím formuláři.'
+linked: 'Chce sdílet pokoj s'
+nobody: 'Zatím s nikým.'
+nobodyToConfirm: 'Nikdo není propojen. Potvrďte, pokud odpověď nikoho k propojení nejmenuje.'
+suggestions: 'Zmínění v odpovědi — klepnutím propojíte:'
+position: '{index} z {total}'
+review:
+  open: 'Nové'
+  changed: 'Odpověď změněna'
+  reviewed: 'Zkontrolováno'
+empty:
+  title: 'Všechny odpovědi jsou zkontrolované'
+  hint: 'Kohokoli najdete pomocí hledání nahoře.'
+progress:
+  left: 'Zbývá zkontrolovat odpovědi: {count}'
+  done: 'Všechny odpovědi zkontrolovány'
 action:
-  done: 'Hotovo'
+  add: 'Propojit další osobu'
+  confirm: 'Potvrdit'
+  next: 'Další'
+  review: 'Zpět ke kontrole ({count})'
+  close: 'Zavřít'
+  previous: 'Předchozí'
 </i18n>

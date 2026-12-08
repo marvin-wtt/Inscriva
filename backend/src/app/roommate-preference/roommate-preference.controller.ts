@@ -29,14 +29,12 @@ export class RoommatePreferenceController extends BaseController {
   async update(req: Request, res: Response) {
     const event = req.modelOrFail('event');
     const registration = req.modelOrFail('registration');
-    const {
-      body: { registrationIds },
-    } = await req.validate(validator.update);
+    const { body } = await req.validate(validator.update);
 
     const preferences = await this.preferenceService.replacePreferences(
       event.id,
       registration.id,
-      registrationIds,
+      body,
     );
 
     // Rows are replaced, so per-row events would refetch ids that are gone.

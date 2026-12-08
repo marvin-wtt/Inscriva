@@ -11,10 +11,11 @@ const person = (id: string, extra: Partial<Roommate> = {}): Roommate => ({
   ...extra,
 });
 
-const wish = (from: string, to: string): RoommatePreference => ({
-  id: `${from}${to}`,
+const wish = (from: string, to: string | null): RoommatePreference => ({
+  id: `${from}${to ?? ''}`,
   fromRegistrationId: from,
   toRegistrationId: to,
+  answersFingerprint: null,
 });
 
 const filters = { skipGenderFilter: false, skipRoleFilter: false };
@@ -83,6 +84,14 @@ describe('evaluateRoommateWishes', () => {
     expect(result.wishesOf('a')).toEqual([]);
     expect(result.linksOf('a')).toBeUndefined();
     expect(result.total).toBe(0);
+  });
+
+  it('ignores the row that marks nothing to link', () => {
+    const result = evaluate([wish('a', null), wish('b', 'c')], {});
+
+    expect(result.wishesOf('a')).toEqual([]);
+    expect(result.linksOf('a')).toBeUndefined();
+    expect(result.total).toBe(1);
   });
 
   it('links people through chains into one group', () => {
@@ -163,8 +172,10 @@ describe('evaluateRoommateWishes', () => {
   });
 
   it('letters groups by their first wish, independent of the beds', () => {
-    const later = { id: '02', fromRegistrationId: 'a', toRegistrationId: 'b' };
-    const first = { id: '01', fromRegistrationId: 'c', toRegistrationId: 'd' };
+    const later = wish('a', 'b');
+    const first = wish('c', 'd');
+    later.id = '02';
+    first.id = '01';
     const four = [...people, person('d')];
 
     for (const rooms of [{}, { a: 'r1', c: 'r2' }]) {

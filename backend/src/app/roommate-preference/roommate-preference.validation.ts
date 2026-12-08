@@ -21,13 +21,22 @@ const update = z
         .array(z.ulid())
         .max(MAX_WISHES)
         .refine((ids) => new Set(ids).size === ids.length, {
-          message: 'Duplicate registration id',
+          error: 'Duplicate registration id',
         }),
+      nothingToLink: z.boolean().optional(),
+      answersFingerprint: z
+        .string()
+        .regex(/^[0-9a-f]{64}$/)
+        .nullish(),
     }) satisfies ZodType<RoommatePreferenceUpdateData>,
   })
   .refine(
     ({ params, body }) => !body.registrationIds.includes(params.registrationId),
-    { message: 'A registration cannot wish for itself', path: ['body'] },
+    { error: 'A registration cannot wish for itself', path: ['body'] },
+  )
+  .refine(
+    ({ body }) => !body.nothingToLink || body.registrationIds.length === 0,
+    { error: 'Nothing to link takes no wishes', path: ['body'] },
   );
 
 export default {

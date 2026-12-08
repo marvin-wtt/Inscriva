@@ -187,7 +187,11 @@ export function evaluateRoommateWishes(
   const links: { id: string; from: string; to: string }[] = [];
   for (const preference of preferences) {
     const from = byId.get(preference.fromRegistrationId);
-    const to = byId.get(preference.toRegistrationId);
+    // A row without a partner only records "nothing to link".
+    const to =
+      preference.toRegistrationId === null
+        ? undefined
+        : byId.get(preference.toRegistrationId);
     if (!from || !to) {
       continue;
     }
