@@ -740,6 +740,28 @@ export default {
       name: 'p_additional_information',
       elements: [
         {
+          type: 'text',
+          name: 'roommate_wishes',
+          eventDataType: 'roommate_wish',
+          title: {
+            en: 'Who would you like to share a room with?',
+            de: 'Mit wem möchtest du gerne ein Zimmer teilen?',
+            fr: 'Avec qui aimerais-tu partager une chambre ?',
+            pl: 'Z kim chcesz dzielić pokój?',
+            cs: 'S kým chceš sdílet pokoj?',
+            default: 'Who would you like to share a room with?',
+          },
+          description: {
+            en: "We'll try to take your wish into account, but can't guarantee it.",
+            de: 'Wir versuchen, deinen Wunsch zu berücksichtigen, können ihn aber nicht garantieren.',
+            fr: "Nous essaierons d'en tenir compte, sans pouvoir le garantir.",
+            pl: 'Postaramy się uwzględnić twoje życzenie, ale nie możemy tego zagwarantować.',
+            cs: 'Pokusíme se tvé přání zohlednit, ale nemůžeme ho zaručit.',
+            default:
+              "We'll try to take your wish into account, but can't guarantee it.",
+          },
+        },
+        {
           type: 'comment',
           name: 'additional_information',
           title: {

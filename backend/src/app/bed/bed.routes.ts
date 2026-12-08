@@ -34,6 +34,12 @@ export class BedRouter extends ModuleRouter {
       guard(hasEventPermission('event.rooms.beds.edit')),
       controller(bedController, 'update'),
     );
+    this.router.post(
+      '/:bedId/swap',
+      auth(),
+      guard(hasEventPermission('event.rooms.beds.edit')),
+      controller(bedController, 'swap'),
+    );
     this.router.delete(
       '/:bedId',
       auth(),

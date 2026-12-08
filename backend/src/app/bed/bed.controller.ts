@@ -65,6 +65,23 @@ export class BedController extends BaseController {
     res.resource(new BedResource(updatedBed));
   }
 
+  async swap(req: Request, res: Response) {
+    const event = req.modelOrFail('event');
+    const room = req.modelOrFail('room');
+    const bed = req.modelOrFail('bed');
+    const {
+      body: { bedId },
+    } = await req.validate(validator.swap);
+
+    const otherRoomId = await this.bedService.swapBeds(event.id, bed.id, bedId);
+
+    for (const roomId of new Set([room.id, otherRoomId])) {
+      void this.realtimeService.emit(event.id, 'room', roomId, 'updated');
+    }
+
+    res.sendStatus(httpStatus.NO_CONTENT);
+  }
+
   async destroy(req: Request, res: Response) {
     const event = req.modelOrFail('event');
     const room = req.modelOrFail('room');

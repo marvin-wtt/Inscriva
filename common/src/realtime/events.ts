@@ -14,6 +14,7 @@ export type RealtimeResource =
   | 'program_item'
   | 'program_published_day'
   | 'room'
+  | 'roommate_preference'
   | 'task'
   | 'chore'
   | 'choreAssignment'
@@ -87,6 +88,7 @@ export const RESOURCE_VIEW_PERMISSION: Record<
   program_item: 'event.program_items.view',
   program_published_day: 'event.program_items.view',
   room: 'event.rooms.view',
+  roommate_preference: 'event.rooms.view',
   task: 'event.tasks.view',
   chore: 'event.chores.view',
   choreAssignment: 'event.chore_assignments.view',

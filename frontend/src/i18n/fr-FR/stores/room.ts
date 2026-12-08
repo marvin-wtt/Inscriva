@@ -15,6 +15,9 @@ export default {
   updateBed: {
     error: 'Impossible de mettre à jour le lit',
   },
+  swapBeds: {
+    error: "Impossible d'échanger les personnes",
+  },
   delete: {
     progress: 'Suppression de la chambre en cours...',
     success: 'Chambre supprimée avec succès',

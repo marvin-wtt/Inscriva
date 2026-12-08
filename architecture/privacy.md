@@ -1230,8 +1230,8 @@ keep data.
   rejected: a second source of truth beside the form, and storage rules of our
   own for comments and nested panels.
 - "Delete all registrations" deletes every registration. Bed assignments, files and
-  audit entries are only detached (`SetNull`); a registration's mail delivery log
-  and chore assignments go with it. Nothing financial references a registration;
+  audit entries are only detached (`SetNull`); a registration's mail delivery log,
+  chore assignments and roommate wishes (made by it or about it) go with it. Nothing financial references a registration;
   payments (`feat/payments`) must keep that so — their own payer details, no
   cascade.
 - Both need `event.registrations.delete`, warn to keep a copy of anything legally

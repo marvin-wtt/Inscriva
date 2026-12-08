@@ -1,11 +1,14 @@
 <template>
   <div
     class="bed-row"
-    :class="{
-      'bed-row--occupied': model !== null,
-      'bed-row--empty': model === null,
-      'bed-row--assignable': assignable,
-    }"
+    :class="[
+      {
+        'bed-row--occupied': model !== null,
+        'bed-row--empty': model === null,
+        'bed-row--assignable': assignable,
+      },
+      highlight,
+    ]"
     :tabindex="assignable ? 0 : undefined"
     :role="assignable ? 'button' : undefined"
     :aria-label="ariaLabel"
@@ -19,6 +22,11 @@
         :class="avatarClass"
       >
         {{ initials }}
+        <roommate-group-chip
+          :person="model"
+          size="small"
+          class="bed-row__group"
+        />
       </div>
 
       <div class="bed-row__text">
@@ -37,17 +45,20 @@
         class="bed-row__flag"
       />
 
-      <q-btn
+      <div
         v-if="assignable"
         class="bed-row__clear"
-        icon="close"
-        size="10px"
-        flat
-        round
-        dense
-        :aria-label="t('clear')"
-        @click.stop="clearBed"
-      />
+      >
+        <q-btn
+          icon="close"
+          size="10px"
+          flat
+          round
+          dense
+          :aria-label="t('clear')"
+          @click.stop="clearBed"
+        />
+      </div>
     </template>
 
     <!-- Empty bed -->
@@ -80,10 +91,14 @@
     >
       <bed-picker-list
         :options
+        :hints
         :removable="model !== null"
+        :occupant="model"
+        :swap-options
         autofocus
         @select="selectPerson"
         @clear="clearBed"
+        @swap="swap"
       />
     </q-menu>
   </div>
@@ -97,21 +112,31 @@
   >
     <bed-picker-list
       :options
+      :hints
       :removable="model !== null"
+      :occupant="model"
+      :swap-options
+      show-group
       @select="selectPerson"
       @clear="clearBed"
+      @swap="swap"
     />
   </bottom-sheet>
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue';
+import { computed, inject, ref } from 'vue';
 import { useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import BottomSheet from '@/components/BottomSheet.vue';
 import BedPickerList from '@/components/event/roomPlanner/BedPickerList.vue';
-import type { Roommate } from '@/types/Room';
+import type { PlacedRoommate, Roommate } from '@/types/Room';
+import RoommateGroupChip from '@/components/event/roomPlanner/RoommateGroupChip.vue';
+import {
+  highlightClass,
+  ROOMMATE_WISHES,
+} from '@/components/event/roomPlanner/roommateWishes';
 
 const quasar = useQuasar();
 const { t } = useI18n();
@@ -123,12 +148,26 @@ const model = defineModel<Roommate | null>({
 const {
   position,
   options,
+  hints = new Map<string, string>(),
+  swapOptions = [],
   assignable = false,
 } = defineProps<{
   position: number;
   options: Roommate[];
+  hints?: ReadonlyMap<string, string>;
+  swapOptions?: PlacedRoommate[];
   assignable?: boolean;
 }>();
+
+const emit = defineEmits<{
+  (e: 'swap', option: PlacedRoommate): void;
+}>();
+
+const wishContext = inject(ROOMMATE_WISHES, undefined);
+
+const highlight = computed(() =>
+  model.value ? highlightClass(wishContext, model.value.id) : undefined,
+);
 
 const menuOpen = ref(false);
 const sheetOpen = ref(false);
@@ -200,6 +239,11 @@ function clearBed() {
   model.value = null;
 }
 
+function swap(option: PlacedRoommate) {
+  closePicker();
+  emit('swap', option);
+}
+
 function closePicker() {
   menuOpen.value = false;
   sheetOpen.value = false;
@@ -218,6 +262,14 @@ function closePicker() {
   border-radius: 12px;
 
   outline: none;
+}
+
+.bed-row.wish-focus {
+  border-color: var(--md3-primary);
+}
+
+.bed-row.wish-dim {
+  opacity: 0.4;
 }
 
 .bed-row--assignable {
@@ -247,6 +299,8 @@ function closePicker() {
 }
 
 .bed-row__avatar {
+  position: relative;
+
   display: flex;
   align-items: center;
   justify-content: center;
@@ -321,26 +375,48 @@ function closePicker() {
   border-radius: 2px;
 }
 
+/* Takes no space until hovered or focused, then slides in. */
 .bed-row__clear {
+  display: flex;
   flex-shrink: 0;
+  justify-content: flex-end;
+
+  width: 0;
+  margin-left: -10px;
+  overflow: hidden;
 
   color: var(--md3-on-surface-variant);
 
   opacity: 0;
 
-  transition: opacity 0.15s ease;
+  transition:
+    width 0.15s ease,
+    margin-left 0.15s ease,
+    opacity 0.15s ease;
 }
 
 .bed-row:hover .bed-row__clear,
 .bed-row:focus-within .bed-row__clear {
+  width: 26px;
+  margin-left: 0;
+
   opacity: 1;
 }
 
-/* Touch devices: no hover, keep the clear action visible */
+/* No hover on touch: removing goes through the bed picker there. */
 @media (hover: none) {
   .bed-row__clear {
-    opacity: 1;
+    display: none;
   }
+}
+
+/* On the avatar's corner, ringed in the card's color to stand off it. */
+.bed-row__avatar :deep(.bed-row__group) {
+  position: absolute;
+  top: -5px;
+  left: -7px;
+
+  box-shadow: 0 0 0 2px var(--md3-surface-container);
 }
 
 .bed-row__assign-icon {

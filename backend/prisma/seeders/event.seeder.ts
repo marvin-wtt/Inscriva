@@ -4,6 +4,7 @@ import { RegistrationSeeder } from './registration.seeder';
 import { ProgramItemSeeder } from './program-item.seeder';
 import { MessageSeeder } from './message.seeder';
 import { RoomSeeder } from './room.seeder';
+import { RoommatePreferenceSeeder } from './roommate-preference.seeder';
 import { EventSettingSeeder } from './event-setting.seeder';
 import { EventFileSeeder } from './file.seeder';
 import {
@@ -114,6 +115,7 @@ class EventSeeder extends BaseSeeder {
     await new ProgramItemSeeder(event).seed();
     await new MessageSeeder(event).seed();
     await new RoomSeeder(event).seed();
+    await new RoommatePreferenceSeeder(event).seed();
     await new EventSettingSeeder(event).seed();
 
     // The form links its rules and terms through {_file.<slot>}, so both are

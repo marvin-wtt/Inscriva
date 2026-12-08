@@ -35,6 +35,7 @@ export interface Registrant {
   medicalRestrictions: string;
   foodIntolerance: string;
   additionalInformation: string;
+  roommateWishes: string;
 }
 
 /** A file question of the form, answered once the upload exists. */
@@ -81,6 +82,7 @@ function answerBook(registrant: Registrant): Record<string, unknown> {
     medical_restrictions: registrant.medicalRestrictions,
     food_intolerance: registrant.foodIntolerance,
     additional_information: registrant.additionalInformation,
+    roommate_wishes: registrant.roommateWishes,
     // Only ever visible when the event is full for the registrant's country
     waiting_list: true,
   };

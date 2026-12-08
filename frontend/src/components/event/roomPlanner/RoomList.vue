@@ -93,9 +93,12 @@
         :key="index"
         :model-value="room.beds[index]!.person"
         :options
+        :hints
+        :swap-options="swapOptionsFor(room.beds[index]!.person)"
         :assignable
         :position="index + 1"
         @update:model-value="(roommate) => onBedUpdate(index, roommate)"
+        @swap="(option) => emit('swap', index, option)"
       />
     </div>
   </q-card>
@@ -104,10 +107,11 @@
 <script lang="ts" setup>
 import type { Translatable } from '@inscriva/common/entities';
 import RoomListItem from '@/components/event/roomPlanner/RoomListItem.vue';
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { Roommate, RoomWithRoommates } from '@/types/Room';
+import type { PlacedRoommate, Roommate, RoomWithRoommates } from '@/types/Room';
 import { useObjectTranslation } from '@/composables/objectTranslation';
+import { ROOMMATE_WISHES } from '@/components/event/roomPlanner/roommateWishes';
 
 const { t } = useI18n();
 const { to } = useObjectTranslation();
@@ -116,6 +120,7 @@ const {
   room,
   name,
   people,
+  placed = [],
   editable = false,
   deletable = false,
   assignable = false,
@@ -125,6 +130,8 @@ const {
   room: RoomWithRoommates;
   name: Translatable;
   people: Roommate[];
+  /** Everyone with a bed, in any room. */
+  placed?: PlacedRoommate[];
   editable?: boolean;
   deletable?: boolean;
   assignable?: boolean;
@@ -136,6 +143,7 @@ const emit = defineEmits<{
   (e: 'delete'): void;
   (e: 'edit'): void;
   (e: 'update', position: number, roommate: Roommate | null): void;
+  (e: 'swap', position: number, option: PlacedRoommate): void;
 }>();
 
 const occupiedCount = computed<number>(() => {
@@ -206,6 +214,48 @@ const options = computed<Roommate[]>(() => {
 
   return people.filter(genderFilter).filter(roleFilter);
 });
+
+const wishContext = inject(ROOMMATE_WISHES, undefined);
+
+// Who has a wish linking them to someone already in the room.
+const hints = computed<Map<string, string>>(() => {
+  const wishes = wishContext?.wishes.value;
+  const occupants = room.beds
+    .map((bed) => bed.person)
+    .filter((person) => person !== null);
+  const result = new Map<string, string>();
+  if (!wishes || occupants.length === 0) {
+    return result;
+  }
+  // The swap list's candidates get the same captions.
+  const candidates = [
+    ...options.value,
+    ...placed.filter((p) => p.roomId !== room.id).map((p) => p.person),
+  ];
+  for (const option of candidates) {
+    const match = wishes.linkTo(option.id, occupants);
+    if (match) {
+      result.set(
+        option.id,
+        t(`hint.${match.link}`, { name: match.other.name }),
+      );
+    }
+  }
+  return result;
+});
+
+// Someone of the same gender and role keeps both rooms within their rules.
+function swapOptionsFor(occupant: Roommate | null): PlacedRoommate[] {
+  if (!occupant) {
+    return [];
+  }
+  return placed.filter(
+    ({ person, roomId }) =>
+      roomId !== room.id &&
+      (skipGenderFilter || person.gender === occupant.gender) &&
+      (skipRoleFilter || person.participant === occupant.participant),
+  );
+}
 
 function onBedUpdate(position: number, roomMate: Roommate | null) {
   emit('update', position, roomMate);
@@ -301,6 +351,10 @@ function deleteRoom(): void {
 </style>
 
 <i18n lang="yaml" locale="en">
+hint:
+  wishes: 'wishes {name}'
+  wishedBy: 'wished by {name}'
+  mutual: 'mutual with {name}'
 menu:
   label: 'Room actions'
   edit: 'Edit'
@@ -312,6 +366,10 @@ gender:
 </i18n>
 
 <i18n lang="yaml" locale="de">
+hint:
+  wishes: 'wünscht sich {name}'
+  wishedBy: 'von {name} gewünscht'
+  mutual: 'gegenseitig mit {name}'
 menu:
   label: 'Zimmeraktionen'
   edit: 'Bearbeiten'
@@ -323,6 +381,10 @@ gender:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+hint:
+  wishes: 'souhaite {name}'
+  wishedBy: 'souhaité par {name}'
+  mutual: 'réciproque avec {name}'
 menu:
   label: 'Actions de la chambre'
   edit: 'Modifier'
@@ -334,6 +396,10 @@ gender:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+hint:
+  wishes: 'chce mieszkać z: {name}'
+  wishedBy: 'życzenie od: {name}'
+  mutual: 'wzajemnie z: {name}'
 menu:
   label: 'Akcje pokoju'
   edit: 'Edytuj'
@@ -345,6 +411,10 @@ gender:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+hint:
+  wishes: 'přeje si: {name}'
+  wishedBy: 'přání od: {name}'
+  mutual: 'vzájemně s: {name}'
 menu:
   label: 'Akce pokoje'
   edit: 'Upravit'

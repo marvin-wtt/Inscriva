@@ -15,6 +15,9 @@ export default {
   updateBed: {
     error: 'Failed to update bed',
   },
+  swapBeds: {
+    error: 'Failed to swap people',
+  },
   delete: {
     progress: 'Deleting room...',
     success: 'Room deleted successfully',

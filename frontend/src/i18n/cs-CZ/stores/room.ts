@@ -15,6 +15,9 @@ export default {
   updateBed: {
     error: 'Nepodařilo se aktualizovat lůžko',
   },
+  swapBeds: {
+    error: 'Nepodařilo se prohodit osoby',
+  },
   delete: {
     progress: 'Odstraňování pokoje...',
     success: 'Pokoj byl úspěšně odstraněn',

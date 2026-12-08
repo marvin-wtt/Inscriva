@@ -26,6 +26,7 @@ export * from './ProgramPublic.js';
 export * from './ProgramPublishedDay.js';
 export * from './Registration.js';
 export * from './Room.js';
+export * from './RoommatePreference.js';
 export * from './ServiceFile.js';
 export * from './TableTemplate.js';
 export * from './Task.js';

@@ -5,6 +5,7 @@ import { useTableTemplateService } from '@/services/TableTemplateService';
 import { useEventSettingService } from '@/services/EventSettingService';
 import { useUserService } from '@/services/UserService';
 import { useRoomService } from '@/services/RoomService';
+import { useRoommatePreferenceService } from '@/services/RoommatePreferenceService';
 import { useEventManagerService } from '@/services/EventManagerService';
 import axios, { type AxiosError } from 'axios';
 import { useFileService } from '@/services/FileService';
@@ -48,6 +49,7 @@ export function useAPIService() {
     ...useTableTemplateService(),
     ...useEventSettingService(),
     ...useRoomService(),
+    ...useRoommatePreferenceService(),
     ...useFileService(),
     ...useFeedbackService(),
     ...useCaptchaService(),

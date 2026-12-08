@@ -17,6 +17,7 @@ import task from './task';
 import chore from './chore';
 import choreAssignment from './chore-assignment';
 import room from './room';
+import roommatePreference from './roommate-preference';
 import organization from './organization';
 import organizationMember from './organization-member';
 import organizationEvents from './organization-events';
@@ -46,6 +47,7 @@ export default {
   chore,
   choreAssignment,
   room,
+  roommatePreference,
   organization,
   organizationMember,
   organizationEvents,
