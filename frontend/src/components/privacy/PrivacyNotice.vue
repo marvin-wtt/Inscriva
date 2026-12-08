@@ -376,12 +376,14 @@ const exceptions = computed(() =>
 );
 
 // Only stated where the notice lists a special category: elsewhere there is
-// nothing it would apply to.
+// nothing it would apply to. An Art. 9 basis marks one too, which covers keys
+// retired since a version was published.
 const specialRetention = computed(() => {
   const notice = props.notice.notice;
   const declaresSpecial = notice?.dataCategories.some(
     (category) =>
       isSpecialCategory(category.key) ||
+      !!category.specialCategoryBasis ||
       (isCustomKey(category.key) && category.special === true),
   );
 

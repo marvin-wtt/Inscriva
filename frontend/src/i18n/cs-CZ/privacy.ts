@@ -21,19 +21,23 @@ export default {
     gender: 'Pohlaví',
     nationality: 'Státní příslušnost',
     contact: 'Kontaktní údaje (e-mail, telefon)',
-    guardian_contact: 'Kontaktní údaje zákonného zástupce',
+    contact_persons:
+      'Kontaktní osoby (rodiče, zákonní zástupci, nouzové kontakty)',
     address: 'Poštovní adresa',
-    emergency_contact: 'Nouzový kontakt',
     identity_document: 'Údaje z dokladu totožnosti nebo cestovního dokladu',
-    health: 'Údaje o zdravotním stavu',
+    health: 'Údaje o zdravotním stavu včetně léků',
     disability_support: 'Postižení a potřeba podpory',
     allergies: 'Alergie',
-    medication: 'Léky',
     dietary: 'Stravovací požadavky',
     religion: 'Náboženské vyznání',
     insurance_details: 'Údaje o pojištění',
     payment: 'Platební údaje',
     photos: 'Fotografie',
+    // Retired: merged into contact_persons and health. Kept for notice
+    // versions published before the merge.
+    guardian_contact: 'Kontaktní údaje zákonného zástupce',
+    emergency_contact: 'Nouzový kontakt',
+    medication: 'Léky',
   },
 
   recipient: {

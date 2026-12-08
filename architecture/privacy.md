@@ -353,9 +353,18 @@ Findings, most important first:
 
 ### Art. 6(1)
 
-- **[implemented]** All six points are selectable per purpose (`LEGAL_BASIS_KEYS`):
-  contract, consent, legitimate interests, vital interests, legal obligation, public
-  task (municipal youth offices).
+- **[implemented]** All six points exist (`LEGAL_BASIS_KEYS`): contract, consent,
+  legitimate interests, vital interests, legal obligation, public task (municipal
+  youth offices).
+- **[implemented]** Each catalogue purpose offers only the bases that fit it
+  (`PURPOSE_LEGAL_BASES`): consent only where refusing or withdrawing it can stop
+  the processing (not for registration, payment or statutory reporting),
+  `public_task` wherever a contract is. Custom purposes offer all six. The data
+  migration `20261208130000_merge_privacy_categories` moved published purposes on
+  a basis no longer offered onto their preset basis, in a new notice version.
+- **[implemented]** A consent question names only purposes a consent can carry
+  (`CONSENT_PURPOSE_KEYS`): medical care, catering, photo documentation, photo
+  publication, transport, newsletter.
 - **[implemented]** Notable preset choices:
   - `photo_documentation` → legitimate interests; `photo_publication` → consent.
     Kept separate on purpose.
@@ -365,9 +374,16 @@ Findings, most important first:
 
 ### Art. 9(2) — special categories
 
-- **[implemented]** Always special: `health`, `disability_support`, `allergies`,
-  `medication`, `religion` (`SPECIAL_CATEGORY_DATA_KEYS`). Custom categories carry
-  their own `special` flag.
+- **[implemented]** Always special: `health` (medication included),
+  `disability_support`, `allergies`, `religion` (`SPECIAL_CATEGORY_DATA_KEYS`).
+  Custom categories carry their own `special` flag.
+- **[implemented]** Merged categories: `medication` into `health`, and
+  `guardian_contact` and `emergency_contact` into `contact_persons` — the people
+  Art. 14(1)(d) requires the categories to be named for. The data migration
+  `20261208130000_merge_privacy_categories` rewrote form tags and appended a notice
+  version wherever the latest one used a retired key; an event exclusion of a
+  merged key survives only where every source key it inherited was excluded.
+  Older versions keep the retired keys, whose labels stay so they still render.
 - **[implemented]** `dietary` is advisory: the author is prompted, not forced
   (`ADVISORY_SPECIAL_CATEGORY_DATA_KEYS`). Vegetarian or "no mushrooms" reveal
   nothing under Art. 9; halal, kosher or an allergy do.
@@ -743,7 +759,7 @@ until all registrations are deleted.
 **Scope of one consent**
 
 - One consent may cover closely related categories serving one purpose — e.g.
-  health, allergies and medication for medical care during the event.
+  health (medication included) and allergies for medical care during the event.
 - Unrelated purposes stay separate: photo publication, the carpool list and the
   newsletter each keep their own question, and no consent is merged with the terms
   and conditions (Art. 7(2)).
@@ -875,7 +891,7 @@ notempty'`). "No known allergies" is
   share health data with consent, or share none.
 - **[implemented]** Before processing: nothing is processed before submitting, and
   the form saves no drafts, so a consent asked last still comes first.
-- **[implemented]** One consent per purpose: health, allergies and medication for
+- **[implemented]** One consent per purpose: health (medication included) and allergies for
   care during the event share one question; the wording names the purpose, the
   recipients (event team, medical staff or caterer) and how to withdraw.
 - **[implemented]** Safety nets, for organizer-built forms that do not follow the

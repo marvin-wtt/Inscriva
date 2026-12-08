@@ -13,7 +13,7 @@ describe('consentQuestionJson', () => {
     const survey = new SurveyModel({
       elements: [
         { type: 'comment', name: 'allergies', privacyCategory: 'allergies' },
-        { type: 'comment', name: 'medication', privacyCategory: 'medication' },
+        { type: 'comment', name: 'medication', privacyCategory: 'health' },
         { type: 'text', name: 'first_name' },
       ],
     });
