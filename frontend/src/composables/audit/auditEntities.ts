@@ -8,6 +8,8 @@ import { useMessageTemplateAuditView } from '@/composables/audit/entities/messag
 import {
   useExpenseAuditView,
   useFinanceCategoryAuditView,
+  useFinanceFundAuditView,
+  useFundTransferAuditView,
   useIncomeAuditView,
   usePayoutAuditView,
 } from '@/composables/audit/entities/finance';
@@ -27,6 +29,8 @@ export function useAuditEntities(): Record<AuditEntityType, AuditEntityView> {
     financeCategory: useFinanceCategoryAuditView(),
     payout: usePayoutAuditView(),
     income: useIncomeAuditView(),
+    financeFund: useFinanceFundAuditView(),
+    fundTransfer: useFundTransferAuditView(),
     retention: useRetentionAuditView(),
     adminAccessGrant: useAdminAccessGrantAuditView(),
   };

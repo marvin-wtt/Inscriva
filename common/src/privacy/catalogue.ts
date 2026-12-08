@@ -48,19 +48,33 @@ export const PRIVACY_PURPOSE_KEYS = [
 
 export type PrivacyPurposeKey = (typeof PRIVACY_PURPOSE_KEYS)[number];
 
-/** What is collected. Art. 13 does not require this, Art. 12 transparency does. */
+/**
+ * The purposes a consent question can name. The others rest on a contract or
+ * a law, which a refusable, withdrawable consent cannot replace.
+ */
+export const CONSENT_PURPOSE_KEYS = [
+  'medical_care',
+  'catering',
+  'photo_documentation',
+  'photo_publication',
+  'transport',
+  'newsletter',
+] as const satisfies readonly PrivacyPurposeKey[];
+
+/**
+ * What is collected. Art. 13 does not require this, Art. 12 transparency does;
+ * Art. 14(1)(d) does for data about other people (`contact_persons`).
+ */
 export const PRIVACY_DATA_CATEGORY_KEYS = [
   'identity',
   'contact',
-  'guardian_contact',
+  'contact_persons',
   'date_of_birth',
   'address',
-  'emergency_contact',
   'gender',
   'dietary',
   'allergies',
   'health',
-  'medication',
   'photos',
   'payment',
   'insurance_details',
@@ -131,6 +145,43 @@ export const LEGAL_BASIS_KEYS = [
 ] as const;
 
 export type LegalBasisKey = (typeof LEGAL_BASIS_KEYS)[number];
+
+/**
+ * The bases a catalogue purpose can rest on. Consent is offered only where
+ * refusing or withdrawing it can stop the processing; `public_task` wherever a
+ * contract is, for events run under official authority. Custom purposes are
+ * not restricted.
+ */
+export const PURPOSE_LEGAL_BASES: Record<
+  PrivacyPurposeKey,
+  readonly LegalBasisKey[]
+> = {
+  registration_administration: ['contract', 'public_task'],
+  participant_communication: ['contract', 'public_task'],
+  event_organisation: ['contract', 'public_task'],
+  catering: ['contract', 'consent', 'public_task'],
+  medical_care: ['contract', 'consent', 'public_task'],
+  emergency_contact: [
+    'vital_interests',
+    'contract',
+    'legitimate_interests',
+    'public_task',
+  ],
+  payment_and_invoicing: ['contract', 'legal_obligation', 'public_task'],
+  photo_documentation: ['legitimate_interests', 'consent', 'public_task'],
+  photo_publication: ['consent'],
+  transport: ['contract', 'consent', 'public_task'],
+  insurance: ['contract', 'public_task'],
+  newsletter: ['consent'],
+  statutory_reporting: ['legal_obligation', 'public_task'],
+};
+
+/** The bases offered for a purpose: every one for a custom purpose. */
+export function legalBasesFor(
+  key: PrivacyPurposeRef,
+): readonly LegalBasisKey[] {
+  return isCustomKey(key) ? LEGAL_BASIS_KEYS : PURPOSE_LEGAL_BASES[key];
+}
 
 /**
  * Art. 9(2). Processing special categories needs a basis of its own on top of
@@ -278,7 +329,6 @@ export const SPECIAL_CATEGORY_DATA_KEYS = [
   'health',
   'disability_support',
   'allergies',
-  'medication',
   'religion',
 ] as const satisfies readonly PrivacyDataCategoryKey[];
 
@@ -357,14 +407,14 @@ export const PRIVACY_PURPOSE_PRESETS: Record<
       'identity',
       'date_of_birth',
       'contact',
-      'guardian_contact',
+      'contact_persons',
       'address',
     ],
     recipients: ['event_staff', 'platform_operator'],
   },
   participant_communication: {
     legalBasis: 'contract',
-    dataCategories: ['identity', 'contact', 'guardian_contact'],
+    dataCategories: ['identity', 'contact', 'contact_persons'],
     recipients: ['event_staff', 'platform_operator'],
   },
   // Deliberately broader than "assigning rooms": allocating rooms, groups and
@@ -385,7 +435,6 @@ export const PRIVACY_PURPOSE_PRESETS: Record<
     dataCategories: [
       'health',
       'allergies',
-      'medication',
       'disability_support',
       'insurance_details',
     ],
@@ -393,7 +442,7 @@ export const PRIVACY_PURPOSE_PRESETS: Record<
   },
   emergency_contact: {
     legalBasis: 'vital_interests',
-    dataCategories: ['emergency_contact', 'guardian_contact'],
+    dataCategories: ['contact_persons'],
     recipients: ['event_staff', 'medical_provider'],
   },
   transport: {

@@ -30,6 +30,8 @@ import type { FinanceCategoryWithCount } from '#app/financeCategory/finance-cate
 import type { ExpenseWithFiles } from '#app/expense/expense.service';
 import type { PayoutWithPrefix } from '#app/payout/payout.service';
 import type { IncomeView } from '#app/income/income.service';
+import type { FundTransferView } from '#app/fundTransfer/fund-transfer.service';
+import type { FinanceFund } from '#generated/prisma/client';
 import type {
   PaymentWithRefunds,
   RegistrationFeeData,
@@ -71,6 +73,8 @@ declare global {
       expense?: ExpenseWithFiles;
       payout?: PayoutWithPrefix;
       income?: IncomeView;
+      financeFund?: FinanceFund;
+      fundTransfer?: FundTransferView;
       payment?: PaymentWithRefunds;
       registrationFee?: RegistrationFeeData;
     }

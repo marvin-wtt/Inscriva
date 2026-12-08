@@ -5,7 +5,7 @@ import type { AuditValue } from '@inscriva/common/entities';
 import type { AuditEntityView } from '@/composables/audit/auditEntityView';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 
-const AMOUNT_KEYS = new Set(['amount', 'originalAmount']);
+const AMOUNT_KEYS = new Set(['amount', 'originalAmount', 'openingBalance']);
 
 // Amounts are logged in minor units of the event's currency; the record's
 // number is shown as on paper, e.g. "#35" or "№ 6".
@@ -58,4 +58,15 @@ export function usePayoutAuditView(): AuditEntityView {
 
 export function useIncomeAuditView(): AuditEntityView {
   return useNumberedFinanceView('savings', 'number', '№ ');
+}
+
+export function useFinanceFundAuditView(): AuditEntityView {
+  return {
+    icon: 'account_balance',
+    formatValue: useFinanceValue('', ''),
+  };
+}
+
+export function useFundTransferAuditView(): AuditEntityView {
+  return useNumberedFinanceView('swap_horiz', 'number', '№ ');
 }

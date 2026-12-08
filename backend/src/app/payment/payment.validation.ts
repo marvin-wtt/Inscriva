@@ -8,6 +8,7 @@ import {
   type PaymentCreateData,
   type PaymentCreateQuery,
   type PaymentRefundCreateData,
+  type PaymentFundMoveData,
   type PaymentUpdateData,
 } from '@inscriva/common/entities';
 
@@ -37,6 +38,7 @@ const store = z.object({
     method: z.enum(PAYMENT_METHODS),
     paidOn: DateSchema,
     note: NOTE.optional(),
+    fundId: z.ulid().optional(),
   }) satisfies ZodType<PaymentCreateData>,
   query: z
     .object({ suppressMessage: z.stringbool() })
@@ -54,11 +56,27 @@ const updateAmountDue = z.object({
 const update = z.object({
   params: paymentParams,
   body: z
-    .object({ paidOn: DateSchema, note: NOTE })
+    .object({ paidOn: DateSchema, note: NOTE, fundId: z.ulid() })
     .partial() satisfies ZodType<PaymentUpdateData>,
 });
 
 const destroy = z.object({ params: paymentParams });
+
+const moveFunds = z.object({
+  params: eventParams,
+  body: z.object({
+    moves: z
+      .array(
+        z.object({
+          group: z.string().regex(/^[a-z]{2}$/),
+          fromFundId: z.ulid(),
+          toFundId: z.ulid(),
+        }),
+      )
+      .min(1)
+      .max(50),
+  }) satisfies ZodType<PaymentFundMoveData>,
+});
 
 const refund = z.object({
   params: paymentParams,
@@ -81,6 +99,7 @@ export default {
   updateAmountDue,
   update,
   destroy,
+  moveFunds,
   refund,
   destroyRefund,
 };

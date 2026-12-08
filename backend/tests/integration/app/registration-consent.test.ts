@@ -71,8 +71,8 @@ describe('registration consent', () => {
     it('should refuse registrations while a tagged category is undeclared', async () => {
       const event = await eventWith([
         firstName,
-        { type: 'comment', name: 'meds', privacyCategory: 'medication' },
-        { ...consent, privacyConsentFor: ['medication'] },
+        { type: 'comment', name: 'meds', privacyCategory: 'health' },
+        { ...consent, privacyConsentFor: ['health'] },
       ]);
 
       // A guest gets the reason, not a 401.

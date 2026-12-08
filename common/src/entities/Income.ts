@@ -4,7 +4,7 @@ import type { Timestamps } from './Timestamps.js';
 
 /**
  * Money the event receives other than registration fees — a grant, a
- * donation. Always shared funds. Amounts are minor units of the event's
+ * donation. Lands in a fund, never a balance. Amounts are minor units of the event's
  * currency.
  */
 export interface Income extends Identifiable, Timestamps {
@@ -21,6 +21,7 @@ export interface Income extends Identifiable, Timestamps {
   /** Who gave it: a funder, a sponsor. */
   payerName: string | null;
   categoryId: string | null;
+  fundId: string;
   createdByUserId: string | null;
   files: ServiceFile[];
 }
@@ -33,6 +34,8 @@ export interface IncomeCreateData {
   description: string;
   payerName?: string | null | undefined;
   categoryId?: string | null | undefined;
+  /** The first fund when left out. */
+  fundId?: string | undefined;
   /** Temporary uploads to attach: the grant letter, a donation receipt. */
   fileIds?: string[] | undefined;
 }

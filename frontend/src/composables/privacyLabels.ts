@@ -4,6 +4,7 @@ import {
   frameworkRecord,
   isCustomKey,
   LEGAL_BASIS_KEYS,
+  legalBasesFor,
   noticeFramework,
   type CitationKey,
   type FrameworkLabelKey,
@@ -13,6 +14,7 @@ import {
   type TransferSafeguard,
   type PrivacyDataCategoryEntry,
   type PrivacyPurposeEntry,
+  type PrivacyPurposeRef,
   type PrivacyRecipientEntry,
   type PrivacyRetentionException,
 } from '@inscriva/common/privacy';
@@ -149,6 +151,15 @@ export function usePrivacyLabels(notice?: NoticeLawGetter) {
     })),
   );
 
+  /** The bases a purpose offers, as options for a select. */
+  function legalBasisOptionsFor(purpose: PrivacyPurposeRef) {
+    const offered = legalBasesFor(purpose);
+
+    return legalBasisOptions.value.filter((option) =>
+      offered.includes(option.value),
+    );
+  }
+
   return {
     record,
     cite,
@@ -159,6 +170,7 @@ export function usePrivacyLabels(notice?: NoticeLawGetter) {
     specialBasisCondition,
     safeguardLabel,
     legalBasisOptions,
+    legalBasisOptionsFor,
     categoryLabel,
     purposeLabel,
     exceptionLabel,

@@ -44,6 +44,30 @@ export default {
       error: 'Impossible de supprimer la recette',
     },
   },
+  financeFund: {
+    fetch: { error: 'Impossible de charger les caisses' },
+    create: { error: 'Impossible de créer la caisse' },
+    update: { error: 'Impossible de modifier la caisse' },
+    order: { error: 'Impossible de réordonner les caisses' },
+    delete: { error: 'Impossible de supprimer la caisse' },
+    feeFunds: { error: 'Impossible d’enregistrer les caisses des frais' },
+  },
+  fundTransfer: {
+    fetch: { error: 'Impossible de charger les virements internes' },
+    create: {
+      success: 'Virement interne enregistré',
+      error: 'Impossible d’enregistrer le virement interne',
+    },
+    attach: {
+      success: 'Document joint',
+      error: 'Échec de l’ajout du document',
+    },
+    update: { error: 'Impossible de modifier le virement interne' },
+    delete: {
+      success: 'Virement interne supprimé',
+      error: 'Impossible de supprimer le virement interne',
+    },
+  },
   financeCategory: {
     fetch: { error: 'Échec du chargement des catégories' },
     create: { error: 'Échec de la création de la catégorie' },
@@ -79,6 +103,10 @@ export default {
     amountDue: {
       success: 'Montant dû enregistré',
       error: "Échec de l'enregistrement du montant dû",
+    },
+    moveFunds: {
+      success: 'Paiements déplacés',
+      error: 'Échec du déplacement des paiements',
     },
     updatePayment: { error: 'Échec de la mise à jour du paiement' },
     deletePayment: {

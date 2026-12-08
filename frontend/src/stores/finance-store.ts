@@ -254,6 +254,13 @@ export const useFinanceStore = defineStore('finance', () => {
     void incomeCategories.reload();
   }
 
+  // Funds and transfers move no person's balance: the summary's fund
+  // balances, and the fund list the pickers read from the parties.
+  function reloadFundDerived() {
+    void summary.reload();
+    void parties.reload();
+  }
+
   // Kept from the last change, so each change builds the keys once.
   let usedCategories = '';
   let usedInStatements = '';
@@ -572,6 +579,7 @@ export const useFinanceStore = defineStore('finance', () => {
     incomeCategoriesById,
     loadIncomeCategories: () => incomeCategories.load(),
     reloadIncomeDerived,
+    reloadFundDerived,
     balances: balances.data,
     summary: summary.data,
     summaryIsLoading: summary.isLoading,

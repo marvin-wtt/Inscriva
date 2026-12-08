@@ -80,6 +80,8 @@
 </template>
 
 <script lang="ts" setup>
+import { useObjectTranslation } from '@/composables/objectTranslation';
+import { useFinanceFormat } from '@/composables/financeFormat';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { FinanceParties } from '@inscriva/common/entities';
@@ -89,9 +91,11 @@ import {
   pickSpelling,
 } from '@inscriva/common/utils';
 
+/** A person by account or name, else the fund `fundId`. */
 export interface PartyValue {
   userId: string | null;
   name: string | null;
+  fundId: string | null;
 }
 
 interface PartyOption extends PartyValue {
@@ -109,25 +113,52 @@ const {
 } = defineProps<{
   parties: FinanceParties | undefined;
   label?: string | undefined;
-  /** Whether "event funds" (no person) is a valid choice. */
+  /** Whether a fund (no person) is a valid choice. */
   allowFunds?: boolean;
 }>();
 
-/** Both `null` means event funds. */
+/** No person means a fund paid: `fundId`, else the first one. */
 const model = defineModel<PartyValue>({ required: true });
 
 const { t } = useI18n();
+const { to } = useObjectTranslation();
+const { fundName } = useFinanceFormat();
 
 const needle = ref('');
 
-const fundsOption = computed<PartyOption>(() => ({
-  key: 'funds',
-  userId: null,
-  name: null,
-  label: t('finance.eventFunds'),
-  caption: t('finance.party.fundsCaption'),
-  icon: 'account_balance',
-}));
+const fundOptions = computed<PartyOption[]>(() => {
+  const funds = parties?.funds ?? [];
+  // A single fund is simply "the event's money"; several are told apart.
+  const caption =
+    funds.length === 1 ? t('finance.party.fundsCaption') : undefined;
+
+  return funds.map((fund) => ({
+    key: `fund:${fund.id}`,
+    userId: null,
+    name: null,
+    fundId: fund.id,
+    label: to(fund.name),
+    caption,
+    icon: 'account_balance',
+  }));
+});
+
+function fundOption(fundId: string | null): PartyOption {
+  const known =
+    fundOptions.value.find((o) => o.fundId === fundId) ?? fundOptions.value[0];
+  if (known && (fundId === null || known.fundId === fundId)) {
+    return known;
+  }
+  // An archived fund still shows on the records it holds.
+  return {
+    key: `fund:${fundId ?? ''}`,
+    userId: null,
+    name: null,
+    fundId,
+    label: fundName(fundId),
+    icon: 'account_balance',
+  };
+}
 
 function managerCaption(m: FinanceParties['managers'][number]): string {
   const role = t(`finance.role.${m.role.toLowerCase()}`);
@@ -143,6 +174,7 @@ const options = computed<PartyOption[]>(() => {
       m.userId === parties?.selfUserId
         ? t('finance.party.me', { name: m.name })
         : m.name,
+    fundId: null,
     caption: managerCaption(m),
     icon: m.expired ? 'person_off' : 'person',
     expired: m.expired,
@@ -151,11 +183,12 @@ const options = computed<PartyOption[]>(() => {
     key: `name:${name}`,
     userId: null,
     name,
+    fundId: null,
     label: name,
     icon: 'badge',
   }));
 
-  return [...(allowFunds ? [fundsOption.value] : []), ...managers, ...names];
+  return [...(allowFunds ? fundOptions.value : []), ...managers, ...names];
 });
 
 // Compared as the match is, so a typed person always shows in the list.
@@ -167,9 +200,9 @@ const filtered = computed(() => {
 });
 
 const selected = computed<PartyOption | null>(() => {
-  const { userId, name } = model.value;
+  const { userId, name, fundId } = model.value;
   if (!userId && !name) {
-    return allowFunds ? fundsOption.value : null;
+    return allowFunds ? fundOption(fundId) : null;
   }
   const known = options.value.find((o) =>
     userId ? o.userId === userId : !o.userId && o.name === name,
@@ -180,6 +213,7 @@ const selected = computed<PartyOption | null>(() => {
       key: userId ? `user:${userId}` : `name:${name ?? ''}`,
       userId,
       name,
+      fundId: null,
       label: name ?? '',
       icon: userId ? 'person' : 'badge',
     }
@@ -231,6 +265,7 @@ function onNewValue(
       key: `name:${name}`,
       userId: null,
       name,
+      fundId: null,
       label: name,
       icon: 'badge',
     },
@@ -239,7 +274,7 @@ function onNewValue(
 
 function onSelect(option: PartyOption | null) {
   model.value = option
-    ? { userId: option.userId, name: option.name }
-    : { userId: null, name: null };
+    ? { userId: option.userId, name: option.name, fundId: option.fundId }
+    : { userId: null, name: null, fundId: null };
 }
 </script>

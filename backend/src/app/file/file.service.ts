@@ -61,6 +61,7 @@ const fileRelationIdFieldsNull: RequireIdKeys<Prisma.FileWhereInput, null> = {
   expenseId: null,
   payoutId: null,
   incomeId: null,
+  fundTransferId: null,
 };
 
 // Relational fields for create input fields

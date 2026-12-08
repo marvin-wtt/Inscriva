@@ -95,6 +95,12 @@
             </q-list>
           </q-menu>
         </q-btn>
+        <responsive-menu
+          v-if="feeMenu.length > 0"
+          :items="feeMenu"
+          :label="t('finance.action.more')"
+          data-test="fees-menu"
+        />
       </div>
       <q-tabs
         v-else
@@ -256,6 +262,8 @@ import SummaryView from '@/components/event/finances/SummaryView.vue';
 import FeesView from '@/components/event/finances/fees/FeesView.vue';
 import IncomeView from '@/components/event/finances/IncomeView.vue';
 import { useFinanceStore } from '@/stores/finance-store';
+import { useFundStore } from '@/stores/fund-store';
+import { useFeeDialogs } from '@/composables/feeDialogs';
 import { useFinanceDialogs } from '@/composables/financeDialogs';
 import { usePermissions } from '@/composables/permissions';
 import { useRouteTab } from '@/composables/routeTab';
@@ -267,6 +275,7 @@ const quasar = useQuasar();
 const { t } = useI18n();
 const { can } = usePermissions();
 const financeStore = useFinanceStore();
+const fundStore = useFundStore();
 const dialogs = useFinanceDialogs();
 
 type FinanceTab = 'expenses' | 'balances' | 'income' | 'summary';
@@ -282,6 +291,17 @@ watch(
   (access) => {
     if (access) {
       void financeStore.fetchData();
+    }
+  },
+  { immediate: true },
+);
+
+// Fees land in funds too, so a viewer of fees reads them as well.
+watch(
+  () => expenseAccess.value || can('event.payments.view'),
+  (access) => {
+    if (access) {
+      void fundStore.fetchData({ transfers: can('event.expenses.view') });
     }
   },
   { immediate: true },
@@ -311,7 +331,11 @@ const tab = useRouteTab(tabs);
 watch(
   tab,
   (value) => {
-    if (value === 'summary') {
+    // The balances tab reads the fund balances from it.
+    if (
+      value === 'summary' ||
+      (value === 'balances' && can('event.expenses.view'))
+    ) {
       void financeStore.loadSummary();
     }
   },
@@ -380,6 +404,19 @@ const addAction = computed(() => {
     : null;
 });
 
+const feeDialogs = useFeeDialogs();
+const feeMenu = computed<ResponsiveMenuItem[]>(() =>
+  feeDialogs.canChangeFeeFunds(fundStore.hasChoice)
+    ? [
+        {
+          label: t('finance.fee.funds'),
+          icon: 'savings',
+          onClick: feeDialogs.feeFunds,
+        },
+      ]
+    : [],
+);
+
 const menuItems = computed<ResponsiveMenuItem[]>(() => [
   {
     label: t('finance.categories.title'),
@@ -387,6 +424,11 @@ const menuItems = computed<ResponsiveMenuItem[]>(() => [
     // Opens on the list the tab is about.
     onClick: () =>
       dialogs.categories(tab.value === 'income' ? 'INCOME' : 'EXPENSE'),
+  },
+  {
+    label: t('finance.funds.title'),
+    icon: 'savings',
+    onClick: dialogs.funds,
   },
   {
     label: t('finance.settings.title'),

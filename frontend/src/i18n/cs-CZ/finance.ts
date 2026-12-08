@@ -33,6 +33,7 @@ export default {
     message: 'Zaznamenej první doklad hned u pokladny — s fotkou, z mobilu.',
   },
   field: {
+    fund: 'Pokladna',
     vendor: 'Příjemce platby',
     vendorRefund: 'Vráceno od',
     vendorHint: 'např. obchod nebo firma',
@@ -244,6 +245,9 @@ export default {
     recordsNote:
       'Doklady tvoří papírové účtenky a export; soubory jsou jen praktická kopie.',
   },
+  funds: {
+    title: 'Pokladny',
+  },
   categories: {
     caption: 'Popis',
     addCaption: 'Přidat popis',
@@ -322,6 +326,11 @@ export default {
       'Příjmy se číslují samostatně, stejně jako výplaty, aby šlo rozhodnutí o dotaci nebo potvrzení o daru založit pod jeho číslem.',
     incomeLocked:
       'Předpona je pevná, jakmile existuje první příjem, aby založené dokumenty dál odpovídaly.',
+    transferNumbers: 'Čísla převodů',
+    transferPrefixHint:
+      'Převody mezi pokladnami se číslují samostatně, aby šlo podepsaný doklad založit pod jeho číslem.',
+    transferLocked:
+      'Předpona je pevná, jakmile existuje první převod, aby založené doklady dál odpovídaly.',
     payoutNumbers: 'Čísla výplat',
     flagMissingCategories: 'Označovat výdaje bez kategorie',
     flagMissingCategoriesHint:
@@ -342,6 +351,7 @@ export default {
     recipient: 'Vyber, kdo peníze dostane',
   },
   fee: {
+    funds: 'Pokladny pro poplatky',
     allGroups: 'Všechny skupiny',
     title: 'Účastnické poplatky',
     status: {

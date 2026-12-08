@@ -16,6 +16,7 @@ export class IncomeResource extends JsonResource<IncomeView, IncomeData> {
       description: this.data.description,
       payerName: this.data.payerName,
       categoryId: this.data.categoryId,
+      fundId: this.data.fundId,
       createdByUserId: this.data.createdByUserId,
       files: FileResource.collection(this.data.files).transform(),
       createdAt: this.data.createdAt.toISOString(),

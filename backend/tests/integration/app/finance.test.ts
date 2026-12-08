@@ -1694,6 +1694,8 @@ describe('finances', () => {
         payoutNumberPrefixLocked: true,
         incomeNumberPrefix: 'I',
         incomeNumberPrefixLocked: false,
+        transferNumberPrefix: 'T',
+        transferNumberPrefixLocked: false,
       });
 
       await request()
@@ -1832,6 +1834,8 @@ describe('finances', () => {
         'Payouts',
         'Income',
         'Registration fees',
+        'Transfers',
+        'Funds',
         'Categories',
       ]);
       expect(workbook.getWorksheet('Expenses')?.rowCount).toBe(2);

@@ -56,10 +56,14 @@ export function shouldDeliver(
   event: RealtimeEvent,
   subscriber: RealtimeSubscriber,
 ): boolean {
-  return (
-    event.requiredPermission === undefined ||
-    subscriber.permissions.has(event.requiredPermission)
-  );
+  const required = event.requiredPermission;
+  if (required === undefined) {
+    return true;
+  }
+
+  return typeof required === 'string'
+    ? subscriber.permissions.has(required)
+    : required.some((permission) => subscriber.permissions.has(permission));
 }
 
 const isExpired = (subscriber: RealtimeSubscriber): boolean =>

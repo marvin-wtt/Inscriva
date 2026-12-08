@@ -41,6 +41,30 @@ export default {
       error: 'Nie udało się usunąć przychodu',
     },
   },
+  financeFund: {
+    fetch: { error: 'Nie udało się pobrać kas' },
+    create: { error: 'Nie udało się utworzyć kasy' },
+    update: { error: 'Nie udało się zaktualizować kasy' },
+    order: { error: 'Nie udało się zmienić kolejności kas' },
+    delete: { error: 'Nie udało się usunąć kasy' },
+    feeFunds: { error: 'Nie udało się zapisać kas dla opłat' },
+  },
+  fundTransfer: {
+    fetch: { error: 'Nie udało się pobrać przeniesień' },
+    create: {
+      success: 'Przeniesienie zapisane',
+      error: 'Nie udało się zapisać przeniesienia',
+    },
+    attach: {
+      success: 'Dokument dołączony',
+      error: 'Nie udało się dołączyć dokumentu',
+    },
+    update: { error: 'Nie udało się zaktualizować przeniesienia' },
+    delete: {
+      success: 'Przeniesienie usunięte',
+      error: 'Nie udało się usunąć przeniesienia',
+    },
+  },
   financeCategory: {
     fetch: { error: 'Nie udało się pobrać kategorii' },
     create: { error: 'Nie udało się utworzyć kategorii' },
@@ -76,6 +100,10 @@ export default {
     amountDue: {
       success: 'Kwota należna zapisana',
       error: 'Nie udało się zapisać kwoty należnej',
+    },
+    moveFunds: {
+      success: 'Wpłaty przeniesione',
+      error: 'Nie udało się przenieść wpłat',
     },
     updatePayment: { error: 'Nie udało się zaktualizować płatności' },
     deletePayment: {

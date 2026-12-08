@@ -111,6 +111,49 @@
           </template>
           {{ t('finance.settings.incomeLocked') }}
         </q-banner>
+
+        <q-separator />
+
+        <div class="text-subtitle2">
+          {{ t('finance.settings.transferNumbers') }}
+        </div>
+        <p class="text-body2 text-on-surface-variant q-mb-none">
+          {{ t('finance.settings.transferPrefixHint') }}
+        </p>
+        <q-input
+          v-model="transferPrefix"
+          :label="t('finance.settings.prefix')"
+          :disable="transferLocked"
+          :rules="[
+            (val: string) =>
+              /^[\p{L}\p{N}-]{0,8}$/u.test(val) ||
+              t('finance.validation.prefix'),
+          ]"
+          maxlength="8"
+          outlined
+          rounded
+          hide-bottom-space
+          data-test="finance-transfer-prefix"
+        >
+          <template #append>
+            <span class="text-body2 text-on-surface-variant">
+              {{
+                t('finance.settings.example', { label: `${transferPrefix}1` })
+              }}
+            </span>
+          </template>
+        </q-input>
+        <q-banner
+          v-if="transferLocked"
+          dense
+          rounded
+          class="bg-surface-container-high"
+        >
+          <template #avatar>
+            <q-icon name="lock" />
+          </template>
+          {{ t('finance.settings.transferLocked') }}
+        </q-banner>
       </div>
 
       <template #actions>
@@ -157,6 +200,10 @@ const incomePrefix = ref(settings.value?.incomeNumberPrefix ?? 'I');
 const incomeLocked = computed(
   () => settings.value?.incomeNumberPrefixLocked ?? false,
 );
+const transferPrefix = ref(settings.value?.transferNumberPrefix ?? 'T');
+const transferLocked = computed(
+  () => settings.value?.transferNumberPrefixLocked ?? false,
+);
 const flagMissingCategories = ref(display.value.flagMissingCategories);
 const saving = ref(false);
 
@@ -172,6 +219,10 @@ async function save() {
       ...(!incomeLocked.value &&
       incomePrefix.value !== settings.value?.incomeNumberPrefix
         ? { incomeNumberPrefix: incomePrefix.value }
+        : {}),
+      ...(!transferLocked.value &&
+      transferPrefix.value !== settings.value?.transferNumberPrefix
+        ? { transferNumberPrefix: transferPrefix.value }
         : {}),
     };
     if (Object.keys(changes).length > 0) {

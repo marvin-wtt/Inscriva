@@ -4,6 +4,8 @@ import type { Payout } from '@inscriva/common/entities';
 import { formatIban } from '@inscriva/common/utils';
 import { parseLocalDate } from '@/utils/date';
 import { printPayoutSlip } from '@/components/event/finances/printPayoutSlip';
+import { useFundStore } from '@/stores/fund-store';
+import { useFinanceFormat } from '@/composables/financeFormat';
 
 /**
  * Prints a payout's frozen statement. Only what may change after it was made
@@ -12,6 +14,8 @@ import { printPayoutSlip } from '@/components/event/finances/printPayoutSlip';
 export function usePayoutSlip() {
   const quasar = useQuasar();
   const { d } = useI18n({ useScope: 'global' });
+  const fundStore = useFundStore();
+  const { fundName } = useFinanceFormat();
 
   return (payout: Payout) => {
     const { locale } = payout.statement;
@@ -27,6 +31,7 @@ export function usePayoutSlip() {
         createdByName: payout.createdByName,
         recipientName: payout.recipientName,
         note: payout.note,
+        fundName: fundStore.hasChoice ? fundName(payout.fundId, locale) : null,
         bankAccount: payout.bankAccount && {
           ...payout.bankAccount,
           iban: formatIban(payout.bankAccount.iban),

@@ -34,6 +34,7 @@ export default {
       'Zapisz pierwszy paragon od razu przy kasie — ze zdjęciem, z telefonu.',
   },
   field: {
+    fund: 'Kasa',
     vendor: 'Zapłacono dla',
     vendorRefund: 'Zwrócone przez',
     vendorHint: 'np. sklep lub firma',
@@ -245,6 +246,9 @@ export default {
     recordsNote:
       'Dokumentami są papierowe paragony i eksport; pliki to wygodna kopia.',
   },
+  funds: {
+    title: 'Kasy',
+  },
   categories: {
     caption: 'Opis',
     addCaption: 'Dodaj opis',
@@ -323,6 +327,11 @@ export default {
       'Przychody mają własną numerację, jak wypłaty, aby decyzję o dotacji lub potwierdzenie darowizny można było odłożyć pod jej numerem.',
     incomeLocked:
       'Prefiks jest ustalony po zapisaniu pierwszego przychodu, aby odłożone dokumenty nadal pasowały.',
+    transferNumbers: 'Numery przeniesień',
+    transferPrefixHint:
+      'Przeniesienia między kasami mają własną numerację, aby podpisany dowód można było odłożyć pod jego numerem.',
+    transferLocked:
+      'Prefiks jest stały od pierwszego przeniesienia, aby odłożone dowody nadal pasowały.',
     payoutNumbers: 'Numery wypłat',
     flagMissingCategories: 'Oznaczaj wydatki bez kategorii',
     flagMissingCategoriesHint:
@@ -343,6 +352,7 @@ export default {
     recipient: 'Wybierz, kto otrzyma pieniądze',
   },
   fee: {
+    funds: 'Kasy opłat za udział',
     allGroups: 'Wszystkie grupy',
     title: 'Opłaty uczestników',
     status: {

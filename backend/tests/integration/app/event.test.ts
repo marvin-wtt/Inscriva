@@ -2246,6 +2246,35 @@ describe('/api/v1/events', () => {
       },
     );
 
+    it('deletes an event whose funds hold fee payments', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const registration = await RegistrationFactory.create({
+        event: { connect: { id: event.id } },
+      });
+      const fund = await prisma.financeFund.findFirstOrThrow({
+        where: { eventId: event.id },
+      });
+      await prisma.payment.create({
+        data: {
+          eventId: event.id,
+          registrationId: registration.id,
+          registrationRef: registration.id,
+          amount: 1000,
+          currency: 'EUR',
+          method: 'CASH',
+          paidOn: '2026-06-01',
+          fundId: fund.id,
+        },
+      });
+
+      await request()
+        .delete(`/api/v1/events/${event.id}`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(204);
+
+      expect(await prisma.financeFund.count()).toBe(0);
+    });
+
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const accessToken = await createEventCreatorToken();

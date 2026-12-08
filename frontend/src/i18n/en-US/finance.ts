@@ -34,6 +34,7 @@ export default {
       'Record the first receipt right at the till — with a photo, from your phone.',
   },
   field: {
+    fund: 'Fund',
     vendor: 'Paid to',
     vendorRefund: 'Refunded by',
     vendorHint: 'e.g. the shop or company',
@@ -244,6 +245,9 @@ export default {
     recordsNote:
       'The paper receipts and the export are the records; files are a convenience copy.',
   },
+  funds: {
+    title: 'Funds',
+  },
   categories: {
     caption: 'Caption',
     addCaption: 'Add caption',
@@ -322,6 +326,11 @@ export default {
       'Income is numbered on its own, like payouts, so a grant letter or donation receipt can be filed under its number.',
     incomeLocked:
       'The prefix is fixed once the first income exists, so filed documents keep matching.',
+    transferNumbers: 'Transfer numbers',
+    transferPrefixHint:
+      'Transfers between funds are numbered on their own, so the signed slip can be filed under its number.',
+    transferLocked:
+      'The prefix is fixed once the first transfer exists, so filed slips keep matching.',
     payoutNumbers: 'Payout numbers',
     flagMissingCategories: 'Mark expenses without a category',
     flagMissingCategoriesHint:
@@ -342,6 +351,7 @@ export default {
     recipient: 'Pick who gets the money',
   },
   fee: {
+    funds: 'Fee funds',
     allGroups: 'All groups',
     title: 'Registration fees',
     status: {

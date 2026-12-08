@@ -191,6 +191,28 @@ describe('realtimeStream — delivery', () => {
     expect(writes).toHaveLength(1);
   });
 
+  it('delivers an event with several permissions on any one of them', async () => {
+    const resolveSubscriber = vi
+      .fn()
+      .mockResolvedValue(
+        subscriber({ permissions: new Set(['event.payments.view']) }),
+      );
+    const handler = realtimeStream(resolveSubscriber);
+    const { req } = buildReq('event-1');
+    const { res, writes } = buildRes();
+    await handler(req, res, vi.fn());
+
+    const e = event({
+      resource: 'finance_fund',
+      requiredPermission: ['event.expenses.create', 'event.payments.view'],
+    });
+    bus.publish('event-1', e);
+
+    expect(writes).toContain(`data: ${JSON.stringify(e)}
+
+`);
+  });
+
   it('ignores events published for a different event', async () => {
     const resolveSubscriber = vi.fn().mockResolvedValue(subscriber());
     const handler = realtimeStream(resolveSubscriber);

@@ -127,6 +127,7 @@ export default {
     expense: {
       label: 'Výdaj',
       fields: {
+        fundId: 'Pokladna',
         type: 'Druh',
         amount: 'Částka',
         originalAmount: 'Původní částka',
@@ -156,6 +157,31 @@ export default {
         archivedAt: 'Archivováno',
       },
     },
+    financeFund: {
+      label: 'Pokladna',
+      fields: {
+        name: 'Název',
+        kind: 'Druh',
+        bankAccountHolder: 'Majitel účtu',
+        bankIban: 'IBAN',
+        bankBic: 'BIC',
+        openingBalance: 'Počáteční stav',
+        position: 'Pořadí',
+        archivedAt: 'Archivováno',
+      },
+    },
+    fundTransfer: {
+      label: 'Převod mezi pokladnami',
+      fields: {
+        fromFundId: 'Z',
+        toFundId: 'Do',
+        amount: 'Částka',
+        transferredOn: 'Převedeno dne',
+        note: 'Poznámka',
+        locale: 'Jazyk dokladu',
+        files: 'Dokumenty',
+      },
+    },
     retention: {
       label: 'Uchovávání údajů',
       actions: {
@@ -175,6 +201,7 @@ export default {
     income: {
       label: 'Příjem',
       fields: {
+        fundId: 'Pokladna',
         amount: 'Částka',
         originalAmount: 'Původní částka',
         originalCurrency: 'Původní měna',
@@ -192,6 +219,7 @@ export default {
         unsigned: 'Podpis odebrán',
       },
       fields: {
+        fundId: 'Pokladna',
         scans: 'Skeny',
         recipientUserId: 'Příjemce',
         recipientName: 'Příjemce (jméno)',

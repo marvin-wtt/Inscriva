@@ -92,6 +92,10 @@ export type FinancePermission = 'event.finances.configure';
 export type IncomePermission =
   'event.income.create' | 'event.income.edit' | 'event.income.delete';
 
+/** Seeing transfers goes with `event.expenses.view`; these record them. */
+export type FundTransferPermission =
+  'event.transfers.create' | 'event.transfers.edit' | 'event.transfers.delete';
+
 export type PaymentPermission =
   | 'event.payments.view'
   | 'event.payments.create'
@@ -149,6 +153,7 @@ export type EventScopedPermission =
   | PayoutPermission
   | FinancePermission
   | IncomePermission
+  | FundTransferPermission
   | PaymentPermission;
 
 export type Permission =
@@ -198,6 +203,7 @@ export const EVENT_COPY_PERMISSIONS = {
   settings: ['event.view', 'event.rooms.view', 'event.program_items.view'],
   financeCategories: ['event.finances.configure'],
   financePrefixes: ['event.finances.configure'],
+  financeFunds: ['event.finances.configure'],
 } as const satisfies Record<string, readonly EventScopedPermission[]>;
 
 export type EventCopyPart = keyof typeof EVENT_COPY_PERMISSIONS;

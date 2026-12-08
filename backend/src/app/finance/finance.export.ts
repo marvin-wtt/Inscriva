@@ -8,10 +8,13 @@ import {
 import { formatIban, fromMinorUnits, translate } from '@inscriva/common/utils';
 import type { Translatable } from '@inscriva/common/entities';
 import type { FeeExportPayment } from '#app/payment/payment.service';
+import type { FinanceFundBalance } from '@inscriva/common/entities';
 import type {
   Expense,
   FinanceCategory,
+  FinanceFund,
   File,
+  FundTransfer,
   Income,
   Payout,
 } from '#generated/prisma/client';
@@ -20,10 +23,14 @@ export interface FinanceExportData {
   currency: string;
   payoutNumberPrefix: string;
   incomeNumberPrefix: string;
+  transferNumberPrefix: string;
   expenses: (Expense & { files: Pick<File, 'id'>[] })[];
   payouts: Payout[];
   incomes: (Income & { files: Pick<File, 'id'>[] })[];
   categories: FinanceCategory[];
+  funds: FinanceFund[];
+  fundBalances: FinanceFundBalance[];
+  transfers: (FundTransfer & { files: Pick<File, 'id'>[] })[];
   /** Only for those who may see payments. */
   fees?: FeeExportPayment[] | undefined;
 }
@@ -39,9 +46,10 @@ function excelDate(date: string | null): Date | null {
 }
 
 /**
- * Expenses, payouts, income and category totals as sheets for the
- * treasurer's own tool. Payouts stay on a sheet of their own: they are transfers, not costs,
- * and a tool importing everything as expenses would count money twice.
+ * Expenses, payouts, income, transfers, funds and category totals as sheets
+ * for the treasurer's own tool. Payouts and transfers stay on sheets of their
+ * own: they move money, they aren't costs, and a tool importing everything as
+ * expenses would count it twice.
  */
 export function buildFinanceSheets(
   data: FinanceExportData,
@@ -59,6 +67,13 @@ export function buildFinanceSheets(
   };
   const groupName = (id: string | null) =>
     categoryName((id ? categories.get(id)?.parentId : null) ?? null);
+  const funds = new Map(data.funds.map((f) => [f.id, name(f.name)]));
+  const fundsById = new Map(data.funds.map((f) => [f.id, f]));
+  // Between two accounts the bank moves it; otherwise it is cash.
+  const isBankTransfer = (tr: { fromFundId: string; toFundId: string }) =>
+    fundsById.get(tr.fromFundId)?.kind !== 'CASH' &&
+    fundsById.get(tr.toFundId)?.kind !== 'CASH';
+  const fundName = (id: string | null) => (id ? (funds.get(id) ?? '') : '');
 
   const expenseRows: CellValue[][] = data.expenses.map((e) => [
     e.receiptNumber,
@@ -69,7 +84,8 @@ export function buildFinanceSheets(
     e.vendor,
     groupName(e.categoryId),
     categoryName(e.categoryId),
-    e.paidByName ?? t('value.eventFunds'),
+    e.paidByName ?? fundName(e.fundId),
+    fundName(e.fundId),
     money(e.amount),
     money(e.type === 'REFUND' ? -e.amount : e.amount),
     data.currency,
@@ -120,7 +136,9 @@ export function buildFinanceSheets(
   const sum = <T>(totals: T[], pick: (total: T) => number) =>
     money(totals.reduce((acc, total) => acc + pick(total), 0));
 
-  const feeSheets: Sheet[] = data.fees ? [feeSheet(data.fees, t, money)] : [];
+  const feeSheets: Sheet[] = data.fees
+    ? [feeSheet(data.fees, t, money, fundName)]
+    : [];
 
   return [
     {
@@ -135,6 +153,7 @@ export function buildFinanceSheets(
         { header: t('column.group'), width: 18 },
         { header: t('column.category'), width: 18 },
         { header: t('column.paidBy'), width: 22 },
+        { header: t('column.fund'), width: 18 },
         { header: t('column.amount'), width: 12, numFmt: MONEY },
         { header: t('column.net'), width: 12, numFmt: MONEY },
         { header: t('column.currency'), width: 9 },
@@ -151,6 +170,7 @@ export function buildFinanceSheets(
         { header: t('column.paidOn'), width: 12, numFmt: DATE },
         { header: t('column.direction'), width: 14 },
         { header: t('column.person'), width: 24 },
+        { header: t('column.fund'), width: 18 },
         { header: t('column.amount'), width: 12, numFmt: MONEY },
         { header: t('column.currency'), width: 9 },
         { header: t('column.note'), width: 32 },
@@ -163,6 +183,7 @@ export function buildFinanceSheets(
         excelDate(p.paidOn),
         t(`value.${p.direction}`),
         p.recipientName,
+        fundName(p.fundId),
         money(p.amount),
         data.currency,
         p.note,
@@ -181,6 +202,7 @@ export function buildFinanceSheets(
         { header: t('column.payer'), width: 22 },
         { header: t('column.group'), width: 18 },
         { header: t('column.category'), width: 18 },
+        { header: t('column.fund'), width: 18 },
         { header: t('column.amount'), width: 12, numFmt: MONEY },
         { header: t('column.currency'), width: 9 },
         { header: t('column.originalAmount'), width: 14, numFmt: MONEY },
@@ -195,6 +217,7 @@ export function buildFinanceSheets(
         i.payerName,
         groupName(i.categoryId),
         categoryName(i.categoryId),
+        fundName(i.fundId),
         money(i.amount),
         data.currency,
         i.originalAmount !== null && i.originalCurrency
@@ -205,6 +228,70 @@ export function buildFinanceSheets(
       ]),
     },
     ...feeSheets,
+    {
+      name: t('sheet.transfers'),
+      columns: [
+        { header: t('column.number'), width: 8 },
+        { header: t('column.transferredOn'), width: 14, numFmt: DATE },
+        { header: t('column.status'), width: 12 },
+        { header: t('column.method'), width: 14 },
+        { header: t('column.fromFund'), width: 20 },
+        { header: t('column.toFund'), width: 20 },
+        { header: t('column.amount'), width: 12, numFmt: MONEY },
+        { header: t('column.currency'), width: 9 },
+        { header: t('column.note'), width: 32 },
+        { header: t('column.files'), width: 8 },
+      ],
+      rows: data.transfers.map((tr) => [
+        `${data.transferNumberPrefix}${tr.number.toString()}`,
+        excelDate(tr.transferredOn),
+        t(tr.transferredOn ? 'value.transferred' : 'value.toTransfer'),
+        t(isBankTransfer(tr) ? 'value.BANK_TRANSFER' : 'value.CASH'),
+        fundName(tr.fromFundId),
+        fundName(tr.toFundId),
+        money(tr.amount),
+        data.currency,
+        tr.note,
+        tr.files.length,
+      ]),
+    },
+    {
+      name: t('sheet.funds'),
+      columns: [
+        { header: t('column.fund'), width: 22 },
+        { header: t('column.fundKind'), width: 10 },
+        { header: t('column.iban'), width: 28 },
+        { header: t('column.opening'), width: 14, numFmt: MONEY },
+        { header: t('column.income'), width: 12, numFmt: MONEY },
+        { header: t('column.fees'), width: 14, numFmt: MONEY },
+        { header: t('column.expenses'), width: 12, numFmt: MONEY },
+        { header: t('column.refunds'), width: 12, numFmt: MONEY },
+        { header: t('column.paidOut'), width: 12, numFmt: MONEY },
+        { header: t('column.paidBack'), width: 12, numFmt: MONEY },
+        { header: t('column.transfersOut'), width: 14, numFmt: MONEY },
+        { header: t('column.transfersIn'), width: 14, numFmt: MONEY },
+        { header: t('column.balance'), width: 12, numFmt: MONEY },
+        { header: t('column.currency'), width: 9 },
+      ],
+      rows: data.fundBalances.map((b) => [
+        fundName(b.fundId),
+        t(`value.fund.${fundsById.get(b.fundId)?.kind ?? 'ACCOUNT'}`),
+        ((iban) => (iban ? formatIban(iban) : null))(
+          fundsById.get(b.fundId)?.bankIban,
+        ),
+        money(b.opening),
+        money(b.income),
+        money(b.fees),
+        money(b.expenses),
+        money(b.refunds),
+        money(b.paidOut),
+        money(b.paidBack),
+        money(b.transfersOut),
+        money(b.transfersIn),
+        money(b.balance),
+        data.currency,
+      ]),
+    },
     {
       name: t('sheet.categories'),
       columns: [
@@ -244,6 +331,7 @@ function feeSheet(
   fees: FeeExportPayment[],
   t: (key: string) => string,
   money: (minor: number) => number,
+  fundName: (id: string) => string,
 ): Sheet {
   const rows = fees.flatMap((payment): CellValue[][] => {
     const reference = payment.registration?.paymentReference ?? null;
@@ -255,6 +343,7 @@ function feeSheet(
         t('value.PAYMENT'),
         payment.payerName,
         t(`value.${payment.method}`),
+        fundName(payment.fundId),
         money(payment.amount),
         money(payment.amount),
         payment.currency,
@@ -266,6 +355,7 @@ function feeSheet(
         t('value.FEE_REFUND'),
         payment.payerName,
         t(`value.${payment.method}`),
+        fundName(payment.fundId),
         money(refund.amount),
         money(-refund.amount),
         payment.currency,
@@ -282,6 +372,7 @@ function feeSheet(
       { header: t('column.type'), width: 12 },
       { header: t('column.payer'), width: 24 },
       { header: t('column.method'), width: 14 },
+      { header: t('column.fund'), width: 18 },
       { header: t('column.amount'), width: 12, numFmt: MONEY },
       { header: t('column.net'), width: 12, numFmt: MONEY },
       { header: t('column.currency'), width: 9 },
@@ -339,6 +430,35 @@ export function receiptFileNames<
       };
     });
   });
+}
+
+/** A transfer's documents named by its label, after the receipts: `T3.pdf`, `T3-2.jpg`. */
+export function transferFileNames<
+  T extends { number: number; files: { originalName: string }[] },
+>(
+  transfers: T[],
+  prefix: string,
+  locale: string,
+): { file: T['files'][number]; name: string }[] {
+  // A folder of their own: a prefix of digits would match receipt names.
+  const folder = zipPathSegment(
+    i18n.getFixedT(locale, 'finance', 'export')('sheet.transfers'),
+    'transfers',
+  );
+
+  return transfers.flatMap((transfer) =>
+    transfer.files.map((file, index) => {
+      const extension = /\.[a-z0-9]{1,8}$/i.exec(file.originalName)?.[0] ?? '';
+      const suffix = index === 0 ? '' : `-${(index + 1).toString()}`;
+      return {
+        file,
+        name: `${folder}/${zipPathSegment(
+          `${prefix}${transfer.number.toString()}${suffix}${extension.toLowerCase()}`,
+          transfer.number.toString(),
+        )}`,
+      };
+    }),
+  );
 }
 
 export function exportFileName(locale: string, extension: string): string {

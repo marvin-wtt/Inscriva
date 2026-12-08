@@ -41,7 +41,8 @@ the GDPR. If none of these applies to your organization, use free text.
    from your country.
 2. **Why you collect it**: purposes, such as administering registrations,
    catering, medical care or the newsletter, each with its **legal basis**.
-   A legitimate interest needs a short description.
+   Each listed purpose offers the bases that fit it; one you add yourself
+   offers all of them. A legitimate interest needs a short description.
 3. **What you collect**: data categories, split into general data and
    **special categories** (health, religion and the like), which need an extra
    legal basis, usually consent in the form.

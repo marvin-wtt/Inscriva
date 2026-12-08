@@ -4,6 +4,7 @@ import type { Payment, PaymentRefund, Prisma } from '#generated/prisma/client';
 import { BaseService } from '#core/base/BaseService';
 import type { PrismaTransaction } from '#core/database/transaction';
 import ApiError from '#core/router/ApiError';
+import { FinanceFundService } from '#app/financeFund/finance-fund.service';
 import { AuditService } from '#app/audit/audit.service';
 import { paymentAuditEntry } from '#app/payment/payment.audit';
 import { PaymentReceivedMessage } from '#app/registration/messages/payment-received.mail';
@@ -19,6 +20,7 @@ import {
   type PaymentCreateQuery,
   type PaymentRefundCreateData,
   type PaymentSettlement,
+  type PaymentFundMove,
   type PaymentUpdateData,
 } from '@inscriva/common/entities';
 
@@ -76,7 +78,11 @@ export const DEFAULT_RECORD_RETENTION_YEARS = 10;
 
 @injectable()
 export class PaymentService extends BaseService {
-  constructor(@inject(AuditService) private readonly audit: AuditService) {
+  constructor(
+    @inject(AuditService) private readonly audit: AuditService,
+    @inject(FinanceFundService)
+    private readonly fundService: FinanceFundService,
+  ) {
     super();
   }
 
@@ -144,6 +150,12 @@ export class PaymentService extends BaseService {
     const { registration } = fee;
 
     const payment = await this.transaction(async (tx) => {
+      const fundId = data.fundId
+        ? await this.fundService.resolveFund(registration.eventId, data.fundId)
+        : await this.fundService.feeFundId(
+            registration.eventId,
+            registration.group,
+          );
       const payment = await tx.payment.create({
         data: {
           eventId: registration.eventId,
@@ -155,6 +167,7 @@ export class PaymentService extends BaseService {
           method: data.method,
           paidOn: data.paidOn,
           note: data.note ?? null,
+          fundId,
           createdByUserId,
         },
       });
@@ -200,13 +213,19 @@ export class PaymentService extends BaseService {
 
   async updatePayment(payment: PaymentWithRefunds, data: PaymentUpdateData) {
     return this.transaction(async (tx) => {
+      if (data.fundId && data.fundId !== payment.fundId) {
+        await this.fundService.assertAssignable(payment.eventId, data.fundId);
+      }
       const updated = await tx.payment.update({
         where: { id: payment.id },
-        data: { paidOn: data.paidOn, note: data.note },
+        data: { paidOn: data.paidOn, note: data.note, fundId: data.fundId },
         include: paymentInclude,
       });
 
-      if (updated.paidOn !== payment.paidOn) {
+      if (
+        updated.paidOn !== payment.paidOn ||
+        updated.fundId !== payment.fundId
+      ) {
         await this.audit.record(
           paymentAuditEntry(auditSubject(payment), 'payment_updated', {
             amount: payment.amount,
@@ -216,6 +235,50 @@ export class PaymentService extends BaseService {
       }
 
       return updated;
+    });
+  }
+
+  /**
+   * Each group's payments in one fund moved to another, with their refunds.
+   * Only those named: a payment put elsewhere on purpose stays. Returns the
+   * registrations touched.
+   */
+  async movePaymentFunds(eventId: string, moves: readonly PaymentFundMove[]) {
+    return this.transaction(async (tx) => {
+      const registrationIds = new Set<string>();
+      for (const move of moves) {
+        if (move.fromFundId === move.toFundId) {
+          continue;
+        }
+        await this.fundService.assertAssignable(eventId, move.toFundId);
+        const payments = await tx.payment.findMany({
+          where: {
+            eventId,
+            fundId: move.fromFundId,
+            registration: { group: move.group },
+          },
+        });
+        if (payments.length === 0) {
+          continue;
+        }
+        await tx.payment.updateMany({
+          where: { id: { in: payments.map((p) => p.id) } },
+          data: { fundId: move.toFundId },
+        });
+        for (const payment of payments) {
+          if (payment.registrationId) {
+            registrationIds.add(payment.registrationId);
+          }
+          await this.audit.record(
+            paymentAuditEntry(auditSubject(payment), 'payment_updated', {
+              amount: payment.amount,
+              paidOn: payment.paidOn,
+            }),
+          );
+        }
+      }
+
+      return [...registrationIds];
     });
   }
 

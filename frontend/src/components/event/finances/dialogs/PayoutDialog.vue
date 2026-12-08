@@ -105,6 +105,19 @@
           hide-bottom-space
           data-test="payout-note"
         />
+        <!-- The statement is written now; changeable until signed. -->
+        <document-locale-select
+          v-if="!payout"
+          v-model="locale"
+          data-test="payout-locale"
+        />
+        <fund-select
+          v-if="fundStore.hasChoice"
+          v-model="fundId"
+          :label="direction === 'OUT' ? t('fundOut') : t('fundIn')"
+          :keep="payout?.fundId ?? null"
+          data-test="payout-fund"
+        />
         <!-- Money handed back goes to the event's account, not theirs. -->
         <payout-bank-account-fields
           v-if="direction === 'OUT' && !(locked && bankAccount === null)"
@@ -173,6 +186,9 @@ import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import AmountInput from '@/components/event/finances/AmountInput.vue';
 import EventDateInput from '@/components/event/EventDateInput.vue';
 import PayoutBankAccountFields from '@/components/event/finances/PayoutBankAccountFields.vue';
+import FundSelect from '@/components/event/finances/FundSelect.vue';
+import DocumentLocaleSelect from '@/components/event/finances/DocumentLocaleSelect.vue';
+import { useFundStore } from '@/stores/fund-store';
 import {
   isBankAccountValid,
   sameBankAccount,
@@ -180,6 +196,7 @@ import {
 } from '@/composables/payoutBankAccount';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useFinanceFormat } from '@/composables/financeFormat';
+import { useDocumentLocales } from '@/composables/documentLocale';
 import { formatLocalDate } from '@/utils/date';
 
 const props = defineProps<{
@@ -259,6 +276,11 @@ const paidOn = ref<string | null>(
       : null,
 );
 const note = ref<string>(props.payout?.note ?? '');
+const locale = ref<string>(useDocumentLocales().preferred.value);
+const fundStore = useFundStore();
+const fundId = ref<string | null>(
+  props.payout?.fundId ?? fundStore.activeFunds[0]?.id ?? null,
+);
 const bankAccount = ref<PayoutBankAccount | null>(
   props.payout?.bankAccount ?? null,
 );
@@ -314,6 +336,7 @@ async function submit() {
       financeStore.updatePayout(existing.id, {
         paidOn: paidOn.value,
         note: note.value.trim() || null,
+        ...(fundId.value ? { fundId: fundId.value } : {}),
         ...(changed ? { bankAccount: bankAccount.value } : {}),
       }),
     );
@@ -330,7 +353,9 @@ async function submit() {
     amount: amount.value,
     paidOn: paidOn.value,
     note: note.value.trim() || null,
+    ...(fundId.value ? { fundId: fundId.value } : {}),
     bankAccount: direction.value === 'OUT' ? bankAccount.value : null,
+    locale: locale.value,
   };
 
   await save(() => financeStore.createPayout(data));
@@ -364,6 +389,8 @@ async function save(write: () => Promise<Payout>) {
 </style>
 
 <i18n lang="yaml" locale="en">
+fundOut: 'Paid from'
+fundIn: 'Paid into'
 fillPaid: 'Paid receipts'
 fillAll: 'Including unpaid'
 coversUnpaid: 'Covers invoices not paid yet. The statement marks them, and {name} confirms paying them.'
@@ -371,6 +398,8 @@ leavesUnpaid: 'Leaves out {amount} in invoices not paid yet: paid out once they 
 </i18n>
 
 <i18n lang="yaml" locale="de">
+fundOut: 'Ausgezahlt aus'
+fundIn: 'Eingezahlt in'
 fillPaid: 'Bezahlte Belege'
 fillAll: 'Mit offenen Rechnungen'
 coversUnpaid: 'Deckt noch nicht bezahlte Rechnungen ab. Die Abrechnung markiert sie, und {name} bestätigt, sie zu bezahlen.'
@@ -378,6 +407,8 @@ leavesUnpaid: 'Lässt {amount} aus noch nicht bezahlten Rechnungen aus: werden a
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+fundOut: 'Payé depuis'
+fundIn: 'Versé dans'
 fillPaid: 'Justificatifs payés'
 fillAll: 'Avec les factures à payer'
 coversUnpaid: 'Couvre des factures pas encore payées. Le décompte les signale et {name} s’engage à les payer.'
@@ -385,6 +416,8 @@ leavesUnpaid: 'Laisse de côté {amount} de factures pas encore payées : rembou
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+fundOut: 'Wypłacono z'
+fundIn: 'Wpłacono do'
 fillPaid: 'Zapłacone dowody'
 fillAll: 'Z niezapłaconymi fakturami'
 coversUnpaid: 'Obejmuje jeszcze niezapłacone faktury. Rozliczenie je oznacza, a {name} potwierdza, że je opłaci.'
@@ -392,6 +425,8 @@ leavesUnpaid: 'Pomija {amount} z jeszcze niezapłaconych faktur: wypłacone po i
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+fundOut: 'Vyplaceno z'
+fundIn: 'Vloženo do'
 fillPaid: 'Zaplacené doklady'
 fillAll: 'Včetně nezaplacených faktur'
 coversUnpaid: 'Pokrývá zatím nezaplacené faktury. Vyúčtování je označí a {name} potvrdí, že je zaplatí.'

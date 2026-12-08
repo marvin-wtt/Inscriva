@@ -15,8 +15,8 @@ _Add expense_ is made for the till: from a phone, with a photo of the receipt.
 An expense records:
 
 - **Amount** and **Paid on**; **Paid to**, such as the shop;
-- **Paid by**: a team member, someone else by name, or **shared funds** (the
-  cash box or the association's account);
+- **Paid by**: a team member, someone else by name, or one of the event's
+  [funds](#funds) (the cash box or the association's account);
 - **Category**, **description** and an optional note;
 - the **receipt**: one or more files, and the receipt date.
 
@@ -47,7 +47,7 @@ expenses without a category.
 
 When team members pay for the event themselves, the event owes them. A
 person's **balance** is what they paid, minus refunds they received, minus what
-was paid out to them, plus what they paid back. Expenses paid from shared funds
+was paid out to them, plus what they paid back. Expenses paid from a fund
 don't move anyone's balance.
 
 - **Pay out** settles a balance, fully or in part. **Receive** records money a
@@ -70,6 +70,45 @@ the payout is marked _Outdated_ and can no longer be signed: undo it and create
 a new one. A payout that's already paid keeps its slip; the difference is
 settled with a new payout.
 
+The slip is written in the **language** you pick when creating the payout, by
+default your own. Until it's signed, _Document language_ in its details can
+switch it to another; the figures stay the same.
+
+## Funds
+
+An event starts with one fund, _Shared funds_. If its money is kept in several
+places, such as a cash box and the association's account, add a fund for each
+under _Funds_ in the finance menu, named in each of the event's languages. With
+more than one fund, every expense paid by a fund, payout, income and fee payment
+names the fund the money went into or came out of.
+
+- An **opening balance** is money already in the fund when the records start.
+  It counts only in that fund, never as income.
+- **Fees by group**: _Fee funds_, next to _Participation fees_ on the income
+  tab or in the fee ledger's menu, sets the fund each group's fee payments land
+  in. You can still change it for a single payment. If payments already went to
+  the wrong fund, the same dialog moves them: it lists each group's payments by
+  fund, and you tick the ones to move. Changing a group's fund ticks the
+  payments of its old fund for you.
+- The _Balances_ tab shows what each fund holds and how it got there.
+- A fund is a **cash box** or an **account**. An account can keep its holder
+  and IBAN, which are printed on transfers into it.
+- **Transfer** records money moved between two funds. Each transfer has its own
+  number (such as `T1`), can hold documents like an ATM receipt, and has a
+  **slip** to print:
+  - between two accounts it's a **bank transfer**. Leave the date empty while
+    it's still _to transfer_ and use _Mark as transferred_ once the money has
+    gone; only then does it count in the funds. The slip shows the receiving
+    account and a reference for online banking.
+  - with a cash box it's a **cash handover**, dated straight away. The slip has
+    lines for whoever handed over and received the money to sign.
+    Like a payout slip, it's written in the language picked when recording the
+    transfer; _Document language_ in its details changes it at any time.
+- **Balance out** on a fund's card prefills a transfer that brings it to zero:
+  what it holds goes to another fund, or another fund covers its deficit. Pick
+  the other fund and check the amount before saving.
+- A fund with records can be archived, an unused one deleted.
+
 ## Income
 
 The _Income_ tab shows the [registration fees](./money#recording-payments)
@@ -83,17 +122,18 @@ filing the letter or receipt.
 group.
 
 **Export for the treasurer** downloads every expense with its receipt number,
-category and payer, the payouts, and totals per category, as XLSX or CSV. A
+category and payer, the payouts, the transfers, each fund's balance and totals
+per category, as XLSX or CSV. A
 second export downloads all **receipt files** as a ZIP, named by receipt number,
 in one folder or one per category group.
 
 ## Settings
 
 _Finance settings_ hold the categories (with groups, captions and an archive),
-the number prefixes of payouts and income, and whether expenses without a
-category are flagged. Categories and prefixes are copied when the next event is
-created from this one. A prefix is fixed once the first payout or income
-exists, so printed documents keep matching.
+the number prefixes of payouts, income and transfers, and whether expenses
+without a category are flagged. Categories, funds and prefixes are copied when
+the next event is created from this one. A prefix is fixed once the first
+document with it exists, so printed documents keep matching.
 
 ## Who can do what
 
@@ -106,7 +146,7 @@ exists, so printed documents keep matching.
 ## Good to know
 
 - **Deleting the event deletes its finances.** Export first.
-- **Fees are shared funds**: money taken at check-in by a team member doesn't
+- **Fees go into a fund**: money taken at check-in by a team member doesn't
   count towards their balance.
 - **An unsaved expense survives a reload**: the form keeps it until you save or
   discard it.
