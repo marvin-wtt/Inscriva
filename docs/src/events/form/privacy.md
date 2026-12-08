@@ -13,8 +13,8 @@ birth, health and so on. Data tags suggest one (an _Email_ question is
 _contact_ data), but set it on every question that collects personal data.
 
 Some categories are **special categories**, sensitive data with stricter rules:
-**health, allergies, medication, disability support and religion**. Answers to
-questions in a special category:
+**health (including medication), allergies, disability support and
+religion**. Answers to questions in a special category:
 
 - need a legal basis, usually the registrant's **consent**;
 - are **never included in emails**, not even in an email template that lists
@@ -50,10 +50,12 @@ questions have that setting. Its
 wording is stored with each registration, exactly as the registrant saw it, as
 proof of what they agreed to. Set:
 
-- **Consent purpose**: what it's asked for, from the privacy information's
-  purposes, such as medical care, photo publication or the newsletter.
-- **Unlocks sensitive data**: the special categories it covers. Answers to
-  questions in those categories require it.
+- **Consent purpose**: what it's asked for. It offers the purposes that can be
+  asked for as consent: medical care, catering, internal documentation,
+  photo publication, transport and the newsletter.
+- **Covers sensitive answers**: the special categories it covers. Answers to
+  questions in those categories require it. Leave it empty for a consent
+  about something else, such as photos or the newsletter.
 
 The easiest way is **Add consent question**, offered in the box of every
 sensitive question without one. It adds a consent at the end of the form,
@@ -67,10 +69,8 @@ written in all five languages, that:
 The generated wording names the event team as recipient and care during the
 event as purpose. **Edit it if yours differ.**
 
-One consent can cover closely related categories with one purpose, such as
-health, allergies and medication for care during the event. Keep unrelated
-purposes (photos, the newsletter) in separate questions, and never merge a
-consent with the terms and conditions.
+One consent can cover several categories, such as health and allergies for
+care during the event.
 
 ### Newsletter consent
 

@@ -182,7 +182,7 @@
             >
               <q-select
                 :model-value="eventPurpose(key)?.legalBasis"
-                :options="legalBasisOptions"
+                :options="legalBasisOptionsFor(key)"
                 :label="t('field.legalBasis')"
                 emit-value
                 map-options
@@ -936,7 +936,7 @@ const { canOrgFor } = useOrganizationPermissions();
 const eventNoticeLaw = () => organizationContent.value;
 providePrivacyFramework(eventNoticeLaw);
 const {
-  legalBasisOptions,
+  legalBasisOptionsFor,
   categoryLabel,
   purposeLabel,
   recipientLabel,

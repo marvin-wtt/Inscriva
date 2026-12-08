@@ -61,7 +61,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         privacyCategory: 'Datenschutz-Kategorie',
         privacyConsent: 'Einwilligung',
         privacyConsentPurpose: 'Zweck der Einwilligung',
-        privacyConsentFor: 'Gibt sensible Daten frei',
+        privacyConsentFor: 'Gilt für sensible Angaben',
         eventDataType: 'Daten-Tag',
         groupCountryMatch: 'Abgleich mit der Gruppe',
         languages: 'Sprachen',
@@ -70,13 +70,13 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
       },
       pehelp: {
         privacyCategory:
-          'Welche Art personenbezogener Daten diese Frage erhebt, wie in den Datenschutzinformationen aufgeführt. Fragen zu Gesundheit, Allergien, Medikamenten, Behinderung oder Religion brauchen eine Rechtsgrundlage, meist eine Einwilligungsfrage. Nur so markierte Fragen werden als sensibel behandelt – die Plattform erkennt sensible Angaben nicht von selbst. Prüfe auch Freitextfelder.',
+          'Welche Art personenbezogener Daten diese Frage erhebt, wie in den Datenschutzinformationen aufgeführt. Fragen zu Gesundheit (einschließlich Medikamenten), Allergien, Behinderung oder Religion brauchen eine Rechtsgrundlage, meist eine Einwilligungsfrage. Nur so markierte Fragen werden als sensibel behandelt – die Plattform erkennt sensible Angaben nicht von selbst. Prüfe auch Freitextfelder.',
         privacyConsent:
           'Diese Frage holt eine Einwilligung ein. Ihr Wortlaut wird mit jeder Anmeldung gespeichert, als Nachweis, wozu die Person eingewilligt hat.',
         privacyConsentPurpose:
           'Wofür diese Einwilligung eingeholt wird, wie in den Datenschutzinformationen aufgeführt. Beim Newsletter-Versand können Anmeldungen, die zustimmen, in einen Newsletter übernommen werden.',
         privacyConsentFor:
-          'Die sensiblen Daten, für die diese Einwilligung gilt. Antworten auf Fragen mit diesen Kategorien setzen sie voraus.',
+          'Die sensiblen Daten, für die diese Einwilligung gilt. Leer lassen, außer die Einwilligung betrifft Gesundheit, Allergien, Behinderung oder Religion. Fragen mit diesen Kategorien können erst beantwortet werden, wenn sie erteilt ist.',
         showPaymentTotal:
           'Wann das Formular den Gesamtbetrag auf der letzten Seite über dem Absende-Button zeigt. ' +
           'Wenn nicht null: nur, wenn die Anmeldung etwas kostet. ' +
@@ -147,7 +147,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         privacyCategory: 'Privacy category',
         privacyConsent: 'Consent',
         privacyConsentPurpose: 'Consent purpose',
-        privacyConsentFor: 'Unlocks sensitive data',
+        privacyConsentFor: 'Covers sensitive answers',
         eventDataType: 'Data Tag',
         groupCountryMatch: 'Match with group',
         languages: 'Languages',
@@ -156,13 +156,13 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
       },
       pehelp: {
         privacyCategory:
-          'What kind of personal data this question collects, as listed in the privacy information. Questions about health, allergies, medication, disability or religion need a legal basis, usually a consent question. Only questions marked here are treated as sensitive – the platform does not detect sensitive answers by itself. Check free-text fields too.',
+          'What kind of personal data this question collects, as listed in the privacy information. Questions about health (including medication), allergies, disability or religion need a legal basis, usually a consent question. Only questions marked here are treated as sensitive – the platform does not detect sensitive answers by itself. Check free-text fields too.',
         privacyConsent:
           'This question asks for consent. Its wording is stored with each registration as proof of what the person agreed to.',
         privacyConsentPurpose:
           'What this consent is asked for, as listed in the privacy information. For the newsletter, registrations that agree can be imported into a newsletter.',
         privacyConsentFor:
-          'The sensitive data this consent covers. Answers to questions tagged with these categories require it.',
+          'The sensitive data this consent covers. Leave empty unless the consent is about health, allergies, disability or religion. Questions tagged with these categories can only be answered once it is given.',
         showPaymentTotal:
           'When the form shows the total on its last page, above the submit button. ' +
           'When not zero: only if the registration costs something. ' +
@@ -232,7 +232,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         privacyCategory: 'Catégorie de données personnelles',
         privacyConsent: 'Consentement',
         privacyConsentPurpose: 'Finalité du consentement',
-        privacyConsentFor: 'Débloque les données sensibles',
+        privacyConsentFor: 'Couvre les réponses sensibles',
         eventDataType: 'Étiquette de données',
         groupCountryMatch: 'Correspondance avec le groupe',
         languages: 'Langues',
@@ -241,13 +241,13 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
       },
       pehelp: {
         privacyCategory:
-          'Le type de données personnelles que cette question collecte, tel que décrit dans les informations sur la protection des données. Les questions sur la santé, les allergies, les médicaments, le handicap ou la religion nécessitent une base légale, le plus souvent une question de consentement. Seules les questions marquées ici sont traitées comme sensibles : la plateforme ne détecte pas d’elle-même les données sensibles. Vérifie aussi les champs de texte libre.',
+          'Le type de données personnelles que cette question collecte, tel que décrit dans les informations sur la protection des données. Les questions sur la santé (y compris les médicaments), les allergies, le handicap ou la religion nécessitent une base légale, le plus souvent une question de consentement. Seules les questions marquées ici sont traitées comme sensibles : la plateforme ne détecte pas d’elle-même les données sensibles. Vérifie aussi les champs de texte libre.',
         privacyConsent:
           'Cette question demande un consentement. Son libellé est enregistré avec chaque inscription, comme preuve de ce que la personne a accepté.',
         privacyConsentPurpose:
           'Ce pour quoi ce consentement est demandé, tel que décrit dans les informations sur la protection des données. Pour la newsletter, les inscriptions qui acceptent peuvent être importées dans une newsletter.',
         privacyConsentFor:
-          'Les données sensibles couvertes par ce consentement. Les réponses aux questions de ces catégories le requièrent.',
+          'Les données sensibles couvertes par ce consentement. Laisse vide, sauf si le consentement porte sur la santé, les allergies, le handicap ou la religion. Les questions de ces catégories ne peuvent recevoir de réponse qu’une fois qu’il est donné.',
         showPaymentTotal:
           "Quand le formulaire affiche le montant total sur sa dernière page, au-dessus du bouton d'envoi. " +
           "Si non nul : seulement si l'inscription coûte quelque chose. " +
@@ -318,7 +318,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         privacyCategory: 'Kategoria danych osobowych',
         privacyConsent: 'Zgoda',
         privacyConsentPurpose: 'Cel zgody',
-        privacyConsentFor: 'Odblokowuje dane wrażliwe',
+        privacyConsentFor: 'Obejmuje dane wrażliwe',
         eventDataType: 'Tag danych',
         groupCountryMatch: 'Zgodność z grupą',
         languages: 'Języki',
@@ -327,13 +327,13 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
       },
       pehelp: {
         privacyCategory:
-          'Jakiego rodzaju dane osobowe zbiera to pytanie, zgodnie z informacjami o ochronie danych. Pytania o zdrowie, alergie, leki, niepełnosprawność lub religię wymagają podstawy prawnej, zwykle pytania o zgodę. Tylko oznaczone tu pytania są traktowane jako wrażliwe – platforma sama nie wykrywa danych wrażliwych. Sprawdź też pola tekstowe.',
+          'Jakiego rodzaju dane osobowe zbiera to pytanie, zgodnie z informacjami o ochronie danych. Pytania o zdrowie (w tym leki), alergie, niepełnosprawność lub religię wymagają podstawy prawnej, zwykle pytania o zgodę. Tylko oznaczone tu pytania są traktowane jako wrażliwe – platforma sama nie wykrywa danych wrażliwych. Sprawdź też pola tekstowe.',
         privacyConsent:
           'To pytanie prosi o zgodę. Jego treść jest zapisywana przy każdym zgłoszeniu jako dowód tego, na co dana osoba się zgodziła.',
         privacyConsentPurpose:
           'W jakim celu prosisz o tę zgodę, zgodnie z informacjami o ochronie danych. W przypadku newslettera zgłoszenia, które wyrażą zgodę, można zaimportować do newslettera.',
         privacyConsentFor:
-          'Dane wrażliwe, których dotyczy ta zgoda. Odpowiedzi na pytania z tych kategorii jej wymagają.',
+          'Dane wrażliwe, których dotyczy ta zgoda. Zostaw puste, chyba że zgoda dotyczy zdrowia, alergii, niepełnosprawności lub religii. Na pytania z tych kategorii można odpowiedzieć dopiero po jej udzieleniu.',
         showPaymentTotal:
           'Kiedy formularz pokazuje kwotę całkowitą na ostatniej stronie, nad przyciskiem wysyłania. ' +
           'Gdy niezerowa: tylko jeśli rejestracja coś kosztuje. ' +
@@ -404,7 +404,7 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
         privacyCategory: 'Kategorie osobních údajů',
         privacyConsent: 'Souhlas',
         privacyConsentPurpose: 'Účel souhlasu',
-        privacyConsentFor: 'Odemyká citlivé údaje',
+        privacyConsentFor: 'Pokrývá citlivé odpovědi',
         eventDataType: 'Datový štítek',
         groupCountryMatch: 'Shoda se skupinou',
         languages: 'Jazyky',
@@ -413,13 +413,13 @@ export const surveyCreatorCustomLocaleConfig: Record<LocaleKey, LocaleSection> =
       },
       pehelp: {
         privacyCategory:
-          'Jaký druh osobních údajů tato otázka shromažďuje, jak je uvedeno v informacích o ochraně údajů. Otázky na zdraví, alergie, léky, zdravotní postižení nebo náboženství potřebují právní základ, obvykle otázku na souhlas. Jako citlivé se zachází jen s takto označenými otázkami – platforma citlivé údaje sama nerozpozná. Zkontroluj i pole pro volný text.',
+          'Jaký druh osobních údajů tato otázka shromažďuje, jak je uvedeno v informacích o ochraně údajů. Otázky na zdraví (včetně léků), alergie, zdravotní postižení nebo náboženství potřebují právní základ, obvykle otázku na souhlas. Jako citlivé se zachází jen s takto označenými otázkami – platforma citlivé údaje sama nerozpozná. Zkontroluj i pole pro volný text.',
         privacyConsent:
           'Tato otázka žádá o souhlas. Její znění se ukládá ke každé přihlášce jako doklad, s čím osoba souhlasila.',
         privacyConsentPurpose:
           'K čemu se tento souhlas vyžaduje, jak je uvedeno v informacích o ochraně osobních údajů. U newsletteru lze přihlášky, které souhlasí, importovat do newsletteru.',
         privacyConsentFor:
-          'Citlivé údaje, na které se tento souhlas vztahuje. Odpovědi na otázky s těmito kategoriemi ho vyžadují.',
+          'Citlivé údaje, na které se tento souhlas vztahuje. Nech prázdné, pokud se souhlas netýká zdraví, alergií, zdravotního postižení nebo náboženství. Na otázky s těmito kategoriemi lze odpovědět až po jeho udělení.',
         showPaymentTotal:
           'Kdy formulář ukazuje celkovou částku na poslední stránce nad tlačítkem odeslání. ' +
           'Když není nulová: jen pokud registrace něco stojí. ' +

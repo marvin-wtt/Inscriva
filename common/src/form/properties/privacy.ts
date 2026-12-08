@@ -1,6 +1,6 @@
 import {
+  CONSENT_PURPOSE_KEYS,
   PRIVACY_DATA_CATEGORY_KEYS,
-  PRIVACY_PURPOSE_KEYS,
 } from '../../privacy/catalogue.js';
 import type { Base } from 'survey-core';
 import type { PropertyDefinition } from './PropertyDefinition.js';
@@ -10,6 +10,7 @@ import {
 } from './category.js';
 import {
   consentCategoriesOf,
+  consentPurposesOf,
   isConsent,
   PRIVACY_CATEGORY_PROPERTY,
   PRIVACY_CONSENT_FOR_PROPERTY,
@@ -43,12 +44,17 @@ export const privacyConsent: PropertyDefinition = {
   },
 };
 
-/** What a consent is asked for; `newsletter` fills `newsletterConsent`. */
+/**
+ * What a consent is asked for; `newsletter` fills `newsletterConsent`. Only
+ * purposes a consent can carry are offered; one chosen before stays listed.
+ */
 export const privacyConsentPurpose: PropertyDefinition = {
   className: 'boolean',
   propertyInfo: {
     name: `${PRIVACY_CONSENT_PURPOSE_PROPERTY}:multiplevalues`,
-    choices: [...PRIVACY_PURPOSE_KEYS],
+    choices: (obj: Base) => [
+      ...new Set<string>([...CONSENT_PURPOSE_KEYS, ...consentPurposesOf(obj)]),
+    ],
     dependsOn: [PRIVACY_CONSENT_PROPERTY],
     visibleIf: isConsent,
     category: REGISTRATION_PROPERTY_CATEGORY,
