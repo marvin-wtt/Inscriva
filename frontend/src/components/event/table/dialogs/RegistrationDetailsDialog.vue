@@ -20,6 +20,7 @@
           flat
           icon="more_vert"
           round
+          data-test="registration-details-menu"
         >
           <q-tooltip>
             {{ t('action.menu') }}
@@ -27,7 +28,7 @@
           <q-menu auto-close>
             <registration-action-list
               :registration="registration"
-              hide-details
+              in-details
             >
               <q-item
                 clickable

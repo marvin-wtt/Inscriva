@@ -6,9 +6,10 @@
     <q-separator v-if="hasHostItems && hasViewItems" />
 
     <q-item
-      v-if="!hideDetails"
+      v-if="!inDetails"
       v-close-popup
       clickable
+      data-test="registration-details"
       @click="showDetails"
     >
       <q-item-section>
@@ -44,7 +45,7 @@
         </q-item-section>
       </q-item>
       <q-item
-        v-if="multiCountry"
+        v-if="inDetails && multiCountry"
         v-close-popup
         clickable
         data-test="registration-move"
@@ -111,12 +112,13 @@ import { useMessageTemplateService } from '@/services/MessageTemplateService';
 const {
   registration,
   readonly = false,
-  hideDetails = false,
+  inDetails = false,
 } = defineProps<{
   registration: Registration;
   readonly?: boolean;
-  // Set when rendered inside the details dialog itself
-  hideDetails?: boolean;
+  // Set when rendered inside the details dialog itself: hides "Show details"
+  // and offers the rare group change, kept out of the row menus.
+  inDetails?: boolean;
 }>();
 
 const quasar = useQuasar();
@@ -135,7 +137,7 @@ const hasHostItems = computed<boolean>(() => !!slots.default);
 const canMessage = computed<boolean>(
   () => can('event.messages.create') && registration.status !== 'PENDING',
 );
-const hasViewItems = computed<boolean>(() => !hideDetails || canMessage.value);
+const hasViewItems = computed<boolean>(() => !inDetails || canMessage.value);
 const canEdit = computed<boolean>(
   () => !readonly && can('event.registrations.edit'),
 );
