@@ -550,6 +550,11 @@ const routes: RouteRecordRaw[] = [
         name: 'print.payout-slip',
         component: () => import('@/pages/print/PrintPayoutSlipPage.vue'),
       },
+      {
+        path: 'fund-transfer',
+        name: 'print.fund-transfer',
+        component: () => import('@/pages/print/PrintFundTransferSlipPage.vue'),
+      },
     ],
   },
   // Always leave this as last one,

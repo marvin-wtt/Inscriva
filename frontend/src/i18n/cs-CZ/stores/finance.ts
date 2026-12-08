@@ -38,6 +38,30 @@ export default {
     update: { error: 'Příjem se nepodařilo upravit' },
     delete: { success: 'Příjem smazán', error: 'Příjem se nepodařilo smazat' },
   },
+  financeFund: {
+    fetch: { error: 'Pokladny se nepodařilo načíst' },
+    create: { error: 'Pokladnu se nepodařilo vytvořit' },
+    update: { error: 'Pokladnu se nepodařilo upravit' },
+    order: { error: 'Pořadí pokladen se nepodařilo uložit' },
+    delete: { error: 'Pokladnu se nepodařilo smazat' },
+    feeFunds: { error: 'Pokladny pro poplatky se nepodařilo uložit' },
+  },
+  fundTransfer: {
+    fetch: { error: 'Převody se nepodařilo načíst' },
+    create: {
+      success: 'Převod zaznamenán',
+      error: 'Převod se nepodařilo zaznamenat',
+    },
+    attach: {
+      success: 'Dokument přiložen',
+      error: 'Dokument se nepodařilo přiložit',
+    },
+    update: { error: 'Převod se nepodařilo upravit' },
+    delete: {
+      success: 'Převod smazán',
+      error: 'Převod se nepodařilo smazat',
+    },
+  },
   financeCategory: {
     fetch: { error: 'Načtení kategorií se nezdařilo' },
     create: { error: 'Vytvoření kategorie se nezdařilo' },
@@ -73,6 +97,10 @@ export default {
     amountDue: {
       success: 'Dlužná částka uložena',
       error: 'Uložení dlužné částky se nezdařilo',
+    },
+    moveFunds: {
+      success: 'Platby přesunuty',
+      error: 'Platby se nepodařilo přesunout',
     },
     updatePayment: { error: 'Úprava platby se nezdařila' },
     deletePayment: {

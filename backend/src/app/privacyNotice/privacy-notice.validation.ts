@@ -9,6 +9,7 @@ import {
   SPECIAL_CATEGORY_BASIS_KEYS,
   TRANSFER_SAFEGUARDS,
   isEventCustomKey,
+  legalBasesFor,
   type EventPrivacyNoticeUpdateData,
   type CustomKey,
   type PrivacyNoticeAddendum,
@@ -33,14 +34,24 @@ const CustomKeySchema = z.custom<CustomKey>(
 const refSchema = <T extends readonly [string, ...string[]]>(keys: T) =>
   z.union([z.enum(keys), CustomKeySchema]);
 
-const PurposeSchema = z.object({
-  key: refSchema(PRIVACY_PURPOSE_KEYS),
-  // Null until chosen; the completeness check refuses publishing without it.
-  legalBasis: z.enum(LEGAL_BASIS_KEYS).nullable(),
-  legitimateInterest: TranslatableSchema.optional(),
-  label: TranslatableSchema.optional(),
-  allEvents: z.boolean().nullish(),
-});
+const PurposeSchema = z
+  .object({
+    key: refSchema(PRIVACY_PURPOSE_KEYS),
+    // Null until chosen; the completeness check refuses publishing without it.
+    legalBasis: z.enum(LEGAL_BASIS_KEYS).nullable(),
+    legitimateInterest: TranslatableSchema.optional(),
+    label: TranslatableSchema.optional(),
+    allEvents: z.boolean().nullish(),
+  })
+  .refine(
+    (purpose) =>
+      purpose.legalBasis === null ||
+      legalBasesFor(purpose.key).includes(purpose.legalBasis),
+    {
+      error: 'Legal basis not offered for this purpose',
+      path: ['legalBasis'],
+    },
+  );
 
 const DataCategorySchema = z.object({
   key: refSchema(PRIVACY_DATA_CATEGORY_KEYS),

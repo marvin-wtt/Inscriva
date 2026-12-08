@@ -10,6 +10,8 @@ export const AUDIT_ENTITY_TYPES = [
   'financeCategory',
   'payout',
   'income',
+  'financeFund',
+  'fundTransfer',
   'retention',
   'adminAccessGrant',
 ] as const;

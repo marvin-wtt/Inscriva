@@ -167,6 +167,99 @@ describe('payments', () => {
     });
   });
 
+  describe('moving funds', () => {
+    const moveSetup = async () => {
+      const { event, token } = await setup();
+      const [shared] = await prisma.financeFund.findMany({
+        where: { eventId: event.id },
+      });
+      const fund = (name: string, position: number) =>
+        prisma.financeFund.create({
+          data: { eventId: event.id, name: { en: name }, position },
+        });
+      const account = await fund('Account', 1);
+      const cashBox = await fund('Cash box', 2);
+      const registration = (group: string) =>
+        RegistrationFactory.create({
+          event: { connect: { id: event.id } },
+          group,
+          quotedAmount: 20000,
+          currency: 'EUR',
+        });
+      const payInto = async (r: Registration, fundId: string) => {
+        const { body } = await request()
+          .post(feeUrl(event, r))
+          .send({
+            amount: 1000,
+            method: 'CASH',
+            paidOn: '2026-06-01',
+            fundId,
+          })
+          .auth(token, { type: 'bearer' })
+          .expect(201);
+        return (body.data as RegistrationFee).payments.at(-1) as Payment;
+      };
+
+      return {
+        event,
+        token,
+        shared,
+        account,
+        cashBox,
+        registration,
+        payInto,
+      };
+    };
+
+    const move = (event: Event, token: string, moves: unknown[]) =>
+      request()
+        .post(`/api/v1/events/${event.id}/payments/move-funds`)
+        .send({ moves })
+        .auth(token, { type: 'bearer' });
+
+    it('moves only the group’s payments in the named fund', async () => {
+      const { event, token, shared, account, cashBox, registration, payInto } =
+        await moveSetup();
+      const de = await registration('de');
+      const fr = await registration('fr');
+      const wrong = await payInto(de, shared.id);
+      const onPurpose = await payInto(de, cashBox.id);
+      const otherGroup = await payInto(fr, shared.id);
+
+      await move(event, token, [
+        { group: 'de', fromFundId: shared.id, toFundId: account.id },
+      ]).expect(204);
+
+      const fundOf = async (payment: Payment) =>
+        (await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }))
+          .fundId;
+      expect(await fundOf(wrong)).toBe(account.id);
+      expect(await fundOf(onPurpose)).toBe(cashBox.id);
+      expect(await fundOf(otherGroup)).toBe(shared.id);
+    });
+
+    it('refuses an archived target fund', async () => {
+      const { event, token, shared, account } = await moveSetup();
+      await prisma.financeFund.update({
+        where: { id: account.id },
+        data: { archivedAt: new Date() },
+      });
+
+      await move(event, token, [
+        { group: 'de', fromFundId: shared.id, toFundId: account.id },
+      ]).expect(400);
+    });
+
+    it('needs the right to adjust payments', async () => {
+      const { event, shared, account } = await moveSetup();
+      const viewer = await addManager(event, 'VIEWER');
+
+      await move(event, viewer, [
+        { group: 'de', fromFundId: shared.id, toFundId: account.id },
+      ]).expect(403);
+    });
+  });
+
   describe('payment email', () => {
     const preset = EVENT_PRESETS.camp.messageTemplates.payment_received;
 

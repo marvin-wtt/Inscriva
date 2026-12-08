@@ -110,6 +110,9 @@
                 </q-item-label>
                 <q-item-label caption>
                   {{ d(parseLocalDate(payment.paidOn), 'date') }}
+                  <template v-if="fundStore.hasChoice">
+                    · {{ fundName(payment.fundId) }}
+                  </template>
                   <template v-if="payment.note">· {{ payment.note }}</template>
                 </q-item-label>
               </q-item-section>
@@ -231,6 +234,7 @@ import { useFeeDialogs } from '@/composables/feeDialogs';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { usePermissions } from '@/composables/permissions';
 import { useFeeStore } from '@/stores/fee-store';
+import { useFundStore } from '@/stores/fund-store';
 import { parseLocalDate } from '@/utils/date';
 import { feeName } from '@/utils/registrationFee';
 
@@ -251,10 +255,13 @@ const METHOD_ICONS: Record<PaymentMethod, string> = {
 
 const quasar = useQuasar();
 const { t, d } = useI18n();
-const { money } = useFinanceFormat();
+const { money, fundName } = useFinanceFormat();
 const { can } = usePermissions();
 const feeStore = useFeeStore();
 const dialogs = useFeeDialogs();
+const fundStore = useFundStore();
+// Opened from a registration too, where the funds aren't loaded yet.
+void fundStore.fetchData({ transfers: false });
 
 const current = computed(() => feeStore.byId.get(opened.id) ?? null);
 const fee = computed(() => current.value ?? opened);
@@ -308,6 +315,12 @@ const menu = computed<ResponsiveMenuItem[]>(() =>
 
 function paymentMenu(payment: Payment): ResponsiveMenuItem[] {
   return [
+    {
+      label: t('changeFund'),
+      icon: 'savings',
+      hidden: !can('event.payments.adjust') || !fundStore.hasChoice,
+      onClick: () => dialogs.paymentFund(payment),
+    },
     {
       label: t('refundAction'),
       icon: 'undo',
@@ -397,6 +410,7 @@ async function copyReference() {
 </style>
 
 <i18n lang="yaml" locale="en">
+changeFund: 'Change fund'
 actions: 'Actions'
 reference: 'Transfer reference'
 copied: 'Reference copied'
@@ -430,6 +444,7 @@ deleteRefundMessage: 'Only for a refund recorded by mistake: {amount} counts as 
 </i18n>
 
 <i18n lang="yaml" locale="de">
+changeFund: 'Kasse ändern'
 actions: 'Aktionen'
 reference: 'Verwendungszweck'
 copied: 'Verwendungszweck kopiert'
@@ -463,6 +478,7 @@ deleteRefundMessage: 'Nur für eine versehentlich erfasste Erstattung: {amount} 
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+changeFund: 'Changer de caisse'
 actions: 'Actions'
 reference: 'Référence du virement'
 copied: 'Référence copiée'
@@ -496,6 +512,7 @@ deleteRefundMessage: 'Seulement pour un remboursement saisi par erreur : {amount
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+changeFund: 'Zmień kasę'
 actions: 'Akcje'
 reference: 'Tytuł przelewu'
 copied: 'Skopiowano tytuł przelewu'
@@ -529,6 +546,7 @@ deleteRefundMessage: 'Tylko dla zwrotu zapisanego przez pomyłkę: {amount} znó
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+changeFund: 'Změnit pokladnu'
 actions: 'Akce'
 reference: 'Reference platby'
 copied: 'Reference zkopírována'

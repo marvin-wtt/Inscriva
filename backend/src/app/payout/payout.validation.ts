@@ -1,15 +1,9 @@
 import { z, type ZodType } from 'zod';
-import { DateSchema } from '#core/validation/helper';
+import { DateSchema, LocaleSchema } from '#core/validation/helper';
 import { RECORD_VIEWS } from '@inscriva/common/permissions';
 import { FINANCE_AMOUNT } from '#app/expense/expense.validation';
-import {
-  isValidBic,
-  isValidIban,
-  normalizeBic,
-  normalizeIban,
-} from '@inscriva/common/utils';
+import { BANK_ACCOUNT } from '#app/finance/finance.bank-account';
 import type {
-  PayoutBankAccount,
   PayoutCreateData,
   PayoutSignatureData,
   PayoutUpdateData,
@@ -26,28 +20,8 @@ const fields = {
   // Empty while the payout is agreed but not made yet.
   paidOn: DateSchema.nullable(),
   note: z.string().trim().max(255).nullable(),
-  // All or nothing; `null` clears them.
-  bankAccount: z
-    .object({
-      holder: z.string().trim().min(1).max(255),
-      iban: z
-        .string()
-        .transform(normalizeIban)
-        .refine(isValidIban, { error: 'Invalid IBAN' }),
-      bic: z
-        .string()
-        .transform(normalizeBic)
-        .pipe(
-          z.union([
-            z.literal(''),
-            z.string().refine(isValidBic, { error: 'Invalid BIC' }),
-          ]),
-        )
-        .transform((bic) => bic || null)
-        .nullable()
-        .default(null),
-    })
-    .nullable() satisfies ZodType<PayoutBankAccount | null>,
+  fundId: z.ulid(),
+  bankAccount: BANK_ACCOUNT,
 };
 
 const index = z.object({
@@ -64,7 +38,9 @@ const store = z.object({
     amount: fields.amount,
     paidOn: fields.paidOn.optional(),
     note: fields.note.optional(),
+    fundId: fields.fundId.optional(),
     bankAccount: fields.bankAccount.optional(),
+    locale: LocaleSchema.optional(),
   }) satisfies ZodType<PayoutCreateData>,
 });
 
@@ -76,8 +52,10 @@ const update = z.object({
     .object({
       paidOn: fields.paidOn.optional(),
       note: fields.note.optional(),
+      fundId: fields.fundId.optional(),
       bankAccount: fields.bankAccount.optional(),
       fileIds: z.array(z.ulid()).max(10).optional(),
+      locale: LocaleSchema.optional(),
     })
     .strict() satisfies ZodType<PayoutUpdateData>,
 });

@@ -20,13 +20,13 @@ const allergies = {
 const medication = {
   type: 'comment',
   name: 'medication',
-  privacyCategory: 'medication',
+  privacyCategory: 'health',
 };
 const healthConsent = {
   type: 'boolean',
   name: 'consent_health',
   privacyConsent: true,
-  privacyConsentFor: ['allergies', 'medication'],
+  privacyConsentFor: ['allergies', 'health'],
 };
 const photoConsent = {
   type: 'boolean',
@@ -34,7 +34,7 @@ const photoConsent = {
   privacyConsent: true,
 };
 
-const consentBased = new Set(['allergies', 'medication', 'health']);
+const consentBased = new Set(['allergies', 'health', 'religion']);
 
 describe('privacy properties', () => {
   it('are registered on the survey serializer', () => {
@@ -95,7 +95,7 @@ describe('extractPrivacyTags', () => {
     expect(tags.consents).toEqual([
       {
         name: 'consent_health',
-        categories: ['allergies', 'medication'],
+        categories: ['allergies', 'health'],
         purposes: [],
       },
       { name: 'consent_photos', categories: [], purposes: [] },
@@ -126,7 +126,7 @@ describe('extractPrivacyTags', () => {
           name: 'kids',
           columns: [
             { name: 'first_name', cellType: 'text' },
-            { name: 'meds', cellType: 'text', privacyCategory: 'medication' },
+            { name: 'meds', cellType: 'text', privacyCategory: 'health' },
           ],
         },
       ],
@@ -137,7 +137,7 @@ describe('extractPrivacyTags', () => {
       .map((question) => question.name);
 
     expect(extractPrivacyTags(form).tagged).toEqual([
-      { name: 'meds', nested: true, category: 'medication' },
+      { name: 'meds', nested: true, category: 'health' },
     ]);
     expect(new Set(fromSurvey)).toEqual(new Set(['meds']));
   });
@@ -149,13 +149,13 @@ describe('extractPrivacyTags', () => {
           type: 'matrixdropdown',
           name: 'kids',
           rows: ['anna', 'ben'],
-          columns: [{ name: 'meds', privacyCategory: 'medication' }],
+          columns: [{ name: 'meds', privacyCategory: 'health' }],
         },
       ],
     });
 
     expect(tags.tagged).toEqual([
-      { name: 'meds', nested: true, category: 'medication' },
+      { name: 'meds', nested: true, category: 'health' },
     ]);
   });
 
@@ -173,12 +173,14 @@ describe('uncoveredConsentCategories', () => {
     const tags = extractPrivacyTags({
       elements: [
         allergies,
-        { type: 'text', name: 'diet', privacyCategory: 'health' },
+        { type: 'text', name: 'diet', privacyCategory: 'religion' },
         healthConsent,
       ],
     });
 
-    expect(uncoveredConsentCategories(tags, consentBased)).toEqual(['health']);
+    expect(uncoveredConsentCategories(tags, consentBased)).toEqual([
+      'religion',
+    ]);
   });
 
   it('ignores categories that rest on another basis', () => {
@@ -559,6 +561,6 @@ describe('taggedSpecialCategories', () => {
           { type: 'text', name: 'email', privacyCategory: 'contact' },
         ],
       }),
-    ).toEqual(['allergies', 'medication']);
+    ).toEqual(['allergies', 'health']);
   });
 });

@@ -1,10 +1,11 @@
 import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
-import { formatMoney } from '@inscriva/common/utils';
+import { formatMoney, translate } from '@inscriva/common/utils';
 import type { Expense, FinanceCategory } from '@inscriva/common/entities';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useFinanceStore } from '@/stores/finance-store';
+import { useFundStore } from '@/stores/fund-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 
 /** A category grouped under its parent, for pickers and the summary. */
@@ -44,11 +45,16 @@ export function useFinanceFormat() {
   const { to } = useObjectTranslation();
   const { data: event } = storeToRefs(useEventDetailsStore());
   const { categoriesById } = storeToRefs(useFinanceStore());
+  const fundStore = useFundStore();
 
   const currency = computed(() => event.value?.currency ?? 'EUR');
 
-  function money(minor: number, currencyCode = currency.value): string {
-    return formatMoney(minor, currencyCode, locale.value);
+  function money(
+    minor: number,
+    currencyCode = currency.value,
+    inLocale = locale.value,
+  ): string {
+    return formatMoney(minor, currencyCode, inLocale);
   }
 
   /** A share of an expected total, capped at 100 %. */
@@ -81,10 +87,22 @@ export function useFinanceFormat() {
       .join(' · ');
   }
 
+  /** The fund's name; the generic word until the funds have loaded. */
+  function fundName(id: string | null | undefined, inLocale?: string): string {
+    const fund = id ? fundStore.fundsById.get(id) : undefined;
+    if (inLocale) {
+      return (
+        (fund && translate(fund.name, inLocale, 'en')) ||
+        t('finance.eventFunds', {}, { locale: inLocale })
+      );
+    }
+    return (fund && to(fund.name)) || t('finance.eventFunds');
+  }
+
   function payerName(
-    expense: Pick<Expense, 'paidByUserId' | 'paidByName'>,
+    expense: Pick<Expense, 'paidByUserId' | 'paidByName' | 'fundId'>,
   ): string {
-    return expense.paidByName ?? t('finance.eventFunds');
+    return expense.paidByName ?? fundName(expense.fundId);
   }
 
   return {
@@ -95,6 +113,7 @@ export function useFinanceFormat() {
     categoryName,
     categoryGroupName,
     categoryPath,
+    fundName,
     payerName,
   };
 }

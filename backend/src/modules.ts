@@ -45,6 +45,8 @@ import { ReceiptScanModule } from '#app/receiptScan/receipt-scan.module';
 import { PaymentModule } from '#app/payment/payment.module';
 import { PayoutModule } from '#app/payout/payout.module';
 import { IncomeModule } from '#app/income/income.module';
+import { FinanceFundModule } from '#app/financeFund/finance-fund.module';
+import { FundTransferModule } from '#app/fundTransfer/fund-transfer.module';
 import { AdminModule } from '#app/admin/admin.module';
 import { AdminAccessModule } from '#app/adminAccess/admin-access.module';
 import { PermissionModule } from '#app/permission/permission.module';
@@ -118,6 +120,8 @@ export const createAppModules = (): AppModule[] => [
   new ReceiptScanModule(),
   new PayoutModule(),
   new IncomeModule(),
+  new FinanceFundModule(),
+  new FundTransferModule(),
   new PaymentModule(),
   new FeedbackModule(),
   new NewsletterModule(),

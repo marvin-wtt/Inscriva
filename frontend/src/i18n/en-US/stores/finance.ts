@@ -35,6 +35,30 @@ export default {
     update: { error: 'Failed to update the income' },
     delete: { success: 'Income deleted', error: 'Failed to delete the income' },
   },
+  financeFund: {
+    fetch: { error: 'Failed to fetch the funds' },
+    create: { error: 'Failed to create the fund' },
+    update: { error: 'Failed to update the fund' },
+    order: { error: 'Failed to reorder the funds' },
+    delete: { error: 'Failed to delete the fund' },
+    feeFunds: { error: 'Failed to save the fee funds' },
+  },
+  fundTransfer: {
+    fetch: { error: 'Failed to fetch the transfers' },
+    create: {
+      success: 'Transfer recorded',
+      error: 'Failed to record the transfer',
+    },
+    attach: {
+      success: 'Document attached',
+      error: 'Failed to attach the document',
+    },
+    update: { error: 'Failed to update the transfer' },
+    delete: {
+      success: 'Transfer deleted',
+      error: 'Failed to delete the transfer',
+    },
+  },
   financeCategory: {
     fetch: { error: 'Failed to fetch categories' },
     create: { error: 'Failed to create the category' },
@@ -70,6 +94,10 @@ export default {
     amountDue: {
       success: 'Amount due saved',
       error: 'Failed to save the amount due',
+    },
+    moveFunds: {
+      success: 'Payments moved',
+      error: 'Failed to move the payments',
     },
     updatePayment: { error: 'Failed to update the payment' },
     deletePayment: {

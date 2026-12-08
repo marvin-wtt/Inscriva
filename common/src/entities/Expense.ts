@@ -9,7 +9,7 @@ export type ExpenseType = 'EXPENSE' | 'REFUND';
 
 /**
  * Amounts are minor units of the event's currency. Neither `paidByUserId` nor
- * `paidByName` set means event funds paid (or, for a refund, received).
+ * `paidByName` set means the fund `fundId` paid (or, for a refund, received).
  */
 export interface Expense extends Identifiable, Ownable, Timestamps {
   receiptNumber: number;
@@ -22,7 +22,8 @@ export interface Expense extends Identifiable, Ownable, Timestamps {
   date: string | null;
   /**
    * `YYYY-MM-DD` it was paid; `null` for an invoice still to pay, which
-   * counts towards the costs but not yet towards anyone's balance.
+   * counts towards the costs and its payer's balance as `unpaid`, but not
+   * yet towards a fund.
    */
   paidOn: string | null;
   description: string;
@@ -31,6 +32,8 @@ export interface Expense extends Identifiable, Ownable, Timestamps {
   categoryId: string | null;
   paidByUserId: string | null;
   paidByName: string | null;
+  /** Set exactly when no person paid. */
+  fundId: string | null;
   createdByUserId: string | null;
   files: ServiceFile[];
 }
@@ -48,6 +51,8 @@ export interface ExpenseCreateData {
   paidByUserId?: string | null | undefined;
   /** Ignored when `paidByUserId` is set: the manager's name is snapshotted. */
   paidByName?: string | null | undefined;
+  /** The paying fund when no person paid; the first fund when left out. */
+  fundId?: string | null | undefined;
   /** Temporary uploads to attach as receipt files. */
   fileIds?: string[] | undefined;
 }

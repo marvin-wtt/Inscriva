@@ -278,7 +278,7 @@
               >
                 <q-select
                   :model-value="purpose(key)?.legalBasis"
-                  :options="legalBasisOptions"
+                  :options="legalBasisOptionsFor(key)"
                   :label="t('field.legalBasis')"
                   emit-value
                   map-options
@@ -853,7 +853,7 @@ const {
 // The controls on this page cite the law the notice is written under.
 const noticeLaw = () => content.value;
 providePrivacyFramework(noticeLaw);
-const { legalBasisOptions, cite, withCitation, legalBasisCaution, record } =
+const { legalBasisOptionsFor, cite, withCitation, legalBasisCaution, record } =
   usePrivacyLabels(noticeLaw);
 const { to } = useObjectTranslation();
 

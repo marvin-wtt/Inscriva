@@ -14,6 +14,7 @@ const FIELD_ALLOWLIST: (keyof Payout)[] = [
   'amount',
   'paidOn',
   'note',
+  'fundId',
   'signedAt',
 ];
 

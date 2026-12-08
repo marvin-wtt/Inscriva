@@ -13,6 +13,10 @@ import { AuditService } from '#app/audit/audit.service';
 import { eventAuditPolicy } from '#app/event/event.audit';
 import { freeReferenceCode } from '#app/finance/finance.sequence';
 import {
+  defaultFinanceFunds,
+  type FinanceFundSeed,
+} from '#app/financeFund/finance-fund.defaults';
+import {
   calculateFreePlaces,
   eventRegistrationStatus,
   type FreePlaces,
@@ -42,7 +46,13 @@ interface EventSeed {
   settings?: EventSettingCreateData;
   financeCategories?: FinanceCategoryCreateManyData;
   /** The reference's number prefixes; the counters always start fresh. */
-  financePrefixes?: { payoutNumberPrefix: string; incomeNumberPrefix: string };
+  financePrefixes?: {
+    payoutNumberPrefix: string;
+    incomeNumberPrefix: string;
+    transferNumberPrefix: string;
+  };
+  /** The reference's funds; one default fund when left out. */
+  financeFunds?: FinanceFundSeed;
 }
 
 // The event's own fields, as plain values. Relations, generated columns and the
@@ -407,7 +417,11 @@ export class EventService extends BaseService {
   async getFinancePrefixes(eventId: string) {
     const finance = await this.prisma.eventFinance.findUnique({
       where: { eventId },
-      select: { payoutNumberPrefix: true, incomeNumberPrefix: true },
+      select: {
+        payoutNumberPrefix: true,
+        incomeNumberPrefix: true,
+        transferNumberPrefix: true,
+      },
     });
 
     return finance ?? undefined;
@@ -421,6 +435,7 @@ export class EventService extends BaseService {
       settings = [],
       financeCategories = [],
       financePrefixes,
+      financeFunds = defaultFinanceFunds(data.countries),
     } = seed;
     const fileIds = files.map((f) => f.id).filter((f) => f != null);
     const fileIdMap = new Map<string, string>();
@@ -477,6 +492,19 @@ export class EventService extends BaseService {
           },
         },
         include: { ...this.eventResourceInclude() },
+      });
+      // After the event: fee defaults reference the funds created here.
+      await tx.financeFund.createMany({
+        data: financeFunds.funds.map((fund) => ({
+          ...fund,
+          eventId: created.id,
+        })),
+      });
+      await tx.financeFeeFund.createMany({
+        data: financeFunds.feeFunds.map((entry) => ({
+          ...entry,
+          eventId: created.id,
+        })),
       });
 
       await this.audit.created(eventAuditPolicy, created);
@@ -584,6 +612,15 @@ export class EventService extends BaseService {
 
   async deleteEventById(id: string) {
     await this.transaction(async (tx) => {
+      // Funds go with the event, but refuse to while records name them; the
+      // cascades run in no order to rely on, so those records go first.
+      const where = { eventId: id };
+      await tx.financeFeeFund.deleteMany({ where });
+      await tx.fundTransfer.deleteMany({ where });
+      await tx.payment.deleteMany({ where });
+      await tx.payout.deleteMany({ where });
+      await tx.income.deleteMany({ where });
+      await tx.expense.deleteMany({ where });
       // The FK nulls `eventId` on the event's audit rows; retention purges them later.
       await tx.event.delete({ where: { id } });
 

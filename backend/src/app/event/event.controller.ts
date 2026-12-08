@@ -13,6 +13,7 @@ import { SettingService } from '#app/setting/setting.service';
 import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
 import { RealtimeService } from '#core/realtime/RealtimeService';
 import { FinanceCategoryService } from '#app/financeCategory/finance-category.service';
+import { FinanceFundService } from '#app/financeFund/finance-fund.service';
 import ApiError from '#core/router/ApiError';
 import type { EventCopyPart } from '@inscriva/common/permissions';
 import { inject, injectable } from 'inversify';
@@ -34,6 +35,8 @@ export class EventController extends BaseController {
     private readonly privacyNoticeService: PrivacyNoticeService,
     @inject(FinanceCategoryService)
     private readonly financeCategoryService: FinanceCategoryService,
+    @inject(FinanceFundService)
+    private readonly financeFundService: FinanceFundService,
     @inject(RealtimeService)
     private readonly realtimeService: RealtimeService,
   ) {
@@ -160,6 +163,7 @@ export class EventController extends BaseController {
       settings,
       financeCategories,
       financePrefixes,
+      financeFunds,
     ] = await Promise.all([
       this.fileService.queryModelFiles({
         name: 'event',
@@ -175,6 +179,7 @@ export class EventController extends BaseController {
       this.settingService.querySettings(referenceEventId),
       this.financeCategoryService.cloneCategories(referenceEventId),
       this.eventService.getFinancePrefixes(referenceEventId),
+      this.financeFundService.cloneFunds(referenceEventId, countries),
     ]);
 
     // Keyed by EVENT_COPY_PERMISSIONS: a part without permissions is an error.
@@ -193,6 +198,7 @@ export class EventController extends BaseController {
       settings,
       financeCategories,
       financePrefixes,
+      financeFunds,
     } satisfies Record<EventCopyPart, unknown>;
   }
 

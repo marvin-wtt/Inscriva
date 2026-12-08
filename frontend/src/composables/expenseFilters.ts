@@ -60,8 +60,9 @@ const QUERY_KEYS = [
   'unpaid',
 ];
 
-// Expenses from event funds have no payer: filtered as their own entry.
-const payerFilterKey = (expense: Expense) => payerKey(expense) ?? 'funds';
+// Expenses paid from a fund have no payer: filtered by their fund.
+const payerFilterKey = (expense: Expense) =>
+  payerKey(expense) ?? `fund:${expense.fundId ?? ''}`;
 
 /**
  * The expense list's filters. They live in the query, so the summary and the

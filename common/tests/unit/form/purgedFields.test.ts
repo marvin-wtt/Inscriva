@@ -17,7 +17,7 @@ const form = {
       name: 'kids',
       templateElements: [
         { type: 'text', name: 'name' },
-        { type: 'text', name: 'meds', privacyCategory: 'medication' },
+        { type: 'text', name: 'meds', privacyCategory: 'health' },
       ],
     },
     {
@@ -37,15 +37,13 @@ const form = {
       rows: ['anna', '1'],
       columns: [
         { name: 'diet', cellType: 'text' },
-        { name: 'meds', cellType: 'text', privacyCategory: 'medication' },
+        { name: 'meds', cellType: 'text', privacyCategory: 'health' },
       ],
     },
     {
       type: 'matrixdynamic',
       name: 'list',
-      columns: [
-        { name: 'meds', cellType: 'text', privacyCategory: 'medication' },
-      ],
+      columns: [{ name: 'meds', cellType: 'text', privacyCategory: 'health' }],
     },
   ],
 };

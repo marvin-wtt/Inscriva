@@ -19,6 +19,7 @@ const FIELD_ALLOWLIST: (keyof Expense)[] = [
   'categoryId',
   'paidByUserId',
   'paidByName',
+  'fundId',
 ];
 
 // Amounts, type and date are what a treasurer reconciles; names and

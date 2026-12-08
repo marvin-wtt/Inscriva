@@ -326,7 +326,7 @@ describe('sensitive answers', () => {
             type: 'comment',
             name: 'medication',
             title: 'Medication',
-            privacyCategory: 'medication',
+            privacyCategory: 'health',
           },
         ],
       },

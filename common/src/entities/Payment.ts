@@ -51,6 +51,8 @@ export interface Payment extends Identifiable, Timestamps {
   /** `YYYY-MM-DD` booking date. */
   paidOn: string;
   note: string | null;
+  /** Where the money landed; its refunds go out of the same fund. */
+  fundId: string;
   settlement: PaymentSettlement | null;
   refunds: PaymentRefund[];
   /** What can still be refunded of it, in minor units. */
@@ -116,13 +118,28 @@ export interface PaymentCreateData {
   method: PaymentMethod;
   paidOn: string;
   note?: string | null | undefined;
+  /** The group's default fund when left out. */
+  fundId?: string | undefined;
 }
 
 export interface PaymentCreateQuery {
   suppressMessage?: boolean | undefined;
 }
 
-export type PaymentUpdateData = Partial<Pick<Payment, 'paidOn' | 'note'>>;
+export type PaymentUpdateData = Partial<
+  Pick<Payment, 'paidOn' | 'note' | 'fundId'>
+>;
+
+/** A group's payments in one fund, moved to another: fixes a wrong default. */
+export interface PaymentFundMove {
+  group: string;
+  fromFundId: string;
+  toFundId: string;
+}
+
+export interface PaymentFundMoveData {
+  moves: PaymentFundMove[];
+}
 
 export interface PaymentRefundCreateData {
   /** Minor units, at most the payment's `refundable`. */

@@ -108,7 +108,8 @@ PaymentRefund  id, paymentId, status, amount, refundedOn, reason?,
 - **Overpayments** — a duplicate transfer, a lowered amount due — show the
   excess and offer to refund it. Refunding an overpayment never lowers the
   amount due; only the part beyond the excess can.
-- **Shared funds.** Fees land in the event's funds and move nobody's
+- **Shared funds.** Fees land in a [fund](finances.md#funds) — the group's
+  default, changeable per payment — and move nobody's
   [balance](finances.md#payouts-and-balances), cash taken by a manager
   included.
 

@@ -48,6 +48,13 @@ class PaymentSeeder extends BaseSeeder {
       where: { eventId, status: 'ACCEPTED', quotedAmount: { gt: 0 } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
+    // Cash goes into the cash box where the finance seeder made one.
+    const funds = await prisma.financeFund.findMany({
+      where: { eventId },
+      orderBy: { position: 'asc' },
+    });
+    const fundFor = (method: string) =>
+      (method === 'CASH' && funds[1]) || funds[0]!;
     const day = (offset: number) =>
       moment.utc(event.startAt).add(offset, 'days').format('YYYY-MM-DD');
 
@@ -71,6 +78,7 @@ class PaymentSeeder extends BaseSeeder {
             amount,
             method: method as 'BANK_TRANSFER' | 'CASH',
             paidOn: day(offset),
+            fundId: fundFor(method).id,
           },
         });
 

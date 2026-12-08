@@ -37,7 +37,7 @@ export class PayoutController extends BaseController {
       event.id,
       body,
       req.authUserId(),
-      req.preferredLocale(),
+      body.locale ?? req.preferredLocale(),
     );
 
     void this.realtimeService.emit(event.id, 'payout', payout.id, 'created');

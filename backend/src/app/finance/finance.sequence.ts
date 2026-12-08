@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { PrismaTransaction } from '#core/database/transaction';
+import type { Prisma } from '#generated/prisma/client';
 import {
   formatPaymentReference,
   REFERENCE_ALPHABET,
@@ -7,28 +8,27 @@ import {
 } from '@inscriva/common/utils';
 
 /**
- * The next receipt, payout or income number of an event, never reused. The row lock
- * serializes concurrent callers until the caller's transaction ends; so does
- * the one in `nextPaymentReference`.
+ * The next receipt, payout, income or transfer number of an event, never
+ * reused. The row lock serializes concurrent callers until the caller's
+ * transaction ends; so does the one in `nextPaymentReference`.
  */
 export async function nextFinanceNumber(
   tx: PrismaTransaction,
   eventId: string,
-  sequence: 'receipt' | 'payout' | 'income',
+  sequence: keyof typeof COUNTERS,
 ): Promise<number> {
   const counter = COUNTERS[sequence];
+  const data: Prisma.EventFinanceUpdateInput = {
+    [counter]: { increment: 1 },
+  };
   const finance = await tx.eventFinance.update({
     where: { eventId },
-    data:
-      counter === 'lastReceiptNumber'
-        ? { lastReceiptNumber: { increment: 1 } }
-        : counter === 'lastPayoutNumber'
-          ? { lastPayoutNumber: { increment: 1 } }
-          : { lastIncomeNumber: { increment: 1 } },
+    data,
     select: {
       lastReceiptNumber: true,
       lastPayoutNumber: true,
       lastIncomeNumber: true,
+      lastTransferNumber: true,
     },
   });
 
@@ -39,6 +39,7 @@ const COUNTERS = {
   receipt: 'lastReceiptNumber',
   payout: 'lastPayoutNumber',
   income: 'lastIncomeNumber',
+  transfer: 'lastTransferNumber',
 } as const;
 
 /** A new registration's transfer reference: `K7MX-0042`. */

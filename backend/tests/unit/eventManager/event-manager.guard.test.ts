@@ -74,7 +74,7 @@ describe('eventManagerSubscriber', () => {
       id: 'grant-1',
       expiresAt,
     });
-    const permissions = new Set(Object.values(RESOURCE_VIEW_PERMISSION));
+    const permissions = new Set(Object.values(RESOURCE_VIEW_PERMISSION).flat());
     managerService.getAdminAuthorization.mockReturnValue({
       managerId: '',
       permissions,

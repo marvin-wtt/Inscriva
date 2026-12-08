@@ -2,6 +2,7 @@ import { useQuasar } from 'quasar';
 import type {
   Expense,
   FinanceCategoryKind,
+  FundTransfer,
   Income,
   Payout,
 } from '@inscriva/common/entities';
@@ -15,6 +16,11 @@ import FinanceCategoryDialog from '@/components/event/finances/dialogs/FinanceCa
 import FinanceSettingsDialog from '@/components/event/finances/dialogs/FinanceSettingsDialog.vue';
 import IncomeDetailsDialog from '@/components/event/finances/dialogs/IncomeDetailsDialog.vue';
 import IncomeDialog from '@/components/event/finances/dialogs/IncomeDialog.vue';
+import FinanceFundDialog from '@/components/event/finances/dialogs/FinanceFundDialog.vue';
+import FundTransferDialog, {
+  type FundSettlement,
+} from '@/components/event/finances/dialogs/FundTransferDialog.vue';
+import FundTransferDetailsDialog from '@/components/event/finances/dialogs/FundTransferDetailsDialog.vue';
 
 /**
  * The finance tabs' entry dialogs. The details dialogs stay open through
@@ -75,6 +81,27 @@ export function useFinanceDialogs() {
     });
   }
 
+  function funds() {
+    quasar.dialog({ component: FinanceFundDialog });
+  }
+
+  /**
+   * A transfer from a fund's card; `toZero` fills in its whole balance. Its
+   * details open after: printing the slip is the next step.
+   */
+  function fundTransfer(settle: FundSettlement) {
+    quasar
+      .dialog({ component: FundTransferDialog, componentProps: { settle } })
+      .onOk((created: FundTransfer) => transferDetails(created));
+  }
+
+  function transferDetails(transfer: FundTransfer) {
+    quasar.dialog({
+      component: FundTransferDetailsDialog,
+      componentProps: { transfer },
+    });
+  }
+
   function settings() {
     quasar.dialog({ component: FinanceSettingsDialog });
   }
@@ -88,6 +115,9 @@ export function useFinanceDialogs() {
     categories,
     income,
     incomeDetails,
+    funds,
+    fundTransfer,
+    transferDetails,
     settings,
   };
 }

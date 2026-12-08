@@ -32,19 +32,22 @@ export default {
     gender: 'Gender',
     nationality: 'Nationality',
     contact: 'Contact details (email, phone)',
-    guardian_contact: 'Parent or guardian contact details',
+    contact_persons: 'Contact persons (parents, guardians, emergency contacts)',
     address: 'Postal address',
-    emergency_contact: 'Emergency contact',
     identity_document: 'Identity or travel document details',
-    health: 'Health information',
+    health: 'Health information, including medication',
     disability_support: 'Disability and support needs',
     allergies: 'Allergies',
-    medication: 'Medication',
     dietary: 'Dietary requirements',
     religion: 'Religious affiliation',
     insurance_details: 'Insurance details',
     payment: 'Payment details',
     photos: 'Photographs',
+    // Retired: merged into contact_persons and health. Kept for notice
+    // versions published before the merge.
+    guardian_contact: 'Parent or guardian contact details',
+    emergency_contact: 'Emergency contact',
+    medication: 'Medication',
   },
 
   recipient: {

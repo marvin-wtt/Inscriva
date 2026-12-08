@@ -61,6 +61,12 @@ export class PaymentRouter extends ModuleRouter {
       guard(hasEventPermission('event.payments.adjust')),
       action('updateAmountDue'),
     );
+    // Declared ahead of `/:paymentId`.
+    this.router.post(
+      '/move-funds',
+      guard(hasEventPermission('event.payments.adjust')),
+      action('moveFunds'),
+    );
     this.router.patch(
       '/:paymentId',
       guard(hasEventPermission('event.payments.adjust')),

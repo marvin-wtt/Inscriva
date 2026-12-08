@@ -3,16 +3,19 @@ import type { Ownable } from './Ownable.js';
 import type { Timestamps } from './Timestamps.js';
 import type { ServiceFile } from './ServiceFile.js';
 
-/** `OUT` pays a person from event funds; `IN` is money they hand back. */
+/** `OUT` pays a person from a fund; `IN` is money they hand back into one. */
 export type PayoutDirection = 'OUT' | 'IN';
 
-/** Where an `OUT` payout is transferred to. Optional: cash, PayPal, … */
-export interface PayoutBankAccount {
+/** A bank account money is transferred to. */
+export interface BankAccount {
   holder: string;
   /** Normalized: no spaces, upper case. */
   iban: string;
   bic: string | null;
 }
+
+/** Where an `OUT` payout is transferred to. Optional: cash, PayPal, … */
+export type PayoutBankAccount = BankAccount;
 
 export interface Payout extends Identifiable, Ownable, Timestamps {
   number: number;
@@ -25,6 +28,8 @@ export interface Payout extends Identifiable, Ownable, Timestamps {
   /** `YYYY-MM-DD` the money moved; `null` while the payout is still to be made. */
   paidOn: string | null;
   note: string | null;
+  /** Paid from, or back into; not part of the statement. */
+  fundId: string;
   bankAccount: PayoutBankAccount | null;
   /**
    * Bank details entered with the on-screen signature are locked with it;
@@ -120,15 +125,22 @@ export interface PayoutCreateData {
   amount: number;
   paidOn?: string | null | undefined;
   note?: string | null | undefined;
+  /** The first fund when left out. */
+  fundId?: string | undefined;
   /** `OUT` only. */
   bankAccount?: PayoutBankAccount | null | undefined;
+  /** The statement's language; the requester's when left out. */
+  locale?: string | undefined;
 }
 
 /** Amount, direction and recipient are frozen in the statement. */
 export interface PayoutUpdateData {
   paidOn?: string | null | undefined;
   note?: string | null | undefined;
+  fundId?: string | undefined;
   bankAccount?: PayoutBankAccount | null | undefined;
   /** Scans of the signed paper slip; temporary uploads to attach. */
   fileIds?: string[] | undefined;
+  /** Rewrites the statement in this language: unsigned and current only. */
+  locale?: string | undefined;
 }

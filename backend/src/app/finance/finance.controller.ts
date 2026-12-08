@@ -12,6 +12,7 @@ import {
   buildFinanceSheets,
   exportFileName,
   receiptFileNames,
+  transferFileNames,
   receiptGroupFolder,
 } from '#app/finance/finance.export';
 import { toCsv, toXlsx } from '#utils/spreadsheet';
@@ -108,25 +109,28 @@ export class FinanceController extends BaseController {
       .send(await toXlsx(sheets));
   }
 
-  /** Every receipt file, named by receipt number; `?folders=group` sorts them into group folders. */
+  /**
+   * Every receipt file, named by receipt number, and every transfer's
+   * documents by its label; `?folders=group` sorts receipts into group folders.
+   */
   async receipts(req: Request, res: Response) {
     const { query } = await req.validate(validator.receipts);
     const event = req.modelOrFail('event');
     const locale = req.preferredLocale();
 
-    const { expenses, categories } = await this.financeService.getExportData(
-      event.id,
-    );
+    const { expenses, categories, transfers, transferNumberPrefix } =
+      await this.financeService.getExportData(event.id);
     const folder =
       query.folders === 'group'
         ? receiptGroupFolder(categories, locale)
         : undefined;
-    const entries = receiptFileNames(expenses, folder).map(
-      ({ file, name }) => ({
-        name,
-        open: () => this.fileService.getFileStream(file),
-      }),
-    );
+    const entries = [
+      ...receiptFileNames(expenses, folder),
+      ...transferFileNames(transfers, transferNumberPrefix, locale),
+    ].map(({ file, name }) => ({
+      name,
+      open: () => this.fileService.getFileStream(file),
+    }));
 
     res.type('application/zip');
     res.setHeader(
