@@ -460,8 +460,8 @@ function selfPayer(): PartyValue {
     (m) => m.userId === parties.value?.selfUserId,
   );
   return self
-    ? { userId: self.userId, name: self.name }
-    : { userId: null, name: null };
+    ? { userId: self.userId, name: self.name, fundId: null }
+    : { userId: null, name: null, fundId: null };
 }
 
 function emptyForm(): CaptureForm {
@@ -488,7 +488,11 @@ function formOf(source: Expense): CaptureForm {
     description: source.description,
     vendor: source.vendor ?? '',
     categoryId: source.categoryId,
-    payer: { userId: source.paidByUserId, name: source.paidByName },
+    payer: {
+      userId: source.paidByUserId,
+      name: source.paidByName,
+      fundId: source.fundId,
+    },
     date: source.date,
     paid: source.paidOn !== null,
   };
@@ -677,6 +681,9 @@ async function save() {
     categoryId: form.categoryId,
     paidByUserId: form.payer.userId,
     paidByName: form.payer.userId ? null : form.payer.name,
+    // Left out for a person; the server picks the first fund when none is set.
+    fundId:
+      form.payer.userId || form.payer.name ? null : (form.payer.fundId ?? null),
     fileIds: uploadedIds.value,
   };
 

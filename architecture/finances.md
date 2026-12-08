@@ -111,8 +111,8 @@ File     … expenseId?   (the receipt files)
     to participant data with a shorter life. Names already used in the
     event's expenses and payouts are suggested, since balances group by exact
     name;
-  - **event funds** (both empty): the cash box or the association's account.
-    Nothing is owed to anyone. There is one pot; named funds are out of scope.
+  - **a fund** (both empty, `fundId` set): the cash box or the association's
+    account. Nothing is owed to anyone. See [Funds](#funds).
 - **Receipt files**: any number of images or PDFs, through the File module
   (`File.expenseId`, like the module's other owner columns), so a multi-page
   hotel invoice is several photos of one receipt. They are a convenience
@@ -131,7 +131,7 @@ accommodation to zero, which is right, since a deposit was never a cost.
   totals subtract refunds.
 - A refund gets its own receipt number: its document has to be kept too.
 - **Paid by** reads as _received by_: a refund handed to a person in cash
-  lowers their balance (they now hold the event's money); one to event funds
+  lowers their balance (they now hold the event's money); one to a fund
   changes no balance.
 - Real income — donations, grants, fees — is never a refund. It would
   understate costs, and funders report income separately.
@@ -289,6 +289,51 @@ hashes or certificates.
 - **Archiving** is the browser's "Save as PDF" of the print. A server-side PDF
   can come later (with in-app invoices, say) and would render the same
   `content`.
+
+## Funds
+
+Where the event's money is: a cash box, the association's account, a
+partner's account on an exchange. Per event, created with it (one fund, named
+"Shared funds" in the event's language) and copied from a reference event
+with the categories (name and order; opening balance 0).
+
+- **On every movement**: an expense or refund with no person as payer,
+  income, a payout (paid from / back into) and a fee payment each name one
+  fund. A fee refund leaves from its payment's fund. A payout's fund is not
+  in its frozen statement: changing it never outdates a slip.
+- **Fees by group**: each group has a default fund (`FinanceFeeFund`),
+  prefilled when a payment is recorded and editable per payment. A wrong
+  default is fixed by `POST /payments/move-funds` (`event.payments.adjust`):
+  a group's payments in one named fund move to another, so payments put
+  elsewhere on purpose stay where they are.
+- **Opening balance**: money already there when the records start. It counts
+  only in that fund's balance, never as income or in the result.
+- **Balance** (realized movements only):
+  `opening + income + fees − fee refunds − expenses + refunds − paid out +
+paid back − transfers out + transfers in`. Fees count in the event
+  currency only. Person balances are unaffected.
+- **Kinds**: a fund is a _cash box_ or an _account_ (the default, also for
+  funds that existed before kinds). An account may keep its holder, IBAN and
+  BIC; a cash box never has them.
+- **Transfers** (`FundTransfer`): money moved between two funds, numbered on
+  their own (`T1`, prefix locked once used), with files and a printable slip.
+  The kind follows from the funds, so nothing contradicts them:
+  - between two accounts it is a **bank transfer**. It may be recorded
+    undated, _to transfer_, and dated once it went through; only dated ones
+    move a balance. The slip prints the receiving account and a reference.
+    A fund with transfers still to make can't become a cash box.
+  - with a cash box at either end it is a **cash handover**, dated as it is
+    recorded, with lines on the slip for both sides to sign. An ATM withdrawal
+    or cash deposit is one, with the bank's receipt attached.
+    Transfers never enter the result.
+- **Lifecycle**: a fund with records is archived, an unused one deleted; the
+  last active fund can be neither. Archiving hands its fee groups to the next
+  fund.
+- **UI**: with one active fund every fund picker is hidden, so a simple event
+  looks as before. The balances tab shows a card per fund and the transfers.
+- **Permissions**: funds are configured with `event.finances.configure`;
+  transfers need `event.transfers.create|edit|delete` (director, treasurer)
+  and are seen with `event.expenses.view`, like income.
 
 ## Income
 
@@ -507,6 +552,5 @@ first; it does not block.
 
 Funder-specific report templates (a later, generic "fill an uploaded .xlsx"
 export at most), budgets, cost-splitting between people, shared or
-organization-wide category lists, OCR, exchange-rate lookups, named funds (cash
-box vs. account), offline capture, linking payers to registrations, and locking
+organization-wide category lists, OCR, exchange-rate lookups, offline capture, linking payers to registrations, and locking
 or closing the books (beyond a payout's frozen statement).

@@ -38,6 +38,7 @@ model User {
   receivedPayouts               Payout[]              @relation("PayoutRecipient")
   createdPayouts                Payout[]              @relation("PayoutCreatedBy")
   createdIncomes                Income[]              @relation("IncomeCreatedBy")
+  createdFundTransfers          FundTransfer[]        @relation("FundTransferCreatedBy")
   createdPayments               Payment[]             @relation("PaymentCreatedBy")
   createdPaymentRefunds         PaymentRefund[]       @relation("PaymentRefundCreatedBy")
   postponedEventRetentionStates EventRetentionState[] @relation("EventRetentionStatePostponedBy")
@@ -252,6 +253,9 @@ model Event {
   payouts              Payout[]
   incomes              Income[]
   payments             Payment[]
+  financeFunds         FinanceFund[]
+  financeFeeFunds      FinanceFeeFund[]
+  fundTransfers        FundTransfer[]
   finance              EventFinance?
   retentionStates      EventRetentionState[]
 
@@ -262,24 +266,28 @@ model Event {
 // An event's finance numbering, apart from the event so handing out a number
 // isn't an event edit (no `updatedAt`). Created with the event.
 model EventFinance {
-  eventId             String @id @map("event_id") @db.Char(26)
+  eventId              String @id @map("event_id") @db.Char(26)
   /// Shown before payout numbers (`P1`); fixed once the first payout exists.
-  payoutNumberPrefix  String @default("P") @map("payout_number_prefix") @db.VarChar(8)
+  payoutNumberPrefix   String @default("P") @map("payout_number_prefix") @db.VarChar(8)
   /// Shown before income numbers (`I1`); fixed once the first income exists.
-  incomeNumberPrefix  String @default("I") @map("income_number_prefix") @db.VarChar(8)
+  incomeNumberPrefix   String @default("I") @map("income_number_prefix") @db.VarChar(8)
+  /// Shown before transfer numbers (`T1`); fixed once the first transfer exists.
+  transferNumberPrefix String @default("T") @map("transfer_number_prefix") @db.VarChar(8)
   /// The last receipt and payout numbers handed out. Counters rather than
   /// `MAX() + 1`, so deleting the newest record never frees its number.
-  lastReceiptNumber   Int    @default(0) @map("last_receipt_number") @db.UnsignedInt
-  lastPayoutNumber    Int    @default(0) @map("last_payout_number") @db.UnsignedInt
-  lastIncomeNumber    Int    @default(0) @map("last_income_number") @db.UnsignedInt
+  lastReceiptNumber    Int    @default(0) @map("last_receipt_number") @db.UnsignedInt
+  lastPayoutNumber     Int    @default(0) @map("last_payout_number") @db.UnsignedInt
+  lastIncomeNumber     Int    @default(0) @map("last_income_number") @db.UnsignedInt
+  lastTransferNumber   Int    @default(0) @map("last_transfer_number") @db.UnsignedInt
   /// Starts every transfer reference of the event (`K7MX-0042`), so transfers
   /// for several events on one bank account stay apart.
-  referenceCode       String @unique(map: "event_finances_reference_code_unique") @map("reference_code") @db.Char(4)
-  lastReferenceNumber Int    @default(0) @map("last_reference_number") @db.UnsignedInt
+  referenceCode        String @unique(map: "event_finances_reference_code_unique") @map("reference_code") @db.Char(4)
+  lastReferenceNumber  Int    @default(0) @map("last_reference_number") @db.UnsignedInt
 
-  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "event_finances_event_id_foreign")
-  payouts Payout[]
-  incomes Income[]
+  event     Event          @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "event_finances_event_id_foreign")
+  payouts   Payout[]
+  incomes   Income[]
+  transfers FundTransfer[]
 
   @@map("event_finances")
 }
@@ -503,6 +511,7 @@ model File {
   expenseId           String?      @map("expense_id") @db.Char(26) // Prisma does not support morth
   payoutId            String?      @map("payout_id") @db.Char(26) // Prisma does not support morth
   incomeId            String?      @map("income_id") @db.Char(26) // Prisma does not support morth
+  fundTransferId      String?      @map("fund_transfer_id") @db.Char(26) // Prisma does not support morth
   name                String
   originalName        String       @map("original_name")
   field               String?
@@ -526,10 +535,12 @@ model File {
   expense           Expense?           @relation(fields: [expenseId], references: [id], onDelete: SetNull)
   payout            Payout?            @relation(fields: [payoutId], references: [id], onDelete: SetNull)
   income            Income?            @relation(fields: [incomeId], references: [id], onDelete: SetNull)
+  fundTransfer      FundTransfer?      @relation(fields: [fundTransferId], references: [id], onDelete: SetNull)
 
   @@index([expenseId], map: "files_expense_id_index")
   @@index([payoutId], map: "files_payout_id_index")
   @@index([incomeId], map: "files_income_id_index")
+  @@index([fundTransferId], map: "files_fund_transfer_id_index")
   @@map("files")
 }
 
@@ -568,13 +579,97 @@ model FinanceCategory {
   @@map("finance_categories")
 }
 
+// Where an event's money is: a cash box, an account. Per event, like
+// categories; used funds are archived instead of deleted. See "Funds" in
+// architecture/finances.md.
+enum FinanceFundKind {
+  CASH
+  ACCOUNT
+}
+
+model FinanceFund {
+  id                String          @id @unique(map: "finance_funds_id_unique") @default(ulid()) @db.Char(26)
+  eventId           String          @map("event_id") @db.Char(26)
+  name              Json            @db.Json
+  // Transfers between two accounts go through the bank; any other is cash.
+  kind              FinanceFundKind @default(ACCOUNT)
+  bankAccountHolder String?         @map("bank_account_holder") @db.VarChar(255)
+  bankIban          String?         @map("bank_iban") @db.VarChar(34)
+  bankBic           String?         @map("bank_bic") @db.VarChar(11)
+  // What the fund held before the event's first record; only its own balance.
+  openingBalance    Int             @default(0) @map("opening_balance") @db.UnsignedInt
+  position          Int             @default(0) @db.UnsignedInt
+  archivedAt        DateTime?       @map("archived_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime?       @updatedAt @map("updated_at")
+
+  event        Event            @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "finance_funds_event_id_foreign")
+  expenses     Expense[]
+  incomes      Income[]
+  payouts      Payout[]
+  payments     Payment[]
+  feeGroups    FinanceFeeFund[]
+  transfersOut FundTransfer[]   @relation("FundTransferFrom")
+  transfersIn  FundTransfer[]   @relation("FundTransferTo")
+
+  @@index([eventId], map: "finance_funds_event_id_index")
+  @@map("finance_funds")
+}
+
+// The fund a group's registration fees go to by default; one per group.
+model FinanceFeeFund {
+  eventId String @map("event_id") @db.Char(26)
+  group   String @db.VarChar(2)
+  fundId  String @map("fund_id") @db.Char(26)
+
+  event Event       @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "finance_fee_funds_event_id_foreign")
+  fund  FinanceFund @relation(fields: [fundId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "finance_fee_funds_fund_id_foreign")
+
+  @@id([eventId, group])
+  @@index([fundId], map: "finance_fee_funds_fund_id_index")
+  @@map("finance_fee_funds")
+}
+
+// Money moved between two of the event's funds: cash withdrawn into the cash
+// box, takings paid into the account. Neither a cost nor income.
+model FundTransfer {
+  id              String    @id @unique(map: "fund_transfers_id_unique") @default(ulid()) @db.Char(26)
+  eventId         String    @map("event_id") @db.Char(26)
+  number          Int       @db.UnsignedInt
+  fromFundId      String    @map("from_fund_id") @db.Char(26)
+  toFundId        String    @map("to_fund_id") @db.Char(26)
+  amount          Int       @db.UnsignedInt
+  // Empty while a bank transfer is ordered but the money hasn't moved.
+  transferredOn   String?   @map("transferred_on") @db.Char(10)
+  note            String?   @db.VarChar(255)
+  // The slip's language, chosen when it is recorded.
+  locale          String    @db.VarChar(10)
+  createdByUserId String?   @map("created_by_user_id") @db.Char(26)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime? @updatedAt @map("updated_at")
+
+  event     Event        @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "fund_transfers_event_id_foreign")
+  // The same event id: a transfer reads its number prefix from here.
+  finance   EventFinance @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: Cascade, map: "fund_transfers_event_id_finance_foreign")
+  fromFund  FinanceFund  @relation("FundTransferFrom", fields: [fromFundId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fund_transfers_from_fund_id_foreign")
+  toFund    FinanceFund  @relation("FundTransferTo", fields: [toFundId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fund_transfers_to_fund_id_foreign")
+  createdBy User?        @relation("FundTransferCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fund_transfers_created_by_user_id_foreign")
+  files     File[]
+
+  @@unique([eventId, number], map: "fund_transfers_event_id_number_unique")
+  @@index([fromFundId], map: "fund_transfers_from_fund_id_index")
+  @@index([toFundId], map: "fund_transfers_to_fund_id_index")
+  @@index([createdByUserId], map: "fund_transfers_created_by_user_id_index")
+  @@map("fund_transfers")
+}
+
 enum ExpenseType {
   EXPENSE
   REFUND
 }
 
 // Amounts are positive minor units of the event's currency; `type` carries
-// the direction. Neither payer column set means event funds paid.
+// the direction. Neither payer column set means a fund paid: `fundId`.
 model Expense {
   id               String      @id @unique(map: "expenses_id_unique") @default(ulid()) @db.Char(26)
   eventId          String      @map("event_id") @db.Char(26)
@@ -586,8 +681,7 @@ model Expense {
   originalCurrency String?     @map("original_currency") @db.Char(3)
   // The date on the receipt; `null` while the receipt is still to come.
   date             String?     @db.Char(10)
-  // When it was paid; `null` for an invoice still to pay. Only paid ones
-  // move a balance.
+  // When it was paid; `null` for an invoice still to pay.
   paidOn           String?     @map("paid_on") @db.Char(10)
   description      String      @db.VarChar(255)
   // Who was paid: a shop, a bus company. Free text, for the bookkeeping.
@@ -596,11 +690,14 @@ model Expense {
   paidByUserId     String?     @map("paid_by_user_id") @db.Char(26)
   // A snapshot for a manager, the only identity for anyone else.
   paidByName       String?     @map("paid_by_name") @db.VarChar(255)
+  // The fund that paid (or received the refund); set exactly when no person did.
+  fundId           String?     @map("fund_id") @db.Char(26)
   createdByUserId  String?     @map("created_by_user_id") @db.Char(26)
   createdAt        DateTime    @default(now()) @map("created_at")
   updatedAt        DateTime?   @updatedAt @map("updated_at")
 
   event     Event            @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "expenses_event_id_foreign")
+  fund      FinanceFund?     @relation(fields: [fundId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "expenses_fund_id_foreign")
   category  FinanceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "expenses_category_id_foreign")
   paidBy    User?            @relation("ExpensePaidBy", fields: [paidByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "expenses_paid_by_user_id_foreign")
   createdBy User?            @relation("ExpenseCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "expenses_created_by_user_id_foreign")
@@ -609,12 +706,13 @@ model Expense {
   @@unique([eventId, receiptNumber], map: "expenses_event_id_receipt_number_unique")
   @@index([categoryId], map: "expenses_category_id_index")
   @@index([paidByUserId], map: "expenses_paid_by_user_id_index")
+  @@index([fundId], map: "expenses_fund_id_index")
   @@index([createdByUserId], map: "expenses_created_by_user_id_index")
   @@map("expenses")
 }
 
 // Money the event receives other than registration fees: grants, donations.
-// See "Income" in architecture/finances.md. Always shared funds, never a balance.
+// See "Income" in architecture/finances.md. Lands in a fund, never a balance.
 model Income {
   id               String    @id @unique(map: "incomes_id_unique") @default(ulid()) @db.Char(26)
   eventId          String    @map("event_id") @db.Char(26)
@@ -629,6 +727,7 @@ model Income {
   // Who gave it: a funder, a sponsor. Free text, for the bookkeeping.
   payerName        String?   @map("payer_name") @db.VarChar(255)
   categoryId       String?   @map("category_id") @db.Char(26)
+  fundId           String    @map("fund_id") @db.Char(26)
   createdByUserId  String?   @map("created_by_user_id") @db.Char(26)
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime? @updatedAt @map("updated_at")
@@ -637,11 +736,13 @@ model Income {
   // The same event id: an income reads its number prefix from here.
   finance   EventFinance     @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: Cascade, map: "incomes_event_id_finance_foreign")
   category  FinanceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "incomes_category_id_foreign")
+  fund      FinanceFund      @relation(fields: [fundId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "incomes_fund_id_foreign")
   createdBy User?            @relation("IncomeCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "incomes_created_by_user_id_foreign")
   files     File[]
 
   @@unique([eventId, number], map: "incomes_event_id_number_unique")
   @@index([categoryId], map: "incomes_category_id_index")
+  @@index([fundId], map: "incomes_fund_id_index")
   @@index([createdByUserId], map: "incomes_created_by_user_id_index")
   @@map("incomes")
 }
@@ -651,8 +752,8 @@ enum PayoutDirection {
   IN
 }
 
-// A transfer between event funds and a person, never a cost: `OUT` pays
-// them, `IN` is money they hand back.
+// A transfer between one of the event's funds and a person, never a cost:
+// `OUT` pays them, `IN` is money they hand back.
 model Payout {
   id                String          @id @unique(map: "payouts_id_unique") @default(ulid()) @db.Char(26)
   eventId           String          @map("event_id") @db.Char(26)
@@ -665,6 +766,8 @@ model Payout {
   // statement is usually signed first, the transfer follows).
   paidOn            String?         @map("paid_on") @db.Char(10)
   note              String?         @db.VarChar(255)
+  // Paid from / back into. Not part of the statement, like `paidOn`.
+  fundId            String          @map("fund_id") @db.Char(26)
   // Where an `OUT` payout is transferred to; all three unset otherwise. Not
   // part of the statement, so changing them never makes it outdated.
   bankAccountHolder String?         @map("bank_account_holder") @db.VarChar(255)
@@ -684,12 +787,14 @@ model Payout {
   event     Event        @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "payouts_event_id_foreign")
   // The same event id: a payout reads its number prefix from here.
   finance   EventFinance @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: Cascade, map: "payouts_event_id_finance_foreign")
+  fund      FinanceFund  @relation(fields: [fundId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "payouts_fund_id_foreign")
   recipient User?        @relation("PayoutRecipient", fields: [recipientUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "payouts_recipient_user_id_foreign")
   createdBy User?        @relation("PayoutCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "payouts_created_by_user_id_foreign")
   files     File[]
 
   @@unique([eventId, number], map: "payouts_event_id_number_unique")
   @@index([recipientUserId], map: "payouts_recipient_user_id_index")
+  @@index([fundId], map: "payouts_fund_id_index")
   @@index([createdByUserId], map: "payouts_created_by_user_id_index")
   @@map("payouts")
 }
@@ -735,18 +840,22 @@ model Payment {
   payerName       String?            @map("payer_name") @db.VarChar(255)
   registrationRef String             @map("registration_ref") @db.Char(26)
   settlement      PaymentSettlement?
+  // Where the money landed; its refunds go out of the same fund.
+  fundId          String             @map("fund_id") @db.Char(26)
   createdByUserId String?            @map("created_by_user_id") @db.Char(26)
   createdAt       DateTime           @default(now()) @map("created_at")
   updatedAt       DateTime?          @updatedAt @map("updated_at")
 
   event        Event           @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "payments_event_id_foreign")
   registration Registration?   @relation(fields: [registrationId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "payments_registration_id_foreign")
+  fund         FinanceFund     @relation(fields: [fundId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "payments_fund_id_foreign")
   createdBy    User?           @relation("PaymentCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "payments_created_by_user_id_foreign")
   refunds      PaymentRefund[]
 
   @@index([eventId], map: "payments_event_id_index")
   @@index([registrationId], map: "payments_registration_id_index")
   @@index([registrationRef], map: "payments_registration_ref_index")
+  @@index([fundId], map: "payments_fund_id_index")
   @@index([createdByUserId], map: "payments_created_by_user_id_index")
   @@map("payments")
 }

@@ -140,6 +140,14 @@
           :keep="income?.categoryId ?? null"
         />
 
+        <fund-select
+          v-if="fundStore.hasChoice"
+          v-model="form.fundId"
+          :label="t('fund')"
+          :keep="income?.fundId ?? null"
+          data-test="income-fund"
+        />
+
         <q-input
           v-model="form.payerName"
           :label="t('payer')"
@@ -215,6 +223,8 @@ import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import AmountInput from '@/components/event/finances/AmountInput.vue';
 import CurrencySelect from '@/components/event/finances/CurrencySelect.vue';
 import CategoryPicker from '@/components/event/finances/CategoryPicker.vue';
+import FundSelect from '@/components/event/finances/FundSelect.vue';
+import { useFundStore } from '@/stores/fund-store';
 import EventDateInput from '@/components/event/EventDateInput.vue';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useIncomeStore } from '@/stores/income-store';
@@ -239,6 +249,7 @@ const { can } = usePermissions();
 const { currency } = useFinanceFormat();
 const incomeStore = useIncomeStore();
 const { incomeCategories } = storeToRefs(useFinanceStore());
+const fundStore = useFundStore();
 
 const formRef = useTemplateRef<QForm>('formRef');
 const categories = computed(() => incomeCategories.value ?? []);
@@ -262,6 +273,7 @@ const form = reactive({
   receivedOn: income ? income.receivedOn : formatLocalDate(new Date()),
   payerName: income?.payerName ?? null,
   categoryId: income?.categoryId ?? null,
+  fundId: income?.fundId ?? fundStore.activeFunds[0]?.id ?? null,
 });
 const showOriginal = ref(!!income?.originalCurrency);
 const saving = ref(false);
@@ -293,6 +305,7 @@ async function save() {
     receivedOn: form.receivedOn ?? null,
     payerName: form.payerName?.trim() || null,
     categoryId: form.categoryId,
+    ...(form.fundId ? { fundId: form.fundId } : {}),
     fileIds: uploadedIds.value,
   };
 
@@ -359,6 +372,7 @@ function switchToRefund() {
 </style>
 
 <i18n lang="yaml" locale="en">
+fund: 'Landed in'
 refundHint: 'Money back from a purchase? That is a refund under expenses.'
 asRefund: 'Record as refund'
 newTitle: 'Record income'
@@ -371,6 +385,7 @@ payerHint: 'Who gave it: a funder, a sponsor'
 </i18n>
 
 <i18n lang="yaml" locale="de">
+fund: 'Eingegangen in'
 refundHint: 'Geld zurück aus einem Einkauf? Das ist eine Erstattung bei den Ausgaben.'
 asRefund: 'Als Erstattung erfassen'
 newTitle: 'Einnahme erfassen'
@@ -383,6 +398,7 @@ payerHint: 'Wer es gegeben hat: ein Förderer, ein Sponsor'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+fund: 'Reçu dans'
 refundHint: 'Argent rendu sur un achat ? C’est un remboursement dans les dépenses.'
 asRefund: 'Enregistrer comme remboursement'
 newTitle: 'Enregistrer une recette'
@@ -395,6 +411,7 @@ payerHint: 'Qui l’a donné : un financeur, un sponsor'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+fund: 'Wpłynęło do'
 refundHint: 'Zwrot pieniędzy za zakup? To zwrot w wydatkach.'
 asRefund: 'Zapisz jako zwrot'
 newTitle: 'Zapisz przychód'
@@ -407,6 +424,7 @@ payerHint: 'Kto przekazał: grantodawca, sponsor'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+fund: 'Přijato do'
 refundHint: 'Peníze zpět z nákupu? To je vratka mezi výdaji.'
 asRefund: 'Zaznamenat jako vratku'
 newTitle: 'Zaznamenat příjem'

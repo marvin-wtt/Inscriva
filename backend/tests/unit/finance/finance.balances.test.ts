@@ -4,6 +4,8 @@ import {
   type BalancePayout,
   computeBalances,
   computeCategoryTotals,
+  computeFundBalances,
+  type FundLedger,
   summarizeFees,
   summaryResults,
   summarizeIncome,
@@ -402,5 +404,96 @@ describe('summaryResults', () => {
         total: 900_00,
       }),
     ).toEqual({ receivedResult: 400_00, result: 850_00 });
+  });
+});
+
+describe('computeFundBalances', () => {
+  const funds = [
+    { id: 'cash', openingBalance: 20000 },
+    { id: 'bank', openingBalance: 0 },
+  ];
+  const empty: FundLedger = {
+    expenses: [],
+    incomes: [],
+    payments: [],
+    payouts: [],
+    transfers: [],
+  };
+  const balanceOf = (ledger: Partial<FundLedger>, id: string) =>
+    computeFundBalances(funds, { ...empty, ...ledger }, 'EUR').find(
+      (b) => b.fundId === id,
+    )?.balance;
+
+  it('starts from the opening balance', () => {
+    expect(balanceOf({}, 'cash')).toBe(20000);
+    expect(balanceOf({}, 'bank')).toBe(0);
+  });
+
+  it('counts only money that moved', () => {
+    const ledger: Partial<FundLedger> = {
+      expenses: [
+        { fundId: 'cash', type: 'EXPENSE', amount: 4780, paidOn: '2026-07-20' },
+        { fundId: 'cash', type: 'EXPENSE', amount: 9999, paidOn: null },
+        { fundId: 'cash', type: 'REFUND', amount: 500, paidOn: '2026-07-21' },
+      ],
+      incomes: [
+        { fundId: 'bank', amount: 30000, receivedOn: '2026-07-01' },
+        { fundId: 'bank', amount: 99999, receivedOn: null },
+      ],
+      payouts: [
+        {
+          fundId: 'bank',
+          direction: 'OUT',
+          amount: 1000,
+          paidOn: '2026-07-28',
+        },
+        { fundId: 'bank', direction: 'OUT', amount: 9999, paidOn: null },
+        { fundId: 'cash', direction: 'IN', amount: 200, paidOn: '2026-07-29' },
+      ],
+    };
+
+    expect(balanceOf(ledger, 'cash')).toBe(20000 - 4780 + 500 + 200);
+    expect(balanceOf(ledger, 'bank')).toBe(30000 - 1000);
+  });
+
+  it('moves money between funds without changing what the event holds', () => {
+    const transfers = [
+      {
+        fromFundId: 'bank',
+        toFundId: 'cash',
+        amount: 5000,
+        transferredOn: '2026-07-10',
+      },
+      // Ordered but not made yet: neither fund holds it differently.
+      {
+        fromFundId: 'bank',
+        toFundId: 'cash',
+        amount: 7000,
+        transferredOn: null,
+      },
+    ];
+    const total = (ledger: Partial<FundLedger>) =>
+      computeFundBalances(funds, { ...empty, ...ledger }, 'EUR').reduce(
+        (sum, b) => sum + b.balance,
+        0,
+      );
+
+    expect(balanceOf({ transfers }, 'cash')).toBe(25000);
+    expect(balanceOf({ transfers }, 'bank')).toBe(-5000);
+    expect(total({ transfers })).toBe(total({}));
+  });
+
+  it('adds fees net of refunds, in the event currency only', () => {
+    const payments = [
+      {
+        fundId: 'bank',
+        amount: 15000,
+        currency: 'EUR',
+        refunds: [{ amount: 5000 }],
+      },
+      { fundId: 'bank', amount: 40000, currency: 'PLN', refunds: [] },
+    ];
+
+    expect(balanceOf({ payments }, 'bank')).toBe(10000);
   });
 });

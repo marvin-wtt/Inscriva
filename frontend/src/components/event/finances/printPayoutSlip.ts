@@ -18,6 +18,8 @@ export interface PrintPayoutSlipPayload extends PayoutStatementContent {
   createdByName: string | null;
   recipientName: string;
   note: string | null;
+  /** The fund paid from or back into; `null` while the event has just one. */
+  fundName: string | null;
   /** IBAN grouped for print; empty lines to fill in on an `OUT` slip without. */
   bankAccount: PayoutBankAccount | null;
   /** SVG path data, drawn in `SIGNATURE_VIEWBOX`. */

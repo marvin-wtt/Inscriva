@@ -6,6 +6,7 @@ import {
   type FinanceExportData,
   receiptFileNames,
   receiptGroupFolder,
+  transferFileNames,
 } from '#app/finance/finance.export';
 import { toCsv } from '#utils/spreadsheet';
 import { zipPathSegment } from '#utils/zip';
@@ -31,6 +32,28 @@ describe('receiptFileNames', () => {
     ]).map((entry) => entry.name);
 
     expect(names).toEqual(['1200.png', '0007']);
+  });
+});
+
+describe('transferFileNames', () => {
+  beforeAll(async () => {
+    await initI18n();
+  });
+
+  it('files documents apart from receipts, by label, further pages with a suffix', () => {
+    const names = transferFileNames(
+      [
+        {
+          number: 3,
+          files: [{ originalName: 'ATM.JPG' }, { originalName: 'slip.pdf' }],
+        },
+        { number: 4, files: [] },
+      ],
+      'T',
+      'en',
+    ).map((entry) => entry.name);
+
+    expect(names).toEqual(['Transfers/T3.jpg', 'Transfers/T3-2.pdf']);
   });
 });
 
@@ -151,6 +174,10 @@ describe('buildFinanceSheets', () => {
         currency: 'EUR',
         payoutNumberPrefix: 'A',
         incomeNumberPrefix: 'E',
+        transferNumberPrefix: 'T',
+        funds: [],
+        fundBalances: [],
+        transfers: [],
         categories: [
           category('food', 'EXPENSE', 'Food'),
           category('grant', 'INCOME', 'Grant'),
@@ -191,7 +218,7 @@ describe('buildFinanceSheets', () => {
   it('exports every income entry on the income sheet', () => {
     const income = sheets().find((sheet) => sheet.name === 'Income');
 
-    expect(income?.rows.map((row) => [row[0], row[2], row[7]])).toEqual([
+    expect(income?.rows.map((row) => [row[0], row[2], row[8]])).toEqual([
       ['E1', 'Received', 500],
       ['E2', 'Promised', 500],
     ]);

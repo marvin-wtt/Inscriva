@@ -4,6 +4,7 @@ import {
   buildPayoutStatement,
   freezeStatement,
   isStatementOutdated,
+  restateStatement,
   statementWordingChanges,
   type StatementCategory,
   type StatementExpense,
@@ -195,6 +196,24 @@ describe('frozen statements', () => {
       'Bereits ausgezahlt · P1 · 01.07.2026',
       'Auszahlung',
     ]);
+  });
+
+  it('restates in another language with the figures it was frozen with', () => {
+    const before = frozen();
+    // A receipt added since is past the frozen receipt number.
+    const later = [...expenses, expense({ receiptNumber: 2, amount: 999 })];
+
+    const { content, basis } = restateStatement(before, later, [], {
+      ...context,
+      locale: 'en-US',
+    });
+
+    expect(basis).toEqual(before.statement.basis);
+    expect(content.locale).toBe('en-US');
+    expect(content.balanceAfter.label).not.toBe(
+      before.statement.content.balanceAfter.label,
+    );
+    expect(content.expenses.map((line) => line.number)).toEqual(['#1']);
   });
 
   describe('breakdown', () => {

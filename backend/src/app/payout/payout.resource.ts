@@ -4,9 +4,9 @@ import { ownedByRequester } from '#core/permission/ownership';
 import { FileResource } from '#app/file/file.resource';
 import {
   isBankAccountLocked,
-  readBankAccount,
   type PayoutView,
 } from '#app/payout/payout.service';
+import { readBankAccount } from '#app/finance/finance.bank-account';
 import { readStatement } from '#app/payout/payout.statement';
 
 export class PayoutResource extends JsonResource<PayoutView, PayoutData> {
@@ -23,6 +23,7 @@ export class PayoutResource extends JsonResource<PayoutView, PayoutData> {
       amount: this.data.amount,
       paidOn: this.data.paidOn,
       note: this.data.note,
+      fundId: this.data.fundId,
       bankAccount: readBankAccount(this.data),
       bankAccountLocked: isBankAccountLocked(this.data),
       signature: this.data.signature,

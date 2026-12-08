@@ -34,6 +34,7 @@ export default {
       'Enregistrez le premier justificatif directement en caisse — avec une photo, depuis votre téléphone.',
   },
   field: {
+    fund: 'Caisse',
     vendor: 'Payé à',
     vendorRefund: 'Remboursé par',
     vendorHint: 'p. ex. le magasin ou l’entreprise',
@@ -241,6 +242,9 @@ export default {
     recordsNote:
       'Les justificatifs papier et l’export font foi ; les fichiers sont une copie pratique.',
   },
+  funds: {
+    title: 'Caisses',
+  },
   categories: {
     caption: 'Description',
     addCaption: 'Ajouter une description',
@@ -319,6 +323,11 @@ export default {
       'Les recettes sont numérotées à part, comme les versements, pour classer une lettre de subvention ou un reçu de don sous son numéro.',
     incomeLocked:
       'Le préfixe est fixé dès la première recette, pour que les documents classés restent cohérents.',
+    transferNumbers: 'Numéros des virements internes',
+    transferPrefixHint:
+      'Les virements entre caisses sont numérotés à part, pour classer le bordereau signé sous son numéro.',
+    transferLocked:
+      'Le préfixe est fixé dès le premier virement, pour que les bordereaux classés restent cohérents.',
     payoutNumbers: 'Numéros de versement',
     flagMissingCategories: 'Signaler les dépenses sans catégorie',
     flagMissingCategoriesHint:
@@ -339,6 +348,7 @@ export default {
     recipient: 'Choisissez qui reçoit l’argent',
   },
   fee: {
+    funds: 'Caisses des participations',
     allGroups: 'Tous les groupes',
     title: 'Frais d’inscription',
     status: {

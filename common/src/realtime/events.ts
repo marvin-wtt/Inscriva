@@ -1,8 +1,8 @@
 import type { EventScopedPermission } from '../permissions/permissions.js';
 
 /**
- * Resources that can be broadcast over a realtime stream. Each maps to a single
- * "view" permission via {@link RESOURCE_VIEW_PERMISSION}.
+ * Resources that can be broadcast over a realtime stream. Each maps to the
+ * "view" permission, or any of several, via {@link RESOURCE_VIEW_PERMISSION}.
  *
  * Note: beds are not a resource of their own — bed mutations emit a
  * `{ resource: 'room', id: roomId, operation: 'updated' }` event, since beds
@@ -27,6 +27,8 @@ export type RealtimeResource =
   | 'finance_category'
   | 'payout'
   | 'income'
+  | 'finance_fund'
+  | 'fund_transfer'
   | 'registration_fee';
 
 /**
@@ -51,8 +53,9 @@ export interface RealtimeEvent {
    * The "view" permission a recipient must hold to be told about this change.
    * Enforced per event by the SSE stream handler, so a single event stream can
    * carry resources that not every event role may see (e.g. managers, messages).
+   * Of a list, any one is enough.
    */
-  requiredPermission?: EventScopedPermission;
+  requiredPermission?: EventScopedPermission | readonly EventScopedPermission[];
   /**
    * Id of the client (browser tab / app instance) that triggered the change,
    * taken from the {@link CLIENT_ID_HEADER} request header. Clients ignore
@@ -81,7 +84,7 @@ export const CLIENT_ID_HEADER = 'X-Client-Id';
  */
 export const RESOURCE_VIEW_PERMISSION: Record<
   RealtimeResource,
-  EventScopedPermission
+  EventScopedPermission | readonly EventScopedPermission[]
 > = {
   event: 'event.view',
   registration: 'event.registrations.view',
@@ -101,8 +104,11 @@ export const RESOURCE_VIEW_PERMISSION: Record<
   expense: 'event.expenses.view',
   payout: 'event.payouts.view',
   income: 'event.expenses.view',
-  // Everyone who records needs the category picker current.
+  fund_transfer: 'event.expenses.view',
+  // Everyone who records needs the category and fund pickers current.
   finance_category: 'event.expenses.create',
+  // Fees land in a fund too: those who see payments read funds as well.
+  finance_fund: ['event.expenses.create', 'event.payments.view'],
   // By registration id: its balance, payments and refunds.
   registration_fee: 'event.payments.view',
 };

@@ -51,6 +51,13 @@
           data-test="payment-paid-on"
         />
 
+        <fund-select
+          v-if="fundStore.hasChoice"
+          v-model="chosenFund"
+          :label="t('fund')"
+          data-test="payment-fund"
+        />
+
         <q-input
           v-model="note"
           :label="t('finance.field.note')"
@@ -117,6 +124,8 @@ import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import AmountInput from '@/components/event/finances/AmountInput.vue';
 import EventDateInput from '@/components/event/EventDateInput.vue';
 import { useFeeStore } from '@/stores/fee-store';
+import { useFundStore } from '@/stores/fund-store';
+import FundSelect from '@/components/event/finances/FundSelect.vue';
 import { formatLocalDate } from '@/utils/date';
 import { feeName } from '@/utils/registrationFee';
 
@@ -141,6 +150,21 @@ const amount = ref<number | null>(fee.balance.outstanding || null);
 const method = ref<PaymentMethod>('BANK_TRANSFER');
 const paidOn = ref<string | null>(today);
 const note = ref('');
+// Opened from a registration too, where the funds aren't loaded yet.
+const fundStore = useFundStore();
+void fundStore.fetchData({ transfers: false });
+// The group's default fund until another is picked.
+const pickedFund = ref<string | null>(null);
+const chosenFund = computed<string | null>({
+  get: () =>
+    pickedFund.value ??
+    (fee.group ? fundStore.feeFunds?.[fee.group] : undefined) ??
+    fundStore.activeFunds[0]?.id ??
+    null,
+  set: (value) => {
+    pickedFund.value = value;
+  },
+});
 const sendMessage = ref(true);
 const saving = ref(false);
 
@@ -165,6 +189,7 @@ async function submit() {
           method: method.value,
           paidOn: paidOn.value,
           note: note.value.trim() || null,
+          ...(chosenFund.value ? { fundId: chosenFund.value } : {}),
         },
         { suppressMessage: hasTemplate ? !sendMessage.value : undefined },
       ),
@@ -178,6 +203,7 @@ async function submit() {
 </script>
 
 <i18n lang="yaml" locale="en">
+fund: 'Landed in'
 title: 'Record payment'
 prefillHint: 'Filled in with what is still open.'
 paidOn: 'Booked on'
@@ -188,6 +214,7 @@ noTemplate: 'No message template configured — no notification will be sent.'
 </i18n>
 
 <i18n lang="yaml" locale="de">
+fund: 'Eingegangen in'
 title: 'Zahlung erfassen'
 prefillHint: 'Mit dem noch offenen Betrag vorausgefüllt.'
 paidOn: 'Gebucht am'
@@ -198,6 +225,7 @@ noTemplate: 'Keine Nachrichtenvorlage konfiguriert — es wird keine Benachricht
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+fund: 'Reçu dans'
 title: 'Enregistrer un paiement'
 prefillHint: 'Prérempli avec ce qui reste à payer.'
 paidOn: 'Reçu le'
@@ -208,6 +236,7 @@ noTemplate: 'Aucun modèle de message configuré — aucune notification ne sera
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+fund: 'Wpłynęło do'
 title: 'Zarejestruj płatność'
 prefillHint: 'Wypełnione kwotą, która pozostała do zapłaty.'
 paidOn: 'Zaksięgowano'
@@ -218,6 +247,7 @@ noTemplate: 'Brak skonfigurowanego szablonu wiadomości — nie zostanie wysłan
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+fund: 'Přijato do'
 title: 'Zaznamenat platbu'
 prefillHint: 'Předvyplněno zbývající částkou.'
 paidOn: 'Připsáno'

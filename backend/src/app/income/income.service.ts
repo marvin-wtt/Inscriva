@@ -4,6 +4,7 @@ import { inject, injectable } from 'inversify';
 import { AuditService } from '#app/audit/audit.service';
 import { FileService } from '#app/file/file.service';
 import { FinanceCategoryService } from '#app/financeCategory/finance-category.service';
+import { FinanceFundService } from '#app/financeFund/finance-fund.service';
 import { incomeAuditPolicy } from '#app/income/income.audit';
 import { nextFinanceNumber } from '#app/finance/finance.sequence';
 import { DEFAULT_RECORD_RETENTION_YEARS } from '#app/payment/payment.service';
@@ -21,6 +22,7 @@ export interface IncomeWriteData {
   description?: string | undefined;
   payerName?: string | null | undefined;
   categoryId?: string | null | undefined;
+  fundId?: string | undefined;
   fileIds?: string[] | undefined;
 }
 
@@ -36,6 +38,8 @@ export class IncomeService extends BaseService {
     @inject(FileService) private readonly fileService: FileService,
     @inject(FinanceCategoryService)
     private readonly categoryService: FinanceCategoryService,
+    @inject(FinanceFundService)
+    private readonly fundService: FinanceFundService,
   ) {
     super();
   }
@@ -72,6 +76,7 @@ export class IncomeService extends BaseService {
         );
       }
 
+      const fundId = await this.fundService.resolveFund(eventId, data.fundId);
       const number = await nextFinanceNumber(tx, eventId, 'income');
 
       const income = await tx.income.create({
@@ -85,6 +90,7 @@ export class IncomeService extends BaseService {
           description: data.description,
           payerName: data.payerName ?? null,
           categoryId: data.categoryId ?? null,
+          fundId,
           createdByUserId,
           files: data.fileIds?.length
             ? this.fileService.getFileConnectInput(data.fileIds, sessionId)
@@ -112,6 +118,9 @@ export class IncomeService extends BaseService {
           'INCOME',
         );
       }
+      if (data.fundId && data.fundId !== income.fundId) {
+        await this.fundService.assertAssignable(income.eventId, data.fundId);
+      }
 
       const files = data.fileIds
         ? await this.fileService.syncFilesForOwner(
@@ -133,6 +142,7 @@ export class IncomeService extends BaseService {
           description: data.description,
           payerName: data.payerName,
           categoryId: data.categoryId,
+          fundId: data.fundId,
           files,
         },
         include,
