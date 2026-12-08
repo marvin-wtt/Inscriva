@@ -1,52 +1,77 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import type { ReceiptScanResult } from '@inscriva/common/entities';
-import { useReceiptScan } from '@/composables/receiptScan';
+import { MAX_SCANNED_FILES, useReceiptScan } from '@/composables/receiptScan';
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
-function setup(enabled = true) {
+function setup({ enabled = true, results = [] as ReceiptScanResult[] } = {}) {
   const uploadedIds = ref<string[]>([]);
-  const pending = deferred<ReceiptScanResult>();
-  const scan = vi.fn(() => pending.promise);
-  const apply = vi.fn();
+  // The total found so far, as the form would hold it.
+  let amount: number | undefined;
+  const scan = vi.fn(async (fileId: string) => {
+    const result = results.shift();
+    if (!result) {
+      throw new Error(`nothing for ${fileId}`);
+    }
+    return result;
+  });
+  const apply = vi.fn((result: ReceiptScanResult) => {
+    amount ??= result.amount;
+  });
   const receiptScan = useReceiptScan({
     uploadedIds,
     enabled: () => enabled,
+    needsMore: () => amount === undefined,
     scan,
     apply,
   });
 
-  return { uploadedIds, pending, scan, apply, ...receiptScan };
+  return { uploadedIds, scan, apply, ...receiptScan };
+}
+
+async function settle(scanning: { value: boolean }) {
+  await nextTick();
+  await vi.waitFor(() => expect(scanning.value).toBe(false));
 }
 
 describe('useReceiptScan', () => {
-  it('scans the first uploaded file once, not further pages', async () => {
-    const { uploadedIds, pending, scan, apply, scanning } = setup();
-
-    uploadedIds.value = ['a'];
-    await nextTick();
-    expect(scanning.value).toBe(true);
+  it('stops after the first file once it held the total', async () => {
+    const { uploadedIds, scan, scanning } = setup({
+      results: [{ amount: 4780 }],
+    });
 
     uploadedIds.value = ['a', 'b'];
-    pending.resolve({ amount: 4780 });
-    await vi.waitFor(() => expect(apply).toHaveBeenCalled());
+    await settle(scanning);
 
     expect(scan).toHaveBeenCalledExactlyOnceWith('a');
-    expect(apply).toHaveBeenCalledWith({ amount: 4780 });
-    expect(scanning.value).toBe(false);
+  });
+
+  it('reads further pages while the total is missing', async () => {
+    const { uploadedIds, scan, apply, scanning } = setup({
+      results: [{ vendor: 'Hotel' }, { amount: 31200 }],
+    });
+
+    uploadedIds.value = ['a'];
+    await settle(scanning);
+    uploadedIds.value = ['a', 'b', 'c'];
+    await settle(scanning);
+
+    expect(scan.mock.calls).toEqual([['a'], ['b']]);
+    expect(apply).toHaveBeenLastCalledWith({ amount: 31200 });
+  });
+
+  it(`reads no more than ${MAX_SCANNED_FILES.toString()} files`, async () => {
+    const { uploadedIds, scan, scanning } = setup({
+      results: [{}, {}, {}, {}, {}],
+    });
+
+    uploadedIds.value = ['a', 'b', 'c', 'd', 'e'];
+    await settle(scanning);
+
+    expect(scan).toHaveBeenCalledTimes(MAX_SCANNED_FILES);
   });
 
   it('does not scan when disabled', async () => {
-    const { uploadedIds, scan } = setup(false);
+    const { uploadedIds, scan } = setup({ enabled: false });
 
     uploadedIds.value = ['a'];
     await nextTick();
@@ -54,28 +79,37 @@ describe('useReceiptScan', () => {
     expect(scan).not.toHaveBeenCalled();
   });
 
-  it('leaves the form alone when the scan fails', async () => {
-    const { uploadedIds, pending, apply, scanning } = setup();
+  it('goes on to the next file after a failed scan', async () => {
+    const { uploadedIds, scan, apply, scanning } = setup();
 
-    uploadedIds.value = ['a'];
-    await nextTick();
-    pending.reject(new Error('quota'));
-    await vi.waitFor(() => expect(scanning.value).toBe(false));
+    uploadedIds.value = ['a', 'b'];
+    await settle(scanning);
 
+    expect(scan).toHaveBeenCalledTimes(2);
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it('drops a scan that finishes after the form was reset, and scans the next receipt', async () => {
-    const { uploadedIds, pending, scan, apply, reset } = setup();
+  it('drops a scan that finishes after a reset, and starts over', async () => {
+    const uploadedIds = ref<string[]>([]);
+    let finish!: (result: ReceiptScanResult) => void;
+    const scan = vi
+      .fn<(fileId: string) => Promise<ReceiptScanResult>>()
+      .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+      .mockResolvedValue({});
+    const apply = vi.fn();
+    const { reset } = useReceiptScan({
+      uploadedIds,
+      enabled: () => true,
+      needsMore: () => true,
+      scan,
+      apply,
+    });
 
     uploadedIds.value = ['a'];
     await nextTick();
     reset();
-    uploadedIds.value = [];
-    await nextTick();
-    pending.resolve({ amount: 100 });
+    finish({ amount: 100 });
     await Promise.resolve();
-
     expect(apply).not.toHaveBeenCalled();
 
     uploadedIds.value = ['b'];

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentFieldOutput } from '@azure-rest/ai-document-intelligence';
 import {
+  INVOICE_MODEL,
   MIN_CONFIDENCE,
-  receiptOf,
+  mergeScans,
+  RECEIPT_MODEL,
+  scannedFrom,
 } from '#app/receiptScan/providers/azure-document-intelligence.provider';
 import { toScanResult } from '#app/receiptScan/receipt-scan.result';
 
@@ -13,13 +16,19 @@ function field(
   return { type: 'string', confidence, ...value } as DocumentFieldOutput;
 }
 
-describe('receiptOf', () => {
+describe('scannedFrom', () => {
   it('reads total, currency, date and merchant', () => {
-    const receipt = receiptOf({
-      Total: field({ valueCurrency: { amount: 47.8, currencyCode: 'EUR' } }),
-      TransactionDate: field({ valueDate: '2026-12-07' }),
-      MerchantName: field({ valueString: ' Bäckerei Müller ' }),
-    });
+    const receipt = scannedFrom(RECEIPT_MODEL, [
+      {
+        fields: {
+          Total: field({
+            valueCurrency: { amount: 47.8, currencyCode: 'EUR' },
+          }),
+          TransactionDate: field({ valueDate: '2026-12-07' }),
+          MerchantName: field({ valueString: ' Bäckerei Müller ' }),
+        },
+      },
+    ]);
 
     expect(receipt).toEqual({
       total: 47.8,
@@ -29,22 +38,70 @@ describe('receiptOf', () => {
     });
   });
 
+  it("reads an invoice by the invoice model's field names", () => {
+    const invoice = scannedFrom(INVOICE_MODEL, [
+      {
+        fields: {
+          InvoiceTotal: field({ valueCurrency: { amount: 980 } }),
+          VendorName: field({ valueString: 'Busreisen Schmidt' }),
+        },
+      },
+    ]);
+
+    expect(invoice).toEqual(
+      expect.objectContaining({ total: 980, vendor: 'Busreisen Schmidt' }),
+    );
+  });
+
+  it('collects fields from every document of a multi-page file', () => {
+    const receipt = scannedFrom(RECEIPT_MODEL, [
+      { fields: { MerchantName: field({ valueString: 'Hotel' }) } },
+      { fields: { Total: field({ valueCurrency: { amount: 312 } }) } },
+    ]);
+
+    expect(receipt).toEqual(
+      expect.objectContaining({ total: 312, vendor: 'Hotel' }),
+    );
+  });
+
   it('leaves out fields read without confidence', () => {
-    const receipt = receiptOf({
-      Total: field({ valueCurrency: { amount: 12 } }, MIN_CONFIDENCE - 0.01),
-      MerchantName: field({ valueString: 'Shop' }),
-    });
+    const receipt = scannedFrom(RECEIPT_MODEL, [
+      {
+        fields: {
+          Total: field(
+            { valueCurrency: { amount: 12 } },
+            MIN_CONFIDENCE - 0.01,
+          ),
+          MerchantName: field({ valueString: 'Shop' }),
+        },
+      },
+    ]);
 
     expect(receipt.total).toBeUndefined();
     expect(receipt.vendor).toBe('Shop');
   });
 
-  it('reads nothing from a receipt without fields', () => {
-    expect(receiptOf({})).toEqual({
-      total: undefined,
-      currency: undefined,
-      date: undefined,
-      vendor: undefined,
+  it('reads no vendor from a blank name', () => {
+    const receipt = scannedFrom(RECEIPT_MODEL, [
+      { fields: { MerchantName: field({ valueString: '  ' }) } },
+    ]);
+
+    expect(receipt.vendor).toBeUndefined();
+  });
+});
+
+describe('mergeScans', () => {
+  it('completes the first scan and keeps a total with its currency', () => {
+    const merged = mergeScans(
+      { vendor: 'Hotel', date: '2026-12-01', currency: 'EUR' },
+      { total: 300, currency: 'CZK', vendor: 'Other', date: '2026-12-02' },
+    );
+
+    expect(merged).toEqual({
+      total: 300,
+      currency: 'CZK',
+      vendor: 'Hotel',
+      date: '2026-12-01',
     });
   });
 });

@@ -762,6 +762,8 @@ function applyScan(result: ReceiptScanResult) {
 const { scanning, reset: resetScan } = useReceiptScan({
   uploadedIds,
   enabled: () => scanAvailable.value && !restored.value && !prefill,
+  // The total is what a further page adds; vendor and date head the first.
+  needsMore: () => form.amount === null && form.originalAmount === null,
   scan: (fileId) => financeStore.scanReceipt(fileId),
   apply: applyScan,
 });

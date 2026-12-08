@@ -1,4 +1,5 @@
 import DocumentIntelligence, {
+  type AnalyzedDocumentOutput,
   type AnalyzeOperationOutput,
   type DocumentFieldOutput,
   type DocumentIntelligenceClient,
@@ -17,6 +18,34 @@ import {
 /** Below this, a field is more likely misread than read; the user types it. */
 export const MIN_CONFIDENCE = 0.5;
 
+/**
+ * A cap, not a need: every page counts against the quota, and a document
+ * attached by mistake could have dozens. Enough for a long invoice.
+ */
+const PAGES = '1-3';
+
+/** A prebuilt model and the names it gives the fields we read. */
+export interface PrebuiltModel {
+  id: string;
+  total: string;
+  date: string;
+  vendor: string;
+}
+
+export const RECEIPT_MODEL: PrebuiltModel = {
+  id: 'prebuilt-receipt',
+  total: 'Total',
+  date: 'TransactionDate',
+  vendor: 'MerchantName',
+};
+
+export const INVOICE_MODEL: PrebuiltModel = {
+  id: 'prebuilt-invoice',
+  total: 'InvoiceTotal',
+  date: 'InvoiceDate',
+  vendor: 'VendorName',
+};
+
 /** Upload MIME types to the content types the analyze call accepts. */
 const CONTENT_TYPES = {
   'application/pdf': 'application/pdf',
@@ -34,10 +63,6 @@ function contentTypeOf(mimeType: string): ContentType | undefined {
   return (CONTENT_TYPES as Partial<Record<string, ContentType>>)[mimeType];
 }
 
-function confident(field: DocumentFieldOutput | undefined) {
-  return field && (field.confidence ?? 0) >= MIN_CONFIDENCE ? field : undefined;
-}
-
 export class AzureDocumentIntelligenceProvider extends ReceiptScanProvider {
   public readonly name = 'azure';
 
@@ -47,6 +72,11 @@ export class AzureDocumentIntelligenceProvider extends ReceiptScanProvider {
     return contentTypeOf(mimeType) !== undefined;
   }
 
+  /**
+   * Reads it as a receipt, and as an invoice when no total was found: the
+   * prebuilt models can't tell the two apart, and the file type says nothing
+   * (scanner apps save till receipts as PDFs too).
+   */
   public async scan(
     content: Buffer,
     mimeType: string,
@@ -56,13 +86,32 @@ export class AzureDocumentIntelligenceProvider extends ReceiptScanProvider {
       return {};
     }
 
+    const receipt = await this.analyze(RECEIPT_MODEL, content, contentType);
+    if (!receipt || receipt.total !== undefined) {
+      return receipt ?? {};
+    }
+
+    const invoice = await this.analyze(INVOICE_MODEL, content, contentType);
+
+    return invoice ? mergeScans(receipt, invoice) : receipt;
+  }
+
+  /** `undefined` when the document itself was refused. */
+  private async analyze(
+    model: PrebuiltModel,
+    content: Buffer,
+    contentType: ContentType,
+  ): Promise<ScannedReceipt | undefined> {
     const client = this.getClient();
     let initial;
     try {
       initial = await client
-        .path('/documentModels/{modelId}:analyze', 'prebuilt-receipt')
-        // Only the first page: a page is what the quota counts.
-        .post({ contentType, body: content, queryParameters: { pages: '1' } });
+        .path('/documentModels/{modelId}:analyze', model.id)
+        .post({
+          contentType,
+          body: content,
+          queryParameters: { pages: PAGES },
+        });
     } catch (error) {
       throw this.unavailableError(error);
     }
@@ -73,7 +122,7 @@ export class AzureDocumentIntelligenceProvider extends ReceiptScanProvider {
       // nothing the caller can do about it but type the values.
       if (initial.status === '400') {
         logger.warn(`Receipt could not be scanned: ${error.code}`);
-        return {};
+        return undefined;
       }
 
       throw this.failedError(
@@ -99,7 +148,7 @@ export class AzureDocumentIntelligenceProvider extends ReceiptScanProvider {
       );
     }
 
-    return receiptOf(operation.analyzeResult?.documents?.at(0)?.fields ?? {});
+    return scannedFrom(model, operation.analyzeResult?.documents ?? []);
   }
 
   private getClient(): DocumentIntelligenceClient {
@@ -134,18 +183,41 @@ export class AzureDocumentIntelligenceProvider extends ReceiptScanProvider {
   }
 }
 
-/** The prebuilt receipt model's fields, as far as they were read with confidence. */
-export function receiptOf(
-  fields: Record<string, DocumentFieldOutput>,
+/**
+ * Each field as first read with confidence. A multi-page document may come
+ * back as several, e.g. the vendor on the first page and the total on the last.
+ */
+export function scannedFrom(
+  model: PrebuiltModel,
+  documents: Pick<AnalyzedDocumentOutput, 'fields'>[],
 ): ScannedReceipt {
-  const total = confident(fields.Total)?.valueCurrency;
-  const date = confident(fields.TransactionDate)?.valueDate;
-  const vendor = confident(fields.MerchantName)?.valueString?.trim();
+  const first = (name: string): DocumentFieldOutput | undefined =>
+    documents
+      .map((document) => document.fields?.[name])
+      .find((field) => field && (field.confidence ?? 0) >= MIN_CONFIDENCE);
+
+  const total = first(model.total)?.valueCurrency;
+  const vendor = first(model.vendor)?.valueString?.trim();
 
   return {
     total: total?.amount,
     currency: total?.currencyCode,
-    date,
-    vendor: vendor ?? undefined,
+    date: first(model.date)?.valueDate,
+    vendor: vendor === '' ? undefined : vendor,
+  };
+}
+
+/** The first scan's fields, completed by the second's; a total keeps its currency. */
+export function mergeScans(
+  first: ScannedReceipt,
+  second: ScannedReceipt,
+): ScannedReceipt {
+  const total = first.total !== undefined ? first : second;
+
+  return {
+    total: total.total,
+    currency: total.currency,
+    date: first.date ?? second.date,
+    vendor: first.vendor ?? second.vendor,
   };
 }

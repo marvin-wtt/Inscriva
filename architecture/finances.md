@@ -520,18 +520,25 @@ or closing the books (beyond a payout's frozen statement).
 
 ## Receipt scanning
 
-The first receipt file of a new expense is read by a provider
-(`RECEIPT_SCAN_DRIVER`; Azure Document Intelligence's prebuilt receipt model
-today) for its total, currency, date and vendor. It fills only fields still at
-their default — an empty amount and vendor, a date still at today — and marks
-them "read from the receipt" until edited. A total in another currency fills
-the original amount and currency; the event's amount is left to convert.
-Fields read with low confidence are dropped, and a failed scan says nothing:
-the values are typed as before.
+The receipt files of a new expense are read by a provider
+(`RECEIPT_SCAN_DRIVER`; Azure Document Intelligence today) for the total,
+currency, date and vendor: the first file always, further ones only while the
+total is still missing — a long invoice photographed page by page has it on
+the last. Results fill only fields still at their default — an empty amount
+and vendor, a date still at today — and mark them "read from the receipt"
+until edited. A total in another currency fills the original amount and
+currency; the event's amount is left to convert. Fields read with low
+confidence are dropped, and a failed scan says nothing: the values are typed
+as before.
 
+- **Receipt or invoice.** The prebuilt models can't tell them apart, and the
+  file type doesn't either (scanner apps save till receipts as PDFs). A file is
+  read with the receipt model, and again with the invoice model only when no
+  total was found; the second fills what the first left empty.
 - **Quota.** Providers charge per page (Azure's free tier: 500 a month, files
-  up to 4 MB), so only the first page is read, once per expense, and
-  `POST /events/:eventId/expenses/scan` is rate-limited.
+  up to 4 MB, two pages a document). A scan reads at most pages 1–3, an
+  expense at most 3 files, and `POST /events/:eventId/expenses/scan` is
+  rate-limited.
 - **Per event.** `GET /events/:eventId/expenses/scan` reports availability,
   decided by `ReceiptScanService.isAvailableFor(event)`: the one place an
   organization's own toggle will narrow it.
