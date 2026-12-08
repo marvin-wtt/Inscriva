@@ -1,8 +1,8 @@
 import type { AppModule, AppRouter, BindOptions } from '#core/base/AppModule';
-import { ChoreAssignmentRouter } from '#app/chore-assignment/chore-assignment.routes';
+import { ChoreAssignmentRouter } from '#app/choreAssignment/chore-assignment.routes';
 import type { ScopedPermissions } from '@inscriva/common/permissions';
-import { ChoreAssignmentService } from '#app/chore-assignment/chore-assignment.service';
-import { ChoreAssignmentController } from '#app/chore-assignment/chore-assignment.controller';
+import { ChoreAssignmentService } from '#app/choreAssignment/chore-assignment.service';
+import { ChoreAssignmentController } from '#app/choreAssignment/chore-assignment.controller';
 import { resolve } from '#core/ioc/container';
 
 export class ChoreAssignmentModule implements AppModule {

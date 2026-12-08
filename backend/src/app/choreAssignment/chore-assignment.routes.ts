@@ -6,7 +6,7 @@ import { choreFromBody } from './chore-assignment.middleware.js';
 import { ChoreAssignmentController } from './chore-assignment.controller.js';
 import { controller } from '#core/router/bindController';
 import { ModuleRouter } from '#core/router/ModuleRouter';
-import { ChoreAssignmentService } from '#app/chore-assignment/chore-assignment.service';
+import { ChoreAssignmentService } from '#app/choreAssignment/chore-assignment.service';
 import { inject, injectable } from 'inversify';
 
 @injectable()

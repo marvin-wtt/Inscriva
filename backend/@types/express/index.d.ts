@@ -24,7 +24,7 @@ import type { JsonResource } from '#core/resource/JsonResource';
 import type { EventWithRelations } from '#app/event/event.types';
 import type { NewsletterWithOrganization } from '#app/newsletter/newsletter.types';
 import type { TaskWithAssignee } from '#app/task/task.types';
-import type { ChoreAssignmentWithRelations } from '#app/chore-assignment/chore-assignment.types';
+import type { ChoreAssignmentWithRelations } from '#app/choreAssignment/chore-assignment.types';
 import type { ChoreWithSlots } from '#app/chore/chore.types';
 import type { FinanceCategoryWithCount } from '#app/financeCategory/finance-category.service';
 import type { ExpenseWithFiles } from '#app/expense/expense.service';

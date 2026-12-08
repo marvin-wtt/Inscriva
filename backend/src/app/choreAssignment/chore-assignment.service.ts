@@ -39,8 +39,8 @@ import {
   recordDuty,
   toPersonCandidates,
   toRoomCandidates,
-} from '#app/chore-assignment/chore-planner';
-import type { ChoreAssignmentWithRelations } from '#app/chore-assignment/chore-assignment.types';
+} from '#app/choreAssignment/chore-planner';
+import type { ChoreAssignmentWithRelations } from '#app/choreAssignment/chore-assignment.types';
 import type { ChoreWithSlots } from '#app/chore/chore.types';
 import { ulid } from '#utils/ulid';
 import { eachDate, toDateString, toDbDate } from '#utils/date';
