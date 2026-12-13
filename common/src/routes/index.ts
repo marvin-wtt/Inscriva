@@ -20,6 +20,8 @@ export const webRoutes = {
   'management.event.dashboard': '/management/events/:eventId/dashboard',
   'management.event.participants': '/management/events/:eventId/participants',
   'management.event.tasks': '/management/events/:eventId/tasks',
+  'management.event.settings.audit':
+    '/management/events/:eventId/settings/audit',
   'management.organization': '/management/organizations/:organizationId',
   'management.organization.settings':
     '/management/organizations/:organizationId/settings',

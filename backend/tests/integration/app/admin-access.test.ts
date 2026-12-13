@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AdminAccessGrantFactory,
   EventFactory,
   EventManagerFactory,
   NewsletterFactory,
   OrganizationFactory,
+  OrganizationMemberFactory,
   UserFactory,
 } from '../../../prisma/factories/index.js';
+import { expectEmailTo, mailer } from '../utils/mail.js';
 import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
 import { generateAccessToken } from './utils/token.js';
@@ -242,6 +244,89 @@ describe('administrator access', () => {
         .get(`/api/v1/events/${event.id}/registrations`)
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
+    });
+
+    describe('notification', () => {
+      const grantAccess = (
+        accessToken: string,
+        scope: 'event' | 'newsletter' | 'organization',
+        scopeId: string,
+      ) =>
+        request()
+          .post('/api/v1/admin/access-grants')
+          .send({ scope, scopeId, reason: 'Support ticket 42' })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(201);
+
+      it("mails the event's active directors, without naming the administrator", async () => {
+        const event = await EventFactory.create();
+        const { user: admin, accessToken } = await createAdmin();
+        const director = await UserFactory.create();
+        const manage = async (
+          userId: string,
+          role: string,
+          expiresAt: Date | null = null,
+        ) =>
+          EventManagerFactory.create({
+            event: { connect: { id: event.id } },
+            user: { connect: { id: userId } },
+            role,
+            expiresAt,
+          });
+        await manage(director.id, 'DIRECTOR');
+        await manage((await UserFactory.create()).id, 'COORDINATOR');
+        await manage(
+          (await UserFactory.create()).id,
+          'DIRECTOR',
+          new Date(Date.now() - 1000),
+        );
+        await manage(admin.id, 'DIRECTOR');
+
+        await grantAccess(accessToken, 'event', event.id);
+
+        expectEmailTo(director.email, director.name);
+        const [[mail]] = vi.mocked(mailer.sendMail).mock.calls;
+        expect(mail.text).toContain('Support ticket 42');
+        expect(mail.text).not.toContain(admin.name);
+      });
+
+      it("mails the newsletter's owners", async () => {
+        const newsletter = await NewsletterFactory.create();
+        const { accessToken } = await createAdmin();
+        const owner = await UserFactory.create();
+        const editor = await UserFactory.create();
+        await prisma.newsletterManager.createMany({
+          data: [
+            { newsletterId: newsletter.id, userId: owner.id, role: 'OWNER' },
+            { newsletterId: newsletter.id, userId: editor.id, role: 'EDITOR' },
+          ],
+        });
+
+        await grantAccess(accessToken, 'newsletter', newsletter.id);
+
+        expectEmailTo(owner.email, owner.name);
+      });
+
+      it("mails the organization's admins", async () => {
+        const organization = await OrganizationFactory.create();
+        const { accessToken } = await createAdmin();
+        const orgAdmin = await UserFactory.create();
+        const member = await UserFactory.create();
+        for (const [user, role] of [
+          [orgAdmin, 'ADMIN'],
+          [member, 'MEMBER'],
+        ] as const) {
+          await OrganizationMemberFactory.create({
+            organization: { connect: { id: organization.id } },
+            user: { connect: { id: user.id } },
+            role,
+          });
+        }
+
+        await grantAccess(accessToken, 'organization', organization.id);
+
+        expectEmailTo(orgAdmin.email, orgAdmin.name);
+      });
     });
 
     it('refuses a missing subject', async () => {

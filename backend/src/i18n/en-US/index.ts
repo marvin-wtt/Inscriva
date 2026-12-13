@@ -1,3 +1,4 @@
+import adminAccess from './adminAccess/index.js';
 import auth from './auth/index.js';
 import email from './email/index.js';
 import feedback from './feedback/index.js';
@@ -16,6 +17,7 @@ export default {
   translation: {
     appName: 'Inscriva',
   },
+  adminAccess,
   auth,
   email,
   feedback,

@@ -4,11 +4,17 @@ import { registerAuditNameResolver } from '#app/audit/audit.names';
 import { AdminAccessService } from '#app/adminAccess/admin-access.service';
 import { AdminAccessController } from '#app/adminAccess/admin-access.controller';
 import { AdminAccessRouter } from '#app/adminAccess/admin-access.routes';
+import { AdminAccessGrantedMessage } from '#app/adminAccess/admin-access.messages';
+import { MailableRegistry } from '#core/mail/mail.registry';
 
 export class AdminAccessModule implements AppModule {
   bindContainers(options: BindOptions): void {
     options.bind(AdminAccessService).toSelf().inSingletonScope();
     options.bind(AdminAccessController).toSelf().inSingletonScope();
+  }
+
+  configure() {
+    resolve(MailableRegistry).register(AdminAccessGrantedMessage);
   }
 
   registerApiRoutes(router: AppRouter): void {
