@@ -5,11 +5,11 @@ import {
   consentTexts,
   extractPrivacyTags,
   formPrivacyIssues,
-  hasPrivacyIssues,
   uncoveredConsentCategories,
   taggedSpecialCategories,
   unconsentedQuestions,
 } from '../../../src/form/index.js';
+import { hasPrivacyIssues } from '../../../src/domain/privacy/index.js';
 import { composePrivacyNotice } from '../../../src/privacy/index.js';
 
 const allergies = {

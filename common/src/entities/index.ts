@@ -5,6 +5,7 @@ export * from './Pagination.js';
 export * from './Timestamps.js';
 export * from './PerGroup.js';
 export * from './Translatable.js';
+export * from './LanguageSkills.js';
 
 // Models
 export * from './Bed.js';

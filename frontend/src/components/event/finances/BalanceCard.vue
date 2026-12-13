@@ -235,7 +235,7 @@ import {
 } from '@/composables/payoutStatus';
 import { usePermissions } from '@/composables/permissions';
 import { useFinanceStore } from '@/stores/finance-store';
-import { partyKey, partyNameKey } from '@inscriva/common/utils';
+import { partyKey, partyNameKey } from '@inscriva/common/domain/finance';
 
 const { balance, payouts } = defineProps<{
   balance: FinanceBalance;

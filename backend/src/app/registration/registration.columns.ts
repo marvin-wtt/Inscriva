@@ -1,6 +1,6 @@
 import { Prisma } from '#generated/prisma/client.js';
 import type { EventDataTag } from '@inscriva/common/form';
-import { normalizeLanguageSkills } from '@inscriva/common/utils';
+import { normalizeLanguageSkills } from '@inscriva/common/domain/registration';
 import type { RegistrationForm } from '#app/registration/registration.form';
 
 /** The answers of a form's tagged questions, by `eventDataType`. */

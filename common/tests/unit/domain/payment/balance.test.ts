@@ -3,7 +3,7 @@ import {
   amountDue,
   paymentBalance,
   refundableAmount,
-} from '../../../src/utils/paymentBalance.js';
+} from '../../../../src/domain/payment/index.js';
 
 const quoted = { quotedAmount: 20000, amountDueOverride: null };
 const paid = (amount: number, refunds: [number, number][] = []) => ({

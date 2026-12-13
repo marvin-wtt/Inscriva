@@ -10,6 +10,7 @@ export { formLintOptions } from './lint.js';
 export { extractEventData } from './eventData.js';
 export {
   EVENT_DATA_TYPES,
+  PAYMENT_AMOUNT_TAG,
   eventDataTagsFor,
   eventDataTagPrivacyCategory,
   isEventDataTag,
@@ -47,9 +48,6 @@ export {
 export {
   consentBasedCategories,
   formPrivacyIssues,
-  hasPrivacyIssues,
-  privacyIssueKind,
-  type FormPrivacyIssueKind,
   type FormPrivacyIssues,
 } from './privacyCompliance.js';
 export { specialCategoryFieldTest } from './purgedFields.js';
@@ -94,7 +92,6 @@ export {
   type EventSurveyOptions,
 } from './eventSurvey.js';
 export type { GroupCountryMatch } from './questions/groupCountryMatch.js';
-export { PARTICIPANT_ROLE, isParticipant } from './questions/role.question.js';
 export {
   LANGUAGES_EDITOR,
   LANGUAGES_PROPERTY,

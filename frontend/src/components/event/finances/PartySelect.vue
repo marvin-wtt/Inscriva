@@ -89,7 +89,7 @@ import {
   normalizePartyName,
   partyNameKey,
   pickSpelling,
-} from '@inscriva/common/utils';
+} from '@inscriva/common/domain/finance';
 
 /** A person by account or name, else the fund `fundId`. */
 export interface PartyValue {

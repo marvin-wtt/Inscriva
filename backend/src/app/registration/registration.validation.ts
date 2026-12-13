@@ -10,7 +10,7 @@ import {
   type RegistrationDeleteQuery,
 } from '@inscriva/common/entities';
 import type { EventWithRelations } from '#app/event/event.types';
-import { eventGroup } from '@inscriva/common/utils';
+import { eventGroup } from '@inscriva/common/domain/event';
 
 const RegistrationDataSchema = z.record(z.string(), z.unknown());
 

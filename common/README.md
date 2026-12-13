@@ -15,8 +15,9 @@ The package exposes one entry point per area (see the `exports` field in
 
 | Entry point                    | Contents                                                         |
 | ------------------------------ | ---------------------------------------------------------------- |
-| `@inscriva/common/entities`    | Shared entity types                                              |
+| `@inscriva/common/entities`    | Shared entity types and the const unions behind them             |
 | `@inscriva/common/form`        | Form definitions, custom questions, variables, and functions     |
+| `@inscriva/common/domain/*`    | Business rules shared by client and server, one module per area  |
 | `@inscriva/common/permissions` | RBAC roles, permissions, and scopes (event, newsletter, org)     |
 | `@inscriva/common/privacy`     | Privacy notice catalogue, composition, and retention periods     |
 | `@inscriva/common/realtime`    | Live-update (SSE) resources and their view permissions           |
@@ -25,6 +26,11 @@ The package exposes one entry point per area (see the `exports` field in
 | `@inscriva/common/settings`    | Shared settings definitions                                      |
 | `@inscriva/common/locales`     | Supported locales                                                |
 | `@inscriva/common/utils`       | Shared helpers (dates, money, translations, per-group values, …) |
+
+Types go in `entities`, anything that reads a SurveyJS form in `form`, and the
+rules that decide something about an event, registration, payment or finance in
+`domain/<area>` (`event`, `finance`, `organization`, `payment`, `privacy`,
+`registration`). `utils` holds only generic helpers with no domain knowledge.
 
 ## Form
 

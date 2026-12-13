@@ -1,10 +1,6 @@
 import type { Payout, PayoutBankAccount } from '@inscriva/common/entities';
-import {
-  isValidBic,
-  isValidIban,
-  partyKey,
-  recipientKey,
-} from '@inscriva/common/utils';
+import { isValidBic, isValidIban } from '@inscriva/common/utils';
+import { partyKey, recipientKey } from '@inscriva/common/domain/finance';
 import { useFinanceStore } from '@/stores/finance-store';
 
 /** Ready to send: none at all, or all required parts valid. */

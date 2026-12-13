@@ -1,11 +1,10 @@
 import type { SurveyModel } from 'survey-core';
 import type { PerGroup, Translatable } from '../../entities/index.js';
+import { eventGroup, eventGroupFields } from '../../domain/event/index.js';
+import { groupPrice } from '../../domain/payment/index.js';
 import {
-  eventGroup,
-  eventGroupFields,
   formatMoney,
   fromMinorUnits,
-  groupPrice,
   naiveDateTimeToUtcCarrier,
   translate,
   uniformSpaces,

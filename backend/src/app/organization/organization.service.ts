@@ -9,7 +9,7 @@ import type {
   OrganizationUpdateData,
   OrganizationVerificationStatus,
 } from '@inscriva/common/entities';
-import { requiresReverification } from '@inscriva/common/entities';
+import { requiresReverification } from '@inscriva/common/domain/organization';
 import type { Organization } from '#generated/prisma/client.js';
 
 @injectable()

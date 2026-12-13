@@ -28,7 +28,7 @@ units; the conversion happens at the edges (`toMinorUnits`, `fromMinorUnits`).
 
 ## What a registration owes
 
-`computeAmountDue(event, amounts, group)` (`common/src/utils/amountDue.ts`):
+`computeAmountDue(event, amounts, group)` (`common/src/domain/payment/amountDue.ts`):
 the group's price plus what the answers add, clamped at zero. Without a group
 the event has a price for, the highest price applies, so nobody is quoted too
 little. The answers add, in major units and negative for a discount

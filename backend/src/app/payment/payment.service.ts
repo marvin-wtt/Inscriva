@@ -12,7 +12,7 @@ import {
   paymentBalance,
   refundableAmount,
   refundedAmount,
-} from '@inscriva/common/utils';
+} from '@inscriva/common/domain/payment';
 import {
   PAYMENT_SETTLEMENT_REQUIRED,
   type AmountDueUpdateData,

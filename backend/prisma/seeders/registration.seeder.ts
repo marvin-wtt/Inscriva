@@ -5,7 +5,7 @@ import moment from 'moment';
 import { RegistrationForm } from '#app/registration/registration.form.js';
 import { registrationColumns } from '#app/registration/registration.columns.js';
 import { localeForCountry } from '@inscriva/common/locales';
-import { computeAmountDue } from '@inscriva/common/utils';
+import { computeAmountDue } from '@inscriva/common/domain/payment';
 import {
   buildRegistrationData,
   freePlacesFor,

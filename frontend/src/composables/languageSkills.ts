@@ -1,17 +1,21 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { Registration } from '@inscriva/common/entities';
 import {
   groupLanguages as languagesOfGroups,
-  LANGUAGE_LEVEL_LABELS,
-  LANGUAGE_LEVELS,
-  languageLevelRank,
   languageName,
+} from '@inscriva/common/utils';
+import {
+  LANGUAGE_LEVEL_LABELS,
+  languageLevelRank,
   speaksLanguage,
   spokenLanguages,
+} from '@inscriva/common/domain/registration';
+import {
+  LANGUAGE_LEVELS,
   type LanguageLevel,
   type LanguageSkills,
-} from '@inscriva/common/utils';
+  type Registration,
+} from '@inscriva/common/entities';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 

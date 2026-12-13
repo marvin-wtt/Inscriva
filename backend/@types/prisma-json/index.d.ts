@@ -11,7 +11,7 @@ declare global {
 
     type RegistrationEventData = Record<string, unknown[]>;
 
-    type LanguageSkills = import('@inscriva/common/utils').LanguageSkills;
+    type LanguageSkills = import('@inscriva/common/entities').LanguageSkills;
 
     type PrivacyNoticeContent =
       import('@inscriva/common/privacy').PrivacyNoticeContent;

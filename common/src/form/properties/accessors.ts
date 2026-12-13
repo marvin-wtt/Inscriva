@@ -1,5 +1,5 @@
 import type { Base } from 'survey-core';
-import { PAYMENT_AMOUNT_TAG } from '../../utils/amountDue.js';
+import { PAYMENT_AMOUNT_TAG } from '../eventDataTypes.js';
 
 // Wire-level names of the platform's own properties, stored in saved form JSON
 // (`Event.form`). Renaming one needs a data migration of every form.

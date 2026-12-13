@@ -7,8 +7,11 @@ import {
   QuestionPanelDynamicModel,
   type SurveyModel,
 } from 'survey-core';
-import { PAYMENT_AMOUNT_TAG } from '../utils/amountDue.js';
-import { isEventDataTag, type EventDataTag } from './eventDataTypes.js';
+import {
+  PAYMENT_AMOUNT_TAG,
+  isEventDataTag,
+  type EventDataTag,
+} from './eventDataTypes.js';
 import {
   EVENT_DATA_TYPE_PROPERTY,
   eventDataTypeOf,

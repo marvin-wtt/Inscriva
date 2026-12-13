@@ -2,7 +2,9 @@ import { Identifiable } from './Identifiable.js';
 import { Timestamps } from './Timestamps.js';
 import { Translatable } from './Translatable.js';
 import type { PaymentSettlement } from './Payment.js';
-import type { LanguageSkills } from '../utils/languageSkills.js';
+import type { LanguageSkills } from './LanguageSkills.js';
+
+export const PARTICIPANT_ROLE = 'participant';
 
 export interface Registration extends Identifiable, Timestamps {
   data: Record<string, unknown>;

@@ -244,8 +244,8 @@ import { usePrivacyNoticeService } from '@/services/PrivacyNoticeService';
 import {
   consentBasedCategories,
   formPrivacyIssues,
-  hasPrivacyIssues,
 } from '@inscriva/common/form';
+import { hasPrivacyIssues } from '@inscriva/common/domain/privacy';
 import type { PublishedPrivacyNotice } from '@inscriva/common/privacy';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';

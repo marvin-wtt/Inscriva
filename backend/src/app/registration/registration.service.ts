@@ -3,7 +3,7 @@ import httpStatus from 'http-status';
 import { notRetentionPurged } from '#app/event/event.util';
 import { Prisma, type Registration } from '#generated/prisma/client.js';
 import type { EventWithFreePlaces } from '#app/event/event.types';
-import { computeAmountDue } from '@inscriva/common/utils';
+import { computeAmountDue } from '@inscriva/common/domain/payment';
 import {
   assertAmountWithinLimit,
   assertPriceUnchanged,
@@ -19,7 +19,7 @@ import {
 } from '#app/registration/registration.helper';
 import { registrationColumns } from '#app/registration/registration.columns';
 import { isFull } from '#app/registration/registration.capacity';
-import { isParticipant } from '@inscriva/common/form';
+import { isParticipant } from '@inscriva/common/domain/registration';
 import { inject, injectable } from 'inversify';
 import { FileService } from '#app/file/file.service';
 import { AuditService } from '#app/audit/audit.service';

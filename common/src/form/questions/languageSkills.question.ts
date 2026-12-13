@@ -6,12 +6,9 @@ import {
   Serializer,
 } from 'survey-core';
 import { APP_LOCALES } from '../../locales.js';
-import {
-  isLanguageCode,
-  languageName,
-  LANGUAGE_LEVEL_LABELS,
-  LANGUAGE_LEVELS,
-} from '../../utils/index.js';
+import { LANGUAGE_LEVELS } from '../../entities/index.js';
+import { LANGUAGE_LEVEL_LABELS } from '../../domain/registration/languageSkills.js';
+import { isLanguageCode, languageName } from '../../utils/index.js';
 import {
   REGISTRATION_PROPERTY_CATEGORY,
   REGISTRATION_PROPERTY_CATEGORY_INDEX,

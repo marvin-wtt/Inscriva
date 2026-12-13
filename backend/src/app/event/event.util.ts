@@ -1,16 +1,15 @@
 import type { EventRegistrationStatus } from '@inscriva/common/entities';
 import {
   allGroupValues,
-  eventGroup,
-  eventGroupFields,
   forGroup,
   formatMoney,
   fromMinorUnits,
-  groupPrice,
   translate,
   utcCarrierToNaiveDateTime,
   zonedInstant,
 } from '@inscriva/common/utils';
+import { eventGroup, eventGroupFields } from '@inscriva/common/domain/event';
+import { groupPrice } from '@inscriva/common/domain/payment';
 import { localeForCountry } from '@inscriva/common/locales';
 import type { Event, Prisma, Registration } from '#generated/prisma/client';
 
