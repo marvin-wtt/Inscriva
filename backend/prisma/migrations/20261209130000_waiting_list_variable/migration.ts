@@ -1,5 +1,4 @@
 import type { Prisma } from '#generated/prisma/client.js';
-import logger from '#core/logger';
 
 /**
  * `{event.freePlaces}` became `{event.waitingList}`: a count changed the form
@@ -56,9 +55,9 @@ export async function up(tx: Prisma.TransactionClient): Promise<void> {
     const form = rewrite(event.form);
     const after = JSON.stringify(form);
     if (LEFT.test(after)) {
-      logger.warn(
-        { eventId: event.id },
-        'Form still reads the free places, which no longer resolve',
+      // The runner logs to the console: it runs without the app's config.
+      console.warn(
+        `Event ${event.id}: the form still reads the free places, which no longer resolve`,
       );
     }
     if (after !== before) {
