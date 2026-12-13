@@ -42,6 +42,22 @@
           </p>
         </q-card-section>
 
+        <!-- The form's own completed page, below the status it would hide,
+             marked as the organizers' words since it may not fit the status. -->
+        <q-card-section v-if="submitState === 'success' && completedHtml">
+          <div class="bg-surface-container rounded-lg q-pa-md">
+            <div class="text-overline text-on-surface-variant">
+              {{ t('complete.organizerMessage') }}
+            </div>
+            <!-- eslint-disable-next-line vue/no-v-html -- sanitized when set -->
+            <div
+              class="registration-completed-html"
+              data-test="registration-completed-html"
+              v-html="completedHtml"
+            />
+          </div>
+        </q-card-section>
+
         <!-- Rendered in the card for every submit state, e.g. a bot check. -->
         <slot name="submit-status" />
 
@@ -104,25 +120,6 @@
         </q-card-actions>
       </q-card>
     </div>
-
-    <!-- A form-defined completed page replaces the panel above, so the copy
-         offer is rendered alongside it rather than inside it. -->
-    <div
-      v-if="submitState === null && submitted && submittedRegistration"
-      class="row justify-center q-pa-md"
-    >
-      <q-card
-        flat
-        class="registration-copy-card rounded-xl elevation-1"
-      >
-        <q-card-section>
-          <registration-copy-download
-            :event-details="props.eventDetails"
-            :registration="submittedRegistration"
-          />
-        </q-card-section>
-      </q-card>
-    </div>
   </div>
 </template>
 
@@ -130,6 +127,7 @@
 import 'survey-core/survey-core.min.css';
 
 import { useI18n } from 'vue-i18n';
+import DOMPurify from 'dompurify';
 import { lockPurgedQuestions } from '@/composables/purgedData';
 import { computed, onBeforeMount, ref, toRef, watch, watchEffect } from 'vue';
 import { CustomError, SurveyModel } from 'survey-core';
@@ -203,12 +201,12 @@ const emit = defineEmits<{
 }>();
 
 // Submit lifecycle shown by the custom overlay. While it is non-null the
-// survey (including its own completed page) is hidden and this UI takes over.
+// survey is hidden and this UI takes over; survey-core's own completed page is
+// never shown.
 const submitState = ref<SubmitState | null>(null);
 const submitError = ref<string>();
-// Stays true once the submission succeeded, including when survey-core takes
-// the screen back over to show the form's own completed page.
-const submitted = ref<boolean>(false);
+// The form's own completed page, sanitized, shown in the success card.
+const completedHtml = ref<string>();
 // What the server echoed back for the submission, used to render the
 // registrant's copy. Kept separate from the live model, which `retrySubmit`
 // may clear.
@@ -216,9 +214,7 @@ const submittedRegistration = ref<Registration>();
 
 // Lets the page hide anything that only applies while the form is being
 // filled in — the privacy disclosure above all.
-watch([submitState, submitted], ([state, done]) =>
-  emit('activeChange', state === null && !done),
-);
+watch(submitState, (state) => emit('activeChange', state === null));
 
 // Only read while a state is shown; `saving` stands in otherwise.
 const statusView = computed(() =>
@@ -383,16 +379,11 @@ function createModel(form: object): SurveyModel {
         consentTexts(sender),
       );
       submittedRegistration.value = registration ?? undefined;
-      submitted.value = true;
-
-      if (sender.showCompletePage && hasCustomCompletedHtml(sender)) {
-        // Reveal the form-defined completed page (survey-core shows it by
-        // default; the survey element is unhidden as submitState clears).
-        submitState.value = null;
-        sender.render();
-      } else {
-        submitState.value = 'success';
-      }
+      completedHtml.value =
+        sender.showCompletePage && hasCustomCompletedHtml(sender)
+          ? DOMPurify.sanitize(sender.processedCompletedHtml)
+          : undefined;
+      submitState.value = 'success';
       if (pendingRedirect) {
         redirect(pendingRedirect);
       }
@@ -440,10 +431,9 @@ function redirect(url: string) {
   }
 }
 
-// When the form defines its own completed page — plain or matched by a
-// condition — survey-core renders it; otherwise the Vue panel (see
-// submitState) replaces survey-core's built-in "Thank you" text. Both getters
-// fall back to that default text, hence the comparisons.
+// Whether the form defines its own completed page — plain or matched by a
+// condition — rather than survey-core's built-in "Thank you" text, which both
+// getters fall back to, hence the comparisons.
 function hasCustomCompletedHtml(survey: SurveyModel): boolean {
   return (
     !survey.locCompletedHtml.isEmpty ||
@@ -487,6 +477,7 @@ complete:
   waitlisted:
     title: "You're on the waitlist"
     text: 'This event is currently full, so your registration has been placed on the waiting list. We will notify you if a spot opens up.'
+  organizerMessage: 'Message from the organizers'
   registerAnother: 'Register another person'
   exploreEvents: 'Explore other events'
 consentMissing:
@@ -525,6 +516,7 @@ complete:
   waitlisted:
     title: 'Du stehst auf der Warteliste'
     text: 'Diese Veranstaltung ist derzeit ausgebucht, daher wurde deine Anmeldung auf die Warteliste gesetzt. Wir benachrichtigen dich, sobald ein Platz frei wird.'
+  organizerMessage: 'Nachricht des Veranstalters'
   registerAnother: 'Weitere Person anmelden'
   exploreEvents: 'Weitere Veranstaltungen entdecken'
 consentMissing:
@@ -563,6 +555,7 @@ complete:
   waitlisted:
     title: "Tu es sur liste d'attente"
     text: "Cet événement est actuellement complet, ton inscription a donc été placée sur liste d'attente. Nous te préviendrons si une place se libère."
+  organizerMessage: 'Message des organisateurs'
   registerAnother: 'Inscrire une autre personne'
   exploreEvents: "Découvrir d'autres événements"
 consentMissing:
@@ -601,6 +594,7 @@ complete:
   waitlisted:
     title: 'Jesteś na liście oczekujących'
     text: 'To wydarzenie jest obecnie pełne, więc Twoje zgłoszenie zostało umieszczone na liście oczekujących. Powiadomimy Cię, gdy zwolni się miejsce.'
+  organizerMessage: 'Wiadomość od organizatorów'
   registerAnother: 'Zarejestruj kolejną osobę'
   exploreEvents: 'Odkryj inne wydarzenia'
 consentMissing:
@@ -639,8 +633,9 @@ complete:
   waitlisted:
     title: 'Jsi na čekací listině'
     text: 'Tato akce je momentálně plně obsazená, proto byla tvoje registrace zařazena na čekací listinu. Jakmile se uvolní místo, dáme ti vědět.'
+  organizerMessage: 'Zpráva od organizátorů'
   registerAnother: 'Registrovat další osobu'
-  exploreEvents: 'Prozkoumat další akcey'
+  exploreEvents: 'Prozkoumat další akce'
 consentMissing:
   question: 'Tuto odpověď lze uložit jen s tvým souhlasem. Udělej souhlas, nebo odpověď odstraň.'
 purgedNote: 'Citlivé údaje byly smazány z důvodu ochrany osobních údajů a nelze je znovu zadat.'
@@ -652,14 +647,6 @@ purgedNote: 'Citlivé údaje byly smazány z důvodu ochrany osobních údajů a
     color: inherit;
     font-weight: bold;
     font-style: oblique;
-  }
-
-  .sd-completedpage {
-    // survey-core already applies generous top/bottom padding by default
-    // (and that's what visually centers the complete page); only the
-    // horizontal padding was missing.
-    padding-left: 24px;
-    padding-right: 24px;
   }
 }
 
@@ -678,14 +665,33 @@ purgedNote: 'Citlivé údaje byly smazány z důvodu ochrany osobních údajů a
   animation: registration-submit-rise 0.35s cubic-bezier(0.2, 0, 0, 1) both;
 }
 
-// The form's own completed page already fills the screen, so the copy panel
-// shown alongside it takes the card's shape without the full-height centering.
-.registration-copy-card {
-  width: 100%;
-  max-width: 600px;
+.registration-completed-html {
+  // The author's headings stay below the status title in weight.
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0.5em 0;
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: normal;
+  }
 
-  background-color: var(--md3-surface-container-low);
-  color: var(--md3-on-surface);
+  > :first-child {
+    margin-top: 0;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
 }
 
 .registration-submit-status__badge {
