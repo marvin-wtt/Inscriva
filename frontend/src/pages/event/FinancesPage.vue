@@ -122,6 +122,37 @@
         />
       </q-tabs>
 
+      <q-banner
+        v-if="financeStore.settings?.lockedAt"
+        :inline-actions="!quasar.screen.xs"
+        dense
+        rounded
+        class="bg-surface-container-high"
+        data-test="finance-locked"
+      >
+        <template #avatar>
+          <q-icon name="lock" />
+        </template>
+        {{
+          t('finance.lock.notice', {
+            date: d(new Date(financeStore.settings.lockedAt), 'date'),
+          })
+        }}
+        <template
+          v-if="can('event.finances.configure')"
+          #action
+        >
+          <m-btn
+            :label="t('finance.lock.unlock')"
+            :loading="unlocking"
+            color="primary"
+            text
+            data-test="finance-unlock"
+            @click="unlock"
+          />
+        </template>
+      </q-banner>
+
       <!-- Their own data and loading state, and for their own permissions.
            The fee ledger opens from the income tab as a view of its own. -->
       <template v-if="tab === 'income'">
@@ -160,7 +191,7 @@
           {{ t('finance.empty.message') }}
         </div>
         <m-btn
-          v-if="can('event.expenses.create')"
+          v-if="canRecordExpenses"
           class="q-mt-lg"
           :label="t('finance.action.addExpense')"
           icon="add"
@@ -247,7 +278,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
@@ -272,7 +303,7 @@ import { useGroupLabel } from '@/composables/groupLabel';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 
 const quasar = useQuasar();
-const { t } = useI18n();
+const { t, d } = useI18n();
 const { can } = usePermissions();
 const financeStore = useFinanceStore();
 const fundStore = useFundStore();
@@ -384,10 +415,14 @@ watch(tab, (value) => {
   }
 });
 
+const canRecordExpenses = computed(() =>
+  financeStore.canChange('event.expenses.create'),
+);
+
 // The main add action follows the tab: income there, expenses elsewhere.
 const addAction = computed(() => {
   if (tab.value === 'income') {
-    return can('event.income.create') && !showFees.value
+    return financeStore.canChange('event.income.create') && !showFees.value
       ? {
           label: t('finance.action.addIncome'),
           short: t('finance.action.income'),
@@ -395,7 +430,7 @@ const addAction = computed(() => {
         }
       : null;
   }
-  return can('event.expenses.create')
+  return canRecordExpenses.value
     ? {
         label: t('finance.action.addExpense'),
         short: t('finance.action.expense'),
@@ -417,10 +452,25 @@ const feeMenu = computed<ResponsiveMenuItem[]>(() =>
     : [],
 );
 
+const unlocking = ref(false);
+
+async function unlock() {
+  unlocking.value = true;
+  try {
+    await financeStore.updateSettings({ locked: false });
+  } catch {
+    // Reported by the store.
+  } finally {
+    unlocking.value = false;
+  }
+}
+
+// The editors change the figures: disabled while locked.
 const menuItems = computed<ResponsiveMenuItem[]>(() => [
   {
     label: t('finance.categories.title'),
     icon: 'category',
+    disable: financeStore.locked,
     // Opens on the list the tab is about.
     onClick: () =>
       dialogs.categories(tab.value === 'income' ? 'INCOME' : 'EXPENSE'),
@@ -428,6 +478,7 @@ const menuItems = computed<ResponsiveMenuItem[]>(() => [
   {
     label: t('finance.funds.title'),
     icon: 'savings',
+    disable: financeStore.locked,
     onClick: dialogs.funds,
   },
   {

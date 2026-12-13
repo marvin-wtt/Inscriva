@@ -27,6 +27,7 @@
             :label="groups.length > 1 ? groupLabel(group) : t('fund')"
             :keep="current[group] ?? null"
             :disable="!canConfigure"
+            :hint="lockedHint"
             :data-test="`fee-funds-select-${group}`"
             @update:model-value="(id) => choose(group, id)"
           />
@@ -92,6 +93,7 @@ import FundSelect from '@/components/event/finances/FundSelect.vue';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { useGroupLabel } from '@/composables/groupLabel';
 import { usePermissions } from '@/composables/permissions';
+import { useFinanceStore } from '@/stores/finance-store';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useFeeStore } from '@/stores/fee-store';
 import { useFundStore } from '@/stores/fund-store';
@@ -101,7 +103,7 @@ defineEmits([...useDialogPluginComponent.emits]);
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
 
-const { t } = useI18n();
+const { t, d } = useI18n();
 const { can } = usePermissions();
 const { money, fundName } = useFinanceFormat();
 const groupLabel = useGroupLabel();
@@ -109,7 +111,17 @@ const fundStore = useFundStore();
 const feeStore = useFeeStore();
 const { data: event } = storeToRefs(useEventDetailsStore());
 
-const canConfigure = computed(() => can('event.finances.configure'));
+const financeStore = useFinanceStore();
+const canConfigure = computed(() =>
+  financeStore.canChange('event.finances.configure'),
+);
+const lockedHint = computed(() =>
+  financeStore.settings?.lockedAt
+    ? t('lockedSince', {
+        date: d(new Date(financeStore.settings.lockedAt), 'date'),
+      })
+    : undefined,
+);
 const canAdjust = computed(() => can('event.payments.adjust'));
 
 const groups = computed(() => event.value?.countries ?? []);
@@ -233,29 +245,34 @@ async function save() {
 <i18n lang="yaml" locale="en">
 hint: 'New payments go to the chosen fund. Each one can still go elsewhere.'
 fund: 'Fund'
+lockedSince: 'Locked since {date}'
 move: 'Move the payment in {fund} ({amount}) to {target} | Move {n} payments in {fund} ({amount}) to {target}'
 </i18n>
 
 <i18n lang="yaml" locale="de">
 hint: 'Neue Zahlungen gehen an die gewählte Kasse. Jede einzelne kann trotzdem woandershin gehen.'
 fund: 'Kasse'
+lockedSince: 'Gesperrt seit {date}'
 move: 'Die Zahlung in {fund} ({amount}) nach {target} verschieben | {n} Zahlungen in {fund} ({amount}) nach {target} verschieben'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
 hint: 'Les nouveaux paiements vont dans la caisse choisie. Chacun peut quand même aller ailleurs.'
 fund: 'Caisse'
+lockedSince: 'Verrouillé depuis le {date}'
 move: 'Déplacer le paiement de {fund} ({amount}) vers {target} | Déplacer {n} paiements de {fund} ({amount}) vers {target}'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
 hint: 'Nowe wpłaty trafiają do wybranej kasy. Każda może jednak trafić gdzie indziej.'
 fund: 'Kasa'
+lockedSince: 'Zablokowane od {date}'
 move: 'Przenieś wpłaty z {fund} do {target} (liczba: {n}, {amount})'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
 hint: 'Nové platby jdou do zvolené pokladny. Každá může přesto jít jinam.'
 fund: 'Pokladna'
+lockedSince: 'Uzamčeno od {date}'
 move: 'Přesunout platby z {fund} do {target} (počet: {n}, {amount})'
 </i18n>

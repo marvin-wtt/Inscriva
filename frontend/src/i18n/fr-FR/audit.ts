@@ -34,6 +34,14 @@ export default {
         form: 'Formulaire d’inscription',
         payoutNumberPrefix: 'Préfixe des numéros de versement',
         incomeNumberPrefix: 'Préfixe des numéros de recette',
+        transferNumberPrefix: 'Préfixe des numéros de virement interne',
+        locked: 'Finances',
+      },
+      values: {
+        locked: {
+          true: 'Verrouillées',
+          false: 'Déverrouillées',
+        },
       },
     },
     registration: {

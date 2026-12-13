@@ -75,7 +75,7 @@ const appearance: Record<RegistrationStatusKind, { icon: string; tone: Tone }> =
     organizationRejected: { icon: 'gpp_bad', tone: 'error' },
     open: { icon: 'check_circle', tone: 'primary' },
     closes: { icon: 'schedule', tone: 'warning' },
-    opens: { icon: 'event_upcoming', tone: 'info' },
+    opens: { icon: 'lock_clock', tone: 'info' },
     unscheduled: { icon: 'event_note', tone: 'neutral' },
     closed: { icon: 'lock', tone: 'neutral' },
   };

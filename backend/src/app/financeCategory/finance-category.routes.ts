@@ -1,10 +1,10 @@
 import { inject, injectable } from 'inversify';
 import { auth } from '#core/auth/auth.middleware';
-import { guard } from '#core/guard';
+import { and, guard } from '#core/guard';
 import { ModuleRouter } from '#core/router/ModuleRouter';
 import { controller } from '#core/router/bindController';
 import { hasEventPermission } from '#app/event/event.guard';
-import { financeMember } from '#app/finance/finance.guard';
+import { financeMember, financesUnlocked } from '#app/finance/finance.guard';
 import { FinanceCategoryService } from '#app/financeCategory/finance-category.service';
 import { FinanceCategoryController } from '#app/financeCategory/finance-category.controller';
 
@@ -29,7 +29,10 @@ export class FinanceCategoryRouter extends ModuleRouter {
   protected defineRoutes() {
     this.router.use(auth());
 
-    const configure = guard(hasEventPermission('event.finances.configure'));
+    // Every use is a write: none while the finances are locked.
+    const configure = guard(
+      and(hasEventPermission('event.finances.configure'), financesUnlocked),
+    );
 
     // Everyone who records expenses needs the picker.
     this.router.get(

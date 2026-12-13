@@ -18,6 +18,7 @@
         <q-item
           v-for="item in shown"
           :key="item.label"
+          :disable="item.disable"
           clickable
           @click="item.onClick"
         >
@@ -50,6 +51,7 @@
       <q-item
         v-for="item in shown"
         :key="item.label"
+        :disable="item.disable"
         clickable
         class="sheet-item"
         @click="run(item)"

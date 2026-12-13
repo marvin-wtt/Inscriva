@@ -4,7 +4,7 @@ import { and, guard } from '#core/guard';
 import { ModuleRouter } from '#core/router/ModuleRouter';
 import { controller } from '#core/router/bindController';
 import { hasEventPermission, hasEventView } from '#app/event/event.guard';
-import { financeMember } from '#app/finance/finance.guard';
+import { financeMember, financesUnlocked } from '#app/finance/finance.guard';
 import { FinanceController } from '#app/finance/finance.controller';
 
 @injectable()
@@ -55,6 +55,7 @@ export class FinanceRouter extends ModuleRouter {
         and(
           hasEventPermission('event.expenses.edit'),
           hasEventPermission('event.payouts.edit'),
+          financesUnlocked,
         ),
       ),
       controller(this.financeController, 'linkParty'),

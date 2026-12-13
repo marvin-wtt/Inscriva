@@ -60,7 +60,7 @@
             />
             {{ timing }}
           </span>
-          <registration-status-chip
+          <event-registration-status-chip
             v-if="event && showRegistrationStatus"
             :event
             :editable="canEditWindow"
@@ -136,7 +136,7 @@ import { storeToRefs } from 'pinia';
 import EventAvatar from '@/components/event/EventAvatar.vue';
 import DashboardPhaseSwitcher from '@/components/event/dashboard/DashboardPhaseSwitcher.vue';
 import CopyEventLinkButton from '@/components/event/dashboard/CopyEventLinkButton.vue';
-import RegistrationStatusChip from '@/components/event/RegistrationStatusChip.vue';
+import EventRegistrationStatusChip from '@/components/event/EventRegistrationStatusChip.vue';
 import RegistrationScheduleDialog, {
   type RegistrationScheduleResult,
 } from '@/components/event/RegistrationScheduleDialog.vue';

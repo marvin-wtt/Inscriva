@@ -34,6 +34,14 @@ export default {
         form: 'Registration form',
         payoutNumberPrefix: 'Payout number prefix',
         incomeNumberPrefix: 'Income number prefix',
+        transferNumberPrefix: 'Transfer number prefix',
+        locked: 'Finances',
+      },
+      values: {
+        locked: {
+          true: 'Locked',
+          false: 'Unlocked',
+        },
       },
     },
     registration: {

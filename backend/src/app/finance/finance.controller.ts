@@ -160,8 +160,14 @@ export class FinanceController extends BaseController {
     const { body } = await req.validate(validator.updateSettings);
     const event = req.modelOrFail('event');
 
-    res.json({
-      data: await this.financeService.updateSettings(event.id, body),
-    });
+    const settings = await this.financeService.updateSettings(event.id, body);
+    void this.realtimeService.emit(
+      event.id,
+      'finance_settings',
+      event.id,
+      'updated',
+    );
+
+    res.json({ data: settings });
   }
 }

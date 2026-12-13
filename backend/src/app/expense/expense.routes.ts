@@ -1,11 +1,12 @@
 import { inject, injectable } from 'inversify';
 import { auth } from '#core/auth/auth.middleware';
-import { guard } from '#core/guard';
+import { and, guard } from '#core/guard';
 import { ModuleRouter } from '#core/router/ModuleRouter';
 import { controller } from '#core/router/bindController';
 import { hasEventPermission, hasEventView } from '#app/event/event.guard';
 import { ExpenseService } from '#app/expense/expense.service';
 import { ExpenseController } from '#app/expense/expense.controller';
+import { financesUnlocked } from '#app/finance/finance.guard';
 import { ReceiptScanController } from '#app/receiptScan/receipt-scan.controller';
 import { receiptScanLimiter } from '#app/receiptScan/receipt-scan.middleware';
 
@@ -48,7 +49,7 @@ export class ExpenseRouter extends ModuleRouter {
     );
     this.router.post(
       '/scan',
-      guard(hasEventPermission('event.expenses.create')),
+      guard(and(hasEventPermission('event.expenses.create'), financesUnlocked)),
       receiptScanLimiter,
       controller(this.receiptScanController, 'scan'),
     );
@@ -59,17 +60,27 @@ export class ExpenseRouter extends ModuleRouter {
     );
     this.router.post(
       '/',
-      guard(hasEventPermission('event.expenses.create')),
+      guard(and(hasEventPermission('event.expenses.create'), financesUnlocked)),
       controller(this.expenseController, 'store'),
     );
     this.router.patch(
       '/:expenseId',
-      guard(hasEventPermission('event.expenses.edit', { own: 'expense' })),
+      guard(
+        and(
+          hasEventPermission('event.expenses.edit', { own: 'expense' }),
+          financesUnlocked,
+        ),
+      ),
       controller(this.expenseController, 'update'),
     );
     this.router.delete(
       '/:expenseId',
-      guard(hasEventPermission('event.expenses.delete', { own: 'expense' })),
+      guard(
+        and(
+          hasEventPermission('event.expenses.delete', { own: 'expense' }),
+          financesUnlocked,
+        ),
+      ),
       controller(this.expenseController, 'destroy'),
     );
   }

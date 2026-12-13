@@ -8,6 +8,7 @@ import PaymentFundDialog from '@/components/event/finances/fees/dialogs/PaymentF
 import FeeFundsDialog from '@/components/event/finances/fees/dialogs/FeeFundsDialog.vue';
 import { useMessageTemplateService } from '@/services/MessageTemplateService';
 import { usePermissions } from '@/composables/permissions';
+import { useFinanceStore } from '@/stores/finance-store';
 import { useRouteKey } from '@/composables/routeKey';
 import { hasTemplateForTrigger } from '@/utils/messageTemplates';
 
@@ -16,6 +17,7 @@ export function useFeeDialogs() {
   const quasar = useQuasar();
   const messageTemplateService = useMessageTemplateService();
   const { can } = usePermissions();
+  const financeStore = useFinanceStore();
   const eventKey = useRouteKey('eventId');
 
   function details(fee: RegistrationFee) {
@@ -77,7 +79,8 @@ export function useFeeDialogs() {
   function canChangeFeeFunds(hasChoice: boolean) {
     return (
       hasChoice &&
-      (can('event.finances.configure') || can('event.payments.adjust'))
+      (financeStore.canChange('event.finances.configure') ||
+        can('event.payments.adjust'))
     );
   }
 

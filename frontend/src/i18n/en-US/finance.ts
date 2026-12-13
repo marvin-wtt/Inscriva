@@ -319,28 +319,28 @@ export default {
     uploadScan: 'Upload signed slip',
     openScan: 'Open signed slip',
   },
+  lock: {
+    title: 'Lock finances',
+    hint: 'For when the figures have been handed in, e.g. to a funder. Expenses, income, transfers, categories and funds can then no longer be changed, by anyone, until the finances are unlocked. Payouts and fees stay open.',
+    notice:
+      'Locked since {date}: expenses, income, transfers, categories and funds can’t be changed.',
+    unlock: 'Unlock',
+  },
   settings: {
     title: 'Finance settings',
-    incomeNumbers: 'Income numbers',
-    incomePrefixHint:
-      'Income is numbered on its own, like payouts, so a grant letter or donation receipt can be filed under its number.',
-    incomeLocked:
-      'The prefix is fixed once the first income exists, so filed documents keep matching.',
-    transferNumbers: 'Transfer numbers',
-    transferPrefixHint:
-      'Transfers between funds are numbered on their own, so the signed slip can be filed under its number.',
-    transferLocked:
-      'The prefix is fixed once the first transfer exists, so filed slips keep matching.',
-    payoutNumbers: 'Payout numbers',
+    numbering: 'Numbering',
+    numberingHint:
+      'Payouts, income and transfers are numbered on their own, apart from receipts, so a funder’s receipt list has no gaps and each document can be filed under its number. A prefix is fixed once the first record of its kind exists.',
+    payoutPrefix: 'Payouts',
+    incomePrefix: 'Income',
+    transferPrefix: 'Transfers',
+    payoutPrefixFixed: 'Fixed since the first payout',
+    incomePrefixFixed: 'Fixed since the first income',
+    transferPrefixFixed: 'Fixed since the first transfer',
     flagMissingCategories: 'Mark expenses without a category',
     flagMissingCategoriesHint:
       'Turn it off if this event doesn’t sort its expenses into categories.',
-    prefix: 'Prefix',
-    prefixHint:
-      'Payouts are numbered on their own, apart from receipts, so a funder’s receipt list has no gaps. The prefix is written on the slip.',
     example: 'e.g. {label}',
-    locked:
-      'The prefix is fixed once the first payout exists, so printed slips keep matching.',
   },
   validation: {
     amount: 'Enter an amount above zero',

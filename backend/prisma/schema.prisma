@@ -266,23 +266,26 @@ model Event {
 // An event's finance numbering, apart from the event so handing out a number
 // isn't an event edit (no `updatedAt`). Created with the event.
 model EventFinance {
-  eventId              String @id @map("event_id") @db.Char(26)
+  eventId              String    @id @map("event_id") @db.Char(26)
   /// Shown before payout numbers (`P1`); fixed once the first payout exists.
-  payoutNumberPrefix   String @default("P") @map("payout_number_prefix") @db.VarChar(8)
+  payoutNumberPrefix   String    @default("P") @map("payout_number_prefix") @db.VarChar(8)
   /// Shown before income numbers (`I1`); fixed once the first income exists.
-  incomeNumberPrefix   String @default("I") @map("income_number_prefix") @db.VarChar(8)
+  incomeNumberPrefix   String    @default("I") @map("income_number_prefix") @db.VarChar(8)
   /// Shown before transfer numbers (`T1`); fixed once the first transfer exists.
-  transferNumberPrefix String @default("T") @map("transfer_number_prefix") @db.VarChar(8)
+  transferNumberPrefix String    @default("T") @map("transfer_number_prefix") @db.VarChar(8)
   /// The last receipt and payout numbers handed out. Counters rather than
   /// `MAX() + 1`, so deleting the newest record never frees its number.
-  lastReceiptNumber    Int    @default(0) @map("last_receipt_number") @db.UnsignedInt
-  lastPayoutNumber     Int    @default(0) @map("last_payout_number") @db.UnsignedInt
-  lastIncomeNumber     Int    @default(0) @map("last_income_number") @db.UnsignedInt
-  lastTransferNumber   Int    @default(0) @map("last_transfer_number") @db.UnsignedInt
+  lastReceiptNumber    Int       @default(0) @map("last_receipt_number") @db.UnsignedInt
+  lastPayoutNumber     Int       @default(0) @map("last_payout_number") @db.UnsignedInt
+  lastIncomeNumber     Int       @default(0) @map("last_income_number") @db.UnsignedInt
+  lastTransferNumber   Int       @default(0) @map("last_transfer_number") @db.UnsignedInt
   /// Starts every transfer reference of the event (`K7MX-0042`), so transfers
   /// for several events on one bank account stay apart.
-  referenceCode        String @unique(map: "event_finances_reference_code_unique") @map("reference_code") @db.Char(4)
-  lastReferenceNumber  Int    @default(0) @map("last_reference_number") @db.UnsignedInt
+  referenceCode        String    @unique(map: "event_finances_reference_code_unique") @map("reference_code") @db.Char(4)
+  lastReferenceNumber  Int       @default(0) @map("last_reference_number") @db.UnsignedInt
+  /// Set while the books match what was handed in somewhere: see "Locking"
+  /// in architecture/finances.md.
+  lockedAt             DateTime? @map("locked_at")
 
   event     Event          @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "event_finances_event_id_foreign")
   payouts   Payout[]

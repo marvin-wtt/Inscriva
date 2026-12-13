@@ -21,29 +21,31 @@ event yourself with _Leave event_.
 
 _Role permissions_ on the Access page shows this table in the app.
 
-| Area                          | Director | Coordinator | Treasurer |  Counselor  | Viewer |
-| ----------------------------- | :------: | :---------: | :-------: | :---------: | :----: |
-| Event settings, form, privacy |   edit   |    edit     |     –     |      –      |   –    |
-| Deleting the event            |    ✓     |      –      |     –     |      –      |   –    |
-| Team                          |  manage  |     see     |     –     |     see     |  see   |
-| Audit log                     |    ✓     |      –      |     –     |      –      |   –    |
-| Registrations                 |   all    |     all     |     –     |  see, add   |  see   |
-| Messages                      |    ✓     |      ✓      |     –     |      –      |   –    |
-| Automated emails              |   edit   |    edit     |     –     |      –      |   –    |
-| Table templates               |   edit   |    edit     |     –     |     use     |  use   |
-| Files                         |   edit   |    edit     |     –     |     see     |  see   |
-| Rooms                         |   edit   |    edit     |     –     | assign beds |  see   |
-| Program                       |   edit   |    edit     |     –     |    edit     |  see   |
-| Tasks                         |   edit   |    edit     |     –     |    edit     |  see   |
-| Chores and duty roster        |   edit   |    edit     |     –     |    edit     |  see   |
-| Registration fees             |   all    | see, record |    all    |      –      |  see   |
-| Expenses                      |   all    |     own     |    all    |     own     |   –    |
-| Income                        |    ✓     |      –      |     ✓     |      –      |   –    |
-| Payouts                       |   all    |     own     |    all    |     own     |   –    |
-| Finance settings, categories  |    ✓     |      –      |     ✓     |      –      |   –    |
+| Area                                  | Director | Coordinator | Treasurer |  Counselor  | Viewer |
+| ------------------------------------- | :------: | :---------: | :-------: | :---------: | :----: |
+| Event settings, form, privacy         |   edit   |    edit     |     –     |      –      |   –    |
+| Deleting the event                    |    ✓     |      –      |     –     |      –      |   –    |
+| Team                                  |  manage  |     see     |     –     |     see     |  see   |
+| Audit log                             |    ✓     |      –      |     –     |      –      |   –    |
+| Registrations                         |   all    |     all     |     –     |  see, add   |  see   |
+| Messages                              |    ✓     |      ✓      |     –     |      –      |   –    |
+| Automated emails                      |   edit   |    edit     |     –     |      –      |   –    |
+| Table templates                       |   edit   |    edit     |     –     |     use     |  use   |
+| Files                                 |   edit   |    edit     |     –     |     see     |  see   |
+| Rooms                                 |   edit   |    edit     |     –     | assign beds |  see   |
+| Program                               |   edit   |    edit     |     –     |    edit     |  see   |
+| Tasks                                 |   edit   |    edit     |     –     |    edit     |  see   |
+| Chores and duty roster                |   edit   |    edit     |     –     |    edit     |  see   |
+| Registration fees                     |   all    | see, record |    all    |      –      |  see   |
+| Expenses                              |   all    |     own     |    all    |     own     |   –    |
+| Income                                |    ✓     |      –      |     ✓     |      –      |   –    |
+| Payouts                               |   all    |     own     |    all    |     own     |   –    |
+| Finance settings, categories, locking |    ✓     |      –      |     ✓     |      –      |   –    |
 
 _Own_: their own expenses and payouts only, such as signing their own payout
-slip. _All_ in registrations means seeing, adding, editing and deleting.
+slip. While the [finances are locked](./finances#locking-the-finances), nobody
+changes expenses, income or categories. _All_ in registrations means seeing,
+adding, editing and deleting.
 
 ## Who else has access
 

@@ -1,9 +1,10 @@
 import { inject, injectable } from 'inversify';
 import { auth } from '#core/auth/auth.middleware';
-import { guard } from '#core/guard';
+import { and, guard } from '#core/guard';
 import { ModuleRouter } from '#core/router/ModuleRouter';
 import { controller } from '#core/router/bindController';
 import { hasEventPermission } from '#app/event/event.guard';
+import { financesUnlocked } from '#app/finance/finance.guard';
 import { FundTransferService } from '#app/fundTransfer/fund-transfer.service';
 import { FundTransferController } from '#app/fundTransfer/fund-transfer.controller';
 
@@ -42,17 +43,21 @@ export class FundTransferRouter extends ModuleRouter {
     );
     this.router.post(
       '/',
-      guard(hasEventPermission('event.transfers.create')),
+      guard(
+        and(hasEventPermission('event.transfers.create'), financesUnlocked),
+      ),
       controller(this.transferController, 'store'),
     );
     this.router.patch(
       '/:fundTransferId',
-      guard(hasEventPermission('event.transfers.edit')),
+      guard(and(hasEventPermission('event.transfers.edit'), financesUnlocked)),
       controller(this.transferController, 'update'),
     );
     this.router.delete(
       '/:fundTransferId',
-      guard(hasEventPermission('event.transfers.delete')),
+      guard(
+        and(hasEventPermission('event.transfers.delete'), financesUnlocked),
+      ),
       controller(this.transferController, 'destroy'),
     );
   }

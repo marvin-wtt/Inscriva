@@ -12,6 +12,7 @@ import { removeById, replaceById, upsertById } from '@/utils/collection';
 import { payerKey } from '@inscriva/common/domain/finance';
 import { usePermissions } from '@/composables/permissions';
 import { useProfileStore } from '@/stores/profile-store';
+import { useRealtimeStore } from '@/stores/realtime-store';
 import { useEventSettings } from '@/composables/eventSettings';
 import {
   SETTING_KEYS,
@@ -84,6 +85,7 @@ export const useFinanceStore = defineStore('finance', () => {
   const api = useAPIService();
   const key = useRouteKey('eventId');
   const { canFor } = usePermissions();
+  const realtime = useRealtimeStore();
   const profileStore = useProfileStore();
 
   /**
@@ -187,6 +189,26 @@ export const useFinanceStore = defineStore('finance', () => {
     key,
     fetch: (eventId) => api.fetchFinanceSettings(eventId),
   });
+
+  // Live, so a lock or unlock reaches every open page.
+  realtime.on('finance_settings', (event) => {
+    if (event.id === key() && settings.data.value !== undefined) {
+      void settings.reload();
+    }
+  });
+  realtime.onReconnect('finance_settings', () => {
+    if (settings.data.value !== undefined) {
+      void settings.reload();
+    }
+  });
+
+  /** While locked, nothing that makes up the figures changes, for any role. */
+  const locked = computed(() => !!settings.data.value?.lockedAt);
+
+  /** Whether a record may be changed: held, and not locked. */
+  function canChange(permission: ScopePermission<'event'>): boolean {
+    return !locked.value && canFor(key(), permission);
+  }
 
   // Asked once per event, and only by those who may record expenses: the
   // capture sheet opens on the scan step when it is on.
@@ -608,6 +630,8 @@ export const useFinanceStore = defineStore('finance', () => {
     summaryError: summary.error,
     parties: parties.data,
     settings: settings.data,
+    locked,
+    canChange,
     display,
     isMissingCategory,
     receiptScanAvailable,

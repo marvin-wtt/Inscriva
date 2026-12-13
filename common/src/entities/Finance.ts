@@ -124,12 +124,15 @@ export interface FinanceSettings {
   transferNumberPrefix: string;
   /** Likewise, once a transfer exists: its slip carries the number. */
   transferNumberPrefixLocked: boolean;
+  /** While set, no one changes what makes up the figures; see "Locking". */
+  lockedAt: string | null;
 }
 
 export interface FinanceSettingsUpdateData {
   payoutNumberPrefix?: string | undefined;
   incomeNumberPrefix?: string | undefined;
   transferNumberPrefix?: string | undefined;
+  locked?: boolean | undefined;
 }
 
 /** Files a typed name's expenses and payouts under a manager's account. */

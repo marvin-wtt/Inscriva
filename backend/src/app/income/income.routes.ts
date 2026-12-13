@@ -1,9 +1,10 @@
 import { inject, injectable } from 'inversify';
 import { auth } from '#core/auth/auth.middleware';
-import { guard } from '#core/guard';
+import { and, guard } from '#core/guard';
 import { ModuleRouter } from '#core/router/ModuleRouter';
 import { controller } from '#core/router/bindController';
 import { hasEventPermission } from '#app/event/event.guard';
+import { financesUnlocked } from '#app/finance/finance.guard';
 import { IncomeService } from '#app/income/income.service';
 import { IncomeController } from '#app/income/income.controller';
 
@@ -41,17 +42,17 @@ export class IncomeRouter extends ModuleRouter {
     );
     this.router.post(
       '/',
-      guard(hasEventPermission('event.income.create')),
+      guard(and(hasEventPermission('event.income.create'), financesUnlocked)),
       controller(this.incomeController, 'store'),
     );
     this.router.patch(
       '/:incomeId',
-      guard(hasEventPermission('event.income.edit')),
+      guard(and(hasEventPermission('event.income.edit'), financesUnlocked)),
       controller(this.incomeController, 'update'),
     );
     this.router.delete(
       '/:incomeId',
-      guard(hasEventPermission('event.income.delete')),
+      guard(and(hasEventPermission('event.income.delete'), financesUnlocked)),
       controller(this.incomeController, 'destroy'),
     );
   }

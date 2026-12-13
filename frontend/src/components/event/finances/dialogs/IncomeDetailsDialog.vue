@@ -88,7 +88,7 @@
       </div>
 
       <template
-        v-if="can('event.income.edit') && !quasar.screen.lt.sm"
+        v-if="canChange('event.income.edit') && !quasar.screen.lt.sm"
         #actions
       >
         <m-btn
@@ -124,7 +124,6 @@ import ReceiptBadge from '@/components/event/finances/ReceiptBadge.vue';
 import IncomeDialog from '@/components/event/finances/dialogs/IncomeDialog.vue';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { useObjectTranslation } from '@/composables/objectTranslation';
-import { usePermissions } from '@/composables/permissions';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useIncomeStore } from '@/stores/income-store';
 import { parseLocalDate } from '@/utils/date';
@@ -142,10 +141,11 @@ const quasar = useQuasar();
 const fundStore = useFundStore();
 const { t, d } = useI18n();
 const { to } = useObjectTranslation();
-const { can } = usePermissions();
 const { money, fundName } = useFinanceFormat();
 const incomeStore = useIncomeStore();
-const { incomeCategoriesById } = storeToRefs(useFinanceStore());
+const financeStore = useFinanceStore();
+const { incomeCategoriesById } = storeToRefs(financeStore);
+const { canChange } = financeStore;
 
 const current = computed(
   () => incomeStore.incomes?.find((i) => i.id === opened.id) ?? null,
@@ -198,10 +198,10 @@ function remove() {
 // Destructive, so behind the menu rather than beside Edit.
 // Edit lives here on phones, where the main button is left out.
 const menu = computed<ResponsiveMenuItem[]>(() => [
-  ...(can('event.income.edit')
+  ...(canChange('event.income.edit')
     ? [{ label: t('edit'), icon: 'edit', onClick: edit }]
     : []),
-  ...(can('event.income.delete')
+  ...(canChange('event.income.delete')
     ? [
         {
           label: t('finance.action.delete'),

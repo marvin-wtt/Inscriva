@@ -68,7 +68,8 @@ export function useExpenseActions(onEdited?: () => void) {
   }
 
   function actionsFor(expense: Expense): ExpenseActions {
-    const editable = canOn('event.expenses.edit', expense);
+    const open = !financeStore.locked;
+    const editable = open && canOn('event.expenses.edit', expense);
     return {
       markPaid:
         editable && isUnpaid(expense)
@@ -96,14 +97,15 @@ export function useExpenseActions(onEdited?: () => void) {
             onClick: () => edit(expense),
           }
         : undefined,
-      remove: canOn('event.expenses.delete', expense)
-        ? {
-            label: t('finance.action.delete'),
-            icon: 'delete',
-            color: 'negative',
-            onClick: () => remove(expense),
-          }
-        : undefined,
+      remove:
+        open && canOn('event.expenses.delete', expense)
+          ? {
+              label: t('finance.action.delete'),
+              icon: 'delete',
+              color: 'negative',
+              onClick: () => remove(expense),
+            }
+          : undefined,
     };
   }
 

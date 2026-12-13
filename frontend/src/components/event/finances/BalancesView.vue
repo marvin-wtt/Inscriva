@@ -107,7 +107,10 @@
           :key="fund.id"
           :fund
           :balance="fundBalances.get(fund.id)"
-          :transferable="fundStore.hasChoice && can('event.transfers.create')"
+          :transferable="
+            fundStore.hasChoice &&
+            financeStore.canChange('event.transfers.create')
+          "
           :transfers="fundStore.transfers ?? []"
           @transfer="(toZero) => transferFrom(fund, toZero)"
           @open="dialogs.transferDetails"
