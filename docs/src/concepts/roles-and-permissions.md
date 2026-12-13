@@ -68,6 +68,8 @@ instance. That role does **not** give them access to your data:
   they request** for that one item, with a reason, for a limited time;
 - every such access is **recorded in the event's audit log**, so the event's
   directors see who looked, when and why;
+- when such access starts, the event's directors, the newsletter's owners or
+  the organization's admins get an **email** with the reason;
 - the role works only with two-factor authentication turned on.
 
 Outside such access, an administrator has whatever role they hold themselves,

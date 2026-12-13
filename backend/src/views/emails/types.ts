@@ -71,6 +71,12 @@ export interface OrganizationRejectedProps extends ActionCardProps {
   reviewNote?: string;
 }
 
+/** `reason` is the footer's; the administrator's reason is `accessReason`. */
+export interface AdminAccessGrantedProps extends ActionCardProps {
+  accessReasonLabel: string;
+  accessReason: string;
+}
+
 export interface RegistrationManagerNotificationProps extends ActionCardProps {
   eventName: string;
 }
