@@ -101,7 +101,7 @@
         </div>
       </div>
 
-      <registration-status-chip
+      <event-registration-status-chip
         :event
         class="mgmt-card__status"
       />
@@ -138,7 +138,7 @@ import type { Event } from '@inscriva/common/entities';
 import type { ScopePermission } from '@inscriva/common/permissions';
 import { sumGroupValues, zonedInstant } from '@inscriva/common/utils';
 import { computed, type Ref, ref } from 'vue';
-import RegistrationStatusChip from '@/components/event/RegistrationStatusChip.vue';
+import EventRegistrationStatusChip from '@/components/event/EventRegistrationStatusChip.vue';
 import { usePermissions } from '@/composables/permissions';
 
 const capsStore = useEventsStore();
