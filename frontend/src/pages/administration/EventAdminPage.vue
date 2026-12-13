@@ -179,7 +179,7 @@ import { useQuasar } from 'quasar';
 import SafeDeleteDialog from '@/components/common/dialogs/SafeDeleteDialog.vue';
 import RegistrationScheduleDialog, {
   type RegistrationScheduleResult,
-} from '@/components/event/index/RegistrationScheduleDialog.vue';
+} from '@/components/event/RegistrationScheduleDialog.vue';
 import MoveOrganizationDialog from '@/components/organization/MoveOrganizationDialog.vue';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { useAdminAccessRequest } from '@/composables/adminAccess';
