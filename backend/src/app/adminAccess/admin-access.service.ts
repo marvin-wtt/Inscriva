@@ -138,6 +138,49 @@ export class AdminAccessService extends BaseService {
     return { grants, nextCursor, limit, total };
   }
 
+  /**
+   * Who is told about a grant: the event's directors, the newsletter's owners
+   * or the organization's admins — never the administrator who took it.
+   */
+  async getNotificationRecipients(grant: AdminAccessGrant) {
+    const now = new Date();
+    const responsible: Prisma.UserWhereInput =
+      grant.scope === 'event'
+        ? {
+            eventRoles: {
+              some: {
+                eventId: grant.scopeId,
+                role: 'DIRECTOR',
+                OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+              },
+            },
+          }
+        : grant.scope === 'newsletter'
+          ? {
+              newsletterManagers: {
+                some: { newsletterId: grant.scopeId, role: 'OWNER' },
+              },
+            }
+          : {
+              organizationMembers: {
+                some: { organizationId: grant.scopeId, role: 'ADMIN' },
+              },
+            };
+
+    return this.prisma.user.findMany({
+      where: { ...responsible, locked: false, id: { not: grant.userId } },
+      select: { name: true, email: true, locale: true },
+    });
+  }
+
+  /** The subject's name, as the grant notification shows it. */
+  async getSubjectName(grant: AdminAccessGrant): Promise<Translatable> {
+    return (
+      (await this.getSubjectNames([grant])).get(grant.scopeId) ??
+      untranslated('')
+    );
+  }
+
   /** Reasons of the event's grants by id, for the audit log. */
   async getReasonsByIds(
     eventId: string,

@@ -1,3 +1,4 @@
+import adminAccess from './adminAccess/index.js';
 import auth from './auth/index.js';
 import email from './email/index.js';
 import feedback from './feedback/index.js';
@@ -14,6 +15,7 @@ import task from './task/index.js';
 export default {
   // Translation is the default namespace
   translation: {},
+  adminAccess,
   auth,
   email,
   feedback,

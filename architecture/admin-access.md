@@ -116,6 +116,10 @@ Two places, for two audiences:
   accessed their event, when, and why, next to the changes made during the grant. The audit log's entity filter has an
   "Administrator access" option. Newsletters and organizations have no audit log yet, so their grants are reviewed
   centrally only.
+- **By email, when a grant starts.** The event's active directors, the newsletter's owners or the organization's admins
+  get an email with the reason and the duration, linking to the event's audit log or to the resource. It doesn't name
+  the administrator; the audit log and the central page do. The administrator who took the grant is never mailed, even
+  when they hold one of those roles. No email when a grant ends.
 - **Central, for administrators.** A read-only "Administrator access" page in the administration area lists every grant:
   administrator, resource (linked), reason, start, expiry, ended early. Filters: search (administrator or reason), scope,
   active or ended. Administrators see each other's grants, which is the point: access is reviewed by peers, not only by the
@@ -200,7 +204,4 @@ common.
 
 ## Open questions
 
-- **Notify managers when a grant starts?** Directors (events), owners (newsletters) and organization admins could get
-  an email. Stronger for privacy, possibly awkward during support cases. Without it, they see the grant in the audit
-  log.
 - **Grant duration:** fixed 60 minutes, or chosen in the dialog (e.g. 15 / 60 / 240)?

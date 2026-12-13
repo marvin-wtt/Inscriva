@@ -8,6 +8,8 @@ import {
   AdminAccessGrantReviewResource,
 } from '#app/adminAccess/admin-access.resource';
 import validator from '#app/adminAccess/admin-access.validation';
+import { AdminAccessGrantedMessage } from '#app/adminAccess/admin-access.messages';
+import type { AdminAccessGrant } from '#generated/prisma/client';
 
 @injectable()
 export class AdminAccessController extends BaseController {
@@ -42,6 +44,7 @@ export class AdminAccessController extends BaseController {
     const userId = req.authUserId();
 
     const grant = await this.adminAccessService.grant(userId, input);
+    await this.notifyResponsible(grant);
 
     res
       .status(httpStatus.CREATED)
@@ -56,5 +59,22 @@ export class AdminAccessController extends BaseController {
     await this.adminAccessService.end(req.authUserId(), grantId);
 
     res.sendStatus(httpStatus.NO_CONTENT);
+  }
+
+  private async notifyResponsible(grant: AdminAccessGrant) {
+    const [recipients, subjectName] = await Promise.all([
+      this.adminAccessService.getNotificationRecipients(grant),
+      this.adminAccessService.getSubjectName(grant),
+    ]);
+
+    await AdminAccessGrantedMessage.enqueueBulk(
+      recipients.map((recipient) => ({
+        recipient,
+        scope: grant.scope,
+        scopeId: grant.scopeId,
+        subjectName,
+        reason: grant.reason,
+      })),
+    );
   }
 }

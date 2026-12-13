@@ -20,6 +20,7 @@ When a system administrator of the instance uses
 [temporary access](../concepts/roles-and-permissions#system-administrators) to
 the event, the audit log records it with their reason, so directors see who
 looked at the event, when and why, next to the changes made meanwhile.
+Directors are also emailed when the access starts.
 
 ## Good to know
 
