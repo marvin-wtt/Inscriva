@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitepress';
+import { tabsMarkdownPlugin } from 'vitepress-plugin-tabs';
 import { writeScriptHashes } from './csp';
+import { mermaidFence } from './mermaid';
 import pkg from '../package.json' with { type: 'json' };
 
 // Served by every instance at `/docs` (backend/src/routes/docs.ts), so the
@@ -74,7 +76,10 @@ export default defineConfig({
                 { text: 'Participants', link: '/events/participants' },
                 { text: 'Table templates', link: '/events/table-templates' },
                 { text: 'Messages', link: '/events/messages' },
-                { text: 'Automated emails', link: '/events/automated-emails' },
+                {
+                  text: 'Automated emails',
+                  link: '/events/automated-emails',
+                },
                 { text: 'Writing emails', link: '/events/writing-emails' },
               ],
             },
@@ -101,7 +106,10 @@ export default defineConfig({
               collapsed: false,
               items: [
                 { text: 'Finances', link: '/events/finances' },
-                { text: 'Data & deletion', link: '/events/data-and-deletion' },
+                {
+                  text: 'Data & deletion',
+                  link: '/events/data-and-deletion',
+                },
                 { text: 'Audit log', link: '/events/audit-log' },
               ],
             },
@@ -112,14 +120,20 @@ export default defineConfig({
                 { text: 'The form editor', link: '/events/form/' },
                 { text: 'Editor controls', link: '/events/form/controls' },
                 { text: 'Data tags', link: '/events/form/data-tags' },
-                { text: 'Built-in questions', link: '/events/form/questions' },
+                {
+                  text: 'Built-in questions',
+                  link: '/events/form/questions',
+                },
                 {
                   text: 'Variables & functions',
                   link: '/events/form/variables',
                 },
                 { text: 'Prices', link: '/events/form/prices' },
                 { text: 'Privacy in the form', link: '/events/form/privacy' },
-                { text: 'Multilingual forms', link: '/events/form/languages' },
+                {
+                  text: 'Multilingual forms',
+                  link: '/events/form/languages',
+                },
                 { text: 'Files in forms', link: '/events/form/files' },
                 {
                   text: 'Changing a form with registrations',
@@ -214,4 +228,16 @@ export default defineConfig({
   // The app's CSP allows no inline scripts; the backend adds these hashes for
   // `/docs` responses.
   buildEnd: (siteConfig) => writeScriptHashes(siteConfig.outDir),
+
+  // Mermaid pulls in CommonJS packages the dev server must pre-bundle.
+  vite: {
+    optimizeDeps: { include: ['mermaid'] },
+  },
+
+  markdown: {
+    config: (md) => {
+      md.use(tabsMarkdownPlugin);
+      md.use(mermaidFence);
+    },
+  },
 });
