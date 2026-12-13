@@ -267,7 +267,8 @@ import {
 } from '@/composables/messageDraft';
 import { useRegistrationContact } from '@/composables/registrationContact';
 import { uniqueRegistrations } from '@/components/event/contact/contactHelpers';
-import { eventGroup, forGroup } from '@inscriva/common/utils';
+import { forGroup } from '@inscriva/common/utils';
+import { eventGroup } from '@inscriva/common/domain/event';
 
 const {
   registrations,

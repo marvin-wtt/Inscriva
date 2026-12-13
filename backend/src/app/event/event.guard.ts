@@ -19,7 +19,8 @@ import { resolve } from '#core/ioc/container';
 import { eventRegistrationStatus } from '#app/event/event.util';
 import { isRetentionPurged } from '@inscriva/common/privacy';
 import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
-import { formPrivacyIssues, hasPrivacyIssues } from '@inscriva/common/form';
+import { formPrivacyIssues } from '@inscriva/common/form';
+import { hasPrivacyIssues } from '@inscriva/common/domain/privacy';
 
 export const eventScopeResolver: ScopeResolver<'event'> = {
   model: 'event',

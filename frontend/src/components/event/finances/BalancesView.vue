@@ -138,7 +138,11 @@ import type {
   Payout,
   PayoutDirection,
 } from '@inscriva/common/entities';
-import { partyKey, partyNameKey, recipientKey } from '@inscriva/common/utils';
+import {
+  partyKey,
+  partyNameKey,
+  recipientKey,
+} from '@inscriva/common/domain/finance';
 import BalanceCard from '@/components/event/finances/BalanceCard.vue';
 import FundCard from '@/components/event/finances/FundCard.vue';
 import { useFundStore } from '@/stores/fund-store';

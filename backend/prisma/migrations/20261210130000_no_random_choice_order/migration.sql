@@ -1,0 +1,3 @@
+-- This is an empty migration.
+-- It hosts the data migration in `migration.ts`, which resets random
+-- choice order in stored forms to the defined order.

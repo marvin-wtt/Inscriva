@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { computeAmountDue, groupPrice } from '../../../src/utils/amountDue.js';
+import {
+  computeAmountDue,
+  groupPrice,
+} from '../../../../src/domain/payment/index.js';
 
 // Minor units, as stored.
 const event = { price: 15000, currency: 'EUR' };

@@ -1,7 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Expense, FinanceCategory } from '@inscriva/common/entities';
-import { payerKey } from '@inscriva/common/utils';
+import { payerKey } from '@inscriva/common/domain/finance';
 import { groupCategories, useFinanceFormat } from '@/composables/financeFormat';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { useRouteQueryParams } from '@/composables/useRouteQueryParams';

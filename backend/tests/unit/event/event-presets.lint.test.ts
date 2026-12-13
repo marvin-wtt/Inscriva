@@ -42,7 +42,7 @@ describe('event preset forms', () => {
       calculatedValues: [
         {
           name: 'waitingList',
-          expression: 'isWaitingList({event.freePlaces}, {country})',
+          expression: '{event.waitingList} and {country} notempty',
         },
       ],
     };

@@ -44,15 +44,6 @@ export const ORGANIZATION_VERIFICATION_FIELDS = [
 export type OrganizationVerificationField =
   (typeof ORGANIZATION_VERIFICATION_FIELDS)[number];
 
-export function requiresReverification(
-  current: Pick<Organization, OrganizationVerificationField>,
-  data: OrganizationUpdateData,
-): boolean {
-  return ORGANIZATION_VERIFICATION_FIELDS.some(
-    (field) => data[field] !== undefined && data[field] !== current[field],
-  );
-}
-
 export interface OrganizationCreateData {
   name: string;
   contactEmail: string;

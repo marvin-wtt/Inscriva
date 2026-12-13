@@ -60,10 +60,10 @@ whether the form shows the total on its last page, above the submit button:
 - **A registration's price never changes afterwards.** It is fixed when the
   registration is submitted. Changing the event's price, the form or someone's
   answers later doesn't change what existing registrations owe.
-- **The price is checked when submitting.** If the price changed while
-  someone had the form open, or the page is out of date, the form tells them
-  the price has changed and asks them to reload. Nobody is charged an amount
-  they weren't shown.
+- **The price is checked when submitting.** If the form or the price changed
+  while someone had the form open, they're asked to reload and fill it in
+  again. Nobody is charged an amount they weren't shown. See
+  [Changing a form that has registrations](./changing).
 - **A price of zero isn't "free".** The event's base price can be zero while
   the form charges for options. The event list only shows a price when every
   group has one above zero.

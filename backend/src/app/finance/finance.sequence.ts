@@ -5,7 +5,7 @@ import {
   formatPaymentReference,
   REFERENCE_ALPHABET,
   REFERENCE_CODE_LENGTH,
-} from '@inscriva/common/utils';
+} from '@inscriva/common/domain/payment';
 
 /**
  * The next receipt, payout, income or transfer number of an event, never

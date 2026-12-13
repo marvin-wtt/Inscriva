@@ -8,16 +8,58 @@ export default {
       sensitive: 'změněno',
     },
     managerNotification: {
-      subject: 'Nová přihláška | {{ event.name }}',
-      preview: 'Nová přihláška na {{ event.name }}',
-      text: {
-        title: 'Nová přihláška',
-        information:
-          '{{ registration.firstName }} {{ registration.lastName }} se právě přihlásil/a na {{ event.name }}.',
-        button: 'Zobrazit přihlášky',
+      accepted: {
+        subject: 'Nová přihláška | {{ event.name }}',
+        preview: 'Nová přihláška na {{ event.name }}',
+        text: {
+          title: 'Nová přihláška',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} se právě přihlásil/a na {{ event.name }}. Přihláška byla přijata.',
+          button: 'Zobrazit přihlášku',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) jsi kontaktní osobou této akce.',
+        },
       },
-      footer: {
-        cause: '$t(email:footer.cause) jsi kontaktní osobou této akce.',
+      waitlisted: {
+        subject: 'Nová přihláška na čekací listině | {{ event.name }}',
+        preview: 'Nová přihláška na čekací listině akce {{ event.name }}',
+        text: {
+          title: 'Nová přihláška na čekací listině',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} se právě přihlásil/a na {{ event.name }}. Volná místa už nejsou, proto je přihláška na čekací listině.',
+          button: 'Zobrazit přihlášku',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) jsi kontaktní osobou této akce.',
+        },
+      },
+      pending: {
+        subject: 'Vyžaduje akci: nová přihláška | {{ event.name }}',
+        preview: 'Nová přihláška na {{ event.name }} čeká na tvou kontrolu',
+        text: {
+          title: 'Je potřeba tvá kontrola',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} se právě přihlásil/a na {{ event.name }}. Přihláška zůstane nevyřízená, dokud ji nepřijmeš nebo nezařadíš na čekací listinu.',
+          button: 'Zkontrolovat přihlášku',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) jsi kontaktní osobou této akce.',
+        },
+      },
+      review: {
+        subject: 'Před přijetím zkontroluj: nová přihláška | {{ event.name }}',
+        preview:
+          'Nová přihláška na {{ event.name }} potřebuje pečlivou kontrolu',
+        text: {
+          title: 'Zkontroluj tuto přihlášku, než ji přijmeš',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} se právě přihlásil/a na {{ event.name }}, ale prohlížeč zobrazil jiné znění otázek uložených jako doklad, než jaké je uložené. Přihláška zůstane nevyřízená. Porovnej obě verze a vyjasni je s přihlášenou osobou, než ji přijmeš.',
+          button: 'Zkontrolovat přihlášku',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) jsi kontaktní osobou této akce.',
+        },
       },
     },
     messageBounced: {

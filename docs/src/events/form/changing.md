@@ -60,5 +60,8 @@ registrants don't see it.
 - **Edits made by the team use the current form** too. An answer to a deleted
   question can't be edited anymore, but isn't lost: it stays with the
   registration until the registration is deleted.
-- **Registrations submitted while you edit** use whatever was saved at that
-  moment, as the editor saves every change straight away.
+- **Every change interrupts registrations in progress.** The editor saves
+  every change straight away. Anyone who has the form open when you save is
+  asked to reload and fill it in again when they submit. While registration is
+  open, the editor's toolbar shows _Registration is open_ as a reminder. Make
+  larger changes before opening registration, or when few people register.

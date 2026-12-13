@@ -8,16 +8,63 @@ export default {
       sensitive: 'changed',
     },
     managerNotification: {
-      subject: 'New registration | {{ event.name }}',
-      preview: 'New registration for {{ event.name }}',
-      text: {
-        title: 'New registration',
-        information:
-          '{{ registration.firstName }} {{ registration.lastName }} just registered for {{ event.name }}.',
-        button: 'View registrations',
+      accepted: {
+        subject: 'New registration | {{ event.name }}',
+        preview: 'New registration for {{ event.name }}',
+        text: {
+          title: 'New registration',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} just registered for {{ event.name }} and has been accepted.',
+          button: 'View registration',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) you are a contact email of this event.',
+        },
       },
-      footer: {
-        cause: '$t(email:footer.cause) you are a contact email of this event.',
+      waitlisted: {
+        subject: 'New registration on the waiting list | {{ event.name }}',
+        preview: 'New registration on the waiting list for {{ event.name }}',
+        text: {
+          title: 'New registration on the waiting list',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} just registered for {{ event.name }}. No places are left, so the registration is on the waiting list.',
+          button: 'View registration',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) you are a contact email of this event.',
+        },
+      },
+      pending: {
+        subject: 'Action required: new registration | {{ event.name }}',
+        preview:
+          'A new registration for {{ event.name }} is waiting for your review',
+        text: {
+          title: 'Your review is needed',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} just registered for {{ event.name }}. The registration stays pending until you accept it or put it on the waiting list.',
+          button: 'Review registration',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) you are a contact email of this event.',
+        },
+      },
+      review: {
+        subject: 'Check before accepting: new registration | {{ event.name }}',
+        preview:
+          'A new registration for {{ event.name }} needs a careful review',
+        text: {
+          title: 'Check this registration before accepting it',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} just registered for {{ event.name }}, but their browser showed a different wording of the questions kept as proof than the one stored. The registration stays pending. Compare both versions and clarify with the registrant before you accept it.',
+          button: 'Review registration',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) you are a contact email of this event.',
+        },
       },
     },
     messageBounced: {

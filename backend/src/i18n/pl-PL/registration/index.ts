@@ -8,17 +8,63 @@ export default {
       sensitive: 'zmieniono',
     },
     managerNotification: {
-      subject: 'Nowe zgłoszenie | {{ event.name }}',
-      preview: 'Nowe zgłoszenie na {{ event.name }}',
-      text: {
-        title: 'Nowe zgłoszenie',
-        information:
-          '{{ registration.firstName }} {{ registration.lastName }} właśnie zgłosił(a) się na {{ event.name }}.',
-        button: 'Pokaż zgłoszenia',
+      accepted: {
+        subject: 'Nowe zgłoszenie | {{ event.name }}',
+        preview: 'Nowe zgłoszenie na {{ event.name }}',
+        text: {
+          title: 'Nowe zgłoszenie',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} właśnie zgłosił(a) się na {{ event.name }}. Zgłoszenie zostało przyjęte.',
+          button: 'Pokaż zgłoszenie',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) jesteś osobą kontaktową dla tego wydarzenia.',
+        },
       },
-      footer: {
-        cause:
-          '$t(email:footer.cause) jesteś osobą kontaktową dla tego wydarzenia.',
+      waitlisted: {
+        subject: 'Nowe zgłoszenie na liście oczekujących | {{ event.name }}',
+        preview: 'Nowe zgłoszenie na liście oczekujących na {{ event.name }}',
+        text: {
+          title: 'Nowe zgłoszenie na liście oczekujących',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} właśnie zgłosił(a) się na {{ event.name }}. Brak wolnych miejsc, więc zgłoszenie trafiło na listę oczekujących.',
+          button: 'Pokaż zgłoszenie',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) jesteś osobą kontaktową dla tego wydarzenia.',
+        },
+      },
+      pending: {
+        subject: 'Wymagane działanie: nowe zgłoszenie | {{ event.name }}',
+        preview:
+          'Nowe zgłoszenie na {{ event.name }} czeka na Twoją weryfikację',
+        text: {
+          title: 'Potrzebna Twoja weryfikacja',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} właśnie zgłosił(a) się na {{ event.name }}. Zgłoszenie pozostaje nierozpatrzone, dopóki go nie przyjmiesz lub nie wpiszesz na listę oczekujących.',
+          button: 'Sprawdź zgłoszenie',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) jesteś osobą kontaktową dla tego wydarzenia.',
+        },
+      },
+      review: {
+        subject: 'Sprawdź przed przyjęciem: nowe zgłoszenie | {{ event.name }}',
+        preview:
+          'Nowe zgłoszenie na {{ event.name }} wymaga dokładnej weryfikacji',
+        text: {
+          title: 'Sprawdź to zgłoszenie przed przyjęciem',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} właśnie zgłosił(a) się na {{ event.name }}, ale przeglądarka pokazała inne brzmienie pytań zachowanych jako dowód niż zapisane. Zgłoszenie pozostaje nierozpatrzone. Porównaj obie wersje i wyjaśnij je z osobą zgłaszającą, zanim je przyjmiesz.',
+          button: 'Sprawdź zgłoszenie',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) jesteś osobą kontaktową dla tego wydarzenia.',
+        },
       },
     },
     messageBounced: {

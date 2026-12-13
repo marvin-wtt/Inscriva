@@ -84,6 +84,7 @@ const createEvent = (
   archivedAt: null,
   form: {},
   themes: {},
+  formVersion: 'v1',
   ...overrides,
 });
 

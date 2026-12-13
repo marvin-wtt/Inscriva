@@ -45,7 +45,7 @@ group are named after it too: `files.group`, `message_templates.group`,
    - Each option shows the group's free places or its waiting list.
 2. **The form** receives the group as fixed input. `event.group`,
    `event.organizer`, `event.contactEmail`, `event.maxParticipants`,
-   `event.freePlaces` and the `{_file.<slot>}` files resolve once, like
+   `event.waitingList` and the `{_file.<slot>}` files resolve once, like
    `event.name` does per locale.
 3. **Change group** is an explicit action in the page header, never a field in
    the form. It asks for confirmation and **resets the whole form**: every

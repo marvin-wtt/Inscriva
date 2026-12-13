@@ -1,18 +1,19 @@
 import type { EventRegistrationStatus } from '@inscriva/common/entities';
 import {
   allGroupValues,
-  eventGroup,
-  eventGroupFields,
   forGroup,
   formatMoney,
   fromMinorUnits,
-  groupPrice,
   translate,
   utcCarrierToNaiveDateTime,
   zonedInstant,
 } from '@inscriva/common/utils';
+import { eventGroup, eventGroupFields } from '@inscriva/common/domain/event';
+import { groupPrice } from '@inscriva/common/domain/payment';
 import { localeForCountry } from '@inscriva/common/locales';
 import type { Event, Prisma, Registration } from '#generated/prisma/client';
+import { EVENT_LOGO_SLOT } from '@inscriva/common/form';
+import { generateApiUrl } from '#utils/url';
 
 /**
  * The event's fields resolved for templates: text in the reader's `locale`,
@@ -143,3 +144,16 @@ export const notRetentionPurged = {
   sensitiveDataPurgedAt: null,
   registrationDataPurgedAt: null,
 } as const satisfies Prisma.EventWhereInput;
+
+/**
+ * The `{event.logo}` the form shows, so browser and server write it alike.
+ * Null where the event was loaded without its files.
+ */
+export function eventLogoUrl(event: {
+  id: string;
+  hasLogo?: boolean;
+}): string | null {
+  return event.hasLogo
+    ? generateApiUrl(['events', event.id, 'files', 'slots', EVENT_LOGO_SLOT])
+    : null;
+}

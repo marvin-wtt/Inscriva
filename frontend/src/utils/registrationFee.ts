@@ -2,7 +2,7 @@ import type {
   PaymentBalance,
   RegistrationFee,
 } from '@inscriva/common/entities';
-import { parsePaymentReference } from '@inscriva/common/utils';
+import { parsePaymentReference } from '@inscriva/common/domain/payment';
 import { formatPersonName } from '@/utils/formatters/personName';
 
 export const FEE_FILTERS = ['owing', 'overpaid', 'paid', 'all'] as const;

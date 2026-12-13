@@ -4,10 +4,12 @@ import {
   consentBasedCategories,
   formPrivacyIssues,
   privacyCategoryOf,
-  privacyIssueKind,
-  type FormPrivacyIssueKind,
   type FormPrivacyIssues,
 } from '@inscriva/common/form';
+import {
+  privacyIssueKind,
+  type FormPrivacyIssueKind,
+} from '@inscriva/common/domain/privacy';
 import type { ComposedPrivacyNotice } from '@inscriva/common/privacy';
 import {
   consentQuestionJson,

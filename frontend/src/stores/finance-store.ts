@@ -9,7 +9,7 @@ import {
   useRouteKey,
 } from '@/composables/resource';
 import { removeById, replaceById, upsertById } from '@/utils/collection';
-import { payerKey } from '@inscriva/common/utils';
+import { payerKey } from '@inscriva/common/domain/finance';
 import { usePermissions } from '@/composables/permissions';
 import { useProfileStore } from '@/stores/profile-store';
 import { useEventSettings } from '@/composables/eventSettings';

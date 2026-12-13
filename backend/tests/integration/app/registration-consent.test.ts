@@ -10,6 +10,8 @@ import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
 import { eventListed } from './fixtures/registration.fixtures.js';
+import { proofWordings } from '@inscriva/common/domain/registration';
+import { type ProofRecords } from '@inscriva/common/entities';
 
 const firstName = { type: 'text', name: 'first_name', isRequired: true };
 const allergies = {
@@ -107,44 +109,67 @@ describe('registration consent', () => {
       expect(body).toHaveProperty('errorCode', 'REGISTRATION_CONSENT_MISSING');
     });
 
-    it('should store the consent wording as shown', async () => {
+    it('should store the consent wording and answer as shown', async () => {
       const event = await eventWith([firstName, consent, allergies]);
 
       const { body } = await register(event.id, {
         data: { first_name: 'Jane', consent_health: true, allergies: 'Nuts' },
       }).expect(201);
 
-      const expected =
-        'I agree that the allergies of Jane are processed.\n\nVoluntary, can be withdrawn at any time.';
-      expect(body.data.consentTexts).toStrictEqual({
-        consent_health: expected,
-      });
+      const expected = {
+        consent_health: {
+          context: [],
+          title: 'I agree that the allergies of Jane are processed.',
+          description: 'Voluntary, can be withdrawn at any time.',
+          answer: [{ value: 'Yes' }],
+        },
+      };
+      expect(body.data.proofRecords).toStrictEqual(expected);
 
       const stored = await prisma.registration.findUniqueOrThrow({
         where: { id: body.data.id },
       });
-      expect(stored.consentTexts).toStrictEqual({ consent_health: expected });
+      expect(stored.proofRecords).toStrictEqual(expected);
     });
 
-    it('should store nothing for a consent not given', async () => {
+    it('should keep a consent not given too', async () => {
       const event = await eventWith([firstName, consent, allergies]);
 
       const { body } = await register(event.id, {
         data: { first_name: 'Jane' },
       }).expect(201);
 
-      expect(body.data.consentTexts).toBeNull();
+      expect(body.data.proofRecords.consent_health.answer).toStrictEqual([]);
     });
 
-    it('should refuse a consent text that changed while the form was open', async () => {
+    it('should accept the wording the form showed, whatever the answer', async () => {
       const event = await eventWith([firstName, consent, allergies]);
+      const { body: first } = await register(event.id, {
+        data: { first_name: 'Jane', consent_health: true },
+      }).expect(201);
+
+      const { body } = await register(event.id, {
+        data: { first_name: 'Jane', consent_health: false },
+        displayed: {
+          proof: proofWordings(first.data.proofRecords as ProofRecords),
+        },
+      }).expect(201);
+
+      expect(body.data.status).toBe('ACCEPTED');
+      expect(body.data.displayedProofRecords).toBeNull();
+    });
+
+    it('should hold other wording for review, keeping what the browser showed', async () => {
+      const event = await eventWith([firstName, consent, allergies]);
+      const shown = { consent_health: { context: [], title: 'Other text' } };
 
       const { body } = await register(event.id, {
         data: { first_name: 'Jane', consent_health: true },
-        displayedConsents: { consent_health: 'An older wording.' },
-      }).expect(409);
+        displayed: { proof: shown },
+      }).expect(201);
 
-      expect(body).toHaveProperty('errorCode', 'REGISTRATION_CONSENT_CHANGED');
+      expect(body.data.status).toBe('PENDING');
+      expect(body.data.displayedProofRecords).toStrictEqual(shown);
     });
   });
 
@@ -166,8 +191,8 @@ describe('registration consent', () => {
         locale: 'en-US',
       }).expect(201);
 
-      const text = body.data.consentTexts.consent_rules as string;
-      expect(text).toContain(
+      const records = body.data.proofRecords as ProofRecords;
+      expect(records.consent_rules.title).toContain(
         `](/api/v1/events/${event.id}/files/slots/rules/?locale=en-US`,
       );
 
@@ -175,22 +200,27 @@ describe('registration consent', () => {
       await register(event.id, {
         data: { first_name: 'Ada', consent_rules: true },
         locale: 'en-US',
-        displayedConsents: { consent_rules: text },
+        displayed: { proof: proofWordings(records) },
       }).expect(201);
     });
 
-    it('should refuse a link the server does not write', async () => {
+    it('should hold a link the server does not write for review', async () => {
       const event = await eventWith([firstName, rulesConsent]);
 
       const { body } = await register(event.id, {
         data: { first_name: 'Jane', consent_rules: true },
         locale: 'en-US',
-        displayedConsents: {
-          consent_rules: 'I accept the [rules]({_file.rules}).',
+        displayed: {
+          proof: {
+            consent_rules: {
+              context: [],
+              title: 'I accept the [rules]({_file.rules}).',
+            },
+          },
         },
-      }).expect(409);
+      }).expect(201);
 
-      expect(body).toHaveProperty('errorCode', 'REGISTRATION_CONSENT_CHANGED');
+      expect(body.data.status).toBe('PENDING');
     });
   });
 
@@ -234,7 +264,9 @@ describe('registration consent', () => {
         .auth(generateAccessToken(user), { type: 'bearer' })
         .expect(200);
 
-      expect(response.body.data.consentTexts).toBeNull();
+      expect(response.body.data.proofRecords).toStrictEqual(
+        body.data.proofRecords,
+      );
     });
   });
 });

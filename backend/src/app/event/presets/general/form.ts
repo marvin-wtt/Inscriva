@@ -202,6 +202,7 @@ export default {
         {
           type: 'boolean',
           name: 'consent_general_terms_and_conditions',
+          keepAsProof: true,
           title: {
             en: 'I have read the [General Terms and Conditions]({_file.toc}) and agree to them.',
             de: 'Ich habe die [allgemeinen Geschäftsbedingungen]({_file.toc}) gelesen und stimme diesen zu.',

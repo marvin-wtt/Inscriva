@@ -1,7 +1,6 @@
 import {
-  REGISTRATION_CONSENT_CHANGED,
   REGISTRATION_CONSENT_MISSING,
-  REGISTRATION_PRICE_CHANGED,
+  REGISTRATION_FORM_CHANGED,
   type Registration,
   type RegistrationCreateData,
   type RegistrationDeleteQuery,
@@ -94,12 +93,11 @@ function hasRegistrationErrorCode(error: unknown, code: string): boolean {
   return body?.errorCode === code;
 }
 
-// Refusals the form explains itself. A changed price or consent text means
-// the page is outdated; a missing consent, a form the organizer still has to
-// fix (architecture/privacy.md, 5).
+// Refusals the form explains itself. A changed form means the page is
+// outdated; a missing consent, a form the organizer still has to fix
+// (architecture/privacy.md, 5).
 const REFUSALS = {
-  [REGISTRATION_PRICE_CHANGED]: 'priceChanged',
-  [REGISTRATION_CONSENT_CHANGED]: 'consentChanged',
+  [REGISTRATION_FORM_CHANGED]: 'formChanged',
   [REGISTRATION_CONSENT_MISSING]: 'consentMissing',
 } as const;
 

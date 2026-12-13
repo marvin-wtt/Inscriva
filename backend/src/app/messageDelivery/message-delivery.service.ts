@@ -1,10 +1,11 @@
-import { Prisma } from '#generated/prisma/client.js';
+import type { Prisma } from '#generated/prisma/client.js';
 import type {
   Registration,
   File,
   MessageDelivery,
 } from '#generated/prisma/client.js';
 import { BaseService } from '#core/base/BaseService';
+import { isRecordNotFound } from '#core/database/errors';
 import { inject, injectable } from 'inversify';
 import { FileService } from '#app/file/file.service';
 
@@ -55,10 +56,7 @@ export class MessageDeliveryService extends BaseService {
       // The source Message/MessageTemplate can be deleted between enqueueing
       // this delivery and it actually being sent. The delivery is still
       // valid — just record it without the (now-gone) parent relation.
-      if (
-        err instanceof Prisma.PrismaClientKnownRequestError &&
-        err.code === 'P2025'
-      ) {
+      if (isRecordNotFound(err)) {
         return this.prisma.messageDelivery.create({
           data: {
             ...data,

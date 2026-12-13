@@ -393,7 +393,7 @@ describe('RegistrationForm.dataErrors', async () => {
         {
           type: 'expression',
           name: 'waiting_list',
-          expression: 'isWaitingList({event.freePlaces})',
+          expression: '{event.waitingList} = true',
         },
       ],
       0,

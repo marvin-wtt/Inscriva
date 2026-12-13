@@ -546,6 +546,7 @@ export default {
         {
           type: 'boolean',
           name: 'permission_swim',
+          keepAsProof: true,
           title: {
             en: '{first_name} can and may swim freely',
             de: '{first_name} kann und darf frei schwimmen',
@@ -575,6 +576,7 @@ export default {
         {
           type: 'boolean',
           name: 'permission_written_consent',
+          keepAsProof: true,
           title: {
             en: '{first_name} may participate in leisure activities for which the organizer requires a written declaration of consent from the legal guardian',
             de: '{first_name} darf an Freizeitaktivitäten teilnehmen, bei denen der Veranstalter eine schriftliche Einverständniserklärung der Sorgeberechtigten benötigt',
@@ -613,6 +615,7 @@ export default {
         {
           type: 'dropdown',
           name: 'permission_leave',
+          keepAsProof: true,
           title: {
             en: "{first_name} may leave the event or the event management's supervision area in consultation with the event management",
             de: '{first_name} darf in Absprache mit der Lagerleitung die Veranstaltung bzw. den Aufsichtsbereich der Lagerleitung verlassen',
@@ -797,6 +800,7 @@ export default {
         {
           type: 'boolean',
           name: 'consent_rules',
+          keepAsProof: true,
           title: {
             en: 'I have read the [event rules]({_file.rules}) and agree to them.',
             de: 'Ich habe die [Veranstaltungsregeln]({_file.rules}) gelesen und bin damit einverstanden.',
@@ -820,6 +824,7 @@ export default {
         {
           type: 'boolean',
           name: 'consent_general_terms_and_conditions',
+          keepAsProof: true,
           title: {
             en: 'I have read the [General Terms and Conditions]({_file.toc}) and agree to them.',
             de: 'Ich habe die [allgemeinen Geschäftsbedingungen]({_file.toc}) gelesen und stimme diesen zu.',
@@ -947,6 +952,7 @@ export default {
         {
           type: 'boolean',
           name: 'confirmation_guardian',
+          keepAsProof: true,
           visibleIf: '{isminor} = true',
           title: {
             en: 'I confirm that I am the legal guardian of {first_name} {last_name}.',

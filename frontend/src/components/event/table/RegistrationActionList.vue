@@ -56,10 +56,21 @@
         </q-item-section>
       </q-item>
       <q-item
-        v-if="!accepted"
+        v-if="registration.status === 'PENDING'"
         v-close-popup
         clickable
-        @click="accept"
+        data-test="registration-review"
+        @click="review(registration)"
+      >
+        <q-item-section>
+          {{ t('option.review') }}
+        </q-item-section>
+      </q-item>
+      <q-item
+        v-else-if="registration.status === 'WAITLISTED'"
+        v-close-popup
+        clickable
+        @click="accept(registration)"
       >
         <q-item-section>
           {{ t('option.accept') }}
@@ -93,21 +104,17 @@ import { useEventDetailsStore } from '@/stores/event-details-store';
 import { storeToRefs } from 'pinia';
 import { computed, useSlots } from 'vue';
 import type {
-  MessageTemplate,
   Registration,
   RegistrationDeleteQuery,
-  RegistrationUpdateQuery,
 } from '@inscriva/common/entities';
 import { useRegistrationsStore } from '@/stores/registration-store';
 import { usePermissions } from '@/composables/permissions';
-import { hasTemplateForTrigger } from '@/utils/messageTemplates';
+import { useRegistrationDecision } from '@/components/event/table/registrationDecision';
 import RegistrationDeleteDialog from '@/components/event/table/dialogs/RegistrationDeleteDialog.vue';
-import RegistrationAcceptDialog from '@/components/event/table/dialogs/RegistrationAcceptDialog.vue';
 import RegistrationMoveDialog from '@/components/event/table/dialogs/RegistrationMoveDialog.vue';
 import RegistrationDetailsDialog from '@/components/event/table/dialogs/RegistrationDetailsDialog.vue';
 import RegistrationMessageDialog from '@/components/event/table/dialogs/RegistrationMessageDialog.vue';
 import { useAPIService } from '@/services/APIService';
-import { useMessageTemplateService } from '@/services/MessageTemplateService';
 
 const {
   registration,
@@ -126,7 +133,11 @@ const { t } = useI18n();
 const apiService = useAPIService();
 const eventDetailStore = useEventDetailsStore();
 const registrationStore = useRegistrationsStore();
-const messageTemplateService = useMessageTemplateService();
+const {
+  review,
+  accept,
+  hasTemplate: hasTemplateFor,
+} = useRegistrationDecision();
 const { data: eventData } = storeToRefs(eventDetailStore);
 const { can } = usePermissions();
 const slots = useSlots();
@@ -141,10 +152,6 @@ const hasViewItems = computed<boolean>(() => !inDetails || canMessage.value);
 const canEdit = computed<boolean>(
   () => !readonly && can('event.registrations.edit'),
 );
-
-const accepted = computed<boolean>(() => {
-  return registration.status === 'ACCEPTED';
-});
 
 const multiCountry = computed<boolean>(
   () => (eventData.value?.countries.length ?? 0) > 1,
@@ -171,34 +178,6 @@ const hasEmail = computed<boolean>(() => {
   return !!registration.computedData.emails?.length;
 });
 
-let templatesFetch: Promise<MessageTemplate[]> | null = null;
-
-// `null` when the templates couldn't be loaded. Not cached, so the next action retries.
-function ensureTemplates(): Promise<MessageTemplate[] | null> {
-  const eventId = eventData.value?.id;
-  if (!eventId) {
-    return Promise.resolve(null);
-  }
-
-  templatesFetch ??= messageTemplateService.fetchMessageTemplates(eventId);
-
-  return templatesFetch.catch(() => {
-    templatesFetch = null;
-    return null;
-  });
-}
-
-function hasTemplateFor(
-  allTemplates: MessageTemplate[] | null,
-  trigger: string,
-): boolean {
-  return hasTemplateForTrigger(
-    allTemplates,
-    trigger,
-    registration.group ?? null,
-  );
-}
-
 function showDetails(): void {
   quasar.dialog({
     component: RegistrationDetailsDialog,
@@ -218,8 +197,10 @@ function sendMessage(): void {
 }
 
 async function deleteItem(): Promise<void> {
-  const allTemplates = await ensureTemplates();
-  const hasTemplate = hasTemplateFor(allTemplates, 'registration_canceled');
+  const hasTemplate = await hasTemplateFor(
+    registration,
+    'registration_canceled',
+  );
 
   quasar
     .dialog({
@@ -234,39 +215,16 @@ async function deleteItem(): Promise<void> {
     });
 }
 
-async function accept(): Promise<void> {
-  const allTemplates = await ensureTemplates();
-  const trigger =
-    registration.status === 'WAITLISTED'
-      ? 'registration_waitlist_accepted'
-      : 'registration_confirmed';
-  const hasTemplate = hasTemplateFor(allTemplates, trigger);
-
-  quasar
-    .dialog({
-      component: RegistrationAcceptDialog,
-      componentProps: {
-        registration,
-        hasTemplate,
-      },
-    })
-    .onOk((params: RegistrationUpdateQuery) => {
-      void registrationStore.updateData(
-        registration.id,
-        { status: 'ACCEPTED' },
-        params,
-      );
-    });
-}
-
 interface EditCallbackData {
   data: Record<string, unknown>;
   suppressMessage: boolean;
 }
 
 async function editItem(): Promise<void> {
-  const allTemplates = await ensureTemplates();
-  const hasTemplate = hasTemplateFor(allTemplates, 'registration_updated');
+  const hasTemplate = await hasTemplateFor(
+    registration,
+    'registration_updated',
+  );
 
   quasar
     .dialog({
@@ -304,6 +262,7 @@ option:
   move: 'Change group'
   delete: 'Delete'
   accept: 'Accept'
+  review: 'Review'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -315,6 +274,7 @@ option:
   move: 'Gruppe wechseln'
   delete: 'Löschen'
   accept: 'Akzeptieren'
+  review: 'Prüfen'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -326,6 +286,7 @@ option:
   move: 'Changer de groupe'
   delete: 'Supprimer'
   accept: 'Accepter'
+  review: 'Vérifier'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -337,6 +298,7 @@ option:
   move: 'Zmień grupę'
   delete: 'Usuń'
   accept: 'Akceptuj'
+  review: 'Sprawdź'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -348,6 +310,7 @@ option:
   move: 'Změnit skupinu'
   delete: 'Smazat'
   accept: 'Přijmout'
+  review: 'Zkontrolovat'
 </i18n>
 
 <style scoped></style>

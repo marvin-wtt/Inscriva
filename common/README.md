@@ -15,8 +15,9 @@ The package exposes one entry point per area (see the `exports` field in
 
 | Entry point                    | Contents                                                         |
 | ------------------------------ | ---------------------------------------------------------------- |
-| `@inscriva/common/entities`    | Shared entity types                                              |
+| `@inscriva/common/entities`    | Shared entity types and the const unions behind them             |
 | `@inscriva/common/form`        | Form definitions, custom questions, variables, and functions     |
+| `@inscriva/common/domain/*`    | Business rules shared by client and server, one module per area  |
 | `@inscriva/common/permissions` | RBAC roles, permissions, and scopes (event, newsletter, org)     |
 | `@inscriva/common/privacy`     | Privacy notice catalogue, composition, and retention periods     |
 | `@inscriva/common/realtime`    | Live-update (SSE) resources and their view permissions           |
@@ -25,6 +26,11 @@ The package exposes one entry point per area (see the `exports` field in
 | `@inscriva/common/settings`    | Shared settings definitions                                      |
 | `@inscriva/common/locales`     | Supported locales                                                |
 | `@inscriva/common/utils`       | Shared helpers (dates, money, translations, per-group values, …) |
+
+Types go in `entities`, anything that reads a SurveyJS form in `form`, and the
+rules that decide something about an event, registration, payment or finance in
+`domain/<area>` (`event`, `finance`, `organization`, `payment`, `privacy`,
+`registration`). `utils` holds only generic helpers with no domain knowledge.
 
 ## Form
 
@@ -94,7 +100,7 @@ Per-group values are resolved for the country group the registrant chose before 
 | event.organizer         |            |     X     | Name of the organizer                                           |
 | event.contactEmail      |            |     X     | Email address of the responsible person                         |
 | event.maxParticipants   |            |     X     | Maximum number of participants                                  |
-| event.freePlaces        |            |     X     | Number of free places                                           |
+| event.waitingList       |            |     X     | Whether a new registration goes on the waiting list             |
 | event.startAt           |            |           | Start of the event as a local date-time (`YYYY-MM-DDThh:mm:ss`) |
 | event.startAtDate       |            |           | Start date formatted based on user locale                       |
 | event.startAtTime       |            |           | Start time formatted based on user locale                       |
@@ -133,7 +139,6 @@ All functions return null in case of invalid input parameters. This might be eva
 | translate \| t | value: string \| object, locale?: string, fallback?: string     | string \| null | Searches for a translation in an object                                                                                   |
 | objectValues   | object: object                                                  | unknown[]      | The values of an object                                                                                                   |
 | joinStrings    | strings: string[], locale?: string                              | string         | Joins strings with commas and a localized "and" (`en`, `de`, `fr`)                                                        |
-| isWaitingList  | freePlaces: number \| Record<string, number>, country?: string  | boolean        | Legacy — whether the registration is placed on the waiting list. New forms compare `{event.freePlaces} <= 0` directly     |
 
 ## License
 

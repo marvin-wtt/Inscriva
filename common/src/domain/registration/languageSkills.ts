@@ -1,23 +1,10 @@
-import type { Localized } from '../locales.js';
-import { isLanguageCode } from './languages.js';
-
-/**
- * How well someone speaks a language, from none to native — self-assessed, so
- * coarse on purpose. Stored in answers and the `language_skills` column, so a
- * level is never renamed without a data migration.
- */
-export const LANGUAGE_LEVELS = [
-  'none',
-  'basic',
-  'good',
-  'fluent',
-  'native',
-] as const;
-
-export type LanguageLevel = (typeof LANGUAGE_LEVELS)[number];
-
-/** Each asked language's level, by ISO 639-1 code: `{ de: 'native', fr: 'basic' }`. */
-export type LanguageSkills = Partial<Record<string, LanguageLevel>>;
+import type { Localized } from '../../locales.js';
+import {
+  LANGUAGE_LEVELS,
+  type LanguageLevel,
+  type LanguageSkills,
+} from '../../entities/index.js';
+import { isLanguageCode } from '../../utils/languages.js';
 
 /** From this level on, someone can talk with others in the language. */
 export const CONVERSATIONAL_LEVEL: LanguageLevel = 'good';

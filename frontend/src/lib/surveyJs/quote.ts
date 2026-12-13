@@ -1,7 +1,7 @@
 import type { SurveyModel } from 'survey-core';
 import type { PerGroup } from '@inscriva/common/entities';
 import { extractPaymentAmounts } from '@inscriva/common/form';
-import { computeAmountDue } from '@inscriva/common/utils';
+import { computeAmountDue } from '@inscriva/common/domain/payment';
 
 /**
  * What a survey's current answers cost, as the server computes it: at the

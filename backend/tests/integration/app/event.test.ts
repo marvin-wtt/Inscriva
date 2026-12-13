@@ -156,6 +156,7 @@ const assertEventResponseBody = (
     archivedAt: null,
     form: data.form ?? expect.anything(),
     themes: data.themes ?? expect.anything(),
+    formVersion: expect.stringMatching(/^[0-9a-f]{64}$/),
   });
 };
 
@@ -884,6 +885,7 @@ describe('/api/v1/events', () => {
         logo: null,
         banner: null,
         archivedAt: null,
+        formVersion: expect.stringMatching(/^[0-9a-f]{64}$/),
       });
     });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SurveyModel } from 'survey-core';
 import { extractPaymentAmounts } from '@inscriva/common/form';
-import { computeAmountDue } from '@inscriva/common/utils';
+import { computeAmountDue } from '@inscriva/common/domain/payment';
 import { EVENT_PRESET_NAMES } from '@inscriva/common/entities';
 import {
   EVENT_PRESETS,

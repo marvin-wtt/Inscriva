@@ -59,6 +59,7 @@ describe('RegistrationForm', () => {
       pages: [],
     },
     themes: {},
+    formVersion: 'v1',
   };
 
   it('should mount', () => {
@@ -511,11 +512,11 @@ describe('RegistrationForm', () => {
     });
   });
 
-  describe('price check', () => {
-    const priceChanged = () =>
+  describe('form check', () => {
+    const formChanged = () =>
       new AxiosError('Conflict', '409', undefined, undefined, {
         status: 409,
-        data: { errorCode: 'REGISTRATION_PRICE_CHANGED' },
+        data: { errorCode: 'REGISTRATION_FORM_CHANGED' },
       } as never);
 
     const pricedForm: object = {
@@ -541,9 +542,12 @@ describe('RegistrationForm', () => {
       return { wrapper, survey };
     }
 
-    it('sends what the summary showed, for the server to compare', async () => {
+    it('sends the version it was opened with, even after a refetch', async () => {
       const submitFn = vi.fn(() => Promise.resolve());
-      const { survey } = mountPriced(submitFn);
+      const { wrapper, survey } = mountPriced(submitFn);
+      await wrapper.setProps({
+        eventDetails: { ...simpleEventDetails, formVersion: 'v2' },
+      });
 
       survey.doComplete();
       await flushPromises();
@@ -552,13 +556,16 @@ describe('RegistrationForm', () => {
         expect.anything(),
         expect.anything(),
         expect.anything(),
-        12000,
-        expect.anything(),
+        {
+          formVersion: 'v1',
+          total: 12000,
+          proof: {},
+        },
       );
     });
 
-    it('asks the person to reload and register again after a price change', async () => {
-      const submitFn = vi.fn().mockRejectedValueOnce(priceChanged());
+    it('asks the person to reload and start over after a change', async () => {
+      const submitFn = vi.fn().mockRejectedValueOnce(formChanged());
       const reload = vi.fn();
       vi.stubGlobal('location', { ...window.location, reload });
       const { wrapper, survey } = mountPriced(submitFn);
@@ -568,7 +575,7 @@ describe('RegistrationForm', () => {
 
       expect(
         wrapper
-          .find('[data-test="registration-submit-status-priceChanged"]')
+          .find('[data-test="registration-submit-status-formChanged"]')
           .exists(),
       ).toBe(true);
       expect(
@@ -576,79 +583,12 @@ describe('RegistrationForm', () => {
       ).toBe(false);
 
       await wrapper
-        .find('[data-test="registration-price-reload"]')
+        .find('[data-test="registration-form-reload"]')
         .trigger('click');
 
       expect(reload).toHaveBeenCalled();
       expect(submitFn).toHaveBeenCalledTimes(1);
       vi.unstubAllGlobals();
-    });
-
-    it('sends no total when the form showed no price', async () => {
-      const submitFn = vi.fn(() => Promise.resolve());
-      const wrapper = mount(RegistrationForm, {
-        props: {
-          eventDetails: {
-            ...simpleEventDetails,
-            price: 12000,
-            form: {
-              ...simpleEventDetails.form,
-              ...pricedForm,
-              showPaymentTotal: 'never',
-              completeText: 'Absenden',
-            },
-          },
-          submitFn: submitFn as never,
-          uploadFileFn: () => Promise.reject(new Error()),
-        },
-      });
-      const survey = wrapper
-        .getComponent(SurveyComponent)
-        .props('model') as SurveyModel;
-
-      survey.doComplete();
-      await flushPromises();
-
-      expect(submitFn).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.anything(),
-        expect.anything(),
-        undefined,
-        expect.anything(),
-      );
-    });
-
-    it('still sends the total behind the paid button label', async () => {
-      const submitFn = vi.fn(() => Promise.resolve());
-      const wrapper = mount(RegistrationForm, {
-        props: {
-          eventDetails: {
-            ...simpleEventDetails,
-            price: 12000,
-            form: {
-              ...simpleEventDetails.form,
-              ...pricedForm,
-              showPaymentTotal: 'never',
-            },
-          },
-          submitFn: submitFn as never,
-          uploadFileFn: () => Promise.reject(new Error()),
-        },
-      });
-      const survey = wrapper
-        .getComponent(SurveyComponent)
-        .props('model') as SurveyModel;
-
-      survey.doComplete();
-      await flushPromises();
-
-      expect(submitFn).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.anything(),
-        expect.anything(),
-        12000,
-        expect.anything(),
-      );
     });
   });
 
