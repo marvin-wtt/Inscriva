@@ -1,5 +1,10 @@
 ---
 layout: home
+# Without these the tab reads just "Inscriva", and search engines fall back to
+# the hero heading, whose two spans run together as "InscrivaDocumentation".
+title: Inscriva Documentation
+titleTemplate: false
+description: User documentation for Inscriva — registrations for camps, seminars, workshops and other events.
 
 hero:
   name: Inscriva
