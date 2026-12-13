@@ -77,6 +77,16 @@ function updateRows(question: Question) {
   if (content) {
     content.rows = askedLanguagesOf(question).map(languageRow);
   }
+  (question as unknown as { onVisibleChanged(): void }).onVisibleChanged();
+}
+
+// Without languages there is nothing to answer: hidden, so a required one
+// can't block the form. Not through `visible`, which the form would save.
+function hideWithoutLanguages(question: Question) {
+  const target = question as unknown as { isVisibleCore(): boolean };
+  const isVisibleCore = target.isVisibleCore.bind(question);
+  target.isVisibleCore = () =>
+    isVisibleCore() && askedLanguagesOf(question).length > 0;
 }
 
 function updateRequired(question: Question) {
@@ -122,6 +132,9 @@ const languageSkills: ICustomQuestionTypeConfiguration = {
     );
     Serializer.addProperty(LANGUAGE_SKILLS_TYPE, languagesProperty);
     Serializer.addProperty(LANGUAGE_SKILLS_TYPE, eachRowRequiredProperty);
+  },
+  onCreated(question) {
+    hideWithoutLanguages(question);
   },
   onLoaded(question) {
     updateRows(question);

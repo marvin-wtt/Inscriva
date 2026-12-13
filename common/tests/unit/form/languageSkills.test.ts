@@ -39,6 +39,24 @@ describe('language skills question', () => {
     expect(rows(model)).toEqual(['pl']);
   });
 
+  it('should hide without languages, so a required one cannot block the form', () => {
+    const model = form({ isRequired: true });
+    const question = model.getQuestionByName('languages');
+
+    expect(question.isVisible).toBe(false);
+    expect(model.validate()).toBe(true);
+
+    question.setPropertyValue('languages', ['de']);
+    expect(question.isVisible).toBe(true);
+    expect(model.validate()).toBe(false);
+  });
+
+  it('should stay hidden by its own visibility with languages', () => {
+    const model = form({ languages: ['de'], visible: false });
+
+    expect(model.getQuestionByName('languages').isVisible).toBe(false);
+  });
+
   it('should keep its languages in the saved form', () => {
     const json = form({ languages: ['de', 'fr'] }).toJSON() as {
       pages: { elements: { languages?: string[] }[] }[];
