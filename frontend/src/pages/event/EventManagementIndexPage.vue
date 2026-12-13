@@ -38,21 +38,22 @@
         />
       </div>
 
-      <!-- Empty -->
+      <!-- Empty: no events at all, or every event is archived -->
       <div
-        v-else-if="totalEvents === 0"
+        v-else-if="groups.length === 0"
         class="event-mgmt__empty column items-center justify-center"
+        data-test="event-empty"
       >
         <q-icon
-          name="cabin"
+          :name="hasArchived ? 'inventory_2' : 'cabin'"
           size="64px"
           class="event-mgmt__empty-icon"
         />
         <div class="text-h6 q-mt-md">
-          {{ t('empty.title') }}
+          {{ hasArchived ? t('allArchived.title') : t('empty.title') }}
         </div>
         <div class="event-mgmt__subtitle text-body2 q-mt-xs text-center">
-          {{ t('empty.message') }}
+          {{ hasArchived ? t('allArchived.message') : t('empty.message') }}
         </div>
         <q-btn
           class="q-mt-lg"
@@ -66,8 +67,8 @@
         />
       </div>
 
-      <!-- Timeline groups -->
-      <template v-else>
+      <!-- Timeline groups; the archive also sits below the empty state -->
+      <template v-if="!loading">
         <event-card-section
           v-for="group in groups"
           :key="group.key"
@@ -77,7 +78,7 @@
         />
 
         <event-card-section
-          v-if="archivedEvents.length"
+          v-if="hasArchived"
           :header="t('group.archived')"
           icon="inventory_2"
           :hint="t('group.archivedHint')"
@@ -118,8 +119,6 @@ const {
 // the first render, so the page renders its skeletons instead of an idle frame.
 void assignedEventsStore.fetchData();
 
-const totalEvents = computed<number>(() => events.value?.length ?? 0);
-
 interface Group {
   key: EventPhase;
   header: string;
@@ -150,7 +149,7 @@ const groups = computed<Group[]>(() => {
     {
       key: 'upcoming' as const,
       header: t('group.upcoming'),
-      icon: ' event',
+      icon: 'event',
       events: upcoming,
     },
     {
@@ -165,6 +164,8 @@ const groups = computed<Group[]>(() => {
 const archivedEvents = computed<Event[]>(() => {
   return (events.value ?? []).filter(isEventArchived).toSorted(byStartDesc);
 });
+
+const hasArchived = computed<boolean>(() => archivedEvents.value.length > 0);
 
 function byStartAsc(a: Event, b: Event) {
   return new Date(a.startAt).getTime() - new Date(b.startAt).getTime();
@@ -226,6 +227,9 @@ action:
 empty:
   title: 'No events yet'
   message: 'Create your first event to start managing registrations, rooms and program.'
+allArchived:
+  title: 'No active events'
+  message: 'All your events are archived. Create a new event, or find past ones in the archive below.'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -242,6 +246,9 @@ action:
 empty:
   title: 'Noch keine Veranstaltungen'
   message: 'Erstelle deine erste Veranstaltung, um Anmeldungen, Räume und Programm zu verwalten.'
+allArchived:
+  title: 'Keine aktiven Veranstaltungen'
+  message: 'Alle deine Veranstaltungen sind archiviert. Erstelle eine neue Veranstaltung oder finde vergangene im Archiv unten.'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -258,6 +265,9 @@ action:
 empty:
   title: 'Aucun événement pour le moment'
   message: 'Créez votre premier événement pour gérer les inscriptions, les chambres et le programme.'
+allArchived:
+  title: 'Aucun événement actif'
+  message: 'Tous vos événements sont archivés. Créez un nouvel événement ou retrouvez les précédents dans les archives ci-dessous.'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -274,6 +284,9 @@ action:
 empty:
   title: 'Brak wydarzeń'
   message: 'Utwórz swoje pierwsze wydarzenie, aby zarządzać zapisami, pokojami i programem.'
+allArchived:
+  title: 'Brak aktywnych wydarzeń'
+  message: 'Wszystkie Twoje wydarzenia są zarchiwizowane. Utwórz nowe wydarzenie lub znajdź poprzednie w archiwum poniżej.'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -290,4 +303,7 @@ action:
 empty:
   title: 'Zatím žádné akce'
   message: 'Vytvořte svou první akci a začněte spravovat registrace, pokoje a program.'
+allArchived:
+  title: 'Žádné aktivní akce'
+  message: 'Všechny vaše akce jsou archivované. Vytvořte novou akci nebo najděte dřívější v archivu níže.'
 </i18n>
