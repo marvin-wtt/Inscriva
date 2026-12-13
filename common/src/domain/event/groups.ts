@@ -35,8 +35,8 @@ export interface EventGroupFieldData {
  * An event's per-group fields for one group — the single rule the form and
  * the mails resolve them by. Without a group (or one the event has no value
  * for) the texts name every group's value and the limit is the event's total;
- * the free places stay unresolved, since a waiting list must not be decided
- * by another group's count.
+ * the waiting list stays unresolved, since it must not be decided by another
+ * group's count.
  */
 export function eventGroupFields(
   event: EventGroupFieldData,
@@ -54,6 +54,12 @@ export function eventGroupFields(
     maxParticipants:
       (group ? forGroup(event.maxParticipants, group) : undefined) ??
       sumGroupValues(event.maxParticipants),
-    freePlaces: forGroup(event.freePlaces, group) ?? null,
+    // Whether a registration now goes onto the waiting list. Not the count:
+    // it would change the form with every registration (`formVersion`).
+    waitingList: waitingListOf(forGroup(event.freePlaces, group)),
   };
+}
+
+function waitingListOf(freePlaces: number | undefined): boolean | null {
+  return freePlaces === undefined ? null : freePlaces <= 0;
 }

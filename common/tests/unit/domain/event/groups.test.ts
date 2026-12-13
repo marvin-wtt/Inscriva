@@ -33,23 +33,23 @@ describe('eventGroupFields', () => {
       organizer: 'Association',
       contactEmail: 'fr@test',
       maxParticipants: 10,
-      freePlaces: 0,
+      waitingList: true,
     });
   });
 
-  it('should cover every country without one, but never guess free places', () => {
+  it('should cover every country without one, but never guess the waiting list', () => {
     expect(eventGroupFields(event, null)).toEqual({
       organizer: 'Verein / Association',
       contactEmail: 'de@test, fr@test',
       maxParticipants: 20,
-      freePlaces: null,
+      waitingList: null,
     });
   });
 
   it('should treat a country the event has no value for like no country', () => {
     expect(eventGroupFields(event, 'pl')).toMatchObject({
       organizer: 'Verein / Association',
-      freePlaces: null,
+      waitingList: null,
     });
   });
 });

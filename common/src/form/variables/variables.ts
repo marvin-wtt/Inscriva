@@ -59,7 +59,7 @@ const GROUP_FIELDS: Record<GroupVariable, true> = {
   organizer: true,
   contactEmail: true,
   maxParticipants: true,
-  freePlaces: true,
+  waitingList: true,
 };
 
 const GROUP_VARIABLES = Object.keys(GROUP_FIELDS) as GroupVariable[];

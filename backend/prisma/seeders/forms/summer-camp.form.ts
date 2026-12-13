@@ -993,7 +993,7 @@ export const summerCampForm = {
     },
     {
       name: 'waitingList',
-      expression: '{event.freePlaces} <= 0',
+      expression: '{event.waitingList} = true',
     },
   ],
   showProgressBar: true,
