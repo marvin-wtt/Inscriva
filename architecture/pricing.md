@@ -46,8 +46,8 @@ registrant would set their own price. An expression over a typed answer
 (`{nights} * 20`) is the organizer's rule, and the question's own validators
 (minimum, maximum) bound it; the server refuses a quote above `MAX_AMOUNT_DUE`
 (`assertAmountWithinLimit` in `registration.price-check.ts`), what its column
-can hold. That is the only bound: `displayedTotal` is just compared, never
-stored.
+can hold. That is the only bound: the total the form sends is just compared,
+never stored.
 
 The form editor shows the price fields only on tagged questions
 (`pricedQuestions.ts`), and a `price` left on an untagged question charges
@@ -80,15 +80,8 @@ The registration form shows the same total live (`trackAmountDue`,
 and its Complete button says whether registering costs money
 (`completeText.ts`).
 
-On submit the form sends `displayedTotal`, the total it showed, but only if
-it showed a price: the summary, or the Complete button's default label
-(`amountPresented`). A form that hides the total and sets its own button text
-sends none. It is **untrusted and never an amount**: `assertPriceUnchanged`
-(`registration.price-check.ts`) only compares it with the server's own quote.
-On a mismatch the server refuses with `REGISTRATION_PRICE_CHANGED`, and the
-form asks the person to reload the page and register again. The cause is
-unknown — a changed price or form, a passed date in an expression, an outdated
-page after a deploy — and a fresh page fixes them all; it is rare enough that
-keeping the answers isn't worth the code. Nobody is charged an amount they
-were not shown.
-Without a check (API clients, managers' forms) nothing is compared.
+On submit the form sends the total it computed (`displayed.total`), shown or
+not. It is **untrusted and never an amount**: the server only compares it with
+its own quote, together with the form's version and its proof wording, and
+refuses a submission whose form changed meanwhile. Nobody is charged an amount
+they were not shown. See [Stale forms](./stale-forms.md).

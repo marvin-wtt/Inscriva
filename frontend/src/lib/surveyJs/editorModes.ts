@@ -239,6 +239,8 @@ const REGISTRATION_PROPERTIES = [
   'languages',
   'price',
   'privacyCategory',
+  // A consent is a kind of proof, offered once the question is kept.
+  'keepAsProof',
   'privacyConsent',
   'privacyConsentPurpose',
   'privacyConsentFor',

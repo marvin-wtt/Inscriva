@@ -3,6 +3,7 @@ import { Timestamps } from './Timestamps.js';
 import { Translatable } from './Translatable.js';
 import type { PaymentSettlement } from './Payment.js';
 import type { LanguageSkills } from './LanguageSkills.js';
+import type { ProofRecords, ProofWordings } from './ProofRecord.js';
 
 export const PARTICIPANT_ROLE = 'participant';
 
@@ -32,30 +33,39 @@ export interface Registration extends Identifiable, Timestamps {
   locale: string;
   room?: Translatable | null;
   customFiles?: Record<string, string>;
-  /** The wording of each consent given, as shown, by answer path (`kids.0.consent`). */
-  consentTexts?: Record<string, string> | null;
+  /** The questions kept as proof, as shown, by answer path (`kids.0.consent`). */
+  proofRecords?: ProofRecords | null;
+  /**
+   * The wording the registrant's browser showed, stored only where it differs
+   * from `proofRecords`. Its presence flags the registration for review.
+   */
+  displayedProofRecords?: ProofWordings | null;
 }
 
 export type RegistrationCreateData = Pick<Registration, 'data'> & {
   locale?: string | null;
   group?: string | null;
-  /**
-   * The total the form showed, in minor units of the event currency.
-   * Untrusted and **never an amount**: not stored, charged or shown. The
-   * server only compares it with its own calculation and on a mismatch
-   * refuses with `REGISTRATION_PRICE_CHANGED` and its own amount.
-   */
-  displayedTotal?: number | undefined;
-  /**
-   * The consent texts the form showed, by answer path. Untrusted: only
-   * compared with the server's own rendering, which is what is stored.
-   */
-  displayedConsents?: Record<string, string> | undefined;
+  displayed?: RegistrationDisplayed | undefined;
 };
 
-export const REGISTRATION_PRICE_CHANGED = 'REGISTRATION_PRICE_CHANGED';
-/** A consent text changed while the form was open. */
-export const REGISTRATION_CONSENT_CHANGED = 'REGISTRATION_CONSENT_CHANGED';
+/**
+ * What the form showed. Untrusted and only ever compared with the server's
+ * own values, which are what is stored and charged. Each part is optional:
+ * what is not sent is not compared (API clients, managers' forms).
+ */
+export interface RegistrationDisplayed {
+  /** `EventDetails.formVersion` when the form was opened. */
+  formVersion?: string | undefined;
+  /** The wording of the questions kept as proof (`proofWordings`). */
+  proof?: ProofWordings | undefined;
+  /** The amount due, in minor units of the event currency. Never charged. */
+  total?: number | undefined;
+}
+
+/** The form changed while it was open; the person starts over. */
+export const REGISTRATION_FORM_CHANGED = 'REGISTRATION_FORM_CHANGED';
+/** A flagged registration was accepted without confirming the review. */
+export const REGISTRATION_REVIEW_REQUIRED = 'REGISTRATION_REVIEW_REQUIRED';
 /** Sensitive data was answered without the consent it needs. */
 export const REGISTRATION_CONSENT_MISSING = 'REGISTRATION_CONSENT_MISSING';
 
@@ -63,6 +73,8 @@ export type RegistrationUpdateData = Partial<
   Pick<Registration, 'data' | 'customData' | 'status' | 'group'>
 > & {
   customFiles?: Record<string, string | null>;
+  /** Required to accept a registration flagged for review. */
+  confirmProofMismatch?: boolean;
 };
 
 export interface RegistrationUpdateQuery {

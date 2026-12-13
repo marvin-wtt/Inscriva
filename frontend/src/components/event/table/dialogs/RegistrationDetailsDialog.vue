@@ -146,6 +146,30 @@
                     <q-icon name="chevron_right" />
                   </q-item-section>
                 </q-item>
+                <q-item
+                  v-if="proofRecords"
+                  class="segment"
+                  clickable
+                  data-test="registration-proof"
+                  @click="showProof(proofRecords)"
+                >
+                  <q-item-section avatar>
+                    <div class="row-icon">
+                      <q-icon
+                        name="verified"
+                        size="20px"
+                      />
+                    </div>
+                  </q-item-section>
+                  <q-item-section class="overflow-hidden">
+                    <q-item-label class="row-value ellipsis">
+                      {{ t('history.proof') }}
+                    </q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <q-icon name="chevron_right" />
+                  </q-item-section>
+                </q-item>
               </q-list>
             </section>
           </div>
@@ -352,6 +376,8 @@ import RegistrationDialogHeader from '@/components/event/table/dialogs/Registrat
 import RegistrationFormViewDialog from '@/components/event/table/dialogs/RegistrationFormViewDialog.vue';
 import RegistrationTimelineDialog from '@/components/event/table/dialogs/RegistrationTimelineDialog.vue';
 import RegistrationFeeSection from '@/components/event/finances/fees/RegistrationFeeSection.vue';
+import RegistrationProofDialog from '@/components/event/table/dialogs/RegistrationProofDialog.vue';
+import type { ProofRecords } from '@inscriva/common/entities';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 
@@ -589,6 +615,27 @@ async function copy(value: string): Promise<void> {
   }
 }
 
+// Also when only the browser showed any: a flagged registration.
+const proofRecords = computed(() => {
+  const records = registration.value?.proofRecords ?? {};
+  return Object.keys(records).length > 0 ||
+    registration.value?.displayedProofRecords
+    ? records
+    : null;
+});
+
+function showProof(records: ProofRecords): void {
+  const { firstName, lastName } = registration.value?.computedData ?? {};
+  quasar.dialog({
+    component: RegistrationProofDialog,
+    componentProps: {
+      records,
+      displayed: registration.value?.displayedProofRecords ?? null,
+      name: [firstName, lastName].filter(Boolean).join(' '),
+    },
+  });
+}
+
 function showHistory(): void {
   if (!registration.value) {
     return;
@@ -666,6 +713,7 @@ action:
 history:
   title: 'History'
   caption: 'Status and emails'
+  proof: 'Questions kept as proof'
 
 notification:
   copied: 'Copied to clipboard'
@@ -713,6 +761,7 @@ action:
 history:
   title: 'Verlauf'
   caption: 'Status und E-Mails'
+  proof: 'Als Nachweis gespeicherte Fragen'
 
 notification:
   copied: 'In die Zwischenablage kopiert'
@@ -760,6 +809,7 @@ action:
 history:
   title: 'Historique'
   caption: 'Statut et e-mails'
+  proof: 'Questions conservées comme preuve'
 
 notification:
   copied: 'Copié dans le presse-papiers'
@@ -807,6 +857,7 @@ action:
 history:
   title: 'Historia'
   caption: 'Status i e-maile'
+  proof: 'Pytania zachowane jako dowód'
 
 notification:
   copied: 'Skopiowano do schowka'
@@ -854,6 +905,7 @@ action:
 history:
   title: 'Historie'
   caption: 'Stav a e-maily'
+  proof: 'Otázky uložené jako doklad'
 
 notification:
   copied: 'Zkopírováno do schránky'

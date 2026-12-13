@@ -9,6 +9,7 @@ export const PRIVACY_CATEGORY_PROPERTY = 'privacyCategory';
 export const PRIVACY_CONSENT_PROPERTY = 'privacyConsent';
 export const PRIVACY_CONSENT_PURPOSE_PROPERTY = 'privacyConsentPurpose';
 export const PRIVACY_CONSENT_FOR_PROPERTY = 'privacyConsentFor';
+export const KEEP_AS_PROOF_PROPERTY = 'keepAsProof';
 
 function stringOf(obj: Base, name: string): string | undefined {
   const value: unknown = obj.getPropertyValue(name);
@@ -55,4 +56,11 @@ export function consentCategoriesOf(obj: Base): string[] {
 /** The catalogue purposes a consent is asked for, such as `newsletter`. */
 export function consentPurposesOf(obj: Base): string[] {
   return stringsOf(obj, PRIVACY_CONSENT_PURPOSE_PROPERTY);
+}
+
+/** Whether the question's wording and answer are kept with each registration. */
+export function isKeptAsProof(obj: Base): boolean {
+  return (
+    isConsent(obj) || obj.getPropertyValue(KEEP_AS_PROOF_PROPERTY) === true
+  );
 }

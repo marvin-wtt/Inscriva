@@ -12,7 +12,9 @@ import {
   answeredSpecialCategoryQuestions,
   clearSpecialCategoryAnswers,
   consentAnswers,
-  consentTexts,
+  displayValueOf,
+  proofRecords,
+  withoutSensitiveProof,
   isSpecialCategory,
   unconsentedQuestions,
   extractEventData,
@@ -21,7 +23,9 @@ import {
   joinPath,
   prepareEventSurvey,
 } from '@inscriva/common/form';
+import { type ProofRecords } from '@inscriva/common/entities';
 import type { EventWithFreePlaces } from '#app/event/event.types';
+import { eventLogoUrl } from '#app/event/event.util';
 import { withTimeout } from '#utils/promiseUtils';
 
 /** One field of a form, flattened out of the survey's structure. */
@@ -227,13 +231,17 @@ export class RegistrationForm {
   // `group` is the group the form is answered for: it can change what the
   // form shows and computes. Null only a single-group event can resolve.
   constructor(
-    event: EventWithFreePlaces,
+    event: EventWithFreePlaces & { hasLogo?: boolean },
     group: string | null,
     locale = 'en-US',
   ) {
     this.survey = new SurveyModel(event.form);
-    // As the browser sets it up: consent texts are compared with its own.
-    prepareEventSurvey(this.survey, event, { group, locale });
+    // As the browser sets it up: proof texts are compared with its own.
+    prepareEventSurvey(
+      this.survey,
+      { ...event, logo: eventLogoUrl(event) },
+      { group, locale },
+    );
   }
 
   /** Replaces the response the form holds, running the form's logic on it. */
@@ -312,11 +320,16 @@ export class RegistrationForm {
   }
 
   /**
-   * The wording of the consents this response gives, as the survey shows it in
-   * the response's locale — what is stored as proof (Art. 7(1)).
+   * The questions kept as proof, as the survey shows them in the response's
+   * locale: consents (Art. 7(1)) and any the form marks.
    */
-  givenConsentTexts(): Record<string, string> {
-    return consentTexts(this.survey, { givenOnly: true });
+  proofRecords(): ProofRecords {
+    return proofRecords(this.survey);
+  }
+
+  /** `records` without answers this form now tags sensitive; null if unchanged. */
+  withoutSensitiveProof(records: ProofRecords): ProofRecords | null {
+    return withoutSensitiveProof(records, this.survey);
   }
 
   /**
@@ -491,38 +504,4 @@ export class RegistrationForm {
       .getAllQuestions(false, undefined, true)
       .filter((question) => question.getType() === FILE_TYPE);
   }
-}
-
-const NUMERIC_DATE: Intl.DateTimeFormatOptions = {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-};
-
-const DATE_INPUT_FORMATS: Partial<Record<string, Intl.DateTimeFormatOptions>> =
-  {
-    date: NUMERIC_DATE,
-    'datetime-local': { ...NUMERIC_DATE, hour: '2-digit', minute: '2-digit' },
-  };
-
-// SurveyJS shows a date input's value as stored (`2027-07-12`). Its digits
-// are local ones, so they are formatted as UTC to keep them.
-function displayValueOf(question: Question, locale: string): unknown {
-  const options = DATE_INPUT_FORMATS[String(question.inputType)];
-  const value: unknown = question.value;
-  if (!options || typeof value !== 'string') {
-    return question.displayValue;
-  }
-
-  const date = new Date(
-    value.length === 10 ? `${value}T00:00:00Z` : `${value}Z`,
-  );
-  if (Number.isNaN(date.getTime())) {
-    return question.displayValue;
-  }
-
-  return new Intl.DateTimeFormat(locale || undefined, {
-    ...options,
-    timeZone: 'UTC',
-  }).format(date);
 }

@@ -4,10 +4,10 @@ import { notRetentionPurged } from '#app/event/event.util';
 import { Prisma, type Registration } from '#generated/prisma/client.js';
 import type { EventWithFreePlaces } from '#app/event/event.types';
 import { computeAmountDue } from '@inscriva/common/domain/payment';
-import {
-  assertAmountWithinLimit,
-  assertPriceUnchanged,
-} from './registration.price-check.js';
+import { assertAmountWithinLimit } from './registration.price-check.js';
+import { checkDisplayed } from './registration.displayed.js';
+import { assertReviewConfirmed } from './registration.review.js';
+import { formVersionOf } from '#app/event/event.form-version';
 import {
   RegistrationForm,
   registrationForms,
@@ -18,14 +18,17 @@ import {
   customFileSlots,
 } from '#app/registration/registration.helper';
 import { registrationColumns } from '#app/registration/registration.columns';
-import { isFull } from '#app/registration/registration.capacity';
-import { isParticipant } from '@inscriva/common/domain/registration';
+import { initialStatus } from '#app/registration/registration.status';
 import { inject, injectable } from 'inversify';
 import { FileService } from '#app/file/file.service';
 import { AuditService } from '#app/audit/audit.service';
 import type {
   PaymentSettlement,
+  ProofRecords,
+  ProofWordings,
   RegistrationDeleteReason,
+  RegistrationDisplayed,
+  RegistrationUpdateData,
 } from '@inscriva/common/entities';
 import { PaymentService } from '#app/payment/payment.service';
 import { metrics } from '#core/metrics/metrics.registry';
@@ -34,14 +37,15 @@ import {
   registrationAuditPolicy,
 } from '#app/registration/registration.audit';
 import type { PrismaTransaction } from '#core/database/transaction';
+import { isRecordNotFound } from '#core/database/errors';
 import { batchesById } from '#core/database/batches';
 import { nextPaymentReference } from '#app/finance/finance.sequence';
-import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
-import type { RegistrationExportData } from '#app/registration/registration.export';
 import {
-  assertConsentsGiven,
-  assertConsentTextsUnchanged,
-} from './registration.privacy.js';
+  PrivacyNoticeService,
+  type PrivacyNoticeStamp,
+} from '#app/privacyNotice/privacy-notice.service';
+import type { RegistrationExportData } from '#app/registration/registration.export';
+import { assertConsentsGiven } from './registration.privacy.js';
 
 /** Registrations read per round trip by the bulk operations. */
 const BATCH_SIZE = 100;
@@ -62,17 +66,24 @@ export interface NewRegistration extends Pick<
   /** Loaded by validation, in the locale and for the group it resolved. */
   form: RegistrationForm;
   /** The form's upload session, whose files the registration takes over. */
-  fileField: string;
-  /**
-   * What the form showed — untrusted, only compared: a submission whose
-   * price or consent wording changed meanwhile is refused, never charged or
-   * stored differently.
-   */
-  displayed?: {
-    total?: number | undefined;
-    consents?: Record<string, string> | undefined;
-  };
+  uploadSessionId: string;
+  /** What the form showed, only compared (`checkDisplayed`). */
+  displayed?: RegistrationDisplayed | undefined;
 }
+
+/** What a submission is checked and priced by, ahead of its transaction. */
+interface PreparedSubmission {
+  columns: ReturnType<typeof registrationColumns>;
+  quotedAmount: number;
+  proof: ProofRecords;
+  /** The browser's proof wording where it differed: flags it for review. */
+  displayedProof: ProofWordings | null;
+  privacyStamp: PrivacyNoticeStamp;
+}
+
+export type RegistrationUpdate = Omit<RegistrationUpdateData, 'customData'> & {
+  customData?: Prisma.RegistrationUpdateInput['customData'];
+};
 
 /** The create uses relation connects throughout, so the stamp must too. */
 function connectVersion(id: string | null) {
@@ -156,84 +167,31 @@ export class RegistrationService extends BaseService {
   }
 
   async createRegistration(event: EventWithFreePlaces, input: NewRegistration) {
-    const { form, group, displayed = {} } = input;
-
-    const formData = form.data;
-    const computedData = registrationColumns(form);
-    // Stored whether or not anyone is asked to pay: the form showed it, so it
-    // is what this person agreed to, at its group's price.
-    const quotedAmount = computeAmountDue(event, form.paymentAmounts(), group);
-    assertAmountWithinLimit(quotedAmount);
-    assertPriceUnchanged(quotedAmount, displayed.total);
-
-    // Which privacy information this person was shown, resolved before the
-    // transaction: it is a read of published state, and the create runs
-    // Serializable. Sensitive answers need the consent they rest on
-    // (architecture/privacy.md, 5), checked against that same notice.
-    const { stamp: privacyStamp, notice } =
-      await this.privacyNoticeService.getNoticeForRegistration(
-        event.id,
-        event.organizationId,
-      );
-    assertConsentsGiven(form, notice);
-    const consentTexts = form.givenConsentTexts();
-    assertConsentTextsUnchanged(consentTexts, displayed.consents);
-
-    const fileIds = form.getFileIds();
+    const submission = await this.prepareSubmission(event, input);
 
     const registration = await this.transaction(
-      async (transaction) => {
+      async (tx) => {
         // Re-read inside the transaction: a deletion that started after this
         // request loaded the event must still stop it.
-        await assertNotPurged(transaction, event.id);
+        await assertNotPurged(tx, event.id);
         // First, so concurrent registrations of the event queue on this row
         // lock instead of deadlocking over the capacity reads below.
-        const paymentReference = await nextPaymentReference(
-          transaction,
-          event.id,
-        );
-        // Staff never wait for a place.
-        const waitingList =
-          isParticipant(computedData.role) &&
-          (await isFull(transaction, event, group));
-
-        const status = waitingList
-          ? 'WAITLISTED'
-          : event.confirmationMode === 'AUTOMATIC'
-            ? 'ACCEPTED'
-            : 'PENDING';
-
-        const registration = await transaction.registration.create({
-          data: {
-            ...computedData,
-            locale: input.locale,
-            group,
-            data: formData,
-            status,
-            quotedAmount,
-            currency: event.currency,
-            paymentReference,
-            consentTexts:
-              Object.keys(consentTexts).length > 0 ? consentTexts : undefined,
-            platformPrivacyPolicyUpdatedAt:
-              privacyStamp.platformPrivacyPolicyUpdatedAt,
-            organizationPrivacyNotice: connectVersion(
-              privacyStamp.organizationPrivacyNoticeVersionId,
-            ),
-            eventPrivacyNotice: connectVersion(
-              privacyStamp.eventPrivacyNoticeVersionId,
-            ),
-            event: { connect: { id: event.id } },
-            files: this.fileService.getFileConnectInput(
-              fileIds,
-              input.fileField,
-            ),
-          },
+        const paymentReference = await nextPaymentReference(tx, event.id);
+        const status = await initialStatus(tx, event, {
+          role: submission.columns.role,
+          group: input.group,
+          flagged: submission.displayedProof !== null,
         });
 
-        // A registration is created by an external party via the public
-        // form — always system-attributed, never the logged-in manager who
-        // may happen to share the session.
+        const registration = await tx.registration.create({
+          data: this.toCreateInput(event, input, submission, {
+            status,
+            paymentReference,
+          }),
+        });
+
+        // Submitted through the public form: never attributed to a manager
+        // who may happen to share the session.
         await this.audit.created(registrationAuditPolicy, registration, {
           actorId: null,
         });
@@ -248,94 +206,105 @@ export class RegistrationService extends BaseService {
     return registration;
   }
 
+  /**
+   * Everything a submission is checked and priced by, resolved before the
+   * transaction: these are reads of published state, and the create runs
+   * Serializable.
+   */
+  private async prepareSubmission(
+    event: EventWithFreePlaces,
+    { form, group, displayed }: NewRegistration,
+  ): Promise<PreparedSubmission> {
+    // Stored whether or not anyone is asked to pay: it is what this person
+    // agreed to, at its group's price.
+    const quotedAmount = computeAmountDue(event, form.paymentAmounts(), group);
+    assertAmountWithinLimit(quotedAmount);
+
+    const proof = form.proofRecords();
+    const displayedProof = checkDisplayed(
+      event.id,
+      { formVersion: formVersionOf(event), total: quotedAmount, proof },
+      displayed,
+    );
+
+    // Sensitive answers need the consent they rest on (architecture/privacy.md,
+    // 5), checked against the notice this person was shown.
+    const { stamp, notice } =
+      await this.privacyNoticeService.getNoticeForRegistration(
+        event.id,
+        event.organizationId,
+      );
+    assertConsentsGiven(form, notice);
+
+    return {
+      columns: registrationColumns(form),
+      quotedAmount,
+      proof,
+      displayedProof,
+      privacyStamp: stamp,
+    };
+  }
+
+  private toCreateInput(
+    event: EventWithFreePlaces,
+    input: NewRegistration,
+    submission: PreparedSubmission,
+    assigned: Pick<Registration, 'status' | 'paymentReference'>,
+  ): Prisma.RegistrationCreateInput {
+    const { columns, quotedAmount, proof, displayedProof, privacyStamp } =
+      submission;
+
+    return {
+      ...columns,
+      ...assigned,
+      locale: input.locale,
+      group: input.group,
+      data: input.form.data,
+      quotedAmount,
+      currency: event.currency,
+      proofRecords: Object.keys(proof).length > 0 ? proof : undefined,
+      displayedProofRecords: displayedProof ?? undefined,
+      platformPrivacyPolicyUpdatedAt:
+        privacyStamp.platformPrivacyPolicyUpdatedAt,
+      organizationPrivacyNotice: connectVersion(
+        privacyStamp.organizationPrivacyNoticeVersionId,
+      ),
+      eventPrivacyNotice: connectVersion(
+        privacyStamp.eventPrivacyNoticeVersionId,
+      ),
+      event: { connect: { id: event.id } },
+      files: this.fileService.getFileConnectInput(
+        input.form.getFileIds(),
+        input.uploadSessionId,
+      ),
+    };
+  }
+
   async updateRegistrationById(
     event: EventWithFreePlaces,
     registrationId: string,
-    data: Pick<
-      Prisma.RegistrationUpdateInput,
-      'status' | 'data' | 'customData'
-    > & {
-      group?: string;
-      customFiles?: Record<string, string | null>;
-    },
+    update: RegistrationUpdate,
     sessionId: string,
   ) {
-    // Status, group and custom data are plain field writes; only form data and
-    // custom file slots require a transactional file sync.
-    if (!data.data && !data.customFiles) {
-      return this.transaction(async (tx) => {
-        const before = await tx.registration.findUniqueOrThrow({
-          where: { id: registrationId },
-        });
-
-        const after = await tx.registration.update({
-          where: { id: registrationId },
-          data: {
-            customData: data.customData,
-            status: data.status,
-            group: data.group,
-          },
-          include: this.registrationInclude,
-        });
-
-        await this.audit.updated(registrationAuditPolicy, before, after);
-
-        return after;
-      });
-    }
-
     return this.transaction(async (tx) => {
-      const before: AuditedRegistration =
-        await tx.registration.findUniqueOrThrow({
-          where: { id: registrationId },
-        });
+      const before = await tx.registration.findUniqueOrThrow({
+        where: { id: registrationId },
+      });
+      assertReviewConfirmed(before, update.status, update.confirmProofMismatch);
 
-      let computedData: Partial<Prisma.RegistrationCreateInput> = {};
-      let formFiles: FileChange | undefined;
-      let formData: Record<string, unknown> | undefined;
-      let sensitive = false;
-
-      if (data.data) {
-        // Read as the form it was answered in: the group's `{event.*}` values
-        // and the locale can change what the form shows and computes.
-        const form = new RegistrationForm(
-          event,
-          data.group ?? before.group,
-          before.locale,
-        );
-        // Read before the new response replaces it, to tell what it removed.
-        const previousFileIds = form.load(before.data).getFileIds();
-        form.load(data.data);
-        sensitive = form.sensitiveAnswers().length > 0;
-        // Stored as the form leaves it, like a new registration.
-        formData = form.data;
-        computedData = registrationColumns(form);
-        formFiles = { previous: previousFileIds, next: form.getFileIds() };
-      }
-      if (data.customFiles) {
-        before.customFiles = await this.customFileSlots(tx, registrationId);
-      }
-
-      if (data.customFiles) {
-        const invalidSlots = await this.fileService.syncFileSlots(
-          tx,
-          'registrationId',
-          registrationId,
-          CUSTOM_FILE_FIELD_PREFIX,
-          data.customFiles,
-          sessionId,
-        );
-
-        if (invalidSlots.length > 0) {
-          throw new ApiError(
-            httpStatus.BAD_REQUEST,
-            `Invalid file for custom file field(s): ${invalidSlots.join(', ')}`,
-          );
-        }
-      }
-
-      const files = formFiles
-        ? await this.syncFormFiles(tx, registrationId, formFiles, sessionId)
+      const answers = update.data
+        ? answersUpdate(event, before, update.data, update.group)
+        : undefined;
+      const customFilesBefore = update.customFiles
+        ? await this.syncCustomFiles(
+            tx,
+            registrationId,
+            update.customFiles,
+            sessionId,
+          )
+        : undefined;
+      const files = answers
+        ? await this.syncFormFiles(tx, registrationId, answers.files, sessionId)
         : undefined;
 
       const after = await tx.registration
@@ -343,48 +312,65 @@ export class RegistrationService extends BaseService {
           where: {
             id: registrationId,
             // Sensitive answers deleted for good never come back through an
-            // edit (architecture/privacy.md, 8). Part of the write, so a deletion that
-            // started since is caught too.
-            ...(sensitive ? { event: notRetentionPurged } : {}),
+            // edit (architecture/privacy.md, 8). Part of the write, so a
+            // deletion that started since is caught too.
+            ...(answers?.sensitive ? { event: notRetentionPurged } : {}),
           },
           data: {
-            ...computedData,
-            data: formData,
-            customData: data.customData,
-            status: data.status,
-            group: data.group,
+            ...answers?.columns,
+            data: answers?.data,
+            customData: update.customData,
+            status: update.status,
+            group: update.group,
             files,
           },
           include: this.registrationInclude,
         })
         .catch((error: unknown) => {
           // The registration was read above, so a miss is the purge filter.
-          if (
-            sensitive &&
-            error instanceof Prisma.PrismaClientKnownRequestError &&
-            error.code === 'P2025'
-          ) {
-            throw new ApiError(
-              httpStatus.CONFLICT,
-              'Sensitive data of this event is deleted or being deleted, so it cannot be entered again. If the deletion was interrupted, finish it on the Data page first.',
-            );
-          }
-          throw error;
+          throw answers?.sensitive && isRecordNotFound(error)
+            ? sensitiveDataPurgedError()
+            : error;
         });
 
       await this.audit.updated(
         registrationAuditPolicy,
-        before,
-        data.customFiles
-          ? {
-              ...after,
-              customFiles: { ...before.customFiles, ...data.customFiles },
-            }
-          : after,
+        withCustomFiles(before, customFilesBefore),
+        withCustomFiles(
+          after,
+          customFilesBefore && { ...customFilesBefore, ...update.customFiles },
+        ),
       );
 
       return after;
     });
+  }
+
+  /** Assigns custom file slots; returns the assignments they replaced. */
+  private async syncCustomFiles(
+    tx: PrismaTransaction,
+    registrationId: string,
+    slots: Record<string, string | null>,
+    sessionId: string,
+  ): Promise<Record<string, string>> {
+    const previous = await this.customFileSlots(tx, registrationId);
+
+    const invalidSlots = await this.fileService.syncFileSlots(
+      tx,
+      'registrationId',
+      registrationId,
+      CUSTOM_FILE_FIELD_PREFIX,
+      slots,
+      sessionId,
+    );
+    if (invalidSlots.length > 0) {
+      throw new ApiError(
+        httpStatus.BAD_REQUEST,
+        `Invalid file for custom file field(s): ${invalidSlots.join(', ')}`,
+      );
+    }
+
+    return previous;
   }
 
   private async customFileSlots(
@@ -534,14 +520,20 @@ export class RegistrationService extends BaseService {
       await tx.$queryRaw`SELECT id FROM registrations WHERE id = ${registrationId} FOR UPDATE`;
       const registration = await tx.registration.findUnique({
         where: { id: registrationId },
-        select: BULK_REGISTRATION_SELECT,
+        select: { ...BULK_REGISTRATION_SELECT, proofRecords: true },
       });
       if (!registration) {
         return false;
       }
 
       const cleared = formFor(registration, (form) => {
-        if (form.sensitiveAnswers().length === 0) {
+        // Read before the response is cleared: entry paths need its panels.
+        const proofRecords = registration.proofRecords
+          ? form.withoutSensitiveProof(
+              registration.proofRecords as unknown as ProofRecords,
+            )
+          : null;
+        if (form.sensitiveAnswers().length === 0 && !proofRecords) {
           return null;
         }
         // Columns and files are read off the cleared response, so no copy of
@@ -550,7 +542,11 @@ export class RegistrationService extends BaseService {
         const data = form.withoutSensitiveAnswers();
 
         return {
-          data: { ...registrationColumns(form), data },
+          data: {
+            ...registrationColumns(form),
+            data,
+            ...(proofRecords ? { proofRecords } : {}),
+          },
           removed: removedFiles({ previous, next: form.getFileIds() }),
         };
       });
@@ -621,6 +617,50 @@ export class RegistrationService extends BaseService {
 
     return count;
   }
+}
+
+/**
+ * The columns, answers and files a changed response leads to. Read as the form
+ * it was answered in: the group's `{event.*}` values and the locale can change
+ * what the form shows and computes.
+ */
+function answersUpdate(
+  event: EventWithFreePlaces,
+  before: Registration,
+  data: Record<string, unknown>,
+  group: string | null | undefined,
+) {
+  const form = new RegistrationForm(
+    event,
+    group ?? before.group,
+    before.locale,
+  );
+  // Read before the new response replaces it, to tell what it removed.
+  const previous = form.load(before.data).getFileIds();
+  form.load(data);
+
+  return {
+    columns: registrationColumns(form),
+    // Stored as the form leaves it, like a new registration.
+    data: form.data,
+    files: { previous, next: form.getFileIds() } satisfies FileChange,
+    sensitive: form.sensitiveAnswers().length > 0,
+  };
+}
+
+/** Adds custom file slots to an audited snapshot, when the update set any. */
+function withCustomFiles(
+  registration: Registration,
+  customFiles: AuditedRegistration['customFiles'],
+): AuditedRegistration {
+  return customFiles ? { ...registration, customFiles } : registration;
+}
+
+function sensitiveDataPurgedError(): ApiError {
+  return new ApiError(
+    httpStatus.CONFLICT,
+    'Sensitive data of this event is deleted or being deleted, so it cannot be entered again. If the deletion was interrupted, finish it on the Data page first.',
+  );
 }
 
 /** Deleted data is never restored (architecture/privacy.md, 8). */

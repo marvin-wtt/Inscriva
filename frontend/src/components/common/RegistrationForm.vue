@@ -149,19 +149,20 @@ import {
   type SubmitState,
 } from '@/components/common/registrationSubmitStatus';
 import { emphasizeForwardNavigation } from '@/lib/surveyJs/navigation';
-import {
-  addAmountSummary,
-  amountPresented,
-  trackAmountDue,
-} from '@/lib/surveyJs/amountDue';
-import type { EventDetails, Registration } from '@inscriva/common/entities';
+import { addAmountSummary, trackAmountDue } from '@/lib/surveyJs/amountDue';
+import type {
+  EventDetails,
+  Registration,
+  RegistrationDisplayed,
+} from '@inscriva/common/entities';
 import { useAPIService } from '@/services/APIService';
 import { registrationRefusal } from '@/services/RegistrationService';
 import {
-  consentTexts,
   prepareEventSurvey,
+  proofRecords,
   unconsentedQuestions,
 } from '@inscriva/common/form';
+import { proofWordings } from '@inscriva/common/domain/registration';
 import { useErrorExtractor } from '@/composables/errorText';
 
 const { locale, t } = useI18n();
@@ -177,10 +178,8 @@ interface Props {
     id: string,
     formData: Record<string, unknown>,
     locale: string,
-    // What the form displayed, for the server to compare — never an amount.
-    displayedTotal?: number,
-    // The consent texts the form displayed, compared the same way.
-    displayedConsents?: Record<string, string>,
+    // What the form showed, for the server to compare — never an amount.
+    displayed?: RegistrationDisplayed,
   ) => Promise<Registration | void>;
   uploadFileFn?: (file: File) => Promise<string>;
   // `moderate`: a manager edits the answers; `view`: they are only shown.
@@ -276,6 +275,9 @@ if (amountDue) {
 const bgColor = ref<string>();
 
 const eventData = toRef(props, 'eventDetails');
+// The version this form was built from: a refetched event updates its
+// variables, never its questions.
+const formVersion = props.eventDetails.formVersion;
 
 watch(locale, (value) => {
   model.locale = value;
@@ -367,20 +369,17 @@ function createModel(form: object): SurveyModel {
 
     toStoredFiles(sender);
 
-    // What the form presented, if it presented a price at all. Only for the
-    // server to compare: it charges its own amount, whatever this says.
-    const displayedTotal =
-      amountDue && amountPresented(sender, amountDue)
-        ? amountDue.amount
-        : undefined;
-
     try {
       const registration = await submitFn(
         props.eventDetails.id,
         sender.data ?? {},
         sender.locale,
-        displayedTotal,
-        consentTexts(sender),
+        {
+          formVersion,
+          proof: proofWordings(proofRecords(sender)),
+          // Compared only: the server charges its own amount.
+          total: amountDue?.amount,
+        },
       );
       submittedRegistration.value = registration ?? undefined;
       submitted.value = true;
@@ -463,17 +462,14 @@ submit:
   saving:
     title: 'Submitting registration'
     text: 'Please wait while your registration is being saved.'
-  priceChanged:
-    title: 'The price has changed'
-    text: 'The price changed while you were filling in the form. Please reload the page and register again.'
+  formChanged:
+    title: 'This form was updated'
+    text: 'The form changed while you were filling it in. Please reload the page and fill it in again.'
     reload: 'Reload page'
   consentMissing:
     title: 'Some answers cannot be saved'
     text: 'The form asks for health or other sensitive details but not for the consent they need. Remove those answers to register anyway, or contact the organizer.'
     edit: 'Edit answers'
-  consentChanged:
-    title: 'The consent text has changed'
-    text: 'A consent question changed while you were filling in the form. Please reload the page, read it again and register again.'
   error:
     title: 'Registration failed'
     text: 'Your registration could not be saved. Please try again.'
@@ -501,17 +497,14 @@ submit:
   saving:
     title: 'Anmeldung wird gesendet'
     text: 'Bitte warte, während deine Anmeldung gespeichert wird.'
-  priceChanged:
-    title: 'Der Preis hat sich geändert'
-    text: 'Der Preis hat sich geändert, während du das Formular ausgefüllt hast. Bitte lade die Seite neu und melde dich erneut an.'
+  formChanged:
+    title: 'Das Formular wurde geändert'
+    text: 'Das Formular hat sich geändert, während du es ausgefüllt hast. Bitte lade die Seite neu und fülle es noch einmal aus.'
     reload: 'Seite neu laden'
   consentMissing:
     title: 'Einige Angaben können nicht gespeichert werden'
     text: 'Das Formular fragt nach Gesundheits- oder anderen sensiblen Angaben, holt aber die dafür nötige Einwilligung nicht ein. Entferne diese Angaben, um dich trotzdem anzumelden, oder wende dich an die Veranstalter.'
     edit: 'Angaben bearbeiten'
-  consentChanged:
-    title: 'Der Einwilligungstext hat sich geändert'
-    text: 'Eine Einwilligungsfrage hat sich geändert, während du das Formular ausgefüllt hast. Bitte lade die Seite neu, lies sie erneut und melde dich noch einmal an.'
   error:
     title: 'Anmeldung fehlgeschlagen'
     text: 'Deine Anmeldung konnte nicht gespeichert werden. Bitte versuche es erneut.'
@@ -539,17 +532,14 @@ submit:
   saving:
     title: "Envoi de l'inscription"
     text: "Veuillez patienter pendant l'enregistrement de votre inscription."
-  priceChanged:
-    title: 'Le prix a changé'
-    text: 'Le prix a changé pendant que tu remplissais le formulaire. Recharge la page et inscris-toi à nouveau.'
+  formChanged:
+    title: 'Le formulaire a été modifié'
+    text: 'Le formulaire a changé pendant que tu le remplissais. Recharge la page et remplis-le à nouveau.'
     reload: 'Recharger la page'
   consentMissing:
     title: 'Certaines réponses ne peuvent pas être enregistrées'
     text: 'Le formulaire demande des données de santé ou d’autres données sensibles, mais pas le consentement nécessaire. Supprime ces réponses pour t’inscrire quand même, ou contacte l’organisateur.'
     edit: 'Modifier les réponses'
-  consentChanged:
-    title: 'Le texte du consentement a changé'
-    text: 'Une question de consentement a changé pendant que tu remplissais le formulaire. Recharge la page, relis-la et inscris-toi à nouveau.'
   error:
     title: "Échec de l'inscription"
     text: "Votre inscription n'a pas pu être enregistrée. Veuillez réessayer."
@@ -577,17 +567,14 @@ submit:
   saving:
     title: 'Wysyłanie rejestracji'
     text: 'Poczekaj, trwa zapisywanie rejestracji.'
-  priceChanged:
-    title: 'Cena się zmieniła'
-    text: 'Cena zmieniła się podczas wypełniania formularza. Odśwież stronę i zarejestruj się ponownie.'
+  formChanged:
+    title: 'Formularz został zmieniony'
+    text: 'Formularz zmienił się podczas wypełniania. Odśwież stronę i wypełnij go ponownie.'
     reload: 'Odśwież stronę'
   consentMissing:
     title: 'Niektórych odpowiedzi nie można zapisać'
     text: 'Formularz pyta o dane o zdrowiu lub inne dane wrażliwe, ale nie prosi o wymaganą zgodę. Usuń te odpowiedzi, aby mimo to się zarejestrować, albo skontaktuj się z organizatorem.'
     edit: 'Edytuj odpowiedzi'
-  consentChanged:
-    title: 'Treść zgody się zmieniła'
-    text: 'Pytanie o zgodę zmieniło się podczas wypełniania formularza. Odśwież stronę, przeczytaj je ponownie i zarejestruj się jeszcze raz.'
   error:
     title: 'Rejestracja nie powiodła się'
     text: 'Nie udało się zapisać rejestracji. Spróbuj ponownie.'
@@ -615,17 +602,14 @@ submit:
   saving:
     title: 'Odesílání registrace'
     text: 'Počkej prosím, než bude registrace uložena.'
-  priceChanged:
-    title: 'Cena se změnila'
-    text: 'Cena se změnila během vyplňování formuláře. Načti stránku znovu a zaregistruj se znovu.'
+  formChanged:
+    title: 'Formulář byl změněn'
+    text: 'Formulář se během vyplňování změnil. Načti stránku znovu a vyplň ho ještě jednou.'
     reload: 'Načíst stránku znovu'
   consentMissing:
     title: 'Některé odpovědi nelze uložit'
     text: 'Formulář se ptá na zdravotní nebo jiné citlivé údaje, ale nežádá o potřebný souhlas. Odstraň tyto odpovědi, aby ses mohl(a) přesto přihlásit, nebo kontaktuj pořadatele.'
     edit: 'Upravit odpovědi'
-  consentChanged:
-    title: 'Text souhlasu se změnil'
-    text: 'Otázka na souhlas se změnila během vyplňování formuláře. Načti stránku znovu, přečti si ji znovu a zaregistruj se znovu.'
   error:
     title: 'Registrace se nezdařila'
     text: 'Registraci se nepodařilo uložit. Zkus to prosím znovu.'

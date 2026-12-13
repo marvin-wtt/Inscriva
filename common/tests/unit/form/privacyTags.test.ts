@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { Serializer, SurveyModel } from 'survey-core';
 import {
   consentAnswers,
-  consentTexts,
   extractPrivacyTags,
   formPrivacyIssues,
   uncoveredConsentCategories,
@@ -358,95 +357,6 @@ describe('unconsentedQuestions with visibleOnly', () => {
         { ...healthConsent, ...shownIfAllergies },
       ]),
     ).toEqual(['allergies']);
-  });
-});
-
-describe('consentTexts', () => {
-  const survey = () =>
-    new SurveyModel({
-      elements: [
-        { type: 'text', name: 'first_name' },
-        {
-          ...healthConsent,
-          title: 'I agree for {first_name}.',
-          description: 'Voluntary.',
-        },
-        { ...photoConsent, title: 'Photos of {first_name}.' },
-      ],
-    });
-
-  it('renders title and description with placeholders filled', () => {
-    const model = survey();
-    model.data = { first_name: 'Jane', consent_health: true };
-
-    expect(consentTexts(model)).toEqual({
-      consent_health: 'I agree for Jane.\n\nVoluntary.',
-      consent_photos: 'Photos of Jane.',
-    });
-  });
-
-  it('keeps only the consents given when asked to', () => {
-    const model = survey();
-    model.data = { first_name: 'Jane', consent_health: true };
-
-    expect(Object.keys(consentTexts(model, { givenOnly: true }))).toEqual([
-      'consent_health',
-    ]);
-  });
-
-  it('keeps the wording of a consent in every dynamic panel entry', () => {
-    const model = new SurveyModel({
-      elements: [
-        {
-          type: 'paneldynamic',
-          name: 'kids',
-          templateElements: [{ ...healthConsent, title: 'For this child.' }],
-        },
-      ],
-    });
-    model.data = {
-      kids: [{ consent_health: true }, { consent_health: false }],
-    };
-
-    expect(consentTexts(model)).toEqual({
-      'kids.0.consent_health': 'For this child.',
-      'kids.1.consent_health': 'For this child.',
-    });
-    expect(Object.keys(consentTexts(model, { givenOnly: true }))).toEqual([
-      'kids.0.consent_health',
-    ]);
-  });
-
-  it('fills the entry placeholders and keys nested panels by their path', () => {
-    const model = new SurveyModel({
-      elements: [
-        {
-          type: 'paneldynamic',
-          name: 'groups',
-          templateElements: [
-            {
-              type: 'paneldynamic',
-              name: 'kids',
-              templateElements: [
-                { type: 'text', name: 'first_name' },
-                { ...healthConsent, title: 'For {panel.first_name}.' },
-              ],
-            },
-          ],
-        },
-      ],
-    });
-    model.data = {
-      groups: [
-        { kids: [{ first_name: 'Anna' }] },
-        { kids: [{ first_name: 'Ben' }] },
-      ],
-    };
-
-    expect(consentTexts(model)).toEqual({
-      'groups.0.kids.0.consent_health': 'For Anna.',
-      'groups.1.kids.0.consent_health': 'For Ben.',
-    });
   });
 });
 

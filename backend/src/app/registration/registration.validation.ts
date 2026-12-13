@@ -8,11 +8,43 @@ import {
   type RegistrationUpdateData,
   type RegistrationUpdateQuery,
   type RegistrationDeleteQuery,
+  type ProofWordings,
 } from '@inscriva/common/entities';
 import type { EventWithRelations } from '#app/event/event.types';
 import { eventGroup } from '@inscriva/common/domain/event';
 
 const RegistrationDataSchema = z.record(z.string(), z.unknown());
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+
+// What the browser showed of the questions kept as proof. Bounded, as the
+// server stores it on a mismatch.
+const proofText = z.string().max(10_000);
+const proofWordingsSchema = z
+  .record(
+    z.string().max(500),
+    z.object({
+      context: z.array(proofText).max(20),
+      title: proofText,
+      description: proofText.optional(),
+      choices: z.array(proofText).max(200).optional(),
+    }),
+  )
+  .refine((records) => Object.keys(records).length <= 300, {
+    error: 'Too many records',
+  }) satisfies ZodType<ProofWordings>;
+
+const registrationParams = z.object({
+  eventId: z.ulid(),
+  registrationId: z.ulid(),
+});
+
+const groupOf = (event: EventWithRelations) =>
+  z
+    .string()
+    .toLowerCase()
+    .refine((group) => event.countries.includes(group), {
+      error: 'Not a group of the event',
+    });
 
 const index = z.object({
   params: z.object({
@@ -21,10 +53,7 @@ const index = z.object({
 });
 
 const show = z.object({
-  params: z.object({
-    eventId: z.ulid(),
-    registrationId: z.ulid(),
-  }),
+  params: registrationParams,
 });
 
 // `fallbackLocale` resolves a missing body locale here, once, so the errors and
@@ -41,29 +70,18 @@ const store = (event: EventWithRelations, fallbackLocale: string) =>
           .optional()
           .transform((locale) => locale ?? fallbackLocale),
         // Defaults to the only country; required when there are several.
-        group: z
-          .string()
-          .toLowerCase()
-          .refine((group) => event.countries.includes(group), {
-            error: 'Not a group of the event',
-          })
+        group: groupOf(event)
           .nullable()
           .optional()
           .transform((group) => eventGroup(event, group)),
-        // Untrusted, never an amount: compared with the server's quote only
-        displayedTotal: z
-          .number()
-          .int()
-          .nonnegative()
-          .optional() satisfies ZodType<
-          RegistrationCreateData['displayedTotal']
-        >,
-        // Untrusted, never stored: compared with the server's rendering only
-        displayedConsents: z
-          .record(z.string().max(255), z.string().max(20_000))
-          .optional() satisfies ZodType<
-          RegistrationCreateData['displayedConsents']
-        >,
+        // Untrusted, never stored or charged: compared only
+        displayed: z
+          .object({
+            formVersion: sha256.optional(),
+            proof: proofWordingsSchema.optional(),
+            total: z.number().int().nonnegative().optional(),
+          })
+          .optional() satisfies ZodType<RegistrationCreateData['displayed']>,
       })
       // Hands on the form it checked, so what is stored is what was validated.
       .transform(async (body, ctx) => {
@@ -94,10 +112,7 @@ const store = (event: EventWithRelations, fallbackLocale: string) =>
 
 const update = (event: EventWithRelations) =>
   z.object({
-    params: z.object({
-      eventId: z.ulid(),
-      registrationId: z.ulid(),
-    }),
+    params: registrationParams,
     body: z
       .object({
         data: RegistrationDataSchema,
@@ -107,13 +122,9 @@ const update = (event: EventWithRelations) =>
           z.ulid().nullable(),
         ),
         status: z.enum(['PENDING', 'WAITLISTED', 'ACCEPTED']).optional(),
+        confirmProofMismatch: z.boolean(),
         // A manager moving the registration; the answers stay as given.
-        group: z
-          .string()
-          .toLowerCase()
-          .refine((group) => event.countries.includes(group), {
-            error: 'Not a group of the event',
-          }),
+        group: groupOf(event),
       })
       .partial() satisfies ZodType<RegistrationUpdateData>,
     query: z
@@ -124,10 +135,7 @@ const update = (event: EventWithRelations) =>
   });
 
 const destroy = z.object({
-  params: z.object({
-    eventId: z.ulid(),
-    registrationId: z.ulid(),
-  }),
+  params: registrationParams,
   query: z
     .object({
       suppressMessage: z.stringbool(),

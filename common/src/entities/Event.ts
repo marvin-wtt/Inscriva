@@ -63,6 +63,11 @@ export interface Event extends Identifiable {
 export interface EventDetails extends Event {
   form: FormJson;
   themes: Record<string, ITheme>;
+  /**
+   * Changes whenever the form or the event data it shows changes. A form sends
+   * the one it was opened with, so the server can tell it is outdated.
+   */
+  formVersion: string;
 }
 
 // Fields the server derives or assigns — never accepted in a write payload.
@@ -79,7 +84,8 @@ type EventServerFields =
   | 'registrationDataPurgedAt'
   | 'logo'
   | 'banner'
-  | 'archivedAt';
+  | 'archivedAt'
+  | 'formVersion';
 
 // Fields redeclared below with different optionality — must not stay required via Omit<EventDetails, ...>.
 type EventOverriddenFields =

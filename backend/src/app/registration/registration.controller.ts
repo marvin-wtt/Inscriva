@@ -114,7 +114,7 @@ export class RegistrationController extends BaseController {
   async store(req: Request, res: Response) {
     const event = req.modelOrFail('event');
     const {
-      body: { form, locale, group, displayedTotal, displayedConsents },
+      body: { form, locale, group, displayed },
     } = await req.validate(validator.store(event, req.preferredLocale()));
 
     const registration = await this.registrationService.createRegistration(
@@ -123,8 +123,8 @@ export class RegistrationController extends BaseController {
         form,
         locale,
         group,
-        fileField: req.sessionId,
-        displayed: { total: displayedTotal, consents: displayedConsents },
+        uploadSessionId: req.sessionId,
+        displayed,
       },
     );
 
@@ -151,11 +151,8 @@ export class RegistrationController extends BaseController {
 
     void this.realtimeService.emit(
       event.id,
-
       'registration_fee',
-
       registration.id,
-
       'created',
     );
 
@@ -167,7 +164,14 @@ export class RegistrationController extends BaseController {
   async update(req: Request, res: Response) {
     const event = req.modelOrFail('event');
     const {
-      body: { data, customData, customFiles, status, group },
+      body: {
+        data,
+        customData,
+        customFiles,
+        status,
+        group,
+        confirmProofMismatch,
+      },
       query: { suppressMessage },
     } = await req.validate(validator.update(event));
     const previousRegistration = req.modelOrFail('registration');
@@ -178,6 +182,7 @@ export class RegistrationController extends BaseController {
       customFiles,
       status,
       group,
+      confirmProofMismatch,
     };
 
     const registration = await this.registrationService.updateRegistrationById(

@@ -34,7 +34,8 @@ export {
   answeredSpecialCategoryQuestions,
   clearSpecialCategoryAnswers,
   consentAnswers,
-  consentTexts,
+  isSensitiveQuestion,
+  isShown,
   isSpecialCategory,
   extractPrivacyTags,
   taggedSpecialCategories,
@@ -51,6 +52,8 @@ export {
   type FormPrivacyIssues,
 } from './privacyCompliance.js';
 export { specialCategoryFieldTest } from './purgedFields.js';
+export { displayValueOf } from './displayValue.js';
+export { proofRecords, withoutSensitiveProof } from './proofRecords.js';
 export {
   reservedNameIssue,
   reservedNameUses,
@@ -109,11 +112,13 @@ export {
   PRIVACY_CONSENT_PROPERTY,
   PRIVACY_CONSENT_PURPOSE_PROPERTY,
   PRIVACY_CONSENT_FOR_PROPERTY,
+  KEEP_AS_PROOF_PROPERTY,
   eventDataTypeOf,
   isPriced,
   priceOf,
   privacyCategoryOf,
   isConsent,
+  isKeptAsProof,
   consentCategoriesOf,
   consentPurposesOf,
 } from './properties/accessors.js';

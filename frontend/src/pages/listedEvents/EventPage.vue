@@ -237,6 +237,7 @@ import { countryName } from '@/utils/countries';
 import {
   type EventDetails,
   type EventRegistrationStatus,
+  type RegistrationDisplayed,
 } from '@inscriva/common/entities';
 import { forGroup } from '@inscriva/common/utils';
 import { isAPIServiceError, useAPIService } from '@/services/APIService';
@@ -557,15 +558,13 @@ async function submit(
   eventId: string,
   formData: Record<string, unknown>,
   locale: string,
-  displayedTotal?: number,
-  displayedConsents?: Record<string, string>,
+  displayed?: RegistrationDisplayed,
 ) {
   return api.createRegistration(eventId, {
     data: formData,
     locale,
     group: group.value ?? null,
-    displayedTotal,
-    displayedConsents,
+    displayed,
   });
 }
 
