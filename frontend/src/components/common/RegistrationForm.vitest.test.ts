@@ -121,7 +121,7 @@ describe('RegistrationForm', () => {
       },
       custom: false,
     },
-  ])('detects the form-defined completed page for $name', async (testCase) => {
+  ])('shows the status with $name', async (testCase) => {
     const wrapper = mount(RegistrationForm, {
       props: {
         eventDetails: {
@@ -140,9 +140,13 @@ describe('RegistrationForm', () => {
     survey.doComplete();
     await flushPromises();
 
+    // The status is never replaced; a form-defined page is shown below it.
     expect(
-      wrapper.find('[data-test="registration-submit-status"]').exists(),
-    ).toBe(!testCase.custom);
+      wrapper.find('[data-test="registration-submit-status-success"]').exists(),
+    ).toBe(true);
+    expect(
+      wrapper.find('[data-test="registration-completed-html"]').exists(),
+    ).toBe(testCase.custom);
   });
 
   it('asks the page for a fresh form to register another person', async () => {
@@ -255,13 +259,15 @@ describe('RegistrationForm', () => {
       .trigger('click');
     await flushPromises();
 
-    // The retry re-fires onComplete and, on success, reveals the survey's
-    // completed page and dismisses the error overlay.
+    // The retry re-fires onComplete and, on success, swaps the error for the
+    // success status with the form's completed page.
     expect(submitFn).toHaveBeenCalledTimes(2);
-    expect(survey.showCompletePage).toBe(true);
     expect(
-      wrapper.find('[data-test="registration-submit-status"]').exists(),
-    ).toBe(false);
+      wrapper.find('[data-test="registration-submit-status-success"]').exists(),
+    ).toBe(true);
+    expect(
+      wrapper.get('[data-test="registration-completed-html"]').text(),
+    ).toBe('Registration successful');
   });
 
   it('shows a pending-specific message when the registration is left pending', async () => {
