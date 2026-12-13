@@ -94,20 +94,24 @@ import {
 import { QForm, useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
 
-withDefaults(
-  defineProps<{
-    title: string;
-    subtitle?: string | undefined;
-    width?: number;
-    /** Shown in a tonal circle before the title. */
-    icon?: string | undefined;
-    /** For content with forms of its own; `submit` is then never emitted. */
-    noForm?: boolean;
-    /** Shows the close button beside actions too; a sheet is swiped away. */
-    closable?: boolean;
-  }>(),
-  { width: 560, subtitle: undefined, icon: undefined, noForm: false },
-);
+const {
+  title,
+  subtitle,
+  width = 560,
+  icon,
+  noForm = false,
+  closable = false,
+} = defineProps<{
+  title: string;
+  subtitle?: string | undefined;
+  width?: number;
+  /** Shown in a tonal circle before the title. */
+  icon?: string | undefined;
+  /** For content with forms of its own; `submit` is then never emitted. */
+  noForm?: boolean;
+  /** Shows the close button beside actions too; a sheet is swiped away. */
+  closable?: boolean;
+}>();
 
 const emit = defineEmits<{
   submit: [];

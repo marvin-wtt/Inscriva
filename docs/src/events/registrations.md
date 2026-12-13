@@ -17,8 +17,10 @@ Registration is open only when all of this holds:
   [Organizations & verification](../concepts/organizations#what-waits-for-verification).
 - **The form is consistent with the privacy information.** See
   [Privacy in the form](./form/privacy#when-nobody-can-register).
-- **Registration data hasn't been deleted.** Once it has, the event stays
-  closed for good.
+- **The event's data hasn't been wiped.** After _Delete sensitive data_ or
+  _Delete all registrations_, the event stays closed for good (see
+  [Data & deletion](./data-and-deletion#after-deleting)). Deleting single
+  registrations changes nothing.
 
 The event's card and its dashboard say which of these is missing.
 

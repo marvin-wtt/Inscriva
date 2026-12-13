@@ -97,7 +97,7 @@
              are mostly visited by participants, so it opens their section. -->
         <a
           class="event-footer__link"
-          :href="docsUrl('participants/')"
+          :href="docsUrl()"
           target="_blank"
           rel="noopener"
         >
