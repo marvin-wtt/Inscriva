@@ -10,7 +10,6 @@ import {
   isConsent,
   privacyCategoryOf,
 } from './properties/accessors.js';
-import { answerPathOf } from './answerPaths.js';
 
 /**
  * Reads the privacy tags of a form (architecture/privacy.md, section 5): which
@@ -293,40 +292,8 @@ export function unconsentedQuestions(
 }
 
 /** Whether the person can see the question: itself and every panel above it. */
-function isShown(question: Question): boolean {
+export function isShown(question: Question): boolean {
   return question.isVisible && question.isParentVisible;
-}
-
-/**
- * The wording of the form's consent questions as the survey shows them:
- * title and description with placeholders filled, before Markdown. Client and
- * server render the same way, so the two can be compared.
- */
-export function consentTexts(
-  survey: SurveyModel,
-  options: { givenOnly?: boolean } = {},
-): Record<string, string> {
-  const texts: Record<string, string> = {};
-
-  // Nested too: the consent gate counts a consent inside a dynamic panel, so
-  // its wording is proof like any other.
-  for (const question of survey.getAllQuestions(false, false, true)) {
-    if (
-      !isConsent(question) ||
-      (options.givenOnly && question.value !== true)
-    ) {
-      continue;
-    }
-
-    texts[answerPathOf(question)] = [question.title, question.description]
-      .filter((part): part is string => !!part)
-      // The question's own processor: inside a dynamic panel it fills
-      // `{panel.*}` from its entry too.
-      .map((part) => question.getProcessedText(part))
-      .join('\n\n');
-  }
-
-  return texts;
 }
 
 const SPECIAL_CATEGORIES = new Set<unknown>(SPECIAL_CATEGORY_DATA_KEYS);
@@ -359,4 +326,18 @@ export function clearSpecialCategoryAnswers(survey: SurveyModel): void {
       question.clearValue();
     }
   }
+}
+
+/**
+ * Whether a question's answer is sensitive: tagged with a special category
+ * itself, or inside a question that is, such as a tagged dynamic panel.
+ */
+export function isSensitiveQuestion(question: Question): boolean {
+  // Typed as always set, but null for a question that is not nested.
+  const parent = question.parentQuestion as Question | null;
+
+  return (
+    isSpecialCategory(privacyCategoryOf(question)) ||
+    (!!parent && isSensitiveQuestion(parent))
+  );
 }

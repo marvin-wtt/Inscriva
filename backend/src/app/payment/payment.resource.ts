@@ -7,7 +7,7 @@ import {
   paymentBalance,
   amountDueReductions,
   refundableAmount,
-} from '@inscriva/common/utils';
+} from '@inscriva/common/domain/payment';
 import type { PaymentRefund } from '#generated/prisma/client';
 import { JsonResource } from '#core/resource/JsonResource';
 import type {

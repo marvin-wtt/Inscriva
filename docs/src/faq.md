@@ -13,7 +13,8 @@ Registration needs all of these:
 - a **verified organization**;
 - a form whose sensitive questions are covered by the **privacy information**
   and a **consent question**;
-- registration data that **hasn't been deleted**.
+- event data that **hasn't been wiped** with _Delete sensitive data_ or
+  _Delete all registrations_.
 
 The event's card and dashboard say which is missing. See
 [When people can register](./events/registrations#when-people-can-register).

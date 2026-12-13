@@ -3,7 +3,7 @@
 The form decides what personal data an event collects, so it is also where
 Inscriva checks that the [privacy information](../../concepts/privacy) covers
 it. Three settings on a question's _Registration_ tab do this: _Privacy
-category_, _Consent_ and the consent's purpose.
+category_, _Privacy consent_ and the consent's purpose.
 
 ## Privacy categories
 
@@ -45,10 +45,15 @@ applies to registrations by the team too.
 
 ## Consent questions
 
-A consent question is a yes/no question with _Consent_ ticked; only yes/no
-questions have that setting. Its
-wording is stored with each registration, exactly as the registrant saw it, as
-proof of what they agreed to. Set:
+A consent question is a yes/no question with _Privacy consent_ ticked. It's
+consent under data protection law, such as to photos, the newsletter or health
+data; accepting rules or terms is no such consent, so use _Keep as proof_ alone
+for those. A consent is a kind of proof, so the setting appears once _Keep as
+proof_ is ticked, and only on yes/no questions. Its wording and answer are
+stored with each registration, exactly as the registrant saw them, as proof of
+what they agreed to (see [Keeping proof](#keeping-proof)). Unticking _Keep as
+proof_ removes the consent too.
+Set:
 
 - **Consent purpose**: what it's asked for. It offers the purposes that can be
   asked for as consent: medical care, catering, internal documentation,
@@ -78,6 +83,36 @@ A consent with the purpose _Newsletter_ lets the organization import everyone
 who agreed into one of its newsletters later. Each of them then still confirms
 by email.
 
+## Keeping proof
+
+Tick **Keep as proof** on any question whose exact wording and answer you want
+to keep with each registration, such as a permission to swim or a confirmation
+of the terms. Consent questions are always kept.
+
+For every kept question the registrant could see, the registration stores:
+
+- the texts around it: page, panel and entry titles;
+- its title, description and the options offered, with placeholders such as
+  the child's name filled in. **Don't fill in answers to sensitive questions**
+  (such as `{medication}`): the text is stored as shown, so the answer would be
+  kept with it;
+- the answer as shown, including comments and _Other_ texts. A question left
+  empty is stored as _Not answered_.
+
+**Sensitive questions keep their wording only, never the answer.** The editor
+shows a red note under the setting when that applies, also when only some
+columns or panel questions are sensitive. Deleting sensitive data later removes
+answers from the proof too.
+
+Open a registration and choose _Questions kept as proof_ to read them. They're
+part of the data export and are deleted with the registration.
+
+If the form changes while someone is filling it in, submitting is refused and
+they're asked to reload and fill it in again. If the wording they saw still
+differs from the stored one, the registration waits for your review (see
+[Statuses](../registrations#statuses)). Options can't be shown in random order,
+since then everyone would see a different list.
+
 ## Good to know
 
 - **A required sensitive question** gets a note in the editor: registering then
@@ -91,8 +126,8 @@ by email.
   parent said on the phone, with consent given outside the form. That's the
   organizer's responsibility, and the audit log records the edit.
 - **Withdrawing consent** is done by editing the registration and emptying the
-  answers it covered. The stored consent text stays as proof of what was
-  agreed at the time.
+  answers it covered. The stored proof stays as a record of what was agreed at
+  the time.
 - **Removing, renaming or untagging a sensitive question** once registrations
   exist asks for confirmation: its stored answers would no longer count as
   sensitive. Hide the question instead. See

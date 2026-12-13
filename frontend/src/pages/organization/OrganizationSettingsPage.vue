@@ -296,7 +296,7 @@ import SafeDeleteDialog from '@/components/common/dialogs/SafeDeleteDialog.vue';
 import DangerCard from '@/components/common/DangerCard.vue';
 import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { isValidWebsiteUrl, normalizeWebsiteUrl } from '@/utils/websiteUrl';
-import { requiresReverification } from '@inscriva/common/entities';
+import { requiresReverification } from '@inscriva/common/domain/organization';
 import type {
   OrganizationDetails,
   OrganizationUpdateData,

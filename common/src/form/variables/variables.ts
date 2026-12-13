@@ -1,11 +1,10 @@
 import type { SurveyModel } from 'survey-core';
 import type { PerGroup, Translatable } from '../../entities/index.js';
+import { eventGroup, eventGroupFields } from '../../domain/event/index.js';
+import { groupPrice } from '../../domain/payment/index.js';
 import {
-  eventGroup,
-  eventGroupFields,
   formatMoney,
   fromMinorUnits,
-  groupPrice,
   naiveDateTimeToUtcCarrier,
   translate,
   uniformSpaces,
@@ -60,7 +59,7 @@ const GROUP_FIELDS: Record<GroupVariable, true> = {
   organizer: true,
   contactEmail: true,
   maxParticipants: true,
-  freePlaces: true,
+  waitingList: true,
 };
 
 const GROUP_VARIABLES = Object.keys(GROUP_FIELDS) as GroupVariable[];
@@ -73,6 +72,15 @@ export const VARIABLE_NAMES: readonly string[] = [
   'event.group',
   '_validationEnabled',
 ];
+
+/**
+ * Whether a form reads `{event.waitingList}`. SurveyJS only reaches a
+ * variable by its name in the form's own strings (texts, conditions,
+ * expressions), matched case-insensitively.
+ */
+export function readsWaitingList(form: object): boolean {
+  return /event\.waitinglist/i.test(JSON.stringify(form));
+}
 
 export interface VariableOptions {
   // The group chosen before the form, by its country code. Without one, only

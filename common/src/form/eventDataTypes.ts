@@ -1,6 +1,8 @@
 import type { Base } from 'survey-core';
 import type { PrivacyDataCategoryKey } from '../privacy/catalogue.js';
-import { PAYMENT_AMOUNT_TAG } from '../utils/amountDue.js';
+
+/** The `eventDataType` tag a form question uses to contribute to the amount due. */
+export const PAYMENT_AMOUNT_TAG = 'payment_amount';
 
 interface EventDataTypeDefinition {
   /** Whether a question of this kind can carry the tag in the editor. */

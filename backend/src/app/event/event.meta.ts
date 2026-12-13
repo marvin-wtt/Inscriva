@@ -1,6 +1,7 @@
 import type { Event } from '@inscriva/common/entities';
 import type { PageMeta } from '#core/seo/pageMeta';
-import { eventGroupFields, translate } from '@inscriva/common/utils';
+import { translate } from '@inscriva/common/utils';
+import { eventGroupFields } from '@inscriva/common/domain/event';
 import { generateWebUrl } from '#utils/url';
 import { naiveDateTimeToUtcCarrier } from '@inscriva/common/utils';
 

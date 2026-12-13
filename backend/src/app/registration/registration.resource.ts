@@ -1,5 +1,9 @@
 import type { Registration, Room, Bed } from '#generated/prisma/client.js';
-import type { Registration as RegistrationData } from '@inscriva/common/entities';
+import type {
+  ProofRecords,
+  ProofWordings,
+  Registration as RegistrationData,
+} from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 import { customFileSlots } from '#app/registration/registration.helper';
 
@@ -48,8 +52,11 @@ export class RegistrationResource extends JsonResource<
       // file slots (`field = 'custom:<slot>'`).
       customFiles: customFileSlots(this.data.files ?? []),
       locale: this.data.locale,
-      // The proof of what each consent said, as the person saw it.
-      consentTexts: this.data.consentTexts ?? null,
+      // The questions kept as proof, as the person saw them.
+      proofRecords: (this.data.proofRecords as ProofRecords | null) ?? null,
+      // What the browser showed instead; set means flagged for review.
+      displayedProofRecords:
+        (this.data.displayedProofRecords as ProofWordings | null) ?? null,
       room: this.data.bed ? this.data.bed.room.name : null,
       // Use snake case because form keys should be snake case too
       updatedAt: this.data.updatedAt?.toISOString() ?? null,

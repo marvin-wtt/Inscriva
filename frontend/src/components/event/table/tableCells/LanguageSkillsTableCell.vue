@@ -32,7 +32,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue';
-import { normalizeLanguageSkills } from '@inscriva/common/utils';
+import { normalizeLanguageSkills } from '@inscriva/common/domain/registration';
 import type { TableCellProps } from '@/components/event/table/tableCells/TableCellProps';
 import {
   type LanguageSkillEntry,

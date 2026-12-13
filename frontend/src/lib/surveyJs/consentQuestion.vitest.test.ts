@@ -21,6 +21,7 @@ describe('consentQuestionJson', () => {
     expect(consentQuestionJson(survey, ['allergies'], texts)).toEqual({
       type: 'boolean',
       name: 'consent_privacy_data',
+      keepAsProof: true,
       privacyConsent: true,
       privacyConsentPurpose: ['medical_care'],
       privacyConsentFor: ['allergies'],

@@ -10,7 +10,7 @@ Registration for {event.name}, {event.startAtDate} to {event.endAtDate}
 
 Variables also work in conditions and expressions (_Logic_ tab, or a
 question's _visible if_ and similar settings), for example
-`{event.freePlaces} <= 0`.
+`{event.waitingList} = true`.
 
 ## Event variables
 
@@ -33,17 +33,19 @@ question's _visible if_ and similar settings), for example
 These have one value per [group](../../concepts/languages#countries-are-also-groups)
 and resolve to the registrant's group:
 
-| Variable                                      | Value                                                  |
-| --------------------------------------------- | ------------------------------------------------------ |
-| `{event.group}`                               | The group's country code (`de`, `fr` …)                |
-| `{event.organizer}`                           | The group's organizer                                  |
-| `{event.contactEmail}`                        | The group's contact email                              |
-| `{event.maxParticipants}`                     | The group's number of places                           |
-| `{event.freePlaces}`                          | Places still free in the group (`0` or less when full) |
-| `{event.price}` and the other price variables | The group's price                                      |
+| Variable                                      | Value                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------- |
+| `{event.group}`                               | The group's country code (`de`, `fr` …)                              |
+| `{event.organizer}`                           | The group's organizer                                                |
+| `{event.contactEmail}`                        | The group's contact email                                            |
+| `{event.maxParticipants}`                     | The group's number of places                                         |
+| `{event.waitingList}`                         | Whether the group is full, so registering now means the waiting list |
+| `{event.price}` and the other price variables | The group's price                                                    |
 
 A typical use: show a note that the registration goes onto the waiting list
-when `{event.freePlaces} <= 0`.
+when `{event.waitingList} = true`. The number of free places isn't available:
+it would change with every registration and interrupt everyone filling in the
+form.
 
 ## Files
 

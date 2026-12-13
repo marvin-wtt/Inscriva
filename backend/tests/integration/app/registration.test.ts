@@ -584,26 +584,55 @@ describe('/api/v1/events/:eventId/registrations', () => {
         );
       });
 
-      it('should accept a matching price check', async () => {
+      // What the registration page was opened with.
+      const formVersionOf = async (event: Event) =>
+        (await request().get(`/api/v1/events/${event.id}`).expect(200)).body
+          .data.formVersion as string;
+
+      it('should accept the price the form showed', async () => {
         const event = await EventFactory.create(eventWithPrice);
 
         await register(
           event,
           { role: 'counselor' },
-          { displayedTotal: 0 },
+          {
+            displayed: { formVersion: await formVersionOf(event), total: 0 },
+          },
         ).expect(201);
       });
 
-      it('should respond with `409` status code when the displayed total differs', async () => {
+      it('should refuse a form whose price changed since it was opened', async () => {
         const event = await EventFactory.create(eventWithPrice);
+        const formVersion = await formVersionOf(event);
+        await prisma.event.update({
+          where: { id: event.id },
+          data: { price: 15000 },
+        });
 
         const { body } = await register(
           event,
-          { role: 'participant', bus: true },
-          { displayedTotal: 12000 },
+          { role: 'participant' },
+          { displayed: { formVersion, total: 12000 } },
         ).expect(409);
 
-        expect(body).toHaveProperty('errorCode', 'REGISTRATION_PRICE_CHANGED');
+        expect(body).toHaveProperty('errorCode', 'REGISTRATION_FORM_CHANGED');
+        await expect(countRegistrations(event)).resolves.toBe(0);
+      });
+
+      it('should refuse another total on the same form', async () => {
+        const event = await EventFactory.create(eventWithPrice);
+
+        await register(
+          event,
+          { role: 'participant', bus: true },
+          {
+            displayed: {
+              formVersion: await formVersionOf(event),
+              total: 12000,
+            },
+          },
+        ).expect(409);
+
         await expect(countRegistrations(event)).resolves.toBe(0);
       });
     });
@@ -1999,6 +2028,58 @@ describe('/api/v1/events/:eventId/registrations', () => {
           replyTo: event.contactEmail as string,
           subject: 'Registration accepted',
         });
+      });
+
+      it('should send the waiting list message when a pending registration is waitlisted', async () => {
+        const { event, accessToken } = await createEventWithManagerAndToken({
+          ...eventWithEmailAndCountry,
+          messageTemplates: {
+            create: MessageTemplateFactory.build({
+              trigger: 'registration_waitlisted',
+              group: 'fr',
+              subject: 'Registration on waiting list',
+            }),
+          },
+        });
+        const registration = await createRegistration(event, {
+          status: 'PENDING',
+          group: 'fr',
+          emails: ['test@example.com'],
+        });
+
+        await request()
+          .patch(`/api/v1/events/${event.id}/registrations/${registration.id}`)
+          .send({ status: 'WAITLISTED' })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(200);
+
+        expectEmailCount(1);
+        expectEmailWith({ subject: 'Registration on waiting list' });
+      });
+
+      it('should accept a registration flagged for review only once confirmed', async () => {
+        const { event, accessToken } = await createEventWithManagerAndToken(
+          eventWithEmailAndCountry,
+        );
+        const registration = await createRegistration(event, {
+          status: 'PENDING',
+          displayedProofRecords: { swim: { context: [], title: 'Other' } },
+        });
+        const accept = (body: object) =>
+          request()
+            .patch(
+              `/api/v1/events/${event.id}/registrations/${registration.id}`,
+            )
+            .send({ status: 'ACCEPTED', ...body })
+            .auth(accessToken, { type: 'bearer' });
+
+        const { body } = await accept({}).expect(409);
+        expect(body).toHaveProperty(
+          'errorCode',
+          'REGISTRATION_REVIEW_REQUIRED',
+        );
+
+        await accept({ confirmProofMismatch: true }).expect(200);
       });
     });
 

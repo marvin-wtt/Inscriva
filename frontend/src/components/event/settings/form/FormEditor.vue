@@ -73,6 +73,8 @@ import { emphasizeForwardNavigation } from '@/lib/surveyJs/navigation';
 import { setCompleteTextDefault } from '@/lib/surveyJs/completeText';
 import { addAmountSummary, trackAmountDue } from '@/lib/surveyJs/amountDue';
 import { showPricesOnlyWhenTagged } from '@/lib/surveyJs/pricedQuestions';
+import { attachProofWarning } from '@/lib/surveyJs/proofWarning';
+import { attachLiveFormNotice } from '@/lib/surveyJs/liveFormNotice';
 import { readAsDataURL } from '@/utils/readAsDataURL';
 
 const props = defineProps<{
@@ -99,6 +101,17 @@ const creatorOptions: ICreatorOptions = {
 
 const creator = new SurveyCreatorModel(creatorOptions);
 showPricesOnlyWhenTagged(creator);
+attachProofWarning(creator, (warning) => t(`proof.${warning}`));
+
+const liveFormNotice = attachLiveFormNotice(creator, {
+  label: t('live.label'),
+  message: t('live.message'),
+});
+watch(
+  () => props.event.registrationStatus === 'open',
+  (open) => liveFormNotice.setOpen(open),
+  { immediate: true },
+);
 
 // Same options the preset lint test uses (see `formLintOptions`).
 creator.onLintSurvey.add((_, options) => {
@@ -560,6 +573,11 @@ attachCreatorFiles(creator, {
   padding-inline: 4px;
 }
 
+.proof-warning {
+  color: var(--md3-error);
+  font-weight: 600;
+}
+
 .form-check-action--warning {
   --sjs2-color-fg-basic-primary: var(--md3-warning);
   color: var(--md3-warning);
@@ -571,6 +589,12 @@ attachCreatorFiles(creator, {
 </style>
 
 <i18n lang="yaml" locale="en">
+live:
+  label: 'Registration is open'
+  message: 'Registration is open: every change you save makes registrations in progress invalid. Anyone filling in the form is asked to start over.'
+proof:
+  all: "Sensitive data: only the question's text is kept, never the answer."
+  some: "Sensitive parts: their answers are not kept, only the question's text."
 names:
   underscore: 'Names starting with an underscore are reserved for the platform.'
   separator: 'Names cannot contain a dot.'
@@ -635,6 +659,12 @@ privacy:
 </i18n>
 
 <i18n lang="yaml" locale="de">
+live:
+  label: 'Anmeldung ist offen'
+  message: 'Die Anmeldung ist offen: Jede Änderung, die du speicherst, macht laufende Anmeldungen ungültig. Wer das Formular gerade ausfüllt, muss von vorne beginnen.'
+proof:
+  all: 'Sensible Daten: Gespeichert wird nur der Fragetext, nie die Antwort.'
+  some: 'Sensible Teile: Ihre Antworten werden nicht gespeichert, nur der Fragetext.'
 names:
   underscore: 'Namen, die mit einem Unterstrich beginnen, sind für die Plattform reserviert.'
   separator: 'Namen dürfen keinen Punkt enthalten.'
@@ -699,6 +729,12 @@ privacy:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+live:
+  label: 'Inscriptions ouvertes'
+  message: 'Les inscriptions sont ouvertes : chaque modification enregistrée invalide les inscriptions en cours. Les personnes qui remplissent le formulaire doivent recommencer.'
+proof:
+  all: 'Données sensibles : seul le texte de la question est conservé, jamais la réponse.'
+  some: 'Parties sensibles : leurs réponses ne sont pas conservées, seul le texte de la question.'
 names:
   underscore: 'Les noms commençant par un tiret bas sont réservés à la plateforme.'
   separator: 'Les noms ne peuvent pas contenir de point.'
@@ -763,6 +799,12 @@ privacy:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+live:
+  label: 'Zapisy są otwarte'
+  message: 'Zapisy są otwarte: każda zapisana zmiana unieważnia zgłoszenia w toku. Osoby wypełniające formularz muszą zacząć od nowa.'
+proof:
+  all: 'Dane wrażliwe: zapisywana jest tylko treść pytania, nigdy odpowiedź.'
+  some: 'Części wrażliwe: ich odpowiedzi nie są zapisywane, tylko treść pytania.'
 names:
   underscore: 'Nazwy zaczynające się od podkreślnika są zarezerwowane dla platformy.'
   separator: 'Nazwy nie mogą zawierać kropki.'
@@ -827,6 +869,12 @@ privacy:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+live:
+  label: 'Přihlášky jsou otevřené'
+  message: 'Přihlášky jsou otevřené: každá uložená změna zneplatní rozpracované přihlášky. Kdo formulář právě vyplňuje, musí začít znovu.'
+proof:
+  all: 'Citlivé údaje: uloží se jen text otázky, nikdy odpověď.'
+  some: 'Citlivé části: jejich odpovědi se neukládají, jen text otázky.'
 names:
   underscore: 'Názvy začínající podtržítkem jsou vyhrazeny pro platformu.'
   separator: 'Názvy nesmí obsahovat tečku.'

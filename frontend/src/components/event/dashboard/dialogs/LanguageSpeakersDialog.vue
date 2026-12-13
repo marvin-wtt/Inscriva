@@ -82,7 +82,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDialogPluginComponent, useQuasar } from 'quasar';
 import type { Registration } from '@inscriva/common/entities';
-import { spokenLanguages } from '@inscriva/common/utils';
+import { spokenLanguages } from '@inscriva/common/domain/registration';
 import { useLanguageSkills } from '@/composables/languageSkills';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import { useEventDetailsStore } from '@/stores/event-details-store';

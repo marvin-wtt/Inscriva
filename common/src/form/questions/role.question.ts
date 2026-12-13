@@ -5,17 +5,7 @@ import type {
 } from 'survey-core';
 import { Serializer } from 'survey-core';
 import type { Localized } from '../../locales.js';
-
-/** The participant role; any other is staff. */
-export const PARTICIPANT_ROLE = 'participant';
-
-/**
- * Whether a registration is a participant's, counted against the event's
- * places: the participant role, or none at all.
- */
-export function isParticipant(role: string | null | undefined): boolean {
-  return !role || role === PARTICIPANT_ROLE;
-}
+import { PARTICIPANT_ROLE } from '../../entities/index.js';
 
 type RoleQuestionConfiguration = ICustomQuestionTypeConfiguration & {
   initialChoices: ItemValue[];

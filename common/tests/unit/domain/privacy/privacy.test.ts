@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { privacyIssueKind } from '../../../src/form/privacyCompliance.js';
+import { privacyIssueKind } from '../../../../src/domain/privacy/index.js';
 
 describe('privacyIssueKind', () => {
   const issues = { undeclared: ['religion', 'health'], uncovered: ['health'] };

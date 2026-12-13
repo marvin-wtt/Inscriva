@@ -100,7 +100,7 @@ PaymentRefund  id, paymentId, status, amount, refundedOn, reason?,
 - **Not finance refunds.** An expense of type `REFUND` is money coming back
   for a purchase; a `PaymentRefund` is a fee going back to a registrant. UI,
   translation keys and audit actions keep the two apart ("fee refund").
-- **Balance** (`common/src/utils/paymentBalance.ts`, shared with the
+- **Balance** (`common/src/domain/payment/balance.ts`, shared with the
   frontend): paid − refunded against the amount due, as `UNPAID`, `PARTIAL`,
   `PAID`, `OVERPAID` (with the excess), `REFUNDED`, or `NOT_REQUIRED`. It
   lives on the fees projection only: `RegistrationResource` carries no

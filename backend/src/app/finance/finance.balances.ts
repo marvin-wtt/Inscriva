@@ -8,9 +8,9 @@ import type {
 } from '@inscriva/common/entities';
 import {
   type PaymentLedgerEntry,
-  partyKey,
   paymentBalance,
-} from '@inscriva/common/utils';
+} from '@inscriva/common/domain/payment';
+import { partyKey } from '@inscriva/common/domain/finance';
 
 export interface BalanceExpense {
   type: 'EXPENSE' | 'REFUND';

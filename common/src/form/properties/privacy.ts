@@ -12,6 +12,8 @@ import {
   consentCategoriesOf,
   consentPurposesOf,
   isConsent,
+  isKeptAsProof,
+  KEEP_AS_PROOF_PROPERTY,
   PRIVACY_CATEGORY_PROPERTY,
   PRIVACY_CONSENT_FOR_PROPERTY,
   PRIVACY_CONSENT_PROPERTY,
@@ -32,15 +34,20 @@ export const privacyCategory: PropertyDefinition = {
   },
 };
 
-/** Marks a boolean as a consent, whose wording is kept as proof. */
+/**
+ * Marks a boolean as consent under data protection law, a kind of proof:
+ * offered once the question is kept as proof (`keepAsProof`).
+ */
 export const privacyConsent: PropertyDefinition = {
   className: 'boolean',
   propertyInfo: {
     name: `${PRIVACY_CONSENT_PROPERTY}:boolean`,
     default: false,
+    dependsOn: [KEEP_AS_PROOF_PROPERTY],
+    visibleIf: isKeptAsProof,
     category: REGISTRATION_PROPERTY_CATEGORY,
     categoryIndex: REGISTRATION_PROPERTY_CATEGORY_INDEX,
-    visibleIndex: 4,
+    visibleIndex: 5,
   },
 };
 
@@ -59,7 +66,7 @@ export const privacyConsentPurpose: PropertyDefinition = {
     visibleIf: isConsent,
     category: REGISTRATION_PROPERTY_CATEGORY,
     categoryIndex: REGISTRATION_PROPERTY_CATEGORY_INDEX,
-    visibleIndex: 5,
+    visibleIndex: 6,
   },
 };
 
@@ -90,6 +97,6 @@ export const privacyConsentFor: PropertyDefinition = {
       isConsent(obj) && taggedSpecialCategories(formOf(obj)).length > 0,
     category: REGISTRATION_PROPERTY_CATEGORY,
     categoryIndex: REGISTRATION_PROPERTY_CATEGORY_INDEX,
-    visibleIndex: 6,
+    visibleIndex: 7,
   },
 };

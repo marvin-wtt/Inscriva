@@ -632,9 +632,10 @@ sign-off. What that leaves open:
 - **[implemented]** The presets tag their questions and ask for consent before
   health data (Phase 2, below). Events created earlier keep their saved forms.
 - **[implemented]** Consent is enforced for every event (Phase 3, below).
-- **[implemented]** The wording of every tagged consent is stored with the
-  registration (`Registration.consentTexts`). Untagged consent questions are not
-  copied; the form editor autosaves, so their wording is not provable.
+- **[implemented]** The wording and answer of every tagged consent, and of any
+  question marked _Keep as proof_, is stored with the registration
+  (`Registration.proofRecords`). Other questions are not copied; the form editor
+  autosaves, so their wording is not provable.
 
 ### Planned: consent questions and special categories
 
@@ -656,8 +657,8 @@ be tagged, and only boolean questions can be consents.
 
 - `privacyCategory` on a data question: the catalogue key it collects (`health`,
   `allergies`, …).
-- `privacyConsent: true` on a consent question: its wording is copied into the
-  registration (see "Proof"). Used by every consent — photos, carpool list,
+- `privacyConsent: true` on a consent question: its wording and answer are
+  copied into the registration (see "Proof"). Used by every consent — photos, carpool list,
   newsletter, health.
 - `privacyConsentFor` on a consent question, optional: the special categories it
   unlocks. Only these feed the registration gate and the submission check.
@@ -701,7 +702,7 @@ be tagged, and only boolean questions can be consents.
   treated as sensitive and to check free-text fields too.
 - **[review]** Tagging rests on the organizer, as controller. The platform enforces
   consequences of what is tagged; it does not try to discover what is not. An
-  untagged consent question gets no wording copy.
+  untagged consent question gets no wording copy unless marked _Keep as proof_.
 - **[dropped]** Automated content classification of any kind; the organizer
   configures the form and its legal bases (open question 5).
 
@@ -810,61 +811,52 @@ registrations over a configuration mistake.
 
 **Proof (Art. 7(1))**
 
-| What must be shown       | Where it comes from                                                   |
-| ------------------------ | --------------------------------------------------------------------- |
-| The affirmative choice   | The consent answer `true` in `Registration.data`                      |
-| When                     | `Registration.createdAt` for consent given at submission              |
-| The exact wording        | `Registration.consentTexts`, in the language of `Registration.locale` |
-| Who consented            | The registrant, or the guardian via `confirmation_guardian` answers   |
-| Changes after submission | The audit log (`registration.audit.ts`) — who, when, which field      |
+| What must be shown       | Where it comes from                                                    |
+| ------------------------ | ---------------------------------------------------------------------- |
+| The affirmative choice   | The consent answer `true` in `Registration.data`, and its proof record |
+| When                     | `Registration.createdAt` for consent given at submission               |
+| The exact wording        | `Registration.proofRecords`, in the language of `Registration.locale`  |
+| Who consented            | The registrant, or the guardian via `confirmation_guardian` answers    |
+| Changes after submission | The audit log (`registration.audit.ts`) — who, when, which field       |
 
-- **[implemented]** One nullable JSON column, `Registration.consentTexts`, keyed by
-  where the answer lives: `{ "consent_privacy": "I agree that photographs of …" }`,
-  `kids.0.consent_health` inside a dynamic panel
-  (migration `20261118120000_add_registration_consent_texts`). Existing
-  registrations stay `null`, like the notice stamp. Managers see it in the
-  registration resource.
-- **[implemented] The server copies the text**, never the client.
-  `RegistrationForm.givenConsentTexts` (`registration.form.ts`) reads each tagged
-  consent's title and description in the registration's locale with placeholders
-  filled in (`{first_name}`), through the shared `consentTexts`
-  (`common/src/form/privacyTags.ts`). The description is included because it
-  often carries the legally relevant part ("voluntary, can be revoked at any time").
-- **[implemented]** Copied at submission only, the one moment the form witnesses
-  the consent. Manager edits never touch it: a consent given or withdrawn later
+- **[implemented]** One nullable JSON column, `Registration.proofRecords`, keyed by
+  answer path (`consent_photos`, `kids.0.swim`). A record (`ProofRecord`,
+  `common/src/entities/ProofRecord.ts`) holds the texts above the question
+  (page, panels, entry title), its title, description and visible choices, and
+  the answer as lines of text, each with a label for cells, comments and
+  _Other_ texts. Migration `20261209120000_proof_records` replaced
+  `consent_texts`; its entries became records with the text as title and no
+  answer, and only given consents had been stored.
+- **[implemented] Which questions.** Consents always (`isKeptAsProof`), plus any
+  question with `keepAsProof`, a per-question flag. The editor shows it ticked
+  and locked on a consent without saving it. Only questions the person could
+  see are kept, answered or not; one record per dynamic panel entry.
+- **[implemented] Never a sensitive answer.** A question tagged with a special
+  category, or inside one, keeps its wording only (`sensitive: true`); tagged
+  columns and panel questions are left out of a container's answer. The editor
+  warns in red under the flag (`proofWarning.ts`). The sensitive-data purge
+  strips answers of questions tagged since (`withoutSensitiveProof`): a
+  container loses only the lines of its sensitive parts, which each answer
+  line names by `path`.
+- **[implemented] The server builds the records**, never the client:
+  `proofRecords` (`common/src/form/proofRecords.ts`) reads processed text
+  (placeholders filled, before Markdown) in the registration's locale. Dates are
+  written numerically in that locale.
+- **[implemented]** Built at submission only, the one moment the form witnesses
+  the answer. Manager edits never touch them: a consent given or withdrawn later
   (on paper, by email) is proven by that record, and the audit log shows the
-  change. A withdrawal leaves the stored text in place, as what was consented to.
+  change. A withdrawal leaves the record in place, as what was consented to.
+- Managers read them from the registration details (_Questions kept as proof_)
+  and the data export (`proof`).
 
-**Stale forms — compare the consent texts, like the price**
+**Stale forms**
 
-The form may change between opening and submitting: the editor autosaves, and live
-forms get edited while registration is open. Copying the server's current text would
-then record wording the registrant never saw.
+The form may change between opening and submitting. Storing the server's
+current text would then record wording the registrant never saw. The form
+sends the version it was opened with and one hash of the proof wording, and
+the server refuses a changed form: [Stale forms](./stale-forms.md). Only the
+wording is hashed, never the answers.
 
-- **[implemented]** On submit, the client sends the texts of the tagged consent
-  questions it displayed (`displayedConsents`), next to the displayed total it
-  already sends for `assertPriceUnchanged`.
-- **[implemented]** The server renders the same questions from the current form and
-  compares the consents given (`assertConsentTextsUnchanged`,
-  `registration.privacy.ts`):
-  - equal — the server's text is stored;
-  - different — refused with a conflict (`REGISTRATION_CONSENT_CHANGED`); the form
-    shows a `consentChanged` state asking to reload the page and register again,
-    exactly like `priceChanged`. The answers are not kept across the reload — the
-    simpler of the two, and the same as a price change.
-- Only consent texts are compared, not the whole form: unrelated edits do not
-  interrupt anyone filling in a form. No form versioning, no hash — the texts are
-  short.
-- Compared as processed text (placeholders filled, before Markdown): the client adds
-  a Markdown renderer the server does not have (`addMarkdownRenderer`), so rendered
-  HTML may differ for identical text.
-- The placeholders must therefore render alike in every browser and on the
-  server (`setVariables`): dates and times are formatted from the naive digits in
-  UTC, so no runtime zone moves them, and every formatted value has one kind of
-  space only (`uniformSpaces`) — engines' locale data differ mostly in that.
-- A link inside a consent text (`{_file.rules}`) is written by one resolver on both
-  sides (`prepareEventSurvey`): the root-relative route of the slot
-  (`fileSlotPath`), nothing fetched. It is compared, and stored, as that link.
 - **[review]** The link names the slot, not the document behind it. Replacing the
   linked file is not detected.
 - **[review]** Audit entries are purged after two years (`AUDIT_RETENTION_DAYS`).
@@ -975,8 +967,8 @@ verification:
 - **[implemented] Manager edits are not checked.** A manager may record a
   sensitive answer without the form's consent, e.g. allergies a parent phoned in
   with consent given outside the form; that is the organizer's responsibility.
-  The stored consent wording (`consentTexts`) is not updated by an edit: it is
-  proof of what the form showed at submission only. The editor's form skips the
+  The stored proof (`proofRecords`) is not updated by an edit: it is proof of
+  what the form showed at submission only. The editor's form skips the
   client check for the same reason.
 - **[review]** Editing a live form into a non-compliant state stops registrations
   until it is fixed. Intended: collecting without a basis is not allowed even
@@ -1398,7 +1390,7 @@ keep data.
 | Lawful basis per purpose               | 6                 | Catalogue, per-purpose basis, legitimate-interest text   | implemented           |
 | Basis for special categories           | 9(2)              | Declared in notice, registration gate; (g) with its law  | implemented           |
 | Explicit consent obtained              | 9(2)(a), 7        | Tagged consent questions, gate, submission check         | implemented           |
-| Proof of consent                       | 7(1)              | Form answer, `createdAt`, `consentTexts`, audit log      | implemented           |
+| Proof of consent                       | 7(1)              | Form answer, `createdAt`, `proofRecords`, audit log      | implemented           |
 | Freely given                           | 7(4)              | Optional by default; editor note on required questions   | implemented / review  |
 | Withdrawal                             | 7(3)              | Via the organizer: registration edit, audit log          | implemented / review  |
 | Need-to-know access                    | 5(1)(f), 32       | Role permissions; no health in emails; treasurer subset  | implemented / planned |
@@ -1472,7 +1464,8 @@ reads tags after the tagging itself.
 
 7. Registration gate and submission check, for every event (the release-date
    cutoff was dropped later). Excluded categories count as undeclared.
-8. `Registration.consentTexts`, the server-side copy, and the stale-text comparison.
+8. `Registration.consentTexts` (later `proofRecords`), the server-side copy, and
+   the stale-text comparison.
 
 **Phase 4 — access**
 

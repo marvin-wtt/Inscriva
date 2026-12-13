@@ -60,7 +60,11 @@ emails have extras:
   registration asks whether to send the matching email, so a correction doesn't
   have to notify anyone.
 - **The event's contact address is notified** of every new registration, in a
-  separate email it doesn't control. Replying to it answers the registrant.
+  separate email it doesn't control. Its subject says whether the team has to
+  act: _New registration_ when it was accepted, _New registration on the
+  waiting list_, _Action required_ when it's pending until someone decides on
+  it, or _Check before accepting_ when it's
+  [flagged](./registrations#statuses). Replying to it answers the registrant.
 - **Sensitive answers never appear in emails**, even when a variable would
   print them. _Changes_ says that a sensitive field changed, without its value.
 - **Copied events start with every email active**, even the ones that were

@@ -146,11 +146,8 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 import type { Event } from '@inscriva/common/entities';
-import {
-  allGroupValues,
-  eventGroupFields,
-  fromMinorUnits,
-} from '@inscriva/common/utils';
+import { allGroupValues, fromMinorUnits } from '@inscriva/common/utils';
+import { eventGroupFields } from '@inscriva/common/domain/event';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { useLink } from 'vue-router';
 import { useI18n } from 'vue-i18n';

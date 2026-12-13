@@ -1,15 +1,20 @@
 import { registerFormExtensions } from './register.js';
-import { setVariables, VARIABLE_NAMES } from './variables/index.js';
+import {
+  readsWaitingList,
+  setVariables,
+  VARIABLE_NAMES,
+} from './variables/index.js';
 
 // On import, so nothing that reads a form can run without them.
 registerFormExtensions();
 
 export { registerFormExtensions };
-export { setVariables, VARIABLE_NAMES };
+export { readsWaitingList, setVariables, VARIABLE_NAMES };
 export { formLintOptions } from './lint.js';
 export { extractEventData } from './eventData.js';
 export {
   EVENT_DATA_TYPES,
+  PAYMENT_AMOUNT_TAG,
   eventDataTagsFor,
   eventDataTagPrivacyCategory,
   isEventDataTag,
@@ -33,7 +38,8 @@ export {
   answeredSpecialCategoryQuestions,
   clearSpecialCategoryAnswers,
   consentAnswers,
-  consentTexts,
+  isSensitiveQuestion,
+  isShown,
   isSpecialCategory,
   extractPrivacyTags,
   taggedSpecialCategories,
@@ -47,12 +53,11 @@ export {
 export {
   consentBasedCategories,
   formPrivacyIssues,
-  hasPrivacyIssues,
-  privacyIssueKind,
-  type FormPrivacyIssueKind,
   type FormPrivacyIssues,
 } from './privacyCompliance.js';
 export { specialCategoryFieldTest } from './purgedFields.js';
+export { displayValueOf } from './displayValue.js';
+export { proofRecords, withoutSensitiveProof } from './proofRecords.js';
 export {
   reservedNameIssue,
   reservedNameUses,
@@ -94,7 +99,6 @@ export {
   type EventSurveyOptions,
 } from './eventSurvey.js';
 export type { GroupCountryMatch } from './questions/groupCountryMatch.js';
-export { PARTICIPANT_ROLE, isParticipant } from './questions/role.question.js';
 export {
   LANGUAGES_EDITOR,
   LANGUAGES_PROPERTY,
@@ -112,11 +116,13 @@ export {
   PRIVACY_CONSENT_PROPERTY,
   PRIVACY_CONSENT_PURPOSE_PROPERTY,
   PRIVACY_CONSENT_FOR_PROPERTY,
+  KEEP_AS_PROOF_PROPERTY,
   eventDataTypeOf,
   isPriced,
   priceOf,
   privacyCategoryOf,
   isConsent,
+  isKeptAsProof,
   consentCategoriesOf,
   consentPurposesOf,
 } from './properties/accessors.js';

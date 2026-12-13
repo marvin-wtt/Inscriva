@@ -1,12 +1,7 @@
 import { z } from 'zod';
 import i18n from '#core/i18n/i18n.client';
-import {
-  allGroupValues,
-  formatMoney,
-  payerKey,
-  recipientKey,
-  translate,
-} from '@inscriva/common/utils';
+import { allGroupValues, formatMoney, translate } from '@inscriva/common/utils';
+import { payerKey, recipientKey } from '@inscriva/common/domain/finance';
 import type {
   ExpenseType,
   PayoutDirection,

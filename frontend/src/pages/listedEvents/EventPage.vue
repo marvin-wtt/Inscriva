@@ -237,6 +237,7 @@ import { countryName } from '@/utils/countries';
 import {
   type EventDetails,
   type EventRegistrationStatus,
+  type RegistrationDisplayed,
 } from '@inscriva/common/entities';
 import { forGroup } from '@inscriva/common/utils';
 import { isAPIServiceError, useAPIService } from '@/services/APIService';
@@ -244,8 +245,8 @@ import { usePrivacyNoticeService } from '@/services/PrivacyNoticeService';
 import {
   consentBasedCategories,
   formPrivacyIssues,
-  hasPrivacyIssues,
 } from '@inscriva/common/form';
+import { hasPrivacyIssues } from '@inscriva/common/domain/privacy';
 import type { PublishedPrivacyNotice } from '@inscriva/common/privacy';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -557,15 +558,13 @@ async function submit(
   eventId: string,
   formData: Record<string, unknown>,
   locale: string,
-  displayedTotal?: number,
-  displayedConsents?: Record<string, string>,
+  displayed?: RegistrationDisplayed,
 ) {
   return api.createRegistration(eventId, {
     data: formData,
     locale,
     group: group.value ?? null,
-    displayedTotal,
-    displayedConsents,
+    displayed,
   });
 }
 
