@@ -14,6 +14,24 @@
       :flat="sheet"
     >
       <registration-dialog-header :registration="registration">
+        <m-btn
+          v-if="
+            registration.status === 'PENDING' && can('event.registrations.edit')
+          "
+          :label="sheet ? undefined : t('action.review')"
+          :color="registration.displayedProofRecords ? 'error' : 'primary'"
+          icon="rule"
+          unelevated
+          :rounded="!sheet"
+          :round="sheet"
+          dense
+          :class="{ 'q-px-md': !sheet }"
+          data-test="registration-review-header"
+          @click="review(registration)"
+        >
+          <!-- On a phone only the icon fits beside the name. -->
+          <q-tooltip v-if="sheet">{{ t('action.review') }}</q-tooltip>
+        </m-btn>
         <q-btn
           class="header-btn"
           dense
@@ -371,6 +389,8 @@ import {
 import { useRegistrationsStore } from '@/stores/registration-store';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { usePermissions } from '@/composables/permissions';
+import { useRegistrationDecision } from '@/components/event/table/registrationDecision';
+import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import RegistrationActionList from '@/components/event/table/RegistrationActionList.vue';
 import RegistrationDialogHeader from '@/components/event/table/dialogs/RegistrationDialogHeader.vue';
 import RegistrationFormViewDialog from '@/components/event/table/dialogs/RegistrationFormViewDialog.vue';
@@ -400,6 +420,7 @@ const { registrationId } = defineProps<{
 const registrationsStore = useRegistrationsStore();
 const { data: registrations } = storeToRefs(registrationsStore);
 const { can } = usePermissions();
+const { review } = useRegistrationDecision();
 const { data: event } = storeToRefs(useEventDetailsStore());
 const eventId = String(route.params.eventId);
 
@@ -705,6 +726,7 @@ role:
 action:
   close: 'Close'
   menu: 'More actions'
+  review: 'Review'
   copy: 'Copy'
   showFormData: 'Show form data'
   exportData: 'Download all data (GDPR)'
@@ -753,6 +775,7 @@ role:
 action:
   close: 'Schließen'
   menu: 'Weitere Aktionen'
+  review: 'Prüfen'
   copy: 'Kopieren'
   showFormData: 'Formulardaten anzeigen'
   exportData: 'Alle Daten herunterladen (DSGVO)'
@@ -801,6 +824,7 @@ role:
 action:
   close: 'Fermer'
   menu: 'Plus d’actions'
+  review: 'Vérifier'
   copy: 'Copier'
   showFormData: 'Afficher les données du formulaire'
   exportData: 'Télécharger toutes les données (RGPD)'
@@ -849,6 +873,7 @@ role:
 action:
   close: 'Zamknij'
   menu: 'Więcej działań'
+  review: 'Sprawdź'
   copy: 'Kopiuj'
   showFormData: 'Pokaż dane formularza'
   exportData: 'Pobierz wszystkie dane (RODO)'
@@ -897,6 +922,7 @@ role:
 action:
   close: 'Zavřít'
   menu: 'Další akce'
+  review: 'Zkontrolovat'
   copy: 'Kopírovat'
   showFormData: 'Zobrazit data formuláře'
   exportData: 'Stáhnout všechny údaje (GDPR)'

@@ -22,6 +22,18 @@
           </template>
         </i18n-t>
 
+        <div
+          v-if="placesLeft !== null && placesLeft <= 0"
+          class="text-body2 text-error row items-center no-wrap"
+          data-test="accept-full"
+        >
+          <q-icon
+            name="group_off"
+            class="q-mr-sm"
+          />
+          {{ t('full') }}
+        </div>
+
         <q-checkbox
           v-if="hasTemplate"
           v-model="confirmationMessage"
@@ -77,9 +89,15 @@ const { t } = useI18n();
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
 
-const { registration, hasTemplate } = defineProps<{
+const {
+  registration,
+  hasTemplate,
+  placesLeft = null,
+} = defineProps<{
   registration: Registration;
   hasTemplate: boolean;
+  // Places left to accept in the group; null when no limit applies.
+  placesLeft?: number | null;
 }>();
 
 onUnmounted(() => {
@@ -125,6 +143,8 @@ title: 'Accept Registration'
 
 text: 'Are you sure you want to accept the registration of {name}? This action cannot be undone.'
 
+full: 'No places left to accept: accepting goes over the limit.'
+
 field:
   sendAutomatedMessage:
     label: 'Send automated confirmation message'
@@ -139,6 +159,8 @@ action:
 title: 'Anmeldung Akzeptieren'
 
 text: 'Bist du sicher, dass du die Anmeldung von {name} akzeptieren möchtest? Diese Aktion kann nicht rückgängig gemacht werden.'
+
+full: 'Keine Plätze mehr frei: Annehmen überschreitet das Limit.'
 
 field:
   sendAutomatedMessage:
@@ -155,6 +177,8 @@ title: "Accepter l'inscription"
 
 text: "Êtes-vous sûr de vouloir accepter l'inscription de {name} ? Cette action est irréversible."
 
+full: 'Plus aucune place à accorder : accepter dépasse la limite.'
+
 field:
   sendAutomatedMessage:
     label: 'Envoyer un message de confirmation automatisé'
@@ -170,6 +194,8 @@ title: 'Zaakceptuj rejestrację'
 
 text: 'Czy na pewno chcesz zaakceptować rejestrację {name}? Tej akcji nie można cofnąć.'
 
+full: 'Brak wolnych miejsc: przyjęcie przekroczy limit.'
+
 field:
   sendAutomatedMessage:
     label: 'Wyślij zautomatyzowaną wiadomość potwierdzającą'
@@ -184,6 +210,8 @@ action:
 title: 'Přijmout registraci'
 
 text: 'Opravdu chcete přijmout registraci {name}? Tuto akci nelze vrátit zpět.'
+
+full: 'Žádná volná místa: přijetí překročí limit.'
 
 field:
   sendAutomatedMessage:
