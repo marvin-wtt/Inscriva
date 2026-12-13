@@ -2030,6 +2030,33 @@ describe('/api/v1/events/:eventId/registrations', () => {
         });
       });
 
+      it('should send the waiting list message when a pending registration is waitlisted', async () => {
+        const { event, accessToken } = await createEventWithManagerAndToken({
+          ...eventWithEmailAndCountry,
+          messageTemplates: {
+            create: MessageTemplateFactory.build({
+              trigger: 'registration_waitlisted',
+              group: 'fr',
+              subject: 'Registration on waiting list',
+            }),
+          },
+        });
+        const registration = await createRegistration(event, {
+          status: 'PENDING',
+          group: 'fr',
+          emails: ['test@example.com'],
+        });
+
+        await request()
+          .patch(`/api/v1/events/${event.id}/registrations/${registration.id}`)
+          .send({ status: 'WAITLISTED' })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(200);
+
+        expectEmailCount(1);
+        expectEmailWith({ subject: 'Registration on waiting list' });
+      });
+
       it('should accept a registration flagged for review only once confirmed', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken(
           eventWithEmailAndCountry,

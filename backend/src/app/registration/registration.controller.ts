@@ -219,6 +219,13 @@ export class RegistrationController extends BaseController {
       ) {
         await RegistrationAcceptedMessage.enqueueFor(event, registration);
       }
+
+      if (
+        previousRegistration.status === 'PENDING' &&
+        registration.status === 'WAITLISTED'
+      ) {
+        await RegistrationWaitlistedMessage.enqueueFor(event, registration);
+      }
     }
 
     void this.realtimeService.emit(
