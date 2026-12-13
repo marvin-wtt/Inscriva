@@ -160,6 +160,7 @@ import { registrationRefusal } from '@/services/RegistrationService';
 import {
   prepareEventSurvey,
   proofRecords,
+  readsWaitingList,
   unconsentedQuestions,
 } from '@inscriva/common/form';
 import { proofWordings } from '@inscriva/common/domain/registration';
@@ -278,6 +279,7 @@ const eventData = toRef(props, 'eventDetails');
 // The version this form was built from: a refetched event updates its
 // variables, never its questions.
 const formVersion = props.eventDetails.formVersion;
+const showsWaitingList = readsWaitingList(props.eventDetails.form);
 
 watch(locale, (value) => {
   model.locale = value;
@@ -301,6 +303,11 @@ function createModerationForm(form: object) {
     showTOC: true,
     fitToContainer: true,
   };
+}
+
+function shownWaitingList(survey: SurveyModel): boolean | null {
+  const value: unknown = survey.getVariable('event.waitingList');
+  return typeof value === 'boolean' ? value : null;
 }
 
 function createModel(form: object): SurveyModel {
@@ -379,6 +386,7 @@ function createModel(form: object): SurveyModel {
           proof: proofWordings(proofRecords(sender)),
           // Compared only: the server charges its own amount.
           total: amountDue?.amount,
+          waitingList: showsWaitingList ? shownWaitingList(sender) : undefined,
         },
       );
       submittedRegistration.value = registration ?? undefined;

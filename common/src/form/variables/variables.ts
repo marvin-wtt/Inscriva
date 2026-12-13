@@ -73,6 +73,15 @@ export const VARIABLE_NAMES: readonly string[] = [
   '_validationEnabled',
 ];
 
+/**
+ * Whether a form reads `{event.waitingList}`. SurveyJS only reaches a
+ * variable by its name in the form's own strings (texts, conditions,
+ * expressions), matched case-insensitively.
+ */
+export function readsWaitingList(form: object): boolean {
+  return /event\.waitinglist/i.test(JSON.stringify(form));
+}
+
 export interface VariableOptions {
   // The group chosen before the form, by its country code. Without one, only
   // a single-group event resolves its per-group fields.

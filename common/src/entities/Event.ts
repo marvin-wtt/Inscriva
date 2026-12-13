@@ -64,8 +64,9 @@ export interface EventDetails extends Event {
   form: FormJson;
   themes: Record<string, ITheme>;
   /**
-   * Changes whenever the form or the event data it shows changes. A form sends
-   * the one it was opened with, so the server can tell it is outdated.
+   * Changes whenever the form or the event data it shows changes, except the
+   * waiting list, which is compared per group. A form sends the one it was
+   * opened with, so the server can tell it is outdated.
    */
   formVersion: string;
 }

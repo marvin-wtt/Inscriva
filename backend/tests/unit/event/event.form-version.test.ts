@@ -22,10 +22,9 @@ describe('formVersionOf', () => {
     expect(formVersionOf(event({ price: 15000 }))).not.toBe(version);
   });
 
-  it('changes when a group fills up, not with every registration', () => {
+  it('stays when places fill up, which is compared per group', () => {
     const version = formVersionOf(event({ freePlaces: 10 }));
 
-    expect(formVersionOf(event({ freePlaces: 9 }))).toBe(version);
-    expect(formVersionOf(event({ freePlaces: 0 }))).not.toBe(version);
+    expect(formVersionOf(event({ freePlaces: 0 }))).toBe(version);
   });
 });

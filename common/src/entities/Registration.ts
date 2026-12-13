@@ -60,6 +60,11 @@ export interface RegistrationDisplayed {
   proof?: ProofWordings | undefined;
   /** The amount due, in minor units of the event currency. Never charged. */
   total?: number | undefined;
+  /**
+   * `{event.waitingList}` as the form showed it for its group, sent only by
+   * a form that reads it (`readsWaitingList`).
+   */
+  waitingList?: boolean | null | undefined;
 }
 
 /** The form changed while it was open; the person starts over. */

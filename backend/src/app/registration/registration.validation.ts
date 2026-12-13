@@ -80,6 +80,7 @@ const store = (event: EventWithRelations, fallbackLocale: string) =>
             formVersion: sha256.optional(),
             proof: proofWordingsSchema.optional(),
             total: z.number().int().nonnegative().optional(),
+            waitingList: z.boolean().nullable().optional(),
           })
           .optional() satisfies ZodType<RegistrationCreateData['displayed']>,
       })

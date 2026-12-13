@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SurveyModel } from 'survey-core';
 import { fakeEventData } from '../../util/faker.js';
-import { setVariables } from '../../../src/form/index.js';
+import { readsWaitingList, setVariables } from '../../../src/form/index.js';
 import { naiveDateTimeToUtcCarrier } from '../../../src/utils/index.js';
 import type { Data } from '../../../src/form/variables/variables.js';
 
@@ -388,5 +388,24 @@ describe('variables', () => {
 
       expect(model.getVariable('_validationEnabled')).toBe(false);
     });
+  });
+});
+
+describe('readsWaitingList', () => {
+  it('finds the variable anywhere in the form, in any case', () => {
+    expect(
+      readsWaitingList({
+        elements: [{ type: 'html', visibleIf: '{Event.WaitingList} = true' }],
+      }),
+    ).toBe(true);
+    expect(
+      readsWaitingList({ title: { de: 'Warteliste: {event.waitinglist}' } }),
+    ).toBe(true);
+  });
+
+  it('ignores forms without it', () => {
+    expect(readsWaitingList({ elements: [{ name: 'waitingList' }] })).toBe(
+      false,
+    );
   });
 });

@@ -1,11 +1,15 @@
 import { registerFormExtensions } from './register.js';
-import { setVariables, VARIABLE_NAMES } from './variables/index.js';
+import {
+  readsWaitingList,
+  setVariables,
+  VARIABLE_NAMES,
+} from './variables/index.js';
 
 // On import, so nothing that reads a form can run without them.
 registerFormExtensions();
 
 export { registerFormExtensions };
-export { setVariables, VARIABLE_NAMES };
+export { readsWaitingList, setVariables, VARIABLE_NAMES };
 export { formLintOptions } from './lint.js';
 export { extractEventData } from './eventData.js';
 export {

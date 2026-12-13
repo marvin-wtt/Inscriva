@@ -1,0 +1,3 @@
+-- This is an empty migration.
+-- It hosts the data migration in `migration.ts`, which replaces the
+-- `{event.freePlaces}` form variable with `{event.waitingList}`.

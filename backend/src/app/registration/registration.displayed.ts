@@ -16,6 +16,8 @@ import logger from '#core/logger';
 export interface RegistrationQuote {
   formVersion: string;
   total: number;
+  /** `{event.waitingList}` for the registrant's group, as the form resolves it. */
+  waitingList: boolean | null;
   proof: ProofRecords;
 }
 
@@ -25,6 +27,8 @@ export interface RegistrationQuote {
  *
  * - Another form version or price: refused, the person starts over. Nobody
  *   is bound to an amount they weren't shown.
+ * - Another waiting list for the group: refused too, the form may have said
+ *   something else. Sent only by forms that read it.
  * - Other proof wording: the browser's copy, for the registration to wait
  *   for review.
  *
@@ -43,6 +47,13 @@ export function checkDisplayed(
   if (
     displayed.formVersion !== undefined &&
     displayed.formVersion !== quote.formVersion
+  ) {
+    throw changedError();
+  }
+
+  if (
+    displayed.waitingList !== undefined &&
+    displayed.waitingList !== quote.waitingList
   ) {
     throw changedError();
   }

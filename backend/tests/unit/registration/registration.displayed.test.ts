@@ -10,6 +10,7 @@ import {
 const quote: RegistrationQuote = {
   formVersion: 'a'.repeat(64),
   total: 20000,
+  waitingList: false,
   proof: {
     swim: { context: [], title: 'May Anna swim?', answer: [{ value: 'Yes' }] },
   },
@@ -40,6 +41,12 @@ describe('checkDisplayed', () => {
     expect(() =>
       check({ ...shown(), formVersion: 'b'.repeat(64) }),
     ).toThrowError(expect.objectContaining(changed));
+  });
+
+  it('refuses another waiting list for the group', () => {
+    expect(() => check({ ...shown(), waitingList: true })).toThrowError(
+      expect.objectContaining(changed),
+    );
   });
 
   it('refuses and reports another price on the same version', () => {

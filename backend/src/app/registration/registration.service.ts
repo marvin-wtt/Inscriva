@@ -4,6 +4,7 @@ import { notRetentionPurged } from '#app/event/event.util';
 import { Prisma, type Registration } from '#generated/prisma/client.js';
 import type { EventWithFreePlaces } from '#app/event/event.types';
 import { computeAmountDue } from '@inscriva/common/domain/payment';
+import { eventGroupFields } from '@inscriva/common/domain/event';
 import { assertAmountWithinLimit } from './registration.price-check.js';
 import { checkDisplayed } from './registration.displayed.js';
 import { assertReviewConfirmed } from './registration.review.js';
@@ -223,7 +224,12 @@ export class RegistrationService extends BaseService {
     const proof = form.proofRecords();
     const displayedProof = checkDisplayed(
       event.id,
-      { formVersion: formVersionOf(event), total: quotedAmount, proof },
+      {
+        formVersion: formVersionOf(event),
+        total: quotedAmount,
+        waitingList: eventGroupFields(event, group).waitingList,
+        proof,
+      },
       displayed,
     );
 

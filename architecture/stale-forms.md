@@ -34,15 +34,13 @@ untrusted and only ever compared:
 | `formVersion` | `EventDetails.formVersion` as it was when the form was opened              | the server, echoed |
 | `proof`       | The wording of every proof record, without answers (`proofWordings`)       | the browser        |
 | `total`       | The amount due, in minor units. **Never an amount**: not stored or charged | the browser        |
+| `waitingList` | `{event.waitingList}` as the form showed it, if the form reads it          | the browser        |
 
 - **[implemented]** `formVersion` (`formVersionOf`, `event.form-version.ts`)
   hashes the form JSON and the event data it shows or computes with
   (`setVariables`, file links, `computeAmountDue`): name, dates, ages,
-  organizers, prices, currency, location, and whether each group is full.
-  Not the number of free places, which changes with every registration:
-  forms only see whether registering now means the waiting list
-  (`{event.waitingList}`, migration `20261209130000_waiting_list_variable`),
-  so the version changes only when a group fills up or a place frees again.
+  organizers, prices, currency, location. Not the waiting list, which
+  changes as any group fills up and most forms never read.
   The registration page sends the version it was **opened** with: a
   refetched event updates the form's variables, never its questions.
 - **[implemented]** `proof` holds the texts themselves, not a hash: the
@@ -51,6 +49,10 @@ untrusted and only ever compared:
   is limited (300 records, 10 000 characters a text), and it holds no answers.
 - **[implemented]** `total` is sent whenever the form computes one, shown or
   not.
+- **[implemented]** `waitingList` is sent only by a form that reads
+  `{event.waitingList}` (`readsWaitingList`: the name anywhere in the form
+  JSON, any case, as SurveyJS matches it). It is the current value, which
+  follows a refetched event.
 
 Each part is optional: what is not sent is not compared (API clients,
 managers' forms).
@@ -65,6 +67,10 @@ before anything is written. Nothing answers 500:
   reloaded form is empty and starts on its first page, so the person goes
   through the new one; answers are not carried over, which would also carry
   stale values of removed questions into the registration.
+- **[implemented]** Another `waitingList` than the server resolves for the
+  registrant's group (`eventGroupFields`): 409 `REGISTRATION_FORM_CHANGED`
+  too. Only that group filling up or freeing a place interrupts anyone, and
+  only on forms that show it.
 - **[implemented]** Same version, another `total`: also 409
   `REGISTRATION_FORM_CHANGED`, so a change the version missed is fixed by
   reloading, and logged as an error with both amounts, so a bug is reported
