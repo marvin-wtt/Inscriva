@@ -9,14 +9,13 @@ import type {
 } from '@inscriva/common/entities';
 import type { PermissionScope } from '@inscriva/common/permissions';
 import { useRouter } from 'vue-router';
-import { useAuthBus, useEventBus } from '@/composables/bus';
+import { useAuthBus } from '@/composables/bus';
 import { useResource } from '@/composables/resource';
 
 export const useProfileStore = defineStore('profile', () => {
   const api = useAPIService();
   const router = useRouter();
   const authBus = useAuthBus();
-  const eventBus = useEventBus();
   const profile = useResource<Profile>({
     name: 'profile',
     fetch: () => api.fetchProfile(),
@@ -24,10 +23,6 @@ export const useProfileStore = defineStore('profile', () => {
 
   authBus.on('login', (user) => {
     profile.seed(user);
-  });
-
-  eventBus.on('create', () => {
-    void fetchProfile();
   });
 
   // Refreshes the profile in place: it gates every permission check, so it

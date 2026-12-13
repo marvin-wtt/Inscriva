@@ -7,17 +7,22 @@ import type {
 import { useAPIService } from '@/services/APIService';
 import { useAction } from '@/composables/action';
 import { useEventBus } from '@/composables/bus';
+import { useProfileStore } from '@/stores/profile-store';
 
 /** Writes to events by id; the lists holding them follow through the bus. */
 export const useEventsStore = defineStore('events', () => {
   const api = useAPIService();
   const bus = useEventBus();
+  const profileStore = useProfileStore();
   const { run } = useAction('event');
 
   async function createEntry(createData: EventCreateData): Promise<Event> {
     const event = await run('create', () => api.createEvent(createData), {
       feedback: 'progress',
     });
+    // The creator's role on it only arrives with the profile; resolving first
+    // would open the event before its permissions exist.
+    await profileStore.fetchProfile();
     bus.emit('create', event);
     return event;
   }
