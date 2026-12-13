@@ -31,6 +31,14 @@ export function hideIrrelevantProperties(): void {
   hideProperty('survey', 'timerInfoMode');
   hideProperty('question', 'correctAnswer');
 
+  // A random order differs between the browser and the server, so the proof
+  // of what was shown couldn't be compared (architecture/stale-forms.md).
+  Serializer.getProperty('selectbase', 'choicesOrder')?.setChoices([
+    'none',
+    'asc',
+    'desc',
+  ]);
+
   // Content-only elements collect no answer that could be mapped.
   const eventDataType = Serializer.getProperty(
     'question',
