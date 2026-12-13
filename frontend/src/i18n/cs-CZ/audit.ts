@@ -34,6 +34,14 @@ export default {
         form: 'Registrační formulář',
         payoutNumberPrefix: 'Předpona čísel výplat',
         incomeNumberPrefix: 'Předpona čísel příjmů',
+        transferNumberPrefix: 'Předpona čísel převodů',
+        locked: 'Finance',
+      },
+      values: {
+        locked: {
+          true: 'Uzamčené',
+          false: 'Odemčené',
+        },
       },
     },
     registration: {

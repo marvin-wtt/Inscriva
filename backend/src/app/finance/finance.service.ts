@@ -121,6 +121,7 @@ export class FinanceService extends BaseService {
         lastIncomeNumber: true,
         transferNumberPrefix: true,
         lastTransferNumber: true,
+        lockedAt: true,
       },
     });
 
@@ -133,7 +134,17 @@ export class FinanceService extends BaseService {
       incomeNumberPrefixLocked: finance.lastIncomeNumber > 0,
       transferNumberPrefix: finance.transferNumberPrefix,
       transferNumberPrefixLocked: finance.lastTransferNumber > 0,
+      lockedAt: finance.lockedAt?.toISOString() ?? null,
     };
+  }
+
+  async isLocked(eventId: string): Promise<boolean> {
+    const finance = await this.prisma.eventFinance.findUniqueOrThrow({
+      where: { eventId },
+      select: { lockedAt: true },
+    });
+
+    return finance.lockedAt !== null;
   }
 
   async updateSettings(
@@ -170,6 +181,23 @@ export class FinanceService extends BaseService {
           entityId: eventId,
           eventId,
           details: { changedFields: [field], values: { [field]: prefix } },
+        });
+      });
+    }
+
+    const { locked } = data;
+    if (locked !== undefined && locked !== (settings.lockedAt !== null)) {
+      await this.transaction(async (tx) => {
+        await tx.eventFinance.update({
+          where: { eventId },
+          data: { lockedAt: locked ? new Date() : null },
+        });
+        await this.audit.record({
+          action: 'updated',
+          entityType: 'event',
+          entityId: eventId,
+          eventId,
+          details: { changedFields: ['locked'], values: { locked } },
         });
       });
     }

@@ -28,6 +28,7 @@ export type RealtimeResource =
   | 'payout'
   | 'income'
   | 'finance_fund'
+  | 'finance_settings'
   | 'fund_transfer'
   | 'registration_fee';
 
@@ -109,6 +110,8 @@ export const RESOURCE_VIEW_PERMISSION: Record<
   finance_category: 'event.expenses.create',
   // Fees land in a fund too: those who see payments read funds as well.
   finance_fund: ['event.expenses.create', 'event.payments.view'],
+  // Whoever works with finances follows the lock.
+  finance_settings: ['event.expenses.create', 'event.expenses.view'],
   // By registration id: its balance, payments and refunds.
   registration_fee: 'event.payments.view',
 };

@@ -320,28 +320,28 @@ export default {
     uploadScan: 'Prześlij podpisane rozliczenie',
     openScan: 'Otwórz podpisane rozliczenie',
   },
+  lock: {
+    title: 'Zablokuj finanse',
+    hint: 'Na moment, gdy liczby zostały przekazane, np. grantodawcy. Nikt nie może wtedy zmieniać wydatków, przychodów, przeniesień, kategorii ani kas, dopóki finanse nie zostaną odblokowane. Wypłaty i opłaty pozostają otwarte.',
+    notice:
+      'Zablokowane od {date}: wydatków, przychodów, przeniesień, kategorii i kas nie można zmieniać.',
+    unlock: 'Odblokuj',
+  },
   settings: {
     title: 'Ustawienia finansów',
-    incomeNumbers: 'Numery przychodów',
-    incomePrefixHint:
-      'Przychody mają własną numerację, jak wypłaty, aby decyzję o dotacji lub potwierdzenie darowizny można było odłożyć pod jej numerem.',
-    incomeLocked:
-      'Prefiks jest ustalony po zapisaniu pierwszego przychodu, aby odłożone dokumenty nadal pasowały.',
-    transferNumbers: 'Numery przeniesień',
-    transferPrefixHint:
-      'Przeniesienia między kasami mają własną numerację, aby podpisany dowód można było odłożyć pod jego numerem.',
-    transferLocked:
-      'Prefiks jest stały od pierwszego przeniesienia, aby odłożone dowody nadal pasowały.',
-    payoutNumbers: 'Numery wypłat',
+    numbering: 'Numeracja',
+    numberingHint:
+      'Wypłaty, przychody i przeniesienia mają własną numerację, oddzielną od paragonów, dzięki czemu lista paragonów dla grantodawcy nie ma luk, a każdy dokument można odłożyć pod jego numerem. Prefiks jest ustalony od pierwszego wpisu danego rodzaju.',
+    payoutPrefix: 'Wypłaty',
+    incomePrefix: 'Przychody',
+    transferPrefix: 'Przeniesienia',
+    payoutPrefixFixed: 'Stały od pierwszej wypłaty',
+    incomePrefixFixed: 'Stały od pierwszego przychodu',
+    transferPrefixFixed: 'Stały od pierwszego przeniesienia',
     flagMissingCategories: 'Oznaczaj wydatki bez kategorii',
     flagMissingCategoriesHint:
       'Wyłącz, jeśli w tym wydarzeniu wydatki nie są dzielone na kategorie.',
-    prefix: 'Prefiks',
-    prefixHint:
-      'Wypłaty mają własną numerację, oddzielną od paragonów, dzięki czemu lista paragonów dla grantodawcy nie ma luk. Prefiks jest drukowany na dowodzie wypłaty.',
     example: 'np. {label}',
-    locked:
-      'Prefiks jest ustalony od pierwszej wypłaty, aby wydrukowane dowody nadal się zgadzały.',
   },
   validation: {
     amount: 'Wpisz kwotę większą od zera',

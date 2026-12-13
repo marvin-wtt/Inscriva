@@ -321,28 +321,28 @@ export default {
     uploadScan: 'Unterschriebene Erklärung hochladen',
     openScan: 'Unterschriebene Erklärung öffnen',
   },
+  lock: {
+    title: 'Finanzen sperren',
+    hint: 'Für den Moment, in dem die Zahlen abgegeben sind, etwa beim Förderer. Danach kann niemand mehr Ausgaben, Einnahmen, Umbuchungen, Kategorien oder Kassen ändern, bis die Finanzen entsperrt werden. Auszahlungen und Teilnahmebeiträge bleiben offen.',
+    notice:
+      'Gesperrt seit {date}: Ausgaben, Einnahmen, Umbuchungen, Kategorien und Kassen können nicht geändert werden.',
+    unlock: 'Entsperren',
+  },
   settings: {
     title: 'Finanzeinstellungen',
-    incomeNumbers: 'Einnahmenummern',
-    incomePrefixHint:
-      'Einnahmen werden wie Auszahlungen eigenständig nummeriert, damit ein Bewilligungsbescheid oder eine Spendenquittung unter ihrer Nummer abgelegt werden kann.',
-    incomeLocked:
-      'Das Präfix ist fest, sobald die erste Einnahme existiert, damit abgelegte Dokumente weiter passen.',
-    transferNumbers: 'Umbuchungsnummern',
-    transferPrefixHint:
-      'Umbuchungen zwischen Kassen werden eigenständig nummeriert, damit der unterschriebene Beleg unter seiner Nummer abgelegt werden kann.',
-    transferLocked:
-      'Das Präfix ist fest, sobald die erste Umbuchung existiert, damit abgelegte Belege weiter passen.',
-    payoutNumbers: 'Auszahlungsnummern',
+    numbering: 'Nummerierung',
+    numberingHint:
+      'Auszahlungen, Einnahmen und Umbuchungen werden getrennt von den Belegen nummeriert, damit die Belegliste für Förderer keine Lücken hat und jedes Dokument unter seiner Nummer abgelegt werden kann. Ein Präfix steht fest, sobald es den ersten Eintrag seiner Art gibt.',
+    payoutPrefix: 'Auszahlungen',
+    incomePrefix: 'Einnahmen',
+    transferPrefix: 'Umbuchungen',
+    payoutPrefixFixed: 'Fest seit der ersten Auszahlung',
+    incomePrefixFixed: 'Fest seit der ersten Einnahme',
+    transferPrefixFixed: 'Fest seit der ersten Umbuchung',
     flagMissingCategories: 'Ausgaben ohne Kategorie markieren',
     flagMissingCategoriesHint:
       'Schalte es aus, wenn die Ausgaben dieser Veranstaltung nicht nach Kategorien sortiert werden.',
-    prefix: 'Präfix',
-    prefixHint:
-      'Auszahlungen werden getrennt von den Belegen nummeriert, damit die Belegliste für Förderer keine Lücken hat. Das Präfix steht auf dem Auszahlungsbeleg.',
     example: 'z. B. {label}',
-    locked:
-      'Das Präfix steht fest, sobald es die erste Auszahlung gibt, damit gedruckte Belege weiter passen.',
   },
   validation: {
     amount: 'Gib einen Betrag über null ein',

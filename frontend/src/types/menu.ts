@@ -5,5 +5,7 @@ export interface ResponsiveMenuItem {
   /** A color role, e.g. `negative` for a destructive action. */
   color?: string | undefined;
   hidden?: boolean | undefined;
+  /** Shown but not usable, e.g. while what it changes is locked. */
+  disable?: boolean | undefined;
   onClick: () => void;
 }

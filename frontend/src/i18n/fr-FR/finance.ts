@@ -322,28 +322,28 @@ export default {
     uploadScan: 'Importer la déclaration signée',
     openScan: 'Ouvrir la déclaration signée',
   },
+  lock: {
+    title: 'Verrouiller les finances',
+    hint: 'Pour le moment où les chiffres ont été remis, par exemple à un financeur. Personne ne peut alors modifier les dépenses, recettes, virements internes, catégories ni caisses tant que les finances ne sont pas déverrouillées. Les versements et les participations restent ouverts.',
+    notice:
+      'Verrouillées depuis le {date} : les dépenses, recettes, virements internes, catégories et caisses ne peuvent pas être modifiés.',
+    unlock: 'Déverrouiller',
+  },
   settings: {
     title: 'Paramètres des finances',
-    incomeNumbers: 'Numéros des recettes',
-    incomePrefixHint:
-      'Les recettes sont numérotées à part, comme les versements, pour classer une lettre de subvention ou un reçu de don sous son numéro.',
-    incomeLocked:
-      'Le préfixe est fixé dès la première recette, pour que les documents classés restent cohérents.',
-    transferNumbers: 'Numéros des virements internes',
-    transferPrefixHint:
-      'Les virements entre caisses sont numérotés à part, pour classer le bordereau signé sous son numéro.',
-    transferLocked:
-      'Le préfixe est fixé dès le premier virement, pour que les bordereaux classés restent cohérents.',
-    payoutNumbers: 'Numéros de versement',
+    numbering: 'Numérotation',
+    numberingHint:
+      'Les versements, recettes et virements internes ont leur propre numérotation, séparée des justificatifs, pour que la liste remise aux financeurs n’ait pas de trous et que chaque document soit classé sous son numéro. Un préfixe est fixé dès le premier enregistrement de son type.',
+    payoutPrefix: 'Versements',
+    incomePrefix: 'Recettes',
+    transferPrefix: 'Virements internes',
+    payoutPrefixFixed: 'Fixé depuis le premier versement',
+    incomePrefixFixed: 'Fixé depuis la première recette',
+    transferPrefixFixed: 'Fixé depuis le premier virement',
     flagMissingCategories: 'Signaler les dépenses sans catégorie',
     flagMissingCategoriesHint:
       'À désactiver si cet événement ne classe pas ses dépenses par catégorie.',
-    prefix: 'Préfixe',
-    prefixHint:
-      'Les versements ont leur propre numérotation, séparée des justificatifs, pour que la liste remise aux financeurs n’ait pas de trous. Le préfixe figure sur le justificatif de versement.',
     example: 'p. ex. {label}',
-    locked:
-      'Le préfixe est fixé dès le premier versement, pour que les justificatifs imprimés restent cohérents.',
   },
   validation: {
     amount: 'Saisissez un montant supérieur à zéro',

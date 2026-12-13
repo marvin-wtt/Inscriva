@@ -108,7 +108,7 @@
         <!-- Money back from a purchase reduces the costs: it is a refund
              among the expenses, never income. -->
         <div
-          v-if="!income && can('event.expenses.create')"
+          v-if="!income && canChange('event.expenses.create')"
           class="refund-hint rounded-lg"
           :class="quasar.screen.xs ? 'column' : 'row items-center no-wrap'"
           data-test="income-refund-hint"
@@ -229,7 +229,6 @@ import EventDateInput from '@/components/event/EventDateInput.vue';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useIncomeStore } from '@/stores/income-store';
 import { useFinanceFormat } from '@/composables/financeFormat';
-import { usePermissions } from '@/composables/permissions';
 import { formatLocalDate } from '@/utils/date';
 import { useFinanceDialogs } from '@/composables/financeDialogs';
 
@@ -245,10 +244,11 @@ const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
 
 const quasar = useQuasar();
 const { t } = useI18n();
-const { can } = usePermissions();
 const { currency } = useFinanceFormat();
 const incomeStore = useIncomeStore();
-const { incomeCategories } = storeToRefs(useFinanceStore());
+const financeStore = useFinanceStore();
+const { incomeCategories } = storeToRefs(financeStore);
+const { canChange } = financeStore;
 const fundStore = useFundStore();
 
 const formRef = useTemplateRef<QForm>('formRef');

@@ -49,7 +49,9 @@
             data-test="transfer-details-status"
           >
             <template
-              v-if="!transfer.transferredOn && can('event.transfers.edit')"
+              v-if="
+                !transfer.transferredOn && canChange('event.transfers.edit')
+              "
               #side
             >
               <m-btn
@@ -100,7 +102,7 @@
           <!-- Written when printed, so it can change at any time. -->
           <document-locale-row
             :model-value="transfer.locale"
-            :editable="can('event.transfers.edit')"
+            :editable="canChange('event.transfers.edit')"
             :loading="relocating"
             @update:model-value="relocate"
           />
@@ -112,13 +114,13 @@
           :label="t('print')"
           icon="print"
           rounded
-          :text="can('event.transfers.edit') && !quasar.screen.lt.sm"
+          :text="canChange('event.transfers.edit') && !quasar.screen.lt.sm"
           color="primary"
           data-test="transfer-details-print"
           @click="print(transfer)"
         />
         <m-btn
-          v-if="can('event.transfers.edit') && !quasar.screen.lt.sm"
+          v-if="canChange('event.transfers.edit') && !quasar.screen.lt.sm"
           :label="t('edit')"
           icon="edit"
           rounded
@@ -150,8 +152,8 @@ import FinanceHero from '@/components/event/finances/FinanceHero.vue';
 import FundTransferDialog from '@/components/event/finances/dialogs/FundTransferDialog.vue';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { useFundTransferSlip } from '@/composables/fundTransferSlip';
-import { usePermissions } from '@/composables/permissions';
 import { useFundStore } from '@/stores/fund-store';
+import { useFinanceStore } from '@/stores/finance-store';
 import { pickFile } from '@/utils/pickFile';
 import { formatLocalDate, parseLocalDate } from '@/utils/date';
 
@@ -166,7 +168,7 @@ const { dialogRef, onDialogHide, onDialogCancel } = useDialogPluginComponent();
 
 const quasar = useQuasar();
 const { t, d } = useI18n();
-const { can } = usePermissions();
+const { canChange } = useFinanceStore();
 const { money, fundName } = useFinanceFormat();
 const fundStore = useFundStore();
 const print = useFundTransferSlip();
@@ -250,13 +252,13 @@ function remove() {
 
 // Edit lives here on phones, where the main button is left out.
 const menu = computed<ResponsiveMenuItem[]>(() => [
-  ...(can('event.transfers.edit')
+  ...(canChange('event.transfers.edit')
     ? [
         { label: t('edit'), icon: 'edit', onClick: edit },
         { label: t('attach'), icon: 'attach_file', onClick: attach },
       ]
     : []),
-  ...(can('event.transfers.delete')
+  ...(canChange('event.transfers.delete')
     ? [
         {
           label: t('finance.action.delete'),

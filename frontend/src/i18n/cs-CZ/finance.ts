@@ -319,28 +319,28 @@ export default {
     uploadScan: 'Nahrát podepsané vyúčtování',
     openScan: 'Otevřít podepsané vyúčtování',
   },
+  lock: {
+    title: 'Uzamknout finance',
+    hint: 'Pro chvíli, kdy jsou čísla odevzdaná, třeba poskytovateli dotace. Výdaje, příjmy, převody, kategorie ani pokladny pak nikdo nezmění, dokud se finance neodemknou. Výplaty a poplatky zůstávají otevřené.',
+    notice:
+      'Uzamčeno od {date}: výdaje, příjmy, převody, kategorie a pokladny nelze měnit.',
+    unlock: 'Odemknout',
+  },
   settings: {
     title: 'Nastavení financí',
-    incomeNumbers: 'Čísla příjmů',
-    incomePrefixHint:
-      'Příjmy se číslují samostatně, stejně jako výplaty, aby šlo rozhodnutí o dotaci nebo potvrzení o daru založit pod jeho číslem.',
-    incomeLocked:
-      'Předpona je pevná, jakmile existuje první příjem, aby založené dokumenty dál odpovídaly.',
-    transferNumbers: 'Čísla převodů',
-    transferPrefixHint:
-      'Převody mezi pokladnami se číslují samostatně, aby šlo podepsaný doklad založit pod jeho číslem.',
-    transferLocked:
-      'Předpona je pevná, jakmile existuje první převod, aby založené doklady dál odpovídaly.',
-    payoutNumbers: 'Čísla výplat',
+    numbering: 'Číslování',
+    numberingHint:
+      'Výplaty, příjmy a převody mají vlastní číslování, oddělené od dokladů, aby seznam dokladů pro poskytovatele dotace neměl mezery a každý dokument šlo založit pod jeho číslem. Předpona je pevná, jakmile existuje první záznam daného druhu.',
+    payoutPrefix: 'Výplaty',
+    incomePrefix: 'Příjmy',
+    transferPrefix: 'Převody',
+    payoutPrefixFixed: 'Pevná od první výplaty',
+    incomePrefixFixed: 'Pevná od prvního příjmu',
+    transferPrefixFixed: 'Pevná od prvního převodu',
     flagMissingCategories: 'Označovat výdaje bez kategorie',
     flagMissingCategoriesHint:
       'Vypni, pokud se výdaje této akce neřadí do kategorií.',
-    prefix: 'Předpona',
-    prefixHint:
-      'Výplaty mají vlastní číslování, oddělené od dokladů, aby seznam dokladů pro poskytovatele dotace neměl mezery. Předpona je na výdajovém dokladu.',
     example: 'např. {label}',
-    locked:
-      'Předpona je pevná od první výplaty, aby vytištěné doklady dál seděly.',
   },
   validation: {
     amount: 'Zadej částku větší než nula',

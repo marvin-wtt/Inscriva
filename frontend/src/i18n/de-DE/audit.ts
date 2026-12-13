@@ -34,6 +34,14 @@ export default {
         form: 'Anmeldeformular',
         payoutNumberPrefix: 'Präfix der Auszahlungsnummern',
         incomeNumberPrefix: 'Präfix der Einnahmenummern',
+        transferNumberPrefix: 'Präfix der Umbuchungsnummern',
+        locked: 'Finanzen',
+      },
+      values: {
+        locked: {
+          true: 'Gesperrt',
+          false: 'Entsperrt',
+        },
       },
     },
     registration: {

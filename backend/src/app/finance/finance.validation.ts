@@ -41,6 +41,7 @@ const updateSettings = z.object({
     payoutNumberPrefix: NUMBER_PREFIX.optional(),
     incomeNumberPrefix: NUMBER_PREFIX.optional(),
     transferNumberPrefix: NUMBER_PREFIX.optional(),
+    locked: z.boolean().optional(),
   }) satisfies ZodType<FinanceSettingsUpdateData>,
 });
 

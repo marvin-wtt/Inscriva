@@ -390,8 +390,29 @@ Records stay editable by whoever may edit them, also after a payout or an
 export, and every create, edit and delete goes to the audit log. A payout
 doesn't freeze the expenses before it; a changed expense simply reopens the
 balance and flags the payout statements it appears on as outdated (see
-[Frozen statements](#frozen-statements)). The only lock is a payout's amount,
-direction and recipient.
+[Frozen statements](#frozen-statements)). Besides a payout's amount, direction
+and recipient, the only lock is the event's.
+
+### Locking
+
+Once the figures have been handed in somewhere (a funder, an association),
+a director or treasurer locks the finances in the finance settings, so the
+records keep matching what was submitted. `EventFinance.lockedAt` holds since
+when; who locked and unlocked is in the audit log, not on the record.
+
+The lock is by kind of record, not by role, so it holds for everyone and
+for any role given these rights later. While locked, `financesUnlocked`
+refuses (`409 FINANCES_LOCKED`) every write to what makes up the figures:
+expenses (receipt scans and party links included), income, fund transfers,
+categories, funds and fee funds. Payouts and payments stay open: paying people
+back and recording a late fee happen after a submission without changing it.
+Number prefixes stay editable.
+
+The Finances page shows the date and, for `event.finances.configure`, an
+**Unlock** action; the write actions and the category and fund editors are
+not offered. The settings are live (realtime resource `finance_settings`), so
+a lock or unlock reaches every open page. Unlocking is the only way to correct
+a mistake afterwards.
 
 ## UI
 
@@ -559,8 +580,8 @@ first; it does not block.
 
 Funder-specific report templates (a later, generic "fill an uploaded .xlsx"
 export at most), budgets, cost-splitting between people, shared or
-organization-wide category lists, OCR, exchange-rate lookups, offline capture, linking payers to registrations, and locking
-or closing the books (beyond a payout's frozen statement).
+organization-wide category lists, OCR, exchange-rate lookups, offline capture, linking payers to registrations, and closing
+the books beyond [locking](#locking) and a payout's frozen statement.
 
 ## Receipt scanning
 

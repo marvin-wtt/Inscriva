@@ -135,11 +135,31 @@ without a category are flagged. Categories, funds and prefixes are copied when
 the next event is created from this one. A prefix is fixed once the first
 document with it exists, so printed documents keep matching.
 
+## Locking the finances
+
+Once the figures have been handed in — to a funder, an association or anyone
+else — lock the finances in _Finance settings_, so the records keep matching
+what was submitted. While they are locked, **nobody** can add, change or
+delete:
+
+- expenses, including their category, payer and receipt files
+- income
+- transfers between funds
+- categories and funds, including where fees go
+
+Payouts and registration fees stay open: paying people back and recording a
+late payment don't change what was submitted.
+
+The Finances page shows since when the finances are locked. Directors and
+treasurers can **unlock** them there or in the settings, for example to correct
+a mistake, and lock them again afterwards. Each lock and unlock is recorded in
+the [audit log](./audit-log), and so is every change made in between.
+
 ## Who can do what
 
 | Role                   | Finances                                                                 |
 | ---------------------- | ------------------------------------------------------------------------ |
-| Director, treasurer    | Everything                                                               |
+| Director, treasurer    | Everything, including locking and unlocking the finances                 |
 | Coordinator, counselor | Record their own expenses, see their own balance, sign their own payouts |
 | Viewer                 | Nothing                                                                  |
 

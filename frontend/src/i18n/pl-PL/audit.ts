@@ -34,6 +34,14 @@ export default {
         form: 'Formularz rejestracyjny',
         payoutNumberPrefix: 'Prefiks numerów wypłat',
         incomeNumberPrefix: 'Prefiks numerów przychodów',
+        transferNumberPrefix: 'Prefiks numerów przeniesień',
+        locked: 'Finanse',
+      },
+      values: {
+        locked: {
+          true: 'Zablokowane',
+          false: 'Odblokowane',
+        },
       },
     },
     registration: {

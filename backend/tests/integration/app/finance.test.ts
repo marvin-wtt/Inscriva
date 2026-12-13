@@ -576,6 +576,65 @@ describe('finances', () => {
     });
   });
 
+  describe('locking', () => {
+    const lock = (event: Event, token: string, locked: boolean) =>
+      request()
+        .patch(`/api/v1/events/${event.id}/finances/settings`)
+        .send({ locked })
+        .auth(token, { type: 'bearer' })
+        .expect(200);
+
+    it('refuses every change to the figures, also to a director', async () => {
+      const { event, token } = await setup();
+      const receipt = await createExpense(event, token);
+      await lock(event, token, true);
+
+      // Refused before validation: no body needed.
+      const base = `/api/v1/events/${event.id}`;
+      const refused = [
+        request().post(`${base}/expenses`),
+        request().patch(`${base}/expenses/${receipt.id}`),
+        request().delete(`${base}/expenses/${receipt.id}`),
+        request().post(`${base}/incomes`),
+        request().post(`${base}/fund-transfers`),
+        request().post(`${base}/finance-categories`),
+        request().post(`${base}/finance-funds`),
+      ];
+      for (const req of refused) {
+        const { body } = await req.auth(token, { type: 'bearer' }).expect(409);
+        expect(body.errorCode).toBe('FINANCES_LOCKED');
+      }
+
+      const { body } = await request()
+        .get(`${base}/finances/settings`)
+        .auth(token, { type: 'bearer' })
+        .expect(200);
+      expect(body.data.lockedAt).not.toBeNull();
+
+      await lock(event, token, false);
+      await request()
+        .delete(`${base}/expenses/${receipt.id}`)
+        .auth(token, { type: 'bearer' })
+        .expect(204);
+    });
+
+    it('still pays people back', async () => {
+      const { event, user, token } = await setup();
+      await lock(event, token, true);
+
+      await request()
+        .post(`/api/v1/events/${event.id}/payouts`)
+        .send({
+          recipientUserId: user.id,
+          direction: 'OUT',
+          amount: 1000,
+          paidOn: '2026-07-24',
+        })
+        .auth(token, { type: 'bearer' })
+        .expect(201);
+    });
+  });
+
   describe('categories', () => {
     const createCategory = async (
       event: Event,
