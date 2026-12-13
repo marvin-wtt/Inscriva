@@ -101,52 +101,10 @@
         </div>
       </div>
 
-      <!-- Registration status -->
-      <component
-        :is="canEditWindow ? 'button' : 'div'"
+      <registration-status-chip
+        :event
         class="mgmt-card__status"
-        :class="[
-          `mgmt-card__status--${status.kind}`,
-          { 'mgmt-card__status--editable': canEditWindow },
-        ]"
-        :type="canEditWindow ? 'button' : undefined"
-        :disabled="canEditWindow ? registrationLoading : undefined"
-        :aria-label="canEditWindow ? t('registration.manage') : undefined"
-        @click="canEditWindow && manageRegistration()"
-      >
-        <q-spinner
-          v-if="registrationLoading"
-          size="14px"
-        />
-        <q-icon
-          v-else
-          :name="status.icon"
-          size="14px"
-        />
-        {{ status.label }}
-        <q-icon
-          v-if="canEditWindow && !registrationLoading"
-          name="edit"
-          size="13px"
-          class="mgmt-card__status-edit"
-        />
-        <q-tooltip
-          v-if="status.kind === 'blocked'"
-          anchor="bottom start"
-          self="top start"
-        >
-          {{
-            t(
-              event.organizationVerificationStatus === 'REJECTED'
-                ? 'status.organizationRejectedHint'
-                : event.organizationVerificationStatus === 'DRAFT'
-                  ? 'status.organizationDraftHint'
-                  : 'status.pendingVerificationHint',
-              { organization: event.organizationName },
-            )
-          }}
-        </q-tooltip>
-      </component>
+      />
     </div>
 
     <!-- Quick navigation -->
@@ -179,15 +137,11 @@ import { copyToClipboard, useQuasar } from 'quasar';
 import type { Event } from '@inscriva/common/entities';
 import type { ScopePermission } from '@inscriva/common/permissions';
 import { sumGroupValues, zonedInstant } from '@inscriva/common/utils';
-import { isRetentionPurged } from '@inscriva/common/privacy';
 import { computed, type Ref, ref } from 'vue';
-import { useProfileStore } from '@/stores/profile-store';
-import RegistrationScheduleDialog from '@/components/event/index/RegistrationScheduleDialog.vue';
-import type { RegistrationScheduleResult } from '@/components/event/index/RegistrationScheduleDialog.vue';
+import RegistrationStatusChip from '@/components/event/RegistrationStatusChip.vue';
 import { usePermissions } from '@/composables/permissions';
 
 const capsStore = useEventsStore();
-const profileStore = useProfileStore();
 const router = useRouter();
 const quasar = useQuasar();
 const { t, locale } = useI18n();
@@ -307,109 +261,6 @@ const shareWarning = computed<string | null>(() => {
   }
 });
 
-function shortDate(value: string): string {
-  return new Intl.DateTimeFormat(locale.value, {
-    day: 'numeric',
-    month: 'short',
-  }).format(new Date(value));
-}
-
-const CLOSING_SOON_WINDOW = 3 * 24 * 60 * 60 * 1000;
-
-interface Status {
-  kind:
-    | 'open'
-    | 'closes'
-    | 'opens'
-    | 'unscheduled'
-    | 'closed'
-    | 'blocked'
-    | 'purged';
-  icon: string;
-  label: string;
-}
-
-const status = computed<Status>(() => {
-  // Closed for good, whatever else holds (architecture/privacy.md, 8).
-  if (event.registrationDataPurgedAt) {
-    return {
-      kind: 'purged',
-      icon: 'auto_delete',
-      label: t('purgedStatus'),
-    };
-  }
-
-  // Takes precedence over the registration window: while the organization is
-  // unverified the event is unlisted and refuses registrations, so showing
-  // "registration open" here would be a plain untruth.
-  if (event.organizationVerificationStatus === 'DRAFT') {
-    return {
-      kind: 'blocked',
-      icon: 'edit_note',
-      label: t('status.organizationDraft'),
-    };
-  }
-
-  if (event.organizationVerificationStatus === 'PENDING') {
-    return {
-      kind: 'blocked',
-      icon: 'gpp_maybe',
-      label: t('status.pendingVerification'),
-    };
-  }
-
-  if (event.organizationVerificationStatus === 'REJECTED') {
-    return {
-      kind: 'blocked',
-      icon: 'gpp_bad',
-      label: t('status.organizationRejected'),
-    };
-  }
-
-  if (event.registrationStatus === 'open') {
-    if (event.registrationClosesAt) {
-      const closesAt = new Date(event.registrationClosesAt);
-      // A closing date that is still far off is just informational — only a
-      // close within the next few days is worth flagging as urgent.
-      if (closesAt.getTime() - Date.now() <= CLOSING_SOON_WINDOW) {
-        return {
-          kind: 'closes',
-          icon: 'schedule',
-          label: t('status.closes', {
-            date: shortDate(event.registrationClosesAt),
-          }),
-        };
-      }
-      return {
-        kind: 'open',
-        icon: 'check_circle',
-        label: t('status.openUntil', {
-          date: shortDate(event.registrationClosesAt),
-        }),
-      };
-    }
-    return { kind: 'open', icon: 'check_circle', label: t('status.open') };
-  }
-
-  if (event.registrationStatus === 'upcoming') {
-    return event.registrationOpensAt
-      ? {
-          kind: 'opens',
-          icon: 'upcoming',
-          label: t('status.opens', {
-            date: shortDate(event.registrationOpensAt),
-          }),
-        }
-      : {
-          kind: 'unscheduled',
-          icon: 'event_note',
-          label: t('status.unscheduled'),
-        };
-  }
-
-  return { kind: 'closed', icon: 'lock', label: t('status.closed') };
-});
-
 interface QuickLink {
   key: string;
   icon: string;
@@ -438,36 +289,7 @@ const quickLinks = computed<QuickLink[]>(() => {
   return links.filter((link) => canFor(event.id, link.permission));
 });
 
-const canEdit = computed<boolean>(() => canFor(event.id, 'event.edit'));
-
-// After a deletion the window is frozen (architecture/privacy.md, 8).
-const canEditWindow = computed<boolean>(
-  () => canEdit.value && !isRetentionPurged(event),
-);
-
-const registrationLoading = ref<boolean>(false);
 const archiveLoading = ref<boolean>(false);
-
-function manageRegistration() {
-  quasar
-    .dialog({
-      component: RegistrationScheduleDialog,
-      componentProps: {
-        name: to(event.name),
-        opensAt: event.registrationOpensAt,
-        closesAt: event.registrationClosesAt,
-      },
-    })
-    .onOk((result: RegistrationScheduleResult) => {
-      void withLoading(registrationLoading, async () => {
-        await capsStore.updateEntry(event.id, {
-          registrationOpensAt: result.registrationOpensAt,
-          registrationClosesAt: result.registrationClosesAt,
-        });
-        await profileStore.fetchProfile();
-      });
-    });
-}
 
 function go(name: string) {
   void router.push({ name, params: { eventId: event.id } });
@@ -713,78 +535,8 @@ async function withLoading(flag: Ref<boolean>, fn: () => Promise<void>) {
   transition: width 0.3s cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Registration status chip */
 .mgmt-card__status {
-  display: inline-flex;
   align-self: flex-start;
-  align-items: center;
-  gap: 4px;
-
-  height: 28px;
-  margin: 0;
-  padding: 0 10px;
-  border: none;
-  border-radius: 14px;
-
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.mgmt-card__status--editable {
-  cursor: pointer;
-  transition: filter 0.15s ease;
-}
-
-.mgmt-card__status--editable:hover {
-  filter: brightness(0.95);
-}
-
-.mgmt-card__status--editable:focus-visible {
-  outline: 2px solid var(--md3-primary);
-  outline-offset: 2px;
-}
-
-.mgmt-card__status--editable:disabled {
-  cursor: default;
-  opacity: 0.7;
-}
-
-.mgmt-card__status-edit {
-  margin-left: 2px;
-  opacity: 0.7;
-}
-
-.mgmt-card__status--open {
-  background: var(--md3-primary);
-  color: var(--md3-on-primary);
-}
-
-.mgmt-card__status--closes {
-  background: var(--md3-warning-container);
-  color: var(--md3-on-warning-container);
-}
-
-.mgmt-card__status--opens,
-.mgmt-card__status--unscheduled,
-.mgmt-card__status--closed {
-  background: var(--md3-surface-container-highest);
-  color: var(--md3-on-surface-variant);
-}
-
-/* Marked like a deleted table cell. */
-.mgmt-card__status--purged {
-  background: var(--md3-surface-container-highest);
-  color: var(--md3-on-surface-variant);
-  border: 1px dashed var(--md3-outline);
-  font-style: italic;
-}
-
-/* Distinct from `closed`: nothing the manager configures will change it until
-   the organization is verified. */
-.mgmt-card__status--blocked {
-  background: var(--md3-error-container);
-  color: var(--md3-on-error-container);
 }
 
 /* Quick navigation */
@@ -820,26 +572,11 @@ nav:
   participants: 'Participants'
 capacity:
   label: 'Participants'
-registration:
-  manage: 'Manage registration'
 phase:
   ongoing: 'Ongoing'
 organization: 'Owned by {organization}'
 action:
   more: 'More actions'
-status:
-  open: 'Registration open'
-  openUntil: 'Open until {date}'
-  closes: 'Closes {date}'
-  opens: 'Opens {date}'
-  unscheduled: 'Registration not scheduled'
-  closed: 'Registration closed'
-  organizationDraft: 'Organization incomplete'
-  organizationDraftHint: "{organization} hasn't been submitted for verification yet, so this event is hidden from the public listing and refuses registrations."
-  pendingVerification: 'Pending verification'
-  organizationRejected: 'Organization rejected'
-  pendingVerificationHint: '{organization} is still awaiting verification, so this event is hidden from the public listing and refuses registrations — whatever its registration window says.'
-  organizationRejectedHint: '{organization} was not verified, so this event is hidden from the public listing and refuses registrations. Correct its details and submit it for verification again.'
 share:
   closed: 'Registration is closed — visitors can view the event but cannot sign up.'
   upcoming: 'Registration has not opened yet — visitors can view the event but cannot sign up yet.'
@@ -850,7 +587,6 @@ notification:
   undo: 'Undo'
   share_success: 'Link copied to clipboard'
   share_fail: 'Failed to copy link to clipboard'
-purgedStatus: 'Data deleted'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -859,26 +595,11 @@ nav:
   participants: 'Teilnehmende'
 capacity:
   label: 'Teilnehmende'
-registration:
-  manage: 'Anmeldung verwalten'
 phase:
   ongoing: 'Laufend'
 organization: 'Gehört zu {organization}'
 action:
   more: 'Weitere Aktionen'
-status:
-  open: 'Anmeldung offen'
-  openUntil: 'Offen bis {date}'
-  closes: 'Schließt {date}'
-  opens: 'Öffnet {date}'
-  unscheduled: 'Anmeldung nicht geplant'
-  closed: 'Anmeldung geschlossen'
-  organizationDraft: 'Organisation unvollständig'
-  organizationDraftHint: '{organization} wurde noch nicht zur Verifizierung eingereicht, daher ist diese Veranstaltung nicht öffentlich sichtbar und nimmt keine Anmeldungen an.'
-  pendingVerification: 'Verifizierung ausstehend'
-  organizationRejected: 'Organisation abgelehnt'
-  pendingVerificationHint: '{organization} wartet noch auf die Verifizierung. Diese Veranstaltung ist daher nicht öffentlich sichtbar und lehnt Anmeldungen ab — unabhängig vom Anmeldezeitraum.'
-  organizationRejectedHint: '{organization} wurde nicht verifiziert. Diese Veranstaltung ist daher nicht öffentlich sichtbar und lehnt Anmeldungen ab. Korrigiere die Angaben und reiche sie erneut zur Verifizierung ein.'
 share:
   closed: 'Die Anmeldung ist geschlossen — Besucher sehen die Veranstaltung, können sich aber nicht anmelden.'
   upcoming: 'Die Anmeldung ist noch nicht geöffnet — Besucher sehen die Veranstaltung, können sich aber noch nicht anmelden.'
@@ -889,7 +610,6 @@ notification:
   undo: 'Rückgängig'
   share_success: 'Link in die Zwischenablage kopiert'
   share_fail: 'Fehler beim Kopieren des Links in die Zwischenablage'
-purgedStatus: 'Daten gelöscht'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -898,26 +618,11 @@ nav:
   participants: 'Participants'
 capacity:
   label: 'Participants'
-registration:
-  manage: "Gérer l'inscription"
 phase:
   ongoing: 'En cours'
 organization: 'Appartient à {organization}'
 action:
   more: "Plus d'actions"
-status:
-  open: 'Inscription ouverte'
-  openUntil: "Ouvert jusqu'au {date}"
-  closes: 'Ferme le {date}'
-  opens: 'Ouvre le {date}'
-  unscheduled: 'Inscription non planifiée'
-  closed: 'Inscription fermée'
-  organizationDraft: 'Organisation incomplète'
-  organizationDraftHint: "{organization} n'a pas encore été soumise à la vérification : cet événement est masqué de la liste publique et refuse les inscriptions."
-  pendingVerification: 'Vérification en attente'
-  organizationRejected: 'Organisation refusée'
-  pendingVerificationHint: "{organization} attend encore sa vérification : cet événement est masqué de la liste publique et refuse les inscriptions, quelle que soit sa période d'inscription."
-  organizationRejectedHint: "{organization} n'a pas été vérifiée : cet événement est masqué de la liste publique et refuse les inscriptions. Corrige ses informations et soumets-la à nouveau."
 share:
   closed: "Les inscriptions sont fermées — les visiteurs peuvent voir l'événement mais pas s’inscrire."
 
@@ -930,7 +635,6 @@ notification:
   undo: 'Annuler'
   share_success: 'Lien copié dans le presse-papiers'
   share_fail: 'Échec de la copie du lien dans le presse-papiers'
-purgedStatus: 'Données supprimées'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -939,26 +643,11 @@ nav:
   participants: 'Uczestnicy'
 capacity:
   label: 'Uczestnicy'
-registration:
-  manage: 'Zarządzaj rejestracją'
 phase:
   ongoing: 'W trakcie'
 organization: 'Należy do {organization}'
 action:
   more: 'Więcej akcji'
-status:
-  open: 'Rejestracja otwarta'
-  openUntil: 'Otwarte do {date}'
-  closes: 'Zamyka się {date}'
-  opens: 'Otwiera się {date}'
-  unscheduled: 'Rejestracja nie zaplanowana'
-  closed: 'Rejestracja zamknięta'
-  organizationDraft: 'Organizacja niekompletna'
-  organizationDraftHint: '{organization} nie została jeszcze zgłoszona do weryfikacji, więc to wydarzenie jest ukryte na liście publicznej i odrzuca zapisy.'
-  pendingVerification: 'Oczekuje na weryfikację'
-  organizationRejected: 'Organizacja odrzucona'
-  pendingVerificationHint: '{organization} wciąż oczekuje na weryfikację, więc to wydarzenie jest ukryte na liście publicznej i odrzuca zapisy — niezależnie od okresu rejestracji.'
-  organizationRejectedHint: '{organization} nie została zweryfikowana, więc to wydarzenie jest ukryte na liście publicznej i odrzuca zapisy. Popraw dane i zgłoś ją ponownie do weryfikacji.'
 share:
   closed: 'Rejestracja jest zamknięta — odwiedzający zobaczą wydarzenie, ale nie mogą się zapisać.'
   upcoming: 'Rejestracja jeszcze się nie rozpoczęła — odwiedzający zobaczą wydarzenie, ale nie mogą się jeszcze zapisać.'
@@ -969,7 +658,6 @@ notification:
   undo: 'Cofnij'
   share_success: 'Link skopiowany do schowka'
   share_fail: 'Błąd podczas kopiowania linku do schowka'
-purgedStatus: 'Dane usunięte'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -978,26 +666,11 @@ nav:
   participants: 'Účastníci'
 capacity:
   label: 'Účastníci'
-registration:
-  manage: 'Spravovat registraci'
 phase:
   ongoing: 'Probíhá'
 organization: 'Patří organizaci {organization}'
 action:
   more: 'Další akce'
-status:
-  open: 'Registrace otevřena'
-  openUntil: 'Otevřeno do {date}'
-  closes: 'Uzavírá se {date}'
-  opens: 'Otevírá se {date}'
-  unscheduled: 'Registrace není naplánována'
-  closed: 'Registrace uzavřena'
-  organizationDraft: 'Organizace nedokončena'
-  organizationDraftHint: '{organization} ještě nebyla odeslána k ověření, takže tato akce je skrytá ve veřejném seznamu a odmítá registrace.'
-  pendingVerification: 'Čeká na ověření'
-  organizationRejected: 'Organizace zamítnuta'
-  pendingVerificationHint: '{organization} stále čeká na ověření, takže tato akce je skrytá ve veřejném seznamu a odmítá registrace — bez ohledu na registrační období.'
-  organizationRejectedHint: '{organization} nebyla ověřena, takže tato akce je skrytá ve veřejném seznamu a odmítá registrace. Uprav její údaje a odešli ji znovu k ověření.'
 share:
   closed: 'Registrace je uzavřena — návštěvníci akci uvidí, ale nemohou se přihlásit.'
   upcoming: 'Registrace ještě nezačala — návštěvníci akci uvidí, ale zatím se nemohou přihlásit.'
@@ -1008,5 +681,4 @@ notification:
   undo: 'Zpět'
   share_success: 'Odkaz zkopírován do schránky'
   share_fail: 'Chyba při kopírování odkazu do schránky'
-purgedStatus: 'Údaje smazány'
 </i18n>

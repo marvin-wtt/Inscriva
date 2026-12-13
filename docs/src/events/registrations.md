@@ -10,7 +10,9 @@ registrations themselves are under _Event → Participants_.
 Registration is open only when all of this holds:
 
 - **The registration window is open.** Set the opening and closing date under
-  _Settings → Edit_. **Without a window, registration stays closed.** A closing
+  _Settings → Edit_, or click the registration status on the event's dashboard
+  to change it or open and close registration right away. **Without a window,
+  registration stays closed.** A closing
   date is required once you set an opening date; with only a closing date,
   registration opens right away.
 - **The organization is verified.** See
