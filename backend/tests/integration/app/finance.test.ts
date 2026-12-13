@@ -1755,6 +1755,7 @@ describe('finances', () => {
         incomeNumberPrefixLocked: false,
         transferNumberPrefix: 'T',
         transferNumberPrefixLocked: false,
+        lockedAt: null,
       });
 
       await request()
