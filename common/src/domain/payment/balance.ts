@@ -1,7 +1,7 @@
 import type {
   PaymentBalance,
   PaymentBalanceStatus,
-} from '../entities/Payment.js';
+} from '../../entities/index.js';
 
 /** A payment as far as its balance needs it. */
 export interface PaymentLedgerEntry {

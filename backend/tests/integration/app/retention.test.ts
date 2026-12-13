@@ -431,6 +431,46 @@ describe('retention workflow', () => {
       expect(stored.gender).toBeNull();
     });
 
+    it('should clear the proof copy of an answer tagged sensitive since', async () => {
+      const { event, registration, token } = await eventDue(-1);
+      await prisma.registration.update({
+        where: { id: registration.id },
+        data: {
+          data: { first_name: 'Ada', allergies: 'Nuts' },
+          proofRecords: {
+            first_name: {
+              context: [],
+              title: 'Name',
+              answer: [{ value: 'Ada' }],
+            },
+            allergies: {
+              context: [],
+              title: 'Allergies',
+              answer: [{ value: 'Nuts' }],
+            },
+          },
+        },
+      });
+
+      await request()
+        .post(`/api/v1/events/${event.id}/retention/sensitive/purge`)
+        .send({ confirm: true })
+        .auth(token, { type: 'bearer' })
+        .expect(204);
+
+      const stored = await prisma.registration.findUniqueOrThrow({
+        where: { id: registration.id },
+      });
+      expect(stored.proofRecords).toEqual({
+        first_name: {
+          context: [],
+          title: 'Name',
+          answer: [{ value: 'Ada' }],
+        },
+        allergies: { context: [], title: 'Allergies', sensitive: true },
+      });
+    });
+
     it('should clear sensitive answers and close registrations for good', async () => {
       const { event, registration, token } = await eventDue(-1);
 

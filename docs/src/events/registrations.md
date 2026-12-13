@@ -17,8 +17,10 @@ Registration is open only when all of this holds:
   [Organizations & verification](../concepts/organizations#what-waits-for-verification).
 - **The form is consistent with the privacy information.** See
   [Privacy in the form](./form/privacy#when-nobody-can-register).
-- **Registration data hasn't been deleted.** Once it has, the event stays
-  closed for good.
+- **The event's data hasn't been wiped.** After _Delete sensitive data_ or
+  _Delete all registrations_, the event stays closed for good (see
+  [Data & deletion](./data-and-deletion#after-deleting)). Deleting single
+  registrations changes nothing.
 
 The event's card and its dashboard say which of these is missing.
 
@@ -33,15 +35,109 @@ of events. An event that isn't listed can still be reached by its link.
 | **Waitlisted** | Arrived when there was no place left; waiting for one |
 | **Accepted**   | Has a place                                           |
 
+:::tabs
+== Automatic acceptance
+
+```mermaid
+stateDiagram-v2
+  direction TB
+
+  state "Pending" as PENDING
+  state "Waitlisted" as WAITLISTED
+  state "Accepted" as ACCEPTED
+  state VALIDATION <<choice>>
+  state PROOF_CHECK <<choice>>
+  state CAPACITY_CHECK <<choice>>
+
+  [*] --> VALIDATION: Submitted
+
+  VALIDATION --> [*]: Form changed
+  VALIDATION --> PROOF_CHECK: Form unchanged
+
+  PROOF_CHECK --> CAPACITY_CHECK: Proof texts match
+  PROOF_CHECK --> PENDING: Proof texts differ, flagged
+
+  PENDING --> ACCEPTED: Team accepts
+  PENDING --> WAITLISTED: Team waitlists
+
+  CAPACITY_CHECK --> ACCEPTED: Place free
+  CAPACITY_CHECK --> WAITLISTED: Group full
+
+  WAITLISTED --> ACCEPTED: Team accepts
+
+  PENDING --> [*]: Deleted
+  WAITLISTED --> [*]: Deleted
+  ACCEPTED --> [*]: Deleted
+```
+
+== Acceptance by hand
+
+```mermaid
+stateDiagram-v2
+  direction TB
+
+  state "Pending" as PENDING
+  state "Waitlisted" as WAITLISTED
+  state "Accepted" as ACCEPTED
+  state VALIDATION <<choice>>
+
+  [*] --> VALIDATION: Submitted
+
+  VALIDATION --> [*]: Form changed
+  VALIDATION --> PENDING: Form unchanged, flagged if proof texts differ
+
+  PENDING --> ACCEPTED: Team accepts
+  PENDING --> WAITLISTED: Team waitlists
+
+  WAITLISTED --> ACCEPTED: Team accepts
+
+  PENDING --> [*]: Deleted
+  WAITLISTED --> [*]: Deleted
+  ACCEPTED --> [*]: Deleted
+```
+
+:::
+
+- **A submission is refused** if something the form shows changed while the
+  registrant was filling it in:
+  - someone on the team edited the form;
+  - someone edited event details the form shows or calculates with, such as
+    the price, the dates, the organizer or the location;
+  - the registrant's group filled up, or a place in it became free again.
+
+  No registration is created; they're asked to reload the page and fill in the
+  form again. Change the form before opening registration where you can (see
+  [Changing a form that has registrations](./form/changing)).
+
+- **The price is checked as well.** If the amount the registrant's form
+  calculated differs from the amount Inscriva calculates, the submission is
+  refused the same way, so nobody registers for an amount they weren't shown.
+- **Only the team accepts** a pending or waitlisted registration; nobody moves
+  up automatically. A full group is a warning then, not a stop.
+- **A flagged registration** is marked with a red icon in the status column,
+  and the event's contact gets a _Check before accepting_ email. It stays
+  pending until someone reviews it. Questions
+  marked _Keep as proof_ save their exact wording with the registration
+  ([Keeping proof](./form/privacy#keeping-proof)). A flag means the wording the
+  registrant saw differs from the saved one, usually because of a technical
+  problem, so you can't rely on the saved proof. Contact the registrant before
+  deciding on it.
+
 A new registration is:
 
-- **Waitlisted** if the event (or its group) is full;
-- otherwise **Accepted** right away if the event accepts registrations
-  _automatically_, or **Pending** if it accepts them _by hand_ (_Accept
-  registrations_ in the event's details).
+- **Pending** if the event accepts registrations _by hand_ (_Accept
+  registrations_ in the event's details), or if it's flagged;
+- otherwise **Waitlisted** if the event (or its group) is full, and
+  **Accepted** if not.
 
-Pending and waitlisted registrations are accepted with _Accept_ in the
-registration's actions (_Participants_ → the registration's menu).
+Decide on a pending registration with _Review_, in the registration's menu
+(_Participants_) or at the top of its details. The review shows how many
+places are left to accept in its group and offers the likely choice first:
+_Accept_ while places are left, _Put on waiting list_ once the group is full.
+For a flagged registration it also shows both wordings side by side, and
+either decision needs you to confirm that you clarified them with the
+registrant.
+A waitlisted registration is accepted with _Accept_ in its menu.
 
 ## Places and the waiting list
 
@@ -50,7 +146,9 @@ registration's actions (_Participants_ → the registration's menu).
   waitlisted.
 - **Pending and waitlisted registrations count too.** Everyone holds their
   place in the queue, so the event is full when accepted, pending and
-  waitlisted participants together reach the limit.
+  waitlisted participants together reach the limit. This holds when you
+  accept by hand as well: the registration page shows the event as full once
+  that many applications are in, even before you decided on them.
 - **With a limit per group**, each group fills up on its own.
 - **Nobody moves up automatically.** When a place frees up, for example after
   a cancellation or after you raise the limit, the dashboard lists it under

@@ -126,9 +126,15 @@ describe('editor modes', () => {
     creator.selectElement(allergies);
     expect(properties()).toContain('privacyCategory');
 
-    // Purpose and coverage only matter once the question is a consent.
+    // A consent is a kind of proof: offered once the question is kept.
     const consent = creator.survey.getQuestionByName('consent_health');
     creator.selectElement(consent);
+    expect(properties()).toContain('keepAsProof');
+    expect(properties()).not.toContain('privacyConsent');
+
+    // Purpose and coverage only matter once the question is a consent.
+    consent.setPropertyValue('keepAsProof', true);
+    reselect(consent);
     expect(properties()).toContain('privacyConsent');
     expect(properties()).not.toContain('privacyConsentPurpose');
     expect(properties()).not.toContain('privacyConsentFor');

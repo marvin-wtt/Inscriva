@@ -14,7 +14,10 @@
     "format:check": "prettier --check \"**/*.{js,mts,ts,css,md,json}\" --ignore-path .gitignore"
   },
   "devDependencies": {
-    "vitepress": "^1.6.4"
+    "@mermaid-js/layout-elk": "^1.0.2",
+    "mermaid": "^12.4.1",
+    "vitepress": "^1.6.4",
+    "vitepress-plugin-tabs": "^0.9.1"
   },
   "engines": {
     "node": ">=24"

@@ -12,7 +12,7 @@ import validator from '#app/file/file.validation';
 import { ModuleRouter } from '#core/router/ModuleRouter';
 import { resolve } from '#core/ioc/container';
 import ApiError from '#core/router/ApiError';
-import { eventGroup } from '@inscriva/common/utils';
+import { eventGroup } from '@inscriva/common/domain/event';
 
 export class EventFilesRouter extends ModuleRouter {
   private readonly fileService = resolve(FileService);

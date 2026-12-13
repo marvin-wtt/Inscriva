@@ -1,8 +1,5 @@
 import httpStatus from 'http-status';
-import {
-  REGISTRATION_CONSENT_CHANGED,
-  REGISTRATION_CONSENT_MISSING,
-} from '@inscriva/common/entities';
+import { REGISTRATION_CONSENT_MISSING } from '@inscriva/common/entities';
 import { consentBasedCategories } from '@inscriva/common/form';
 import type { ComposedPrivacyNotice } from '@inscriva/common/privacy';
 import ApiError from '#core/router/ApiError';
@@ -24,32 +21,6 @@ export function assertConsentsGiven(
       httpStatus.UNPROCESSABLE_ENTITY,
       `Answered without the consent it needs: ${missing.join(', ')}`,
       { code: REGISTRATION_CONSENT_MISSING },
-    );
-  }
-}
-
-/**
- * Refuses a submission whose consent wording changed while its form was open,
- * so the stored text is the one the person agreed to. `displayed` is untrusted:
- * it is only compared, never stored. Without it (API clients, managers' forms)
- * nothing is compared.
- */
-export function assertConsentTextsUnchanged(
-  given: Record<string, string>,
-  displayed: Record<string, string> | undefined,
-): void {
-  if (!displayed) {
-    return;
-  }
-
-  const changed = Object.entries(given).some(
-    ([name, text]) => displayed[name] !== text,
-  );
-  if (changed) {
-    throw new ApiError(
-      httpStatus.CONFLICT,
-      'A consent text changed while the form was open',
-      { code: REGISTRATION_CONSENT_CHANGED },
     );
   }
 }

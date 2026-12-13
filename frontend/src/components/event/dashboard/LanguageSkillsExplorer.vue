@@ -202,8 +202,7 @@ import { useI18n } from 'vue-i18n';
 import { useQuasar } from 'quasar';
 import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { MBtnGroup } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtnGroup';
-import type { Registration } from '@inscriva/common/entities';
-import { LANGUAGE_LEVELS } from '@inscriva/common/utils';
+import { LANGUAGE_LEVELS, type Registration } from '@inscriva/common/entities';
 import { countryName } from '@/utils/countries';
 import {
   type LanguageShare,

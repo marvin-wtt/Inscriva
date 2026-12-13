@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SurveyModel } from 'survey-core';
 import {
-  consentTexts,
   fileSlotPath,
   prepareEventSurvey,
+  proofRecords,
 } from '../../../src/form/index.js';
 import { fakeEventData } from '../../util/faker.js';
 
@@ -38,9 +38,8 @@ describe('prepareEventSurvey file links', () => {
     );
     model.data = { consent_rules: true };
 
-    expect(consentTexts(model)).toEqual({
-      consent_rules:
-        'I accept the [rules](/api/v1/events/event-1/files/slots/rules/?locale=de-DE&group=fr).',
-    });
+    expect(proofRecords(model).consent_rules.title).toBe(
+      'I accept the [rules](/api/v1/events/event-1/files/slots/rules/?locale=de-DE&group=fr).',
+    );
   });
 });

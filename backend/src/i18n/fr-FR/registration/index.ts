@@ -9,16 +9,61 @@ export default {
       sensitive: 'modifié',
     },
     managerNotification: {
-      subject: 'Nouvelle inscription | {{ event.name }}',
-      preview: 'Nouvelle inscription pour {{ event.name }}',
-      text: {
-        title: 'Nouvelle inscription',
-        information:
-          '{{ registration.firstName }} {{ registration.lastName }} vient de s’inscrire à {{ event.name }}.',
-        button: 'Voir les inscriptions',
+      accepted: {
+        subject: 'Nouvelle inscription | {{ event.name }}',
+        preview: 'Nouvelle inscription pour {{ event.name }}',
+        text: {
+          title: 'Nouvelle inscription',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} vient de s’inscrire à {{ event.name }}. L’inscription a été acceptée.',
+          button: 'Voir l’inscription',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) tu es un contact de cet événement.',
+        },
       },
-      footer: {
-        cause: '$t(email:footer.cause) tu es un contact de cet événement.',
+      waitlisted: {
+        subject: 'Nouvelle inscription sur liste d’attente | {{ event.name }}',
+        preview:
+          'Nouvelle inscription sur liste d’attente pour {{ event.name }}',
+        text: {
+          title: 'Nouvelle inscription sur liste d’attente',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} vient de s’inscrire à {{ event.name }}. Il n’y a plus de place, l’inscription est donc sur liste d’attente.',
+          button: 'Voir l’inscription',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) tu es un contact de cet événement.',
+        },
+      },
+      pending: {
+        subject: 'Action requise : nouvelle inscription | {{ event.name }}',
+        preview:
+          'Une nouvelle inscription pour {{ event.name }} attend ta vérification',
+        text: {
+          title: 'Ta vérification est nécessaire',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} vient de s’inscrire à {{ event.name }}. L’inscription reste en attente jusqu’à ce que tu l’acceptes ou la mettes sur liste d’attente.',
+          button: 'Vérifier l’inscription',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) tu es un contact de cet événement.',
+        },
+      },
+      review: {
+        subject:
+          'À vérifier avant d’accepter : nouvelle inscription | {{ event.name }}',
+        preview:
+          'Une nouvelle inscription pour {{ event.name }} doit être vérifiée attentivement',
+        text: {
+          title: 'Vérifie cette inscription avant de l’accepter',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} vient de s’inscrire à {{ event.name }}, mais son navigateur a affiché une autre formulation des questions conservées comme preuve que celle enregistrée. L’inscription reste en attente. Compare les deux versions et clarifie avec la personne inscrite avant de l’accepter.',
+          button: 'Vérifier l’inscription',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) tu es un contact de cet événement.',
+        },
       },
     },
     messageBounced: {

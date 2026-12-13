@@ -9,11 +9,11 @@ import type {
   QuestionTextModel,
 } from 'survey-core';
 import { askedLanguagesOf, prepareEventSurvey } from '@inscriva/common/form';
+import { primaryLanguage } from '@inscriva/common/utils';
 import {
-  primaryLanguage,
   type LanguageLevel,
   type LanguageSkills,
-} from '@inscriva/common/utils';
+} from '@inscriva/common/entities';
 import type { Event } from '#generated/prisma/client.js';
 
 /** A registrant as the seeder invents them, before any form is involved. */

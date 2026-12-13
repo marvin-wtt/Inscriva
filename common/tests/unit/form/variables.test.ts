@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SurveyModel } from 'survey-core';
 import { fakeEventData } from '../../util/faker.js';
-import { setVariables } from '../../../src/form/index.js';
+import { readsWaitingList, setVariables } from '../../../src/form/index.js';
 import { naiveDateTimeToUtcCarrier } from '../../../src/utils/index.js';
 import type { Data } from '../../../src/form/variables/variables.js';
 
@@ -127,7 +127,7 @@ describe('variables', () => {
       setVariables(model, fakeEventData(event));
 
       expect(model.getVariable('event.group')).toBeNull();
-      expect(model.getVariable('event.freePlaces')).toBeNull();
+      expect(model.getVariable('event.waitingList')).toBeNull();
       expect(model.getVariable('event.organizer')).toBe('Verein / Association');
       expect(model.getVariable('event.contactEmail')).toBe('de@test, fr@test');
       expect(model.getVariable('event.maxParticipants')).toBe(15);
@@ -141,23 +141,18 @@ describe('variables', () => {
         group: 'de',
       });
 
-      expect(model.getVariable('event.freePlaces')).toBe(0);
+      expect(model.getVariable('event.waitingList')).toBe(true);
     });
 
-    // Older forms pass the answer along; the free places are the group's.
-    it('should keep forms that pass the free places to isWaitingList working', () => {
+    it("should decide the waiting list by the group's own places", () => {
       const waitingList = (group: string) => {
         const model = new SurveyModel({
-          elements: [{ type: 'country', name: 'country' }],
           calculatedValues: [
-            {
-              name: 'waitingList',
-              expression: 'isWaitingList({event.freePlaces}, {country})',
-            },
+            { name: 'full', expression: '{event.waitingList} = true' },
           ],
         });
-        setVariables(model, fakeEventData(event), { group: group });
-        return model.getVariable('waitingList') as unknown;
+        setVariables(model, fakeEventData(event), { group });
+        return model.getVariable('full') as unknown;
       };
 
       expect(waitingList('fr')).toBe(true);
@@ -200,7 +195,7 @@ describe('variables', () => {
       expect(model.getVariable('event.organizer')).toBe('Association');
       expect(model.getVariable('event.contactEmail')).toBe('fr@test');
       expect(model.getVariable('event.maxParticipants')).toBe(5);
-      expect(model.getVariable('event.freePlaces')).toBe(0);
+      expect(model.getVariable('event.waitingList')).toBe(true);
     });
 
     it('should not follow the answers', () => {
@@ -393,5 +388,24 @@ describe('variables', () => {
 
       expect(model.getVariable('_validationEnabled')).toBe(false);
     });
+  });
+});
+
+describe('readsWaitingList', () => {
+  it('finds the variable anywhere in the form, in any case', () => {
+    expect(
+      readsWaitingList({
+        elements: [{ type: 'html', visibleIf: '{Event.WaitingList} = true' }],
+      }),
+    ).toBe(true);
+    expect(
+      readsWaitingList({ title: { de: 'Warteliste: {event.waitinglist}' } }),
+    ).toBe(true);
+  });
+
+  it('ignores forms without it', () => {
+    expect(readsWaitingList({ elements: [{ name: 'waitingList' }] })).toBe(
+      false,
+    );
   });
 });

@@ -7,7 +7,7 @@ import type {
 import { MessageTemplateService } from '#app/messageTemplate/message-template.service';
 import logger from '#core/logger';
 import { resolve } from '#core/ioc/container';
-import { eventGroup } from '@inscriva/common/utils';
+import { eventGroup } from '@inscriva/common/domain/event';
 
 export type MessageTemplateWithFiles = MessageTemplate & {
   attachments: File[];

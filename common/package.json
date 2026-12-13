@@ -47,6 +47,7 @@
     "./form": "./dist/form/index.js",
     "./captcha": "./dist/captcha/index.js",
     "./entities": "./dist/entities/index.js",
+    "./domain/*": "./dist/domain/*/index.js",
     "./locales": "./dist/locales.js",
     "./permissions": "./dist/permissions/index.js",
     "./privacy": "./dist/privacy/index.js",

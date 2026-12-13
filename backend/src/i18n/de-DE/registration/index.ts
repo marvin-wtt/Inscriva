@@ -9,17 +9,63 @@ export default {
       sensitive: 'geändert',
     },
     managerNotification: {
-      subject: 'Neue Anmeldung | {{ event.name }}',
-      preview: 'Neue Anmeldung für {{ event.name }}',
-      text: {
-        title: 'Neue Anmeldung',
-        information:
-          '{{ registration.firstName }} {{ registration.lastName }} hat sich gerade für {{ event.name }} angemeldet.',
-        button: 'Anmeldungen anzeigen',
+      accepted: {
+        subject: 'Neue Anmeldung | {{ event.name }}',
+        preview: 'Neue Anmeldung für {{ event.name }}',
+        text: {
+          title: 'Neue Anmeldung',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} hat sich gerade für {{ event.name }} angemeldet und wurde angenommen.',
+          button: 'Anmeldung anzeigen',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) du Kontaktperson für diese Veranstaltung bist.',
+        },
       },
-      footer: {
-        cause:
-          '$t(email:footer.cause) du Kontaktperson für diese Veranstaltung bist.',
+      waitlisted: {
+        subject: 'Neue Anmeldung auf der Warteliste | {{ event.name }}',
+        preview: 'Neue Anmeldung auf der Warteliste für {{ event.name }}',
+        text: {
+          title: 'Neue Anmeldung auf der Warteliste',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} hat sich gerade für {{ event.name }} angemeldet. Es sind keine Plätze mehr frei, deshalb steht die Anmeldung auf der Warteliste.',
+          button: 'Anmeldung anzeigen',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) du Kontaktperson für diese Veranstaltung bist.',
+        },
+      },
+      pending: {
+        subject: 'Aktion erforderlich: neue Anmeldung | {{ event.name }}',
+        preview:
+          'Eine neue Anmeldung für {{ event.name }} wartet auf deine Prüfung',
+        text: {
+          title: 'Deine Prüfung ist nötig',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} hat sich gerade für {{ event.name }} angemeldet. Die Anmeldung bleibt offen, bis du sie annimmst oder auf die Warteliste setzt.',
+          button: 'Anmeldung prüfen',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) du Kontaktperson für diese Veranstaltung bist.',
+        },
+      },
+      review: {
+        subject: 'Vor dem Annehmen prüfen: neue Anmeldung | {{ event.name }}',
+        preview:
+          'Eine neue Anmeldung für {{ event.name }} muss genau geprüft werden',
+        text: {
+          title: 'Prüfe diese Anmeldung, bevor du sie annimmst',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} hat sich gerade für {{ event.name }} angemeldet, aber der Browser hat einen anderen Wortlaut der als Nachweis gespeicherten Fragen angezeigt als den gespeicherten. Die Anmeldung bleibt offen. Vergleiche beide Fassungen und kläre sie mit der angemeldeten Person, bevor du sie annimmst.',
+          button: 'Anmeldung prüfen',
+        },
+        footer: {
+          cause:
+            '$t(email:footer.cause) du Kontaktperson für diese Veranstaltung bist.',
+        },
       },
     },
     messageBounced: {

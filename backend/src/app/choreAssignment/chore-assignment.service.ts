@@ -1,4 +1,4 @@
-import { isParticipant } from '@inscriva/common/form';
+import { isParticipant } from '@inscriva/common/domain/registration';
 import { BaseService } from '#core/base/BaseService';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';

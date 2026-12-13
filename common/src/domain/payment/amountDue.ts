@@ -1,9 +1,6 @@
-import type { PerGroup } from '../entities/index.js';
-import { toMinorUnits } from './money.js';
-import { allGroupValues, forGroup } from './perGroup.js';
-
-/** The `eventDataType` tag a form question uses to contribute to the amount due. */
-export const PAYMENT_AMOUNT_TAG = 'payment_amount';
+import type { PerGroup } from '../../entities/index.js';
+import { toMinorUnits } from '../../utils/money.js';
+import { allGroupValues, forGroup } from '../../utils/perGroup.js';
 
 /**
  * The event's price for a group, in minor units. Without a group the event

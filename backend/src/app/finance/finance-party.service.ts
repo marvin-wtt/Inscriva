@@ -6,7 +6,7 @@ import {
   normalizePartyName,
   partyNameKey,
   pickSpelling,
-} from '@inscriva/common/utils';
+} from '@inscriva/common/domain/finance';
 import type {
   EventManagerRole,
   FinancePartyLinkResult,

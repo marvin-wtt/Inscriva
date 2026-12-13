@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatPaymentReference,
   parsePaymentReference,
-} from '../../../src/utils/paymentReference.js';
+} from '../../../../src/domain/payment/index.js';
 
 describe('formatPaymentReference', () => {
   it('pads the number to four digits', () => {

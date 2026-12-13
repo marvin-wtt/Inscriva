@@ -125,8 +125,10 @@ export function buildRegistrationExport(
     rawAnswers: registration.data,
     // Fields the organizer keeps about the registration.
     customData: registration.customData,
+    proof: registration.proofRecords,
+    // Where the browser showed other wording: what it sent.
+    proofAsShownByBrowser: registration.displayedProofRecords,
     consents: {
-      texts: registration.consentTexts,
       privacyNotices: {
         organization: notice(registration.organizationPrivacyNotice),
         event: notice(registration.eventPrivacyNotice),

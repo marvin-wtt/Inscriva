@@ -34,6 +34,7 @@ export function consentQuestionJson(
   return {
     type: 'boolean',
     name: uniqueName(survey, 'consent_privacy_data'),
+    keepAsProof: true,
     privacyConsent: true,
     // The generic wording asks for care during the event.
     privacyConsentPurpose: ['medical_care'],

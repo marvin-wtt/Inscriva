@@ -8,6 +8,7 @@ import {
   privacyConsentPurpose,
   privacyCategory,
 } from './privacy.js';
+import { keepAsProof, keepAsProofOnBoolean } from './proof.js';
 
 const properties: PropertyDefinition[] = [
   questionDataType,
@@ -19,6 +20,8 @@ const properties: PropertyDefinition[] = [
   privacyConsent,
   privacyConsentPurpose,
   privacyConsentFor,
+  keepAsProof,
+  keepAsProofOnBoolean,
 ];
 
 export default properties;

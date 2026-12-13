@@ -27,8 +27,7 @@ describe('submitStatusView', () => {
 
   it('offers a way out of every refusal', () => {
     expect(submitStatusView('error').action?.kind).toBe('retry');
-    expect(submitStatusView('priceChanged').action?.kind).toBe('reload');
-    expect(submitStatusView('consentChanged').action?.kind).toBe('reload');
+    expect(submitStatusView('formChanged').action?.kind).toBe('reload');
     expect(submitStatusView('consentMissing').action?.kind).toBe('edit');
   });
 
