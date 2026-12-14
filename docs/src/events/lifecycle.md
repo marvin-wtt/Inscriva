@@ -63,7 +63,10 @@ it previews another phase's layout without changing anything.
 - **Archive** an event (its card's menu in _Events_) to move it out of your
   list once it's over. It's archived for the whole team, and **it keeps
   working**: registration, links and everything else stay as they are.
-  Restore it the same way.
+  Archiving an event that is still running, hasn't started or takes
+  registrations asks you to confirm first. Archived events are behind
+  _Archived events_ at the bottom of the list; restore one from its card's
+  menu there.
 - **Delete** it under _Settings → Data & deletion_. This removes the event with
   everything in it, payments and expenses included, and can't be undone.
   Export what you need to keep first.

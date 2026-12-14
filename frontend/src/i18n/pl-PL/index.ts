@@ -14,6 +14,28 @@ export default {
   tableTemplates,
   tasks,
   finance,
+  eventArchive: {
+    action: {
+      archive: 'Zarchiwizuj wydarzenie',
+      unarchive: 'Przywróć z archiwum',
+    },
+    confirm: {
+      title: 'Zarchiwizować to wydarzenie?',
+      message:
+        'Archiwizacja ukrywa je na liście wydarzeń wszystkich zarządzających. Wydarzenie i zapisy działają dalej.',
+      reason: {
+        ongoing: 'To wydarzenie właśnie trwa.',
+        upcoming: 'To wydarzenie jeszcze się nie rozpoczęło.',
+        registrationOpen: 'Zapisy na to wydarzenie są nadal otwarte.',
+      },
+    },
+    notification: {
+      archived: 'Wydarzenie zarchiwizowane',
+      unarchived: 'Wydarzenie przywrócone z archiwum',
+      undo: 'Cofnij',
+    },
+  },
+
   service: {
     internal: 'Błąd wewnętrzny',
     invalidParams: 'Nieprawidłowe parametry.',

@@ -128,7 +128,6 @@
 
 <script lang="ts" setup>
 import EventAvatar from '@/components/event/EventAvatar.vue';
-import { useEventsStore } from '@/stores/events-store';
 import { useRouter } from 'vue-router';
 import EventCardMenu from '@/components/event/index/EventCardMenu.vue';
 import { useI18n } from 'vue-i18n';
@@ -137,11 +136,12 @@ import { copyToClipboard, useQuasar } from 'quasar';
 import type { Event } from '@inscriva/common/entities';
 import type { ScopePermission } from '@inscriva/common/permissions';
 import { sumGroupValues, zonedInstant } from '@inscriva/common/utils';
-import { computed, type Ref, ref } from 'vue';
+import { computed, ref } from 'vue';
 import EventRegistrationStatusChip from '@/components/event/EventRegistrationStatusChip.vue';
 import { usePermissions } from '@/composables/permissions';
+import { useEventArchive } from '@/composables/eventArchive';
 
-const capsStore = useEventsStore();
+const { setArchived } = useEventArchive();
 const router = useRouter();
 const quasar = useQuasar();
 const { t, locale } = useI18n();
@@ -289,8 +289,6 @@ const quickLinks = computed<QuickLink[]>(() => {
   return links.filter((link) => canFor(event.id, link.permission));
 });
 
-const archiveLoading = ref<boolean>(false);
-
 function go(name: string) {
   void router.push({ name, params: { eventId: event.id } });
 }
@@ -333,34 +331,8 @@ function shareAction() {
 }
 
 function archiveAction(archived: boolean) {
-  void withLoading(archiveLoading, async () => {
-    await capsStore.setArchived(event.id, archived);
-    quasar.notify({
-      type: 'positive',
-      color: 'positive',
-      textColor: 'on-positive',
-      position: 'top',
-      message: archived
-        ? t('notification.archived')
-        : t('notification.unarchived'),
-      actions: [
-        {
-          label: t('notification.undo'),
-          color: 'on-positive',
-          handler: () => archiveAction(!archived),
-        },
-      ],
-    });
-  });
-}
-
-async function withLoading(flag: Ref<boolean>, fn: () => Promise<void>) {
-  flag.value = true;
-  try {
-    await fn();
-  } finally {
-    flag.value = false;
-  }
+  // The store already toasts a failure.
+  void setArchived(event, archived).catch(() => undefined);
 }
 </script>
 
@@ -582,9 +554,6 @@ share:
   upcoming: 'Registration has not opened yet — visitors can view the event but cannot sign up yet.'
   unverified: 'Only this event’s managers can open the link while {organization} is unverified.'
 notification:
-  archived: 'Event archived'
-  unarchived: 'Event restored from the archive'
-  undo: 'Undo'
   share_success: 'Link copied to clipboard'
   share_fail: 'Failed to copy link to clipboard'
 </i18n>
@@ -605,9 +574,6 @@ share:
   upcoming: 'Die Anmeldung ist noch nicht geöffnet — Besucher sehen die Veranstaltung, können sich aber noch nicht anmelden.'
   unverified: 'Solange {organization} nicht verifiziert ist, können nur die Verantwortlichen dieser Veranstaltung den Link öffnen.'
 notification:
-  archived: 'Veranstaltung archiviert'
-  unarchived: 'Veranstaltung aus dem Archiv wiederhergestellt'
-  undo: 'Rückgängig'
   share_success: 'Link in die Zwischenablage kopiert'
   share_fail: 'Fehler beim Kopieren des Links in die Zwischenablage'
 </i18n>
@@ -630,9 +596,6 @@ share:
 
   unverified: 'Tant que {organization} n’est pas vérifiée, seuls les responsables de cet événement peuvent ouvrir le lien.'
 notification:
-  archived: 'Événement archivé'
-  unarchived: 'Événement restauré depuis les archives'
-  undo: 'Annuler'
   share_success: 'Lien copié dans le presse-papiers'
   share_fail: 'Échec de la copie du lien dans le presse-papiers'
 </i18n>
@@ -653,9 +616,6 @@ share:
   upcoming: 'Rejestracja jeszcze się nie rozpoczęła — odwiedzający zobaczą wydarzenie, ale nie mogą się jeszcze zapisać.'
   unverified: 'Dopóki {organization} nie zostanie zweryfikowana, link mogą otworzyć tylko osoby zarządzające tym wydarzeniem.'
 notification:
-  archived: 'Wydarzenie zarchiwizowane'
-  unarchived: 'Wydarzenie przywrócone z archiwum'
-  undo: 'Cofnij'
   share_success: 'Link skopiowany do schowka'
   share_fail: 'Błąd podczas kopiowania linku do schowka'
 </i18n>
@@ -676,9 +636,6 @@ share:
   upcoming: 'Registrace ještě nezačala — návštěvníci akci uvidí, ale zatím se nemohou přihlásit.'
   unverified: 'Dokud není {organization} ověřena, může odkaz otevřít pouze správa této akce.'
 notification:
-  archived: 'Akce archivována'
-  unarchived: 'Akce obnovena z archivu'
-  undo: 'Zpět'
   share_success: 'Odkaz zkopírován do schránky'
   share_fail: 'Chyba při kopírování odkazu do schránky'
 </i18n>

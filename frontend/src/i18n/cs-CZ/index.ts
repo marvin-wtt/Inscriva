@@ -16,6 +16,28 @@ export default {
   tableTemplates,
   tasks,
   finance,
+  eventArchive: {
+    action: {
+      archive: 'Archivovat akci',
+      unarchive: 'Obnovit z archivu',
+    },
+    confirm: {
+      title: 'Archivovat tuto akci?',
+      message:
+        'Archivace ji skryje ze seznamu akcí všem správcům. Akce i registrace fungují dál.',
+      reason: {
+        ongoing: 'Tato akce právě probíhá.',
+        upcoming: 'Tato akce ještě nezačala.',
+        registrationOpen: 'Registrace na tuto akci je stále otevřená.',
+      },
+    },
+    notification: {
+      archived: 'Akce archivována',
+      unarchived: 'Akce obnovena z archivu',
+      undo: 'Zpět',
+    },
+  },
+
   service: {
     internal: 'Interní chyba',
     invalidParams: 'Neplatné parametry.',
