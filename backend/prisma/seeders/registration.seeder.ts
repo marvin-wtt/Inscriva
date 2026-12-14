@@ -142,18 +142,16 @@ export class RegistrationSeeder {
         }),
         { count: { min: 1, max: 2 } },
       ),
-      emergencyContacts: faker.helpers.multiple(
-        () => ({
-          description: faker.helpers.arrayElement([
-            'Mother',
-            'Father',
-            'Grandmother',
-            'Landline',
-          ]),
+      // Mostly several, each someone else, as the form allows up to three.
+      emergencyContacts: faker.helpers
+        .arrayElements(['Mother', 'Father', 'Grandmother', 'Landline'], {
+          min: 1,
+          max: 3,
+        })
+        .map((description) => ({
+          description,
           phoneNumber: faker.phone.number({ style: 'international' }),
-        }),
-        { count: { min: 1, max: 2 } },
-      ),
+        })),
       medicalRestrictions:
         faker.helpers.maybe(() => faker.lorem.sentence(), {
           probability: 0.2,

@@ -5,8 +5,39 @@
     @hide="onDialogHide"
   >
     <q-card class="q-dialog-plugin q-pb-none">
-      <q-card-section class="text-h6">
-        {{ t('title') }}
+      <q-card-section class="row items-center no-wrap q-pr-sm">
+        <div class="text-h6 col">{{ t('title') }}</div>
+        <!-- Rarely changed, so out of the way: the generated table of every
+             answer, which isn't a template of its own. -->
+        <q-btn
+          icon="more_vert"
+          flat
+          round
+          dense
+          data-test="table-templates-menu"
+        >
+          <q-tooltip>{{ t('action.more') }}</q-tooltip>
+          <q-menu>
+            <q-list style="max-width: 320px">
+              <q-item
+                tag="label"
+                :disable="!can('event.table_templates.edit')"
+              >
+                <q-item-section>
+                  <q-item-label>{{ t('plain.label') }}</q-item-label>
+                  <q-item-label caption>{{ t('plain.caption') }}</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-toggle
+                    v-model="showPlain"
+                    :disable="!can('event.table_templates.edit')"
+                    data-test="show-plain-template"
+                  />
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
       </q-card-section>
 
       <q-card-section class="q-pt-none">
@@ -78,11 +109,13 @@ import { computed, ref, toRaw } from 'vue';
 import { TableTemplateReferenceChecker } from '@inscriva/common/form';
 import { usePermissions } from '@/composables/permissions';
 import { deepToRaw } from '@/utils/deepToRaw';
+import type { TableTemplateIndexResult } from '@/components/event/table/TableTemplateIndexResult';
 
-const { event, templates, registrations } = defineProps<{
+const { event, templates, registrations, showPlainTemplate } = defineProps<{
   templates: TableTemplate[];
   event: EventDetails;
   registrations?: Registration[];
+  showPlainTemplate: boolean;
 }>();
 
 defineEmits([...useDialogPluginComponent.emits]);
@@ -100,6 +133,8 @@ const checker = computed(
 );
 
 const modifiedTemplates = ref<TableTemplate[]>(propTemplates());
+
+const showPlain = ref<boolean>(showPlainTemplate);
 
 // Keyed by the raw template, so a lookup works for the list's own proxies.
 const issueCounts = computed(
@@ -198,7 +233,10 @@ function editTemplate(template: TableTemplate) {
 }
 
 function onOKClick() {
-  onDialogOK(modifiedTemplates.value);
+  onDialogOK({
+    templates: modifiedTemplates.value,
+    showPlainTemplate: showPlain.value,
+  } satisfies TableTemplateIndexResult);
 }
 </script>
 
@@ -208,6 +246,7 @@ function onOKClick() {
 title: 'Edit Tables'
 
 action:
+  more: 'More'
   ok: 'Ok'
   cancel: 'Cancel'
 
@@ -215,12 +254,17 @@ issues: 'One reference is broken | {n} references are broken'
 
 default:
   title: 'New template'
+
+plain:
+  label: 'Show all form answers'
+  caption: 'A table with every answer as submitted, for the whole team'
 </i18n>
 
 <i18n lang="yaml" locale="de">
 title: 'Tabellen bearbeiten'
 
 action:
+  more: 'Mehr'
   ok: 'Ok'
   cancel: 'Abbrechen'
 
@@ -228,12 +272,17 @@ issues: 'Ein Verweis ist fehlerhaft | {n} Verweise sind fehlerhaft'
 
 default:
   title: 'Neue Vorlage'
+
+plain:
+  label: 'Alle Formularantworten anzeigen'
+  caption: 'Eine Tabelle mit jeder Antwort so, wie sie abgeschickt wurde, für das ganze Team'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
 title: 'Modifier les tableaux'
 
 action:
+  more: 'Plus'
   ok: 'Ok'
   cancel: 'Annuler'
 
@@ -241,12 +290,17 @@ issues: 'Une référence est invalide | {n} références sont invalides'
 
 default:
   title: 'Nouveau modèle'
+
+plain:
+  label: 'Afficher toutes les réponses du formulaire'
+  caption: "Un tableau avec chaque réponse telle qu'envoyée, pour toute l'équipe"
 </i18n>
 
 <i18n lang="yaml" locale="pl">
 title: 'Edytuj tabele'
 
 action:
+  more: 'Więcej'
   ok: 'OK'
   cancel: 'Anuluj'
 
@@ -254,12 +308,17 @@ issues: 'Jedno odwołanie jest błędne | Błędne odwołania: {n}'
 
 default:
   title: 'Nowy szablon'
+
+plain:
+  label: 'Pokaż wszystkie odpowiedzi z formularza'
+  caption: 'Tabela z każdą odpowiedzią w przesłanej postaci, dla całego zespołu'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
 title: 'Upravit tabulky'
 
 action:
+  more: 'Více'
   ok: 'OK'
   cancel: 'Zrušit'
 
@@ -267,4 +326,8 @@ issues: 'Jeden odkaz je chybný | Chybné odkazy: {n}'
 
 default:
   title: 'Nová šablona'
+
+plain:
+  label: 'Zobrazit všechny odpovědi z formuláře'
+  caption: 'Tabulka se všemi odpověďmi tak, jak byly odeslány, pro celý tým'
 </i18n>

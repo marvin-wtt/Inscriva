@@ -57,6 +57,16 @@
                   {{ t('action.showFormData') }}
                 </q-item-section>
               </q-item>
+              <!-- Also in the overview's body; here for the table views. -->
+              <q-item
+                clickable
+                data-test="registration-history-action"
+                @click="showHistory"
+              >
+                <q-item-section>
+                  {{ t('history.title') }}
+                </q-item-section>
+              </q-item>
               <!-- Only here, not on every row: a data request is about one
                    person, looked up first. -->
               <q-item
@@ -91,9 +101,59 @@
         </q-btn>
       </registration-dialog-header>
 
+      <!-- The event's tables, one registration at a time: only those the
+           registration appears in. The active one is kept in view. -->
+      <horizontal-scroller
+        v-if="templateChips.length > 0"
+        ref="chipScroller"
+        class="template-chips"
+        arrows
+        data-test="registration-template-chips"
+      >
+        <div
+          ref="chipRow"
+          class="chip-row row no-wrap"
+        >
+          <filter-chip
+            :active="!activeTemplate"
+            clickable
+            data-chip="overview"
+            data-test="registration-template-chip-overview"
+            @click="selectedTemplateId = null"
+          >
+            {{ t('overview') }}
+          </filter-chip>
+          <filter-chip
+            v-for="chip in templateChips"
+            :key="chip.id"
+            :active="activeTemplate?.id === chip.id"
+            clickable
+            :data-chip="chip.id"
+            :data-test="`registration-template-chip-${chip.id}`"
+            @click="selectedTemplateId = chip.id"
+          >
+            {{ to(chip.title) }}
+          </filter-chip>
+        </div>
+      </horizontal-scroller>
+
+      <div
+        v-if="activeTemplate && event"
+        class="col scroll"
+      >
+        <registration-template-card
+          :registration
+          :template="activeTemplate"
+          :event
+        />
+      </div>
+
       <!-- Narrow: one column, the fee right after the facts. Wide: the facts
            span the top, contact and fee sit side by side below. -->
-      <div class="details-body col scroll">
+      <div
+        v-else
+        class="details-body col scroll"
+      >
         <div class="details-grid">
           <section
             v-if="personalRows.length"
@@ -375,7 +435,7 @@
 <script setup lang="ts">
 import { copyToClipboard, useDialogPluginComponent, useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
-import { computed, watch } from 'vue';
+import { computed, nextTick, ref, toRef, useTemplateRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useObjectTranslation } from '@/composables/objectTranslation';
@@ -399,6 +459,18 @@ import RegistrationProofDialog from '@/components/event/table/dialogs/Registrati
 import type { ProofRecords } from '@inscriva/common/entities';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
+import FilterChip from '@/components/common/FilterChip.vue';
+import HorizontalScroller from '@/components/common/HorizontalScroller.vue';
+import RegistrationTemplateCard from '@/components/event/table/RegistrationTemplateCard.vue';
+import { useTemplateStore } from '@/stores/template-store';
+import { useTableSettings } from '@/composables/tableSettings';
+import { eventPhaseOf } from '@/composables/eventPhase';
+import { templateFilter } from '@/components/event/table/tableTemplateView';
+import {
+  formQuestionColumns,
+  useTableTemplateList,
+} from '@/components/event/table/useTableTemplateList';
+import type { CTableTemplate } from '@/types/CTableTemplate';
 
 defineEmits([...useDialogPluginComponent.emits]);
 
@@ -412,8 +484,10 @@ const registrationHelper = useRegistrationHelper();
 const { dialogRef, onDialogHide, onDialogCancel } = useDialogPluginComponent();
 const route = useRoute();
 
-const { registrationId } = defineProps<{
+const { registrationId, templateId } = defineProps<{
   registrationId: string;
+  /** The table template to open on; without one, the overview. */
+  templateId?: string | undefined;
 }>();
 
 const registrationsStore = useRegistrationsStore();
@@ -435,6 +509,78 @@ watch(registration, (value) => {
     dialogRef.value?.hide();
   }
 });
+
+// Loaded here too: the sheet opens from pages without the table. A no-op
+// where the templates are already loaded.
+const templateStore = useTemplateStore();
+const { data: storedTemplates } = storeToRefs(templateStore);
+void templateStore.fetchData();
+// Read only: the registrations table writes the table settings.
+const { settings: tableSettings } = useTableSettings();
+
+const { visibleTemplates, findTemplate } = useTableTemplateList({
+  questions: computed(() => formQuestionColumns(event.value?.form)),
+  templates: computed(() => storedTemplates.value ?? []),
+  event,
+  phase: computed(() => (event.value ? eventPhaseOf(event.value) : undefined)),
+  showPlainTemplate: toRef(() => tableSettings.showPlainTemplate),
+});
+
+// Only the tables the registration appears in. The one it was opened from
+// stays even when hidden (a dashboard link, the plain table turned off), as in
+// the table's own picker.
+const templateChips = computed<CTableTemplate[]>(() => {
+  const value = registration.value;
+  if (!value) {
+    return [];
+  }
+
+  const opened = findTemplate(templateId);
+  const candidates =
+    opened?.hidden === true
+      ? [...visibleTemplates.value, opened]
+      : visibleTemplates.value;
+
+  return candidates.filter((template) => templateFilter(template)(value));
+});
+
+// The user's pick (null: the overview). A table it no longer appears in, after
+// a status change say, gives way to the overview.
+const selectedTemplateId = ref<string | null>(templateId ?? null);
+
+const activeTemplate = computed<CTableTemplate | null>(
+  () =>
+    templateChips.value.find(
+      (template) => template.id === selectedTemplateId.value,
+    ) ?? null,
+);
+
+const chipScroller =
+  useTemplateRef<InstanceType<typeof HorizontalScroller>>('chipScroller');
+const chipRow = useTemplateRef<HTMLElement>('chipRow');
+
+// The active chip may sit past the edge: brought into view when the chips
+// first appear (at once) and on every switch (smoothly).
+let chipsRevealed = false;
+watch(
+  [
+    () => activeTemplate.value?.id ?? 'overview',
+    () => templateChips.value.length,
+  ],
+  async ([active]) => {
+    await nextTick();
+    const chip = chipRow.value?.querySelector<HTMLElement>(
+      `[data-chip="${active}"]`,
+    );
+    if (!chip) {
+      return;
+    }
+
+    chipScroller.value?.reveal(chip, chipsRevealed ? 'smooth' : 'instant');
+    chipsRevealed = true;
+  },
+  { immediate: true },
+);
 
 const emails = computed<string[] | null>(() => {
   const values = registration.value?.computedData.emails;
@@ -695,6 +841,8 @@ function showFormData(): void {
 </script>
 
 <i18n lang="yaml" locale="en">
+overview: 'Overview'
+
 section:
   personal: 'Personal'
   contact: 'Contact'
@@ -728,8 +876,8 @@ action:
   review: 'Review'
   copy: 'Copy'
   showFormData: 'Show form data'
-  exportData: 'Download all data (GDPR)'
-  exportDataCaption: 'For a request to access or move their data'
+  exportData: 'Download data'
+  exportDataCaption: 'GDPR'
 
 history:
   title: 'History'
@@ -744,6 +892,8 @@ empty: 'No details available for this registration'
 </i18n>
 
 <i18n lang="yaml" locale="de">
+overview: 'Übersicht'
+
 section:
   personal: 'Persönliches'
   contact: 'Kontakt'
@@ -777,8 +927,8 @@ action:
   review: 'Prüfen'
   copy: 'Kopieren'
   showFormData: 'Formulardaten anzeigen'
-  exportData: 'Alle Daten herunterladen (DSGVO)'
-  exportDataCaption: 'Für eine Anfrage auf Auskunft oder Datenübertragung'
+  exportData: 'Daten herunterladen'
+  exportDataCaption: 'DSGVO'
 
 history:
   title: 'Verlauf'
@@ -793,6 +943,8 @@ empty: 'Für diese Anmeldung sind keine Details verfügbar'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+overview: 'Aperçu'
+
 section:
   personal: 'Informations personnelles'
   contact: 'Contact'
@@ -826,8 +978,8 @@ action:
   review: 'Vérifier'
   copy: 'Copier'
   showFormData: 'Afficher les données du formulaire'
-  exportData: 'Télécharger toutes les données (RGPD)'
-  exportDataCaption: 'Pour une demande d’accès ou de portabilité'
+  exportData: 'Télécharger les données'
+  exportDataCaption: 'RGPD'
 
 history:
   title: 'Historique'
@@ -842,6 +994,8 @@ empty: 'Aucun détail disponible pour cette inscription'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+overview: 'Przegląd'
+
 section:
   personal: 'Dane osobowe'
   contact: 'Kontakt'
@@ -875,8 +1029,8 @@ action:
   review: 'Sprawdź'
   copy: 'Kopiuj'
   showFormData: 'Pokaż dane formularza'
-  exportData: 'Pobierz wszystkie dane (RODO)'
-  exportDataCaption: 'Na wniosek o dostęp do danych lub ich przeniesienie'
+  exportData: 'Pobierz dane'
+  exportDataCaption: 'RODO'
 
 history:
   title: 'Historia'
@@ -891,6 +1045,8 @@ empty: 'Brak szczegółów dla tego zgłoszenia'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+overview: 'Přehled'
+
 section:
   personal: 'Osobní údaje'
   contact: 'Kontakt'
@@ -924,8 +1080,8 @@ action:
   review: 'Zkontrolovat'
   copy: 'Kopírovat'
   showFormData: 'Zobrazit data formuláře'
-  exportData: 'Stáhnout všechny údaje (GDPR)'
-  exportDataCaption: 'Pro žádost o přístup k údajům nebo jejich přenos'
+  exportData: 'Stáhnout údaje'
+  exportDataCaption: 'GDPR'
 
 history:
   title: 'Historie'
@@ -940,14 +1096,26 @@ empty: 'Pro tuto registraci nejsou k dispozici žádné podrobnosti'
 </i18n>
 
 <style scoped>
+/* A fixed height on desktop: switching views must not move the header and
+   chips. The sheet sets its own. */
 .details-card {
-  max-height: min(840px, calc(100vh - 48px));
+  height: min(720px, calc(100vh - 48px));
   background: var(--md3-surface-container-low);
   overflow: hidden;
 }
 
 .header-btn {
   color: var(--md3-on-surface-variant);
+}
+
+/* Scrolls sideways rather than wrapping into several rows. */
+.template-chips {
+  flex: 0 0 auto;
+  margin: 0 20px 8px;
+}
+
+.chip-row {
+  gap: 8px;
 }
 
 /* Only the body scrolls. Sized by its own width, so the layout follows the

@@ -24,13 +24,12 @@ import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useRegistrationsStore } from '@/stores/registration-store';
 import ResultTableInteractive from '@/components/event/table/ResultTableInteractive.vue';
 import { useTemplateStore } from '@/stores/template-store';
-import { untranslated } from '@inscriva/common/utils';
 import { useRouteQueryParams } from '@/composables/useRouteQueryParams';
 import type { TableColumnTemplate } from '@inscriva/common/entities';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import RegistrationDataPurgedState from '@/components/privacy/RegistrationDataPurgedState.vue';
 import RegistrationDetailsDialog from '@/components/event/table/dialogs/RegistrationDetailsDialog.vue';
-import { extractFormFields } from '@inscriva/common/form';
+import { formQuestionColumns } from '@/components/event/table/useTableTemplateList';
 import type {
   PrintTablesPayload,
   PrintTablesSelection,
@@ -114,21 +113,9 @@ const error = computed<string | null>(() => {
   );
 });
 
-const columns = computed<TableColumnTemplate[]>(() => {
-  if (!event.value?.form) {
-    return [];
-  }
-
-  return extractFormFields(event.value.form).map<TableColumnTemplate>(
-    ({ label, value }) => ({
-      name: value,
-      label: untranslated(label),
-      field: value,
-      align: 'left',
-      sortable: true,
-    }),
-  );
-});
+const columns = computed<TableColumnTemplate[]>(() =>
+  formQuestionColumns(event.value?.form),
+);
 
 function onTemplatesPrint({ templateIds, groups }: PrintTablesSelection) {
   if (!templateStore.data || !event.value) {

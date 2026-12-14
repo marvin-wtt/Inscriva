@@ -263,9 +263,72 @@ export async function seedE2eEvents(): Promise<void> {
       ],
     },
   });
+
+  // A table with a repeated question's columns side by side, for the
+  // registration details on a phone. Unlisted, so no baseline changes.
+  await EventFactory.create({
+    price: E2E_EVENT_PRICE,
+    id: E2E_CONTACTS_EVENT_ID,
+    name: { default: 'Contacts Event' },
+    listed: false,
+    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    contactEmail: 'contacts-event@example.com',
+    form: {
+      name: 'Contacts test event',
+      elements: [
+        { name: 'first_name', type: 'text', eventDataType: 'first_name' },
+        {
+          name: 'emergency_contacts',
+          type: 'paneldynamic',
+          templateElements: [
+            { name: 'description', type: 'text' },
+            { name: 'phone_number', type: 'text', inputType: 'tel' },
+          ],
+        },
+      ],
+    },
+    tableTemplates: {
+      create: [
+        {
+          data: {
+            title: { default: 'Emergency contacts' },
+            order: 1,
+            actions: true,
+            columns: [
+              {
+                name: 'first_name',
+                field: 'data.first_name',
+                source: 'form',
+                label: { default: 'First name' },
+                align: 'left',
+              },
+              {
+                name: 'contact',
+                field: 'data.emergency_contacts.*.description',
+                source: 'form',
+                label: { default: 'Contact' },
+                align: 'left',
+                isArray: true,
+              },
+              {
+                name: 'phone',
+                field: 'data.emergency_contacts.*.phone_number',
+                source: 'form',
+                label: { default: 'Phone' },
+                align: 'left',
+                renderAs: 'phone_number',
+                isArray: true,
+              },
+            ],
+          },
+        },
+      ],
+    },
+  });
 }
 
 export const E2E_GROUP_EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCG01';
+export const E2E_CONTACTS_EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCC01';
 const E2E_PRIVACY_BLOCKED_EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCP01';
 const E2E_CONSENT_FILE_EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCF01';
 const E2E_WAITLIST_EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCW01';

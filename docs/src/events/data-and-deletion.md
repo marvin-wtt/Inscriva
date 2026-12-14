@@ -70,7 +70,7 @@ the finances and anything else you must keep first.
   need the event to be over.
 - **A person's request for a copy of their data** (access or portability) is
   handled from their details: _Participants_ → open the registration →
-  _More actions_ → _Download all data (GDPR)_. The ZIP holds their answers
+  _More actions_ → _Download data_. The ZIP holds their answers
   (readable and machine-readable), uploaded files, the emails sent to them,
   payments, room, duties, the consents and privacy notice they were shown, and
   the registration's history without the names of who acted. Directors and

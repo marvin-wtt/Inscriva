@@ -305,6 +305,7 @@ describe('useResultTableModel phases', () => {
       templates: ref(stored),
       event: ref({ countries: [] } as unknown as EventDetails),
       phase: ref(phase),
+      showPlainTemplate: ref(true),
     });
   }
 
@@ -351,6 +352,51 @@ describe('useResultTableModel phases', () => {
     );
 
     expect(model.template.value.id).toBe('overview');
+  });
+});
+
+describe('useResultTableModel plain template', () => {
+  const stored = [
+    { id: 'a', title: 'A', columns: [], order: 1 },
+  ] as unknown as TableTemplate[];
+
+  function setup(
+    showPlainTemplate: boolean,
+    templates: TableTemplate[] = stored,
+    initialTemplateId: string | null = null,
+  ) {
+    return useResultTableModel(
+      {
+        questions: ref<TableColumnTemplate[]>([]),
+        registrations: ref<Registration[]>([]),
+        templates: ref(templates),
+        event: ref({ countries: [] } as unknown as EventDetails),
+        showPlainTemplate: ref(showPlainTemplate),
+      },
+      { initialTemplateId },
+    );
+  }
+
+  const ids = (model: ReturnType<typeof setup>) =>
+    model.templateOptions.value.map((t) => t.id);
+
+  it('is not offered by default', () => {
+    expect(ids(setup(false))).toEqual(['a']);
+  });
+
+  it('is offered last when the event asks for it', () => {
+    expect(ids(setup(true))).toEqual(['a', PLAIN_TEMPLATE_ID]);
+  });
+
+  it('still opens from a link while hidden', () => {
+    const model = setup(false, stored, PLAIN_TEMPLATE_ID);
+
+    expect(model.template.value.id).toBe(PLAIN_TEMPLATE_ID);
+    expect(ids(model)).toEqual(['a', PLAIN_TEMPLATE_ID]);
+  });
+
+  it('stands in while hidden when the event has no template', () => {
+    expect(setup(false, []).template.value.id).toBe(PLAIN_TEMPLATE_ID);
   });
 });
 

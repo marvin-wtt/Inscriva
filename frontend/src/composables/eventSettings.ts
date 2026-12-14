@@ -1,4 +1,12 @@
-import { nextTick, reactive, ref, watch, type Ref } from 'vue';
+import {
+  getCurrentScope,
+  nextTick,
+  onScopeDispose,
+  reactive,
+  ref,
+  watch,
+  type Ref,
+} from 'vue';
 import type { SettingKey } from '@inscriva/common/settings';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useRealtimeStore } from '@/stores/realtime-store';
@@ -99,13 +107,17 @@ export function useEventSettings<T extends object>(
     }
   }
 
-  realtime.on('setting', (event) => {
+  const off = realtime.on('setting', (event) => {
     if (event.id !== key) {
       return;
     }
 
     void load();
   });
+  // Short-lived owners (a dialog) would otherwise leave a listener behind.
+  if (getCurrentScope()) {
+    onScopeDispose(off);
+  }
 
   return { settings: settings as T, isLoading, error };
 }
