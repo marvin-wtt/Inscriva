@@ -130,8 +130,9 @@ const components = () => {
   });
   TableComponentRegistry.register('gender', GenderTableCell);
   TableComponentRegistry.register('hidden_text', HiddenTextTableCell);
+  /* Deprecated - use icon_mapping instead */
   TableComponentRegistry.register('icon', IconTableCell, {
-    internal: true, // Component should be removed as it is included in icon mapping
+    internal: true,
   });
   TableComponentRegistry.register('icon_mapping', IconMappingTableCell, {
     optionsComponent: IconMappingOptionsEditor,

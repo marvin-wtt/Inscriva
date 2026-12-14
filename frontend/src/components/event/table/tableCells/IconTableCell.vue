@@ -1,4 +1,5 @@
 <template>
+  <!-- Deprecated: use IconMappingTableCell (`icon_mapping`). Kept so existing templates that use `icon` still render. -->
   <q-icon
     v-if="visible"
     :color="color"

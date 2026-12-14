@@ -341,12 +341,25 @@ export default [
           cs: 'Plavání',
         },
         align: 'center',
-        renderAs: 'icon',
+        renderAs: 'icon_mapping',
         renderOptions: {
-          name: 'pool',
-          color: 'negative',
+          mappings: [
+            {
+              value: 'false',
+              icon: 'pool',
+              color: 'negative',
+            },
+            {
+              value: 'true',
+              icon: null,
+              color: 'primary',
+            },
+          ],
+          fallback: {
+            icon: 'question_mark',
+            color: 'grey',
+          },
         },
-        showIf: '{data.permission_swim} == false',
         headerVertical: true,
         shrink: true,
       },
@@ -362,12 +375,24 @@ export default [
           cs: 'Aktivity',
         },
         align: 'center',
-        renderAs: 'icon',
+        renderAs: 'icon_mapping',
         renderOptions: {
-          name: 'assignment_late',
-          color: 'negative',
+          mappings: [
+            {
+              value: 'false',
+              icon: 'assignment_late',
+              color: 'negative',
+            },
+            {
+              value: 'true',
+              icon: null,
+              color: 'grey',
+            },
+          ],
+          fallback: {
+            color: 'grey',
+          },
         },
-        showIf: '{data.permission_written_consent} == false',
         headerVertical: true,
         shrink: true,
       },
@@ -383,12 +408,20 @@ export default [
           cs: 'Fotky',
         },
         align: 'center',
-        renderAs: 'icon',
+        renderAs: 'icon_mapping',
         renderOptions: {
-          name: 'no_photography',
-          color: 'negative',
+          mappings: [
+            {
+              value: 'true',
+              icon: null,
+              color: 'grey',
+            },
+          ],
+          fallback: {
+            icon: 'no_photography',
+            color: 'negative',
+          },
         },
-        showIf: '{data.consent_privacy} != true',
         headerVertical: true,
         shrink: true,
       },
@@ -932,12 +965,25 @@ export default [
           cs: 'Plavání',
         },
         align: 'center',
-        renderAs: 'icon',
+        renderAs: 'icon_mapping',
         renderOptions: {
-          name: 'pool',
-          color: 'negative',
+          mappings: [
+            {
+              value: 'false',
+              icon: 'pool',
+              color: 'negative',
+            },
+            {
+              value: 'true',
+              icon: null,
+              color: 'positive',
+            },
+          ],
+          fallback: {
+            icon: 'question_mark',
+            color: 'grey',
+          },
         },
-        showIf: '{data.permission_swim} == false',
         headerVertical: true,
         shrink: true,
       },
@@ -953,12 +999,24 @@ export default [
           cs: 'Aktivity',
         },
         align: 'center',
-        renderAs: 'icon',
+        renderAs: 'icon_mapping',
         renderOptions: {
-          name: 'assignment_late',
-          color: 'negative',
+          mappings: [
+            {
+              value: 'false',
+              icon: 'assignment_late',
+              color: 'negative',
+            },
+            {
+              value: 'true',
+              icon: null,
+              color: 'grey',
+            },
+          ],
+          fallback: {
+            color: 'grey',
+          },
         },
-        showIf: '{data.permission_written_consent} == false',
         headerVertical: true,
         shrink: true,
       },
@@ -1021,12 +1079,20 @@ export default [
           cs: 'Fotky',
         },
         align: 'center',
-        renderAs: 'icon',
+        renderAs: 'icon_mapping',
         renderOptions: {
-          name: 'no_photography',
-          color: 'negative',
+          mappings: [
+            {
+              value: 'true',
+              icon: null,
+              color: 'grey',
+            },
+          ],
+          fallback: {
+            icon: 'no_photography',
+            color: 'negative',
+          },
         },
-        showIf: '{data.consent_privacy} != true',
         headerVertical: true,
         shrink: true,
       },
@@ -1042,12 +1108,24 @@ export default [
           cs: 'Spolujízda',
         },
         align: 'center',
-        renderAs: 'icon',
+        renderAs: 'icon_mapping',
         renderOptions: {
-          name: 'directions_car',
-          color: 'positive',
+          mappings: [
+            {
+              value: 'true',
+              icon: 'directions_car',
+              color: 'positive',
+            },
+            {
+              value: 'false',
+              icon: null,
+              color: 'grey',
+            },
+          ],
+          fallback: {
+            color: 'grey',
+          },
         },
-        showIf: '{data.consent_forward_list_participants} == true',
         headerVertical: true,
         shrink: true,
       },
@@ -1063,12 +1141,24 @@ export default [
           cs: 'Newsletter',
         },
         align: 'center',
-        renderAs: 'icon',
+        renderAs: 'icon_mapping',
         renderOptions: {
-          name: 'mark_email_read',
-          color: 'positive',
+          mappings: [
+            {
+              value: 'true',
+              icon: 'mark_email_read',
+              color: 'positive',
+            },
+            {
+              value: 'false',
+              icon: null,
+              color: 'grey',
+            },
+          ],
+          fallback: {
+            color: 'grey',
+          },
         },
-        showIf: '{data.newsletter} == true',
         headerVertical: true,
         shrink: true,
       },
