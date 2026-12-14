@@ -3,15 +3,18 @@ import { QueueManager } from '#core/queue/QueueManager';
 import { BaseService } from '#core/base/BaseService';
 import { metrics } from '#core/metrics/metrics.registry';
 import { withTimeout } from '#utils/promiseUtils';
+import config from '#config/index';
 
 type CheckResult = 'ok' | 'error';
 
 /**
- * Public and unauthenticated: whether the app can serve, nothing more. Queue
- * names, job counts and memory are in the metrics, which stay internal.
+ * Public and unauthenticated: whether the app can serve, and which release it
+ * runs. Queue names, job counts and memory are in the metrics, which stay
+ * internal.
  */
 export interface HealthStatus {
   status: 'ok' | 'degraded';
+  version: string;
   checks: {
     database: CheckResult;
     queues: CheckResult;
@@ -60,6 +63,7 @@ export class HealthService extends BaseService {
 
     return {
       status: healthy ? 'ok' : 'degraded',
+      version: config.version,
       checks: { database, queues },
     };
   }
