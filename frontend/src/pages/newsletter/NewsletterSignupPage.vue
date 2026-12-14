@@ -185,7 +185,6 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useMeta } from 'quasar';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { isAPIServiceError, useAPIService } from '@/services/APIService';
 import { useErrorExtractor } from '@/composables/errorText';
 import CaptchaWidget from '@/components/common/CaptchaWidget.vue';

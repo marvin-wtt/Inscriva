@@ -141,7 +141,6 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useQuasar } from 'quasar';
 import { storeToRefs } from 'pinia';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import type { AuditLogEntry, Message } from '@inscriva/common/entities';
 import { useAuditTimeline } from '@/composables/audit/auditTimeline';
 import {

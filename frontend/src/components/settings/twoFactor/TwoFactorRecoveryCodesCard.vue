@@ -118,7 +118,6 @@
 <script lang="ts" setup>
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { copyToClipboard, useQuasar } from 'quasar';
 import { exportFile } from 'quasar';
 import TwoFactorCodeInput from '@/components/settings/twoFactor/TwoFactorCodeInput.vue';

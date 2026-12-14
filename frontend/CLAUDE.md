@@ -35,9 +35,11 @@ Frontend-specific conventions. The repo-wide overview, commands, and pitfalls li
 
 ## MD3 Styling (Material Design 3 Expressive)
 
-The frontend is themed with **`@anoyomoose/q2-fresh-paint-md3e`**, a Quasar app
+The frontend is themed with **`@inscriva/quasar-repaint-md3e`**, a Quasar app
 extension that restyles the standard Quasar components to MD3 Expressive and adds
-a few MD3-specific components. It is wired up in `frontend/quasar.config.ts`:
+a few MD3-specific components. It and `@inscriva/quasar-repaint-core` are our own
+packages: a theme bug or missing feature is fixed or added there, never worked
+around in app CSS or patched. It is wired up in `frontend/quasar.config.ts`:
 
 - The `md3e/boot` boot file and the `freshPaint({ themes: [md3eTheme(...)] })` Vite
   plugin generate the theme from a single `sourceColor` seed (`tonalSpot` scheme).
@@ -67,13 +69,10 @@ common families:
   (disable button-group widening). Shape tokens are also Sass vars
   (`$md3-corner-*`, `$md3-easing-*`) for use inside `<style lang="scss">`.
 
-**MD3 components** — import from subpaths (these are _not_ auto-registered):
-
-```ts
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
-import { MToolbar } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eToolbar';
-// also available: Md3eBtnGroup, Md3eFab, Md3eFabAction, Md3eSlider
-```
+**MD3 components** — registered globally by the `md3e/boot/components` boot file
+(typed through the reference in `env.d.ts`; component tests get them from
+`installQuasarPlugin`), so use them without importing: `<m-btn>`, `<m-btn-group>`,
+`<m-toolbar>`, `<m-fab>`, `<m-fab-action>`, `<m-slider>`.
 
 - **`<m-btn>`** — drop-in QBtn replacement. Color shortcuts (`primary`,
   `secondary`, `tertiary`, `error`) and variants (`elevated`, `tonal`, `text`).

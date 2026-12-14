@@ -106,7 +106,6 @@
 import { useI18n } from 'vue-i18n';
 import { ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { isAPIServiceError, useAPIService } from '@/services/APIService';
 import type { NewsletterConfirmation } from '@inscriva/common/entities';
 

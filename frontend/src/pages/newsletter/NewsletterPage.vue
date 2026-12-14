@@ -707,7 +707,6 @@ import { useNewsletterSubscriberStore } from '@/stores/newsletter-subscriber-sto
 import { useNewsletterMessageStore } from '@/stores/newsletter-message-store';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import OwningOrganizationChip from '@/components/common/OwningOrganizationChip.vue';
 import EmailEditor from '@/components/event/contact/EmailEditor.vue';
 import FileInput, {

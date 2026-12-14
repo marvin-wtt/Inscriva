@@ -354,7 +354,6 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { copyToClipboard, useQuasar, type QVirtualScroll } from 'quasar';
 import { storeToRefs } from 'pinia';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import {
   AUDIT_ENTITY_TYPES,
   type AuditActor,

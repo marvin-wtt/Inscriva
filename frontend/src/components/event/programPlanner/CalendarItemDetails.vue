@@ -168,7 +168,6 @@ import type { ProgramItem } from '@inscriva/common/entities';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { RouteLocationRaw } from 'vue-router';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { formatMinutesAsTime, parseTimeToMinutes } from '@/utils/date';
 import {

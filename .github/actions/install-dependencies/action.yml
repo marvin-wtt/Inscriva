@@ -32,9 +32,8 @@ runs:
 
     # node_modules rather than the npm cache: restoring the npm cache still
     # leaves `npm ci` to unpack and link every package, which took 55–85s per
-    # job. The key covers everything an install depends on: the lockfile, the
-    # patch-package patches applied by `prepare`, the OS and the exact Node.js
-    # version (native modules), and the job's image.
+    # job. The key covers everything an install depends on: the lockfile, the OS,
+    # the exact Node.js version (native modules), and the job's image.
     - name: Restore node_modules
       id: cache
       uses: actions/cache@v4
@@ -42,7 +41,7 @@ runs:
         path: |
           node_modules
           */node_modules
-        key: node-modules-${{ runner.os }}-${{ inputs.cache-scope }}-${{ steps.key.outputs.node }}-${{ hashFiles('package-lock.json', 'patches/**') }}
+        key: node-modules-${{ runner.os }}-${{ inputs.cache-scope }}-${{ steps.key.outputs.node }}-${{ hashFiles('package-lock.json') }}
 
     - name: Install dependencies
       if: steps.cache.outputs.cache-hit != 'true'

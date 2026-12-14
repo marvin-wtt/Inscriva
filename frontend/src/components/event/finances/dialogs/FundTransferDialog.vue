@@ -156,7 +156,6 @@ export interface FundSettlement {
 import { computed, reactive, ref, useTemplateRef, watch } from 'vue';
 import { type QForm, useDialogPluginComponent, useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import type { FundTransfer } from '@inscriva/common/entities';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';

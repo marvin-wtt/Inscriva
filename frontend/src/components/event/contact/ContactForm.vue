@@ -258,7 +258,6 @@ import { useAPIService } from '@/services/APIService';
 import FileInput, {
   type FileInputModel,
 } from '@/components/common/inputs/FileInput.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { usePermissions } from '@/composables/permissions';
 import MessageSendCheckDialog from '@/components/event/contact/MessageSendCheckDialog.vue';
 import {

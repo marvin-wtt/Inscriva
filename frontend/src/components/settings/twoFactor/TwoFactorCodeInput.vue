@@ -35,7 +35,6 @@
 <script lang="ts" setup>
 import { computed, ref, useAttrs } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import type { ValidationRule } from 'quasar';
 
 defineOptions({

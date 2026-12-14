@@ -1,5 +1,6 @@
 import { config } from '@vue/test-utils';
 import { Quasar, type QuasarPluginOptions } from 'quasar';
+import { Md3eComponents } from '@inscriva/quasar-repaint-md3e/components';
 import { beforeAll, afterAll, vi } from 'vitest';
 import { ref } from 'vue';
 
@@ -11,7 +12,7 @@ export function installQuasarPlugin(options?: Partial<QuasarPluginOptions>) {
   const provideBackup = { ...(config.global.provide ?? {}) };
 
   beforeAll(() => {
-    config.global.plugins.unshift([Quasar, options]);
+    config.global.plugins.unshift([Quasar, options], Md3eComponents);
     config.global.provide = {
       ...config.global.provide,
       ...qLayoutInjections(),

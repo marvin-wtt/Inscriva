@@ -97,7 +97,6 @@ export type SortDirectionKind = 'date' | 'number' | 'text';
 import { computed } from 'vue';
 import { useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 
 const { sorts, placeholder, testId } = defineProps<{
   /** With a `direction`, the menu also offers to reverse it. */

@@ -46,7 +46,6 @@
 </template>
 
 <script lang="ts" setup>
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 

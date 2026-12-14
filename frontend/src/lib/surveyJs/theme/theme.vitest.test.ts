@@ -59,7 +59,7 @@ describe('MD3 SurveyJS adapter', () => {
     // a typo produces an unresolvable `var(--md3-typo)` that nothing else would
     // catch.
     const palette = readFileSync(
-      fromNodeModules('@anoyomoose/q2-fresh-paint-md3e/dist/theme/base.scss'),
+      fromNodeModules('@inscriva/quasar-repaint-md3e/dist/theme/base.scss'),
       'utf8',
     );
     const known = new Set(palette.match(/--md3-[a-z0-9-]+/g) ?? []);

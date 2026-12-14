@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generatePaletteFromHex } from '@anoyomoose/q2-fresh-paint-md3e/palette';
+import { generatePaletteFromHex } from '@inscriva/quasar-repaint-md3e/palette';
 import {
   BRAND_PRIMARY_COLOR,
   BRAND_SOURCE_COLOR,

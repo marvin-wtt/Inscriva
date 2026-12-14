@@ -146,7 +146,6 @@ import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import SettingsSection from '@/components/common/SettingsSection.vue';
 import MemberRow from '@/components/common/MemberRow.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import OrganizationMemberDialog from '@/components/organization/OrganizationMemberDialog.vue';
 import OrganizationRolePermissionsDialog from '@/components/organization/OrganizationRolePermissionsDialog.vue';
 import { useOrganizationMemberStore } from '@/stores/organization-member-store';

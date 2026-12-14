@@ -114,7 +114,6 @@
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Registration } from '@inscriva/common/entities';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import DashboardCardHeader from '@/components/event/dashboard/DashboardCardHeader.vue';
 import DemographicsExplorerSkeleton from '@/components/event/dashboard/DemographicsExplorerSkeleton.vue';
 import { useEventStatistics } from '@/composables/eventStatistics';

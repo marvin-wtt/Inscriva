@@ -134,7 +134,7 @@ for event registrations (address, country, date of birth, role). See the
 ## MD3 Styling
 
 The app is themed with **Material Design 3 Expressive** via the
-[`@anoyomoose/q2-fresh-paint-md3e`](https://www.npmjs.com/package/@anoyomoose/q2-fresh-paint-md3e)
+[`@inscriva/quasar-repaint-md3e`](https://www.npmjs.com/package/@inscriva/quasar-repaint-md3e)
 Quasar app extension. Style with `var(--md3-*)` design tokens (never hardcoded
 colors), use the `.rounded-*` / `.elevation-*` utility classes, and prefer the
 `<m-btn>` / `<m-toolbar>` MD3 components. See the

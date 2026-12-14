@@ -172,7 +172,6 @@
 import { computed } from 'vue';
 import { useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import BottomSheet from '@/components/BottomSheet.vue';
 import FilterChip from '@/components/common/FilterChip.vue';
 import type {
