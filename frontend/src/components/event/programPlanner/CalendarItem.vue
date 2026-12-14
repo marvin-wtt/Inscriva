@@ -408,6 +408,8 @@ function startPlanResize(e: MouseEvent, side: 'left' | 'right') {
     font-size: 12px;
     font-weight: 600;
     overflow-wrap: anywhere;
+    // Syllable breaks in the page's language; `anywhere` stays the fallback
+    hyphens: auto;
   }
 
   &__meta {

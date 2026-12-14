@@ -91,16 +91,32 @@
       </div>
 
       <div
-        v-if="item.details"
+        v-if="item.description"
         class="item-details__row row no-wrap"
+        data-test="program-item-details-description"
       >
         <q-icon
           name="description"
           class="item-details__icon"
         />
         <div class="col">
-          <div class="item-details__label">{{ t('label.details') }}</div>
-          <div class="item-details__notes">{{ to(item.details) }}</div>
+          <div class="item-details__label">{{ t('label.description') }}</div>
+          <div class="item-details__notes">{{ to(item.description) }}</div>
+        </div>
+      </div>
+
+      <div
+        v-if="item.notes"
+        class="item-details__row row no-wrap"
+        data-test="program-item-details-notes"
+      >
+        <q-icon
+          name="lock"
+          class="item-details__icon"
+        />
+        <div class="col">
+          <div class="item-details__label">{{ t('label.notes') }}</div>
+          <div class="item-details__notes">{{ to(item.notes) }}</div>
         </div>
       </div>
     </div>
@@ -438,7 +454,8 @@ label:
   duration: 'Duration'
   location: 'Location'
   plan: 'Plan'
-  details: 'Details'
+  description: 'Description'
+  notes: 'Internal notes (team only)'
 action:
   schedule: 'Schedule'
   moveToBacklog: 'Unschedule'
@@ -458,7 +475,8 @@ label:
   duration: 'Dauer'
   location: 'Ort'
   plan: 'Plan'
-  details: 'Details'
+  description: 'Beschreibung'
+  notes: 'Interne Notizen (nur fürs Team)'
 action:
   schedule: 'Einplanen'
   moveToBacklog: 'Ausplanen'
@@ -478,7 +496,8 @@ label:
   duration: 'Durée'
   location: 'Lieu'
   plan: 'Plan'
-  details: 'Détails'
+  description: 'Description'
+  notes: 'Notes internes (équipe uniquement)'
 action:
   schedule: 'Planifier'
   moveToBacklog: 'Retirer'
@@ -498,7 +517,8 @@ label:
   duration: 'Czas trwania'
   location: 'Miejsce'
   plan: 'Plan'
-  details: 'Szczegóły'
+  description: 'Opis'
+  notes: 'Notatki wewnętrzne (tylko dla zespołu)'
 action:
   schedule: 'Zaplanuj'
   moveToBacklog: 'Wycofaj'
@@ -518,7 +538,8 @@ label:
   duration: 'Doba trvání'
   location: 'Místo'
   plan: 'Plán'
-  details: 'Podrobnosti'
+  description: 'Popis'
+  notes: 'Interní poznámky (jen pro tým)'
 action:
   schedule: 'Naplánovat'
   moveToBacklog: 'Vyřadit'

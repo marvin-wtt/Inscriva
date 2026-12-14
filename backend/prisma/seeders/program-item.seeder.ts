@@ -7,7 +7,8 @@ type Translated = string | Record<string, string>;
 
 type EventData = {
   title: Translated;
-  details?: Translated;
+  description?: Translated;
+  notes?: Translated;
   location?: Translated;
   /** Days after the event start date. */
   day: number;
@@ -151,7 +152,7 @@ const EVENTS: EventData[] = [
   },
   {
     title: TITLE.climbing,
-    details: {
+    description: {
       en: 'Safety briefing before the first climb',
       de: 'Sicherheitseinweisung vor dem ersten Klettern',
       fr: 'Briefing sécurité avant la première montée',
@@ -190,7 +191,7 @@ const EVENTS: EventData[] = [
   },
   {
     title: TITLE.climbing,
-    details: {
+    description: {
       en: 'Safety briefing before the first climb',
       de: 'Sicherheitseinweisung vor dem ersten Klettern',
       fr: 'Briefing sécurité avant la première montée',
@@ -250,7 +251,7 @@ const EVENTS: EventData[] = [
       de: 'Event-Olympiade',
       fr: 'Olympiades du event',
     },
-    details: {
+    description: {
       en: 'Mixed teams of eight',
       de: 'Gemischte Achterteams',
       fr: 'Équipes mixtes de huit',
@@ -327,10 +328,15 @@ const EVENTS: EventData[] = [
       de: 'Tagesausflug zur Cheddar-Schlucht',
       fr: 'Excursion aux gorges de Cheddar',
     },
-    details: {
+    description: {
       en: 'Packed lunch included, back by 15:00',
       de: 'Lunchpaket inklusive, zurück um 15:00 Uhr',
       fr: 'Panier-repas inclus, retour à 15h00',
+    },
+    notes: {
+      en: 'Coach booked for 08:30, confirmation in the shared folder',
+      de: 'Bus für 08:30 Uhr gebucht, Bestätigung im geteilten Ordner',
+      fr: 'Car réservé pour 08h30, confirmation dans le dossier partagé',
     },
     day: 3,
     time: '09:00',
@@ -438,7 +444,7 @@ const EVENTS: EventData[] = [
       de: 'Nachtwanderung',
       fr: 'Randonnée nocturne',
     },
-    details: {
+    description: {
       en: 'Torches are handed out at the gate',
       de: 'Taschenlampen gibt es am Tor',
       fr: 'Les lampes de poche sont distribuées au portail',
@@ -496,7 +502,7 @@ const EVENTS: EventData[] = [
       de: 'Vorbereitung der Abschlussshow',
       fr: 'Préparation du spectacle',
     },
-    details: {
+    description: {
       en: 'Every group prepares one act',
       de: 'Jede Gruppe bereitet einen Beitrag vor',
       fr: 'Chaque groupe prépare un numéro',
@@ -653,12 +659,20 @@ export class ProgramItemSeeder {
     const start = moment(this.event.startAt).startOf('day');
     const locales = eventLocales(this.event);
 
-    for (const { day, title, details, location, ...event } of EVENTS) {
+    for (const {
+      day,
+      title,
+      description,
+      notes,
+      location,
+      ...event
+    } of EVENTS) {
       await ProgramItemFactory.create({
         event: { connect: { id: this.event.id } },
         date: start.clone().add(day, 'days').format('YYYY-MM-DD'),
         title: forLocales(title, locales),
-        details: details ? forLocales(details, locales) : undefined,
+        description: description ? forLocales(description, locales) : undefined,
+        notes: notes ? forLocales(notes, locales) : undefined,
         location: location ? forLocales(location, locales) : undefined,
         ...event,
       });

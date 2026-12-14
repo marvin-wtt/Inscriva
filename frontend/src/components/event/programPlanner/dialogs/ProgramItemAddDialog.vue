@@ -28,32 +28,12 @@
           </template>
         </translated-input>
 
-        <translated-input
-          v-model="data.location"
+        <program-item-text-fields
+          v-model:location="data.location"
+          v-model:description="data.description"
+          v-model:notes="data.notes"
           :locales="props.locales ?? []"
-          :label="t('field.location.label')"
-          default-untranslated
-          outlined
-          rounded
-        >
-          <template #before>
-            <q-icon name="place" />
-          </template>
-        </translated-input>
-
-        <translated-input
-          v-model="data.details"
-          :locales="props.locales ?? []"
-          :label="t('field.details.label')"
-          default-untranslated
-          autogrow
-          outlined
-          rounded
-        >
-          <template #before>
-            <q-icon name="description" />
-          </template>
-        </translated-input>
+        />
 
         <!-- Date -->
         <event-date-input
@@ -78,7 +58,7 @@
           :rules="[
             (val?: string | null) =>
               !val ||
-              (parseTimeToMinutes(val) ?? 0) > 0 ||
+              (parseTimeInput(val) ?? 0) > 0 ||
               t('field.duration.rule.valid'),
           ]"
           hide-bottom-space
@@ -162,6 +142,7 @@ import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import TranslatedInput from '@/components/common/inputs/TranslatedInput.vue';
+import ProgramItemTextFields from '@/components/event/programPlanner/dialogs/ProgramItemTextFields.vue';
 import ColorPickerInput from '@/components/common/inputs/ColorPickerInput.vue';
 import TimeOfDayInput from '@/components/common/inputs/TimeOfDayInput.vue';
 import type {
@@ -172,7 +153,7 @@ import {
   formatMinutesAsTime,
   isoToLocalDate,
   isValidTimeRange,
-  parseTimeToMinutes,
+  parseTimeInput,
   timeDifference,
 } from '@/utils/date';
 import EventDateInput from '@/components/event/EventDateInput.vue';
@@ -191,7 +172,8 @@ const props = defineProps<{
   dateTimeMax?: string;
   title?: Translatable;
   location?: Translatable | null;
-  details?: Translatable | null;
+  description?: Translatable | null;
+  notes?: Translatable | null;
   color?: string | null;
   locales?: string[];
 }>();
@@ -204,7 +186,8 @@ const data = reactive<Partial<ProgramItemCreateData>>({
   time: props.time ?? null,
   duration: props.duration ?? null,
   location: props.location ?? null,
-  details: props.details ?? null,
+  description: props.description ?? null,
+  notes: props.notes ?? null,
   color: props.color ?? '#2196F3',
   plan: props.plan ?? 'both',
 });
@@ -261,7 +244,7 @@ watch(durationText, (text) => {
     data.duration = null;
     return;
   }
-  const minutes = parseTimeToMinutes(text);
+  const minutes = parseTimeInput(text);
   if (minutes) {
     data.duration = minutes;
   }
@@ -270,7 +253,7 @@ watch(durationText, (text) => {
 watch(
   () => data.duration,
   (duration) => {
-    if (duration && duration !== parseTimeToMinutes(durationText.value ?? '')) {
+    if (duration && duration !== parseTimeInput(durationText.value ?? '')) {
       durationText.value = formatMinutesAsTime(duration);
     }
   },
@@ -326,8 +309,6 @@ field:
     label: 'Color'
   date:
     label: 'Date'
-  details:
-    label: 'Details'
   duration:
     label: 'Duration (hh:mm)'
     rule:
@@ -338,8 +319,6 @@ field:
       later: 'End must be after start time'
   fullDay:
     label: 'Full Day'
-  location:
-    label: 'Location'
   plan:
     a: 'Plan A'
     aShort: 'A'
@@ -366,8 +345,6 @@ field:
     label: 'Farbe'
   date:
     label: 'Datum'
-  details:
-    label: 'Details'
   duration:
     label: 'Dauer (hh:mm)'
     rule:
@@ -378,8 +355,6 @@ field:
       later: 'Das Ende muss nach der Startzeit liegen'
   fullDay:
     label: 'Ganztägig'
-  location:
-    label: 'Ort'
   plan:
     a: 'Plan A'
     aShort: 'A'
@@ -406,8 +381,6 @@ field:
     label: 'Couleur'
   date:
     label: 'Date'
-  details:
-    label: 'Détails'
   duration:
     label: 'Durée (hh:mm)'
     rule:
@@ -418,8 +391,6 @@ field:
       later: "La fin doit être après l'heure de début"
   fullDay:
     label: 'Journée entière'
-  location:
-    label: 'Lieu'
   plan:
     a: 'Plan A'
     aShort: 'A'
@@ -446,8 +417,6 @@ field:
     label: 'Kolor'
   date:
     label: 'Data'
-  details:
-    label: 'Szczegóły'
   duration:
     label: 'Czas trwania (gg:mm)'
     rule:
@@ -458,8 +427,6 @@ field:
       later: 'Koniec musi być po czasie rozpoczęcia'
   fullDay:
     label: 'Cały dzień'
-  location:
-    label: 'Lokalizacja'
   plan:
     a: 'Plan A'
     aShort: 'A'
@@ -486,8 +453,6 @@ field:
     label: 'Barva'
   date:
     label: 'Datum'
-  details:
-    label: 'Podrobnosti'
   duration:
     label: 'Doba trvání (hh:mm)'
     rule:
@@ -498,8 +463,6 @@ field:
       later: 'Konec musí být po čase začátku'
   fullDay:
     label: 'Celý den'
-  location:
-    label: 'Místo'
   plan:
     a: 'Plán A'
     aShort: 'A'

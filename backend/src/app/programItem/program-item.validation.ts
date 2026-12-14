@@ -32,7 +32,8 @@ const store = z.object({
   }),
   body: z.object({
     title: translatable(z.string()),
-    details: nullableTranslatable(z.string()).optional(),
+    description: nullableTranslatable(z.string()).optional(),
+    notes: nullableTranslatable(z.string()).optional(),
     location: nullableTranslatable(z.string()).optional(),
     date: DateSchema.optional().nullable(),
     time: TimeSchema.optional().nullable(),
@@ -50,7 +51,8 @@ const update = z.object({
   body: z
     .object({
       title: translatable(z.string()),
-      details: nullableTranslatable(z.string()),
+      description: nullableTranslatable(z.string()),
+      notes: nullableTranslatable(z.string()),
       location: nullableTranslatable(z.string()),
       date: DateSchema.nullable(),
       time: TimeSchema.nullable(),

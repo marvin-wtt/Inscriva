@@ -10,7 +10,8 @@ export class ProgramItemResource extends JsonResource<
     return {
       id: this.data.id,
       title: this.data.title,
-      details: this.data.details,
+      description: this.data.description,
+      notes: this.data.notes,
       location: this.data.location,
       date: this.data.date ?? null,
       time: this.data.time ?? null,

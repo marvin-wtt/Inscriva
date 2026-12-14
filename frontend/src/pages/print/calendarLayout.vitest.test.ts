@@ -26,7 +26,8 @@ function event(
   return {
     id,
     title: { default: id },
-    details: null,
+    description: null,
+    notes: null,
     location: null,
     date: '2026-08-23',
     time,
