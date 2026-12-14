@@ -55,9 +55,14 @@ describe('event preset privacy tags', () => {
                 string[] | undefined
             )?.length,
         );
+      // The data the consent unlocks; other tags (contact persons) may be required.
       const tagged = survey
         .getAllQuestions()
-        .filter((question) => question.getPropertyValue('privacyCategory'));
+        .filter((question) =>
+          consentBased.has(
+            question.getPropertyValue('privacyCategory') as string,
+          ),
+        );
 
       expect(consent).toBeDefined();
       expect(tagged.length).toBeGreaterThan(0);

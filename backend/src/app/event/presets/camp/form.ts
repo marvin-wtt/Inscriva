@@ -125,7 +125,7 @@ export default {
           title: {
             en: 'Last Name',
             de: 'Nachname',
-            fr: 'Nom de Famille',
+            fr: 'Nom de famille',
             pl: 'Nazwisko',
             cs: 'Příjmení',
             default: 'Last Name',
@@ -228,30 +228,6 @@ export default {
             default: 'dd.mm.yyyy',
           },
         },
-        {
-          // Its languages are the event's groups', filled in when the event
-          // is created; left out when the groups share one language.
-          type: 'language_skills',
-          name: 'language_skills',
-          title: {
-            en: 'Language skills',
-            de: 'Sprachkenntnisse',
-            fr: 'Compétences linguistiques',
-            pl: 'Znajomość języków',
-            cs: 'Jazykové znalosti',
-            default: 'Language skills',
-          },
-          description: {
-            en: 'Choose a level for each language.',
-            de: 'Wähle für jede Sprache ein Niveau.',
-            fr: 'Choisis un niveau pour chaque langue.',
-            pl: 'Wybierz poziom dla każdego języka.',
-            cs: 'Vyber úroveň pro každý jazyk.',
-            default: 'Choose a level for each language.',
-          },
-          isRequired: true,
-          eachRowRequired: true,
-        },
       ],
       title: {
         en: 'General Information',
@@ -265,13 +241,13 @@ export default {
     {
       name: 'p_contact',
       description: {
-        en: "This page is for the participant's own contact details. For minors, the legal guardians enter their contact details later.",
-        de: 'Diese Seite ist für die Kontaktdaten des Teilnehmenden. Bei Minderjährigen geben die Sorgeberechtigten ihre eigenen Kontaktdaten später ein.',
-        fr: 'Cette page est destinée aux coordonnées du participant. Pour les mineurs, les responsables légaux saisissent leurs propres coordonnées plus tard.',
-        pl: 'Ta strona dotyczy danych kontaktowych uczestnika. W przypadku osób niepełnoletnich opiekunowie prawni podają swoje dane kontaktowe później.',
-        cs: 'Tato stránka je určena pro kontaktní údaje účastníka. U nezletilých zadají zákonní zástupci své kontaktní údaje později.',
+        en: "This page is for the participant's own contact details. For minors, the legal guardians' contact details are asked on the next page.",
+        de: 'Diese Seite ist nur für die Kontaktdaten der teilnehmenden Person. Bei Minderjährigen werden die Kontaktdaten der Sorgeberechtigten auf der nächsten Seite abgefragt.',
+        fr: 'Cette page est réservée aux coordonnées de la personne participante. Pour les mineurs, les coordonnées des responsables légaux sont demandées à la page suivante.',
+        pl: 'Ta strona dotyczy wyłącznie danych kontaktowych uczestnika. W przypadku osób niepełnoletnich dane kontaktowe opiekunów prawnych podaje się na następnej stronie.',
+        cs: 'Tato stránka je určena pouze pro kontaktní údaje účastníka. U nezletilých se kontaktní údaje zákonných zástupců zadávají na další stránce.',
         default:
-          "This page is for the participant's own contact details. For minors, the legal guardians enter their contact details later.",
+          "This page is for the participant's own contact details. For minors, the legal guardians' contact details are asked on the next page.",
       },
       elements: [
         {
@@ -316,13 +292,13 @@ export default {
             default: 'Phone Number',
           },
           description: {
-            en: 'Minors without a phone number of their own can leave this field blank.',
-            de: 'Minderjährige ohne eigene Telefonnummer können dieses Feld leer lassen.',
-            fr: 'Les mineurs sans numéro de téléphone personnel peuvent laisser ce champ vide.',
-            pl: 'Osoby niepełnoletnie bez własnego numeru telefonu mogą pozostawić to pole puste.',
-            cs: 'Nezletilí bez vlastního telefonního čísla mohou toto pole nechat prázdné.',
+            en: 'With country code. Minors without a phone number of their own can leave this field blank.',
+            de: 'Mit Ländervorwahl. Minderjährige ohne eigene Telefonnummer können dieses Feld leer lassen.',
+            fr: "Avec l'indicatif du pays. Les mineurs sans numéro de téléphone personnel peuvent laisser ce champ vide.",
+            pl: 'Z kodem kraju. Osoby niepełnoletnie bez własnego numeru telefonu mogą pozostawić to pole puste.',
+            cs: 'S předvolbou země. Nezletilí bez vlastního telefonního čísla mohou toto pole nechat prázdné.',
             default:
-              'Minors without a phone number of their own can leave this field blank.',
+              'With country code. Minors without a phone number of their own can leave this field blank.',
           },
           requiredIf: '{isadult}',
           eventDataType: 'phone',
@@ -370,6 +346,7 @@ export default {
               type: 'text',
               name: 'guardian_first_name',
               valueName: 'first_name',
+              privacyCategory: 'contact_persons',
               title: {
                 en: 'First Name',
                 de: 'Vorname',
@@ -385,11 +362,12 @@ export default {
               type: 'text',
               name: 'guardian_last_name',
               valueName: 'last_name',
+              privacyCategory: 'contact_persons',
               startWithNewLine: false,
               title: {
                 en: 'Last Name',
                 de: 'Nachname',
-                fr: 'Nom',
+                fr: 'Nom de famille',
                 pl: 'Nazwisko',
                 cs: 'Příjmení',
                 default: 'Last Name',
@@ -421,6 +399,7 @@ export default {
         {
           type: 'text',
           name: 'guardian_email',
+          privacyCategory: 'contact_persons',
           title: {
             en: 'E-Mail',
             de: 'E-Mail',
@@ -482,6 +461,7 @@ export default {
                 default: 'e.g. mother, father, landline, ...',
               },
               valueName: 'description',
+              privacyCategory: 'contact_persons',
               isRequired: true,
             },
             {
@@ -504,6 +484,7 @@ export default {
                 default: 'with country code',
               },
               valueName: 'phone_number',
+              privacyCategory: 'contact_persons',
               isRequired: true,
               inputType: 'tel',
               autocomplete: 'tel',
@@ -548,12 +529,13 @@ export default {
           name: 'permission_swim',
           keepAsProof: true,
           title: {
-            en: '{first_name} can and may swim freely',
+            en: '{first_name} can swim without assistance and is allowed to go swimming',
             de: '{first_name} kann und darf frei schwimmen',
-            fr: '{first_name} peut et sait nager librement',
-            pl: '{first_name} może i potrafi swobodnie pływać',
-            cs: '{first_name} může a umí volně plavat',
-            default: '{first_name} can and may swim freely',
+            fr: '{first_name} sait nager sans aide et a le droit de se baigner',
+            pl: '{first_name} potrafi pływać bez pomocy i może się kąpać',
+            cs: '{first_name} umí plavat bez pomoci a smí se koupat',
+            default:
+              '{first_name} can swim without assistance and is allowed to go swimming',
           },
           isRequired: true,
           labelTrue: {
@@ -705,13 +687,13 @@ export default {
             default: 'Medical Restrictions',
           },
           description: {
-            en: 'Illnesses, allergies or other restrictions that could be relevant for the event',
-            de: 'Krankheiten, Allergien oder sonstige Einschränkungen, die für die Veranstaltung relevant sein könnten',
-            fr: "Maladies, allergies ou autres restrictions qui pourraient être pertinentes pour l'événement",
-            pl: 'Choroby, alergie lub inne ograniczenia, które mogą być istotne na wydarzeniu',
-            cs: 'Nemoci, alergie či jiná omezení, která mohou být pro akci relevantní',
+            en: 'Illnesses, allergies or restrictions relevant to the event, and any medication we should know about',
+            de: 'Krankheiten, Allergien oder Einschränkungen, die für die Veranstaltung wichtig sind, sowie Medikamente, über die wir Bescheid wissen sollten',
+            fr: "Maladies, allergies ou restrictions importantes pour l'événement, ainsi que les médicaments dont nous devrions être informés",
+            pl: 'Choroby, alergie lub ograniczenia istotne dla wydarzenia, a także leki, o których powinniśmy wiedzieć',
+            cs: 'Nemoci, alergie či omezení důležitá pro akci a také léky, o kterých bychom měli vědět',
             default:
-              'Illnesses, allergies or other restrictions that could be relevant for the event',
+              'Illnesses, allergies or restrictions relevant to the event, and any medication we should know about',
           },
         },
         {
@@ -740,6 +722,44 @@ export default {
       ],
     },
     {
+      name: 'p_language_skills',
+      elements: [
+        {
+          // Its languages are the event's groups', filled in when the event
+          // is created; left out when the groups share one language.
+          type: 'language_skills',
+          name: 'language_skills',
+          title: {
+            en: 'Language skills',
+            de: 'Sprachkenntnisse',
+            fr: 'Compétences linguistiques',
+            pl: 'Znajomość języków',
+            cs: 'Jazykové znalosti',
+            default: 'Language skills',
+          },
+          description: {
+            en: "Choose a level for each language. You don't need to speak all of them.",
+            de: 'Wähle für jede Sprache ein Niveau. Du musst nicht alle sprechen.',
+            fr: "Choisis un niveau pour chaque langue. Tu n'as pas besoin de toutes les parler.",
+            pl: 'Wybierz poziom dla każdego języka. Nie musisz znać wszystkich.',
+            cs: 'Vyber úroveň pro každý jazyk. Nemusíš mluvit všemi.',
+            default:
+              "Choose a level for each language. You don't need to speak all of them.",
+          },
+          isRequired: true,
+          eachRowRequired: true,
+        },
+      ],
+      title: {
+        en: 'Language skills',
+        de: 'Sprachkenntnisse',
+        fr: 'Compétences linguistiques',
+        pl: 'Znajomość języków',
+        cs: 'Jazykové znalosti',
+        default: 'Language skills',
+      },
+    },
+    {
       name: 'p_additional_information',
       elements: [
         {
@@ -756,7 +776,7 @@ export default {
           },
           description: {
             en: "For example friends or siblings you're coming with. We'll try to take it into account, but can't guarantee it.",
-            de: 'Zum Beispiel Freunde oder Geschwister, mit denen du anreist. Wir versuchen, ihn zu berücksichtigen, können ihn aber nicht garantieren.',
+            de: 'Zum Beispiel Freunde oder Geschwister, mit denen du anreist. Wir versuchen, es zu berücksichtigen, können es aber nicht garantieren.',
             fr: "Par exemple des amis ou des frères et sœurs avec qui tu viens. Nous essaierons d'en tenir compte, sans pouvoir le garantir.",
             pl: 'Na przykład przyjaciele lub rodzeństwo, z którymi przyjeżdżasz. Postaramy się je uwzględnić, ale nie możemy tego zagwarantować.',
             cs: 'Například kamarádi nebo sourozenci, se kterými přijedeš. Pokusíme se ho zohlednit, ale nemůžeme ho zaručit.',
@@ -804,7 +824,7 @@ export default {
           title: {
             en: 'I have read the [event rules]({_file.rules}) and agree to them.',
             de: 'Ich habe die [Veranstaltungsregeln]({_file.rules}) gelesen und bin damit einverstanden.',
-            fr: "J'ai lu et j'accepte le [règlement]({_file.rules}) de la colonie de vacances.",
+            fr: "J'ai lu et j'accepte le [règlement de l'événement]({_file.rules}).",
             pl: 'Przeczytałem/łam [regulamin wydarzenia]({_file.rules}) i akceptuję go.',
             cs: 'Přečetl/a jsem si [pravidla akce]({_file.rules}) a souhlasím s nimi.',
             default:
@@ -963,21 +983,15 @@ export default {
             default:
               'I confirm that I am the legal guardian of {first_name} {last_name}.',
           },
-          isRequired: true,
-          validators: [
-            {
-              type: 'expression',
-              text: {
-                en: 'You must be a legal guardian',
-                de: 'Du musst Sorgeberechtigte:r sein',
-                fr: "Tu dois être titulaire de l'autorité parentale",
-                pl: 'Musisz być opiekunem prawnym',
-                cs: 'Musíš být zákonným zástupcem',
-                default: 'You must be a legal guardian',
-              },
-              expression: '{confirmation_guardian} = true',
-            },
-          ],
+          requireTrue: true,
+          requireTrueErrorText: {
+            en: 'You must be a legal guardian',
+            de: 'Du musst Sorgeberechtigte:r sein',
+            fr: "Tu dois être titulaire de l'autorité parentale",
+            pl: 'Musisz być opiekunem prawnym',
+            cs: 'Musíš být zákonným zástupcem',
+            default: 'You must be a legal guardian',
+          },
         },
       ],
       title: {
