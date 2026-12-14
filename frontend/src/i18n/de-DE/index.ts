@@ -16,6 +16,29 @@ export default {
   tableTemplates,
   tasks,
   finance,
+  eventArchive: {
+    action: {
+      archive: 'Veranstaltung archivieren',
+      unarchive: 'Aus dem Archiv wiederherstellen',
+    },
+    confirm: {
+      title: 'Veranstaltung archivieren?',
+      message:
+        'Archivieren blendet sie für alle Verwaltenden aus der Veranstaltungsliste aus. Die Veranstaltung und ihre Anmeldung funktionieren weiter.',
+      reason: {
+        ongoing: 'Diese Veranstaltung läuft gerade.',
+        upcoming: 'Diese Veranstaltung hat noch nicht begonnen.',
+        registrationOpen:
+          'Die Anmeldung für diese Veranstaltung ist noch geöffnet.',
+      },
+    },
+    notification: {
+      archived: 'Veranstaltung archiviert',
+      unarchived: 'Veranstaltung aus dem Archiv wiederhergestellt',
+      undo: 'Rückgängig',
+    },
+  },
+
   service: {
     internal: 'Interner Fehler',
     invalidParams: 'Ungültige(r) Parameter.',
