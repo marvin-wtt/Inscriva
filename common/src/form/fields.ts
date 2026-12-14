@@ -27,7 +27,7 @@ interface SelectData {
   value: string;
 }
 
-interface FormField extends SelectData {
+export interface FormField extends SelectData {
   question: Question;
 }
 
@@ -54,6 +54,8 @@ const ARRAY_OUTPUT_TYPES = new Set([
 const IGNORED_TYPES = new Set(['expression', 'html']);
 // Types that store no answer at all.
 const STORELESS_TYPES = new Set(['html', 'image']);
+// Types nobody answers: shown, or calculated from other answers.
+const ANSWERLESS_TYPES = new Set([...IGNORED_TYPES, ...STORELESS_TYPES]);
 
 function buildLabelAndValue(
   question: Question,
@@ -165,6 +167,17 @@ export function extractFormFields(
         !isSpecialCategory(privacyCategoryOf(question)),
     )
     .map(({ label, value }) => ({ label, value }));
+}
+
+/**
+ * Every field the form shows an answer of, with its question: parents (a
+ * panel, a list) before their children, in form order. Calculated and
+ * display-only elements are left out.
+ */
+export function answeredFields(model: SurveyModel): FormField[] {
+  return model
+    .getAllQuestions()
+    .flatMap((q) => collectFields(q, ANSWERLESS_TYPES));
 }
 
 /** Every field the form stores an answer under, calculated ones included. */

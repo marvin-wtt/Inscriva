@@ -290,6 +290,58 @@ describe('/api/v1/events/:eventId/settings', () => {
     });
   });
 
+  describe('tables', () => {
+    const url = (eventId: string) =>
+      `/api/v1/events/${eventId}/settings/${SETTING_KEYS.TABLES}`;
+
+    it.each([
+      { role: 'DIRECTOR', expectedStatus: 200 },
+      { role: 'COORDINATOR', expectedStatus: 200 },
+      { role: 'COUNSELOR', expectedStatus: 403 },
+      { role: 'VIEWER', expectedStatus: 403 },
+    ])(
+      'is changed by $role with `$expectedStatus`',
+      async ({ role, expectedStatus }) => {
+        const { event, accessToken } =
+          await createEventWithManagerAndToken(role);
+
+        await request()
+          .put(url(event.id))
+          .send({ data: { showPlainTemplate: true } })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(expectedStatus);
+      },
+    );
+
+    it('is read by everyone who sees the tables', async () => {
+      const { event, accessToken } =
+        await createEventWithManagerAndToken('VIEWER');
+      await EventSettingFactory.create({
+        event: { connect: { id: event.id } },
+        key: SETTING_KEYS.TABLES,
+        data: { showPlainTemplate: true },
+      });
+
+      const response = await request()
+        .get(url(event.id))
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
+      expect(response.body.data.data).toEqual({ showPlainTemplate: true });
+    });
+
+    it('rejects an unknown shape', async () => {
+      const { event, accessToken } =
+        await createEventWithManagerAndToken('DIRECTOR');
+
+      await request()
+        .put(url(event.id))
+        .send({ data: { showPlainTemplate: 'yes' } })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(400);
+    });
+  });
+
   describe('onboarding', () => {
     const url = (eventId: string) =>
       `/api/v1/events/${eventId}/settings/${SETTING_KEYS.ONBOARDING}`;

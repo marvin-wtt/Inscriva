@@ -10,6 +10,7 @@ export const SETTING_KEYS = {
   NAVIGATION: 'navigation',
   FINANCES: 'finances',
   ONBOARDING: 'onboarding',
+  TABLES: 'tables',
 } as const;
 
 /** Union of all known setting keys, e.g. `'room-planner' | 'program-planner'`. */

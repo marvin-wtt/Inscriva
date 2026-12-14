@@ -1,5 +1,5 @@
 import { RegistrationFactory } from '../../factories';
-import { E2E_GROUP_EVENT_ID } from './event.seeder.js';
+import { E2E_CONTACTS_EVENT_ID, E2E_GROUP_EVENT_ID } from './event.seeder.js';
 
 export async function seedE2eRegistrations(): Promise<void> {
   await RegistrationFactory.create({
@@ -32,5 +32,23 @@ export async function seedE2eRegistrations(): Promise<void> {
       },
     },
     event: { connect: { id: E2E_GROUP_EVENT_ID } },
+  });
+
+  // Two emergency contacts, each name to be read next to its number.
+  await RegistrationFactory.create({
+    firstName: 'Mia',
+    lastName: 'Klein',
+    emails: ['mia.klein@example.com'],
+    phoneNumbers: [],
+    status: 'ACCEPTED',
+    country: 'de',
+    data: {
+      first_name: 'Mia',
+      emergency_contacts: [
+        { description: 'Mother', phone_number: '+49 170 1111111' },
+        { description: 'Father', phone_number: '+49 170 2222222' },
+      ],
+    },
+    event: { connect: { id: E2E_CONTACTS_EVENT_ID } },
   });
 }

@@ -200,7 +200,12 @@ export const EVENT_COPY_PERMISSIONS = {
   files: ['event.files.view'],
   tableTemplates: ['event.table_templates.view'],
   messageTemplates: ['event.message_templates.view'],
-  settings: ['event.view', 'event.rooms.view', 'event.program_items.view'],
+  settings: [
+    'event.view',
+    'event.rooms.view',
+    'event.program_items.view',
+    'event.table_templates.view',
+  ],
   financeCategories: ['event.finances.configure'],
   financePrefixes: ['event.finances.configure'],
   financeFunds: ['event.finances.configure'],

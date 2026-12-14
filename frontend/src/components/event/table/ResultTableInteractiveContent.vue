@@ -472,6 +472,8 @@ import { usePermissions } from '@/composables/permissions';
 import { TableTemplateReferenceChecker } from '@inscriva/common/form';
 import { useTemplateStore } from '@/stores/template-store';
 import TableTemplateIndexDialog from '@/components/event/table/dialogs/TableTemplateIndexDialog.vue';
+import type { TableTemplateIndexResult } from '@/components/event/table/TableTemplateIndexResult';
+import { useTableSettings } from '@/composables/tableSettings';
 import TableCellWrapper from '@/components/event/table/TableCellWrapper.vue';
 import PurgedColumnIcon from '@/components/event/table/PurgedColumnIcon.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
@@ -484,7 +486,7 @@ import { useCsvExport } from './useCsvExport';
 import PrintTableDialog from '@/components/event/table/dialogs/PrintTableDialog.vue';
 import type { PrintTablesSelection } from '@/components/event/table/PrintTablesPayload';
 import RegistrationActionList from '@/components/event/table/RegistrationActionList.vue';
-import RegistrationRowCardDialog from '@/components/event/table/dialogs/RegistrationRowCardDialog.vue';
+import RegistrationDetailsDialog from '@/components/event/table/dialogs/RegistrationDetailsDialog.vue';
 import { computed, nextTick, ref, toRef } from 'vue';
 
 // Only mounted by `ResultTableInteractive` once everything has loaded: the
@@ -509,6 +511,8 @@ const { to } = useObjectTranslation();
 const { can } = usePermissions();
 
 const templateStore = useTemplateStore();
+// The one writer of the table settings in this tab (see `useTableSettings`).
+const { settings: tableSettings } = useTableSettings();
 const { exportRegistrationsToCsv } = useCsvExport();
 
 const {
@@ -528,6 +532,7 @@ const {
     templates: toRef(() => templates),
     event: toRef(() => event),
     phase: computed(() => eventPhaseOf(event)),
+    showPlainTemplate: toRef(() => tableSettings.showPlainTemplate),
   },
   {
     // A `?template=` query param (used by dashboard deep links, including the
@@ -694,10 +699,12 @@ function editTemplates() {
         templates,
         event,
         registrations,
+        showPlainTemplate: tableSettings.showPlainTemplate,
       },
     })
-    .onOk((payload: TableTemplate[]) => {
-      void templateStore.updateCollection(payload);
+    .onOk((result: TableTemplateIndexResult) => {
+      void templateStore.updateCollection(result.templates);
+      tableSettings.showPlainTemplate = result.showPlainTemplate;
     });
 }
 
@@ -782,20 +789,18 @@ function onRowClick(evt: MouseEvent, row: Registration): void {
     return;
   }
 
-  // The full row card is a phone affordance; on larger screens every column is
+  // The row as a card is a phone affordance; on larger screens every column is
   // already visible and actions live in the action column / context menu, so a
-  // left click does nothing.
+  // left click does nothing. It opens on this table, the others a tap away.
   if (!quasar.screen.xs) {
     return;
   }
 
   quasar.dialog({
-    component: RegistrationRowCardDialog,
+    component: RegistrationDetailsDialog,
     componentProps: {
       registrationId: row.id,
-      columns: columns.value,
-      renderers: renderers.value,
-      event,
+      templateId: template.value.id,
     },
   });
 }

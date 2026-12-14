@@ -860,9 +860,8 @@ export const summerCampForm = {
             default:
               'I have read the [event rules]({_file.rules}) and agree to them.',
           },
-          correctAnswer: true,
-          isRequired: true,
-          requiredErrorText: {
+          requireTrue: true,
+          requireTrueErrorText: {
             en: 'You must agree to the event rules in order to participate in the event',
             de: 'Du musst den Eventregeln zustimmen, um am Event teilnehmen zu können',
             fr: 'Tu dois accepter le règlement du event pour pouvoir y participer.',
@@ -871,21 +870,6 @@ export const summerCampForm = {
             default:
               'You must agree to the event rules in order to participate in the event',
           },
-          validators: [
-            {
-              type: 'expression',
-              text: {
-                en: 'You must agree to the event rules in order to participate in the event',
-                de: 'Du musst den Eventregeln zustimmen, um am Event teilnehmen zu können',
-                fr: 'Tu dois accepter le règlement du event pour pouvoir y participer.',
-                pl: 'Aby wziąć udział w obozie, musisz zaakceptować regulamin obozu',
-                cs: 'Pro účast na táboře musíš souhlasit s táborovými pravidly',
-                default:
-                  'You must agree to the event rules in order to participate in the event',
-              },
-              expression: '{consent_rules} = true',
-            },
-          ],
         },
         {
           type: 'boolean',
@@ -900,9 +884,8 @@ export const summerCampForm = {
             default:
               'I have read the [General Terms and Conditions]({_file.toc}) and agree to them.',
           },
-          correctAnswer: true,
-          isRequired: true,
-          requiredErrorText: {
+          requireTrue: true,
+          requireTrueErrorText: {
             en: 'You must agree to our terms and conditions in order to participate!',
             de: 'Du musst unseren AGB zustimmen, um teilnehmen zu können!',
             fr: 'Tu dois accepter nos conditions générales pour pouvoir participer !',
@@ -911,21 +894,6 @@ export const summerCampForm = {
             default:
               'You must agree to our terms and conditions in order to participate!',
           },
-          validators: [
-            {
-              type: 'expression',
-              text: {
-                en: 'You must agree to our terms and conditions in order to participate!',
-                de: 'Du musst unseren AGB zustimmen, um teilnehmen zu können!',
-                fr: 'Tu dois accepter nos conditions générales pour pouvoir participer !',
-                pl: 'Aby wziąć udział, musisz zaakceptować nasze warunki!',
-                cs: 'Pro účast musíš souhlasit s našimi podmínkami!',
-                default:
-                  'You must agree to our terms and conditions in order to participate!',
-              },
-              expression: '{consent_general_terms_and_conditions} = true',
-            },
-          ],
         },
         {
           type: 'boolean',

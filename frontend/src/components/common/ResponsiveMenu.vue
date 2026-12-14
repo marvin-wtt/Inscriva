@@ -33,6 +33,8 @@
           </q-item-section>
         </q-item>
       </q-list>
+      <!-- Items of its own, for a list that is more than icon and label. -->
+      <slot />
     </q-menu>
   </q-btn>
 
@@ -67,6 +69,14 @@
         </q-item-section>
       </q-item>
     </q-list>
+    <!-- Closes on a tap of one of its items, as the dropdown does. -->
+    <div
+      v-if="$slots.default"
+      class="sheet-slot q-pb-md"
+      @click="closeOnItem"
+    >
+      <slot />
+    </div>
   </bottom-sheet>
 </template>
 
@@ -83,13 +93,14 @@ export type { ResponsiveMenuItem };
 defineOptions({ inheritAttrs: false });
 
 const {
-  items,
+  items = [],
   label,
   title = undefined,
   icon = 'more_vert',
   size = undefined,
 } = defineProps<{
-  items: ResponsiveMenuItem[];
+  /** Its actions; the default slot can hold items of its own instead. */
+  items?: ResponsiveMenuItem[];
   /** The button's accessible name. */
   label: string;
   /** Heads the sheet, naming what the actions apply to. */
@@ -104,6 +115,14 @@ const sheetOpen = ref(false);
 const useSheet = computed(() => quasar.screen.xs);
 const shown = computed(() => items.filter((item) => !item.hidden));
 
+// A disabled item does nothing, so it keeps the sheet open too.
+function closeOnItem(event: MouseEvent) {
+  const item = (event.target as HTMLElement | null)?.closest('.q-item');
+  if (item && !item.classList.contains('disabled')) {
+    sheetOpen.value = false;
+  }
+}
+
 function run(item: ResponsiveMenuItem) {
   sheetOpen.value = false;
   item.onClick();
@@ -111,7 +130,8 @@ function run(item: ResponsiveMenuItem) {
 </script>
 
 <style scoped>
-.sheet-item {
+.sheet-item,
+.sheet-slot :deep(.q-item) {
   min-height: 56px;
 }
 </style>

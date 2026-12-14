@@ -117,3 +117,14 @@ export interface OnboardingSettings {
   skipped: string[];
   hidden: boolean;
 }
+
+/** Stored under `SETTING_KEYS.TABLES`, shared by the event's team. */
+export interface TableSettings {
+  /**
+   * Offer the generated "Original (Plain)" template, every form answer as
+   * stored, in the table picker and a registration's details.
+   *
+   * @default false
+   */
+  showPlainTemplate: boolean;
+}

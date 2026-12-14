@@ -82,6 +82,10 @@ export {
   selectOptionsOf,
 } from './fields.js';
 export {
+  uncoveredQuestions,
+  type UncoveredQuestion,
+} from './templateCoverage.js';
+export {
   TableTemplateReferenceChecker,
   type TableTemplateIssue,
 } from './tableTemplateReferences.js';

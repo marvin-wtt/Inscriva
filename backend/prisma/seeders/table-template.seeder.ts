@@ -279,6 +279,59 @@ class TableTemplateSeeder extends BaseSeeder {
       },
       event: { connect: { id: EVENT_IDS.summer } },
     });
+
+    // Summer Camp – Emergency contacts: name and number side by side, so a
+    // registration's details list each contact next to its number.
+    await TableTemplateFactory.create({
+      data: {
+        title: {
+          en: 'Emergency contacts',
+          de: 'Notfallkontakte',
+          fr: "Contacts en cas d'urgence",
+        },
+        columns: [
+          {
+            name: 'first_name',
+            field: 'computedData.firstName',
+            label: { en: 'First Name', de: 'Vorname', fr: 'Prénom' },
+            align: 'left',
+            sortable: true,
+            renderAs: 'name',
+          },
+          {
+            name: 'last_name',
+            field: 'computedData.lastName',
+            label: { en: 'Last Name', de: 'Nachname', fr: 'Nom de famille' },
+            align: 'left',
+            sortable: true,
+            renderAs: 'name',
+          },
+          {
+            name: 'contact_description',
+            field: 'data.emergency_contacts.*.description',
+            label: { en: 'Contact', de: 'Kontakt', fr: 'Contact' },
+            align: 'left',
+            sortable: false,
+            isArray: true,
+          },
+          {
+            name: 'emergency_phone',
+            field: 'data.emergency_contacts.*.phone_number',
+            label: { en: 'Phone', de: 'Telefon', fr: 'Téléphone' },
+            align: 'left',
+            sortable: false,
+            renderAs: 'phone_number',
+            isArray: true,
+          },
+        ],
+        order: 4,
+        filterStatus: ['ACCEPTED'],
+        indexed: true,
+        actions: true,
+        sortBy: 'first_name',
+      },
+      event: { connect: { id: EVENT_IDS.summer } },
+    });
   }
 }
 

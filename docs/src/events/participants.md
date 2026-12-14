@@ -13,9 +13,10 @@ an overview, a contact list or a list for the kitchen, and you can
   _For other phases_.
 - **Search** across the columns the template shows.
 - **Group**: on events with several groups, show one group only.
-- **Original (Plain)** is always available as the last template: every answer
-  of the form, exactly as stored. It can't be edited and is meant for checking
-  data, not for everyday use.
+- **All form answers** shows every answer of the form as it was submitted,
+  unformatted. It's meant for checking data, not for everyday use, so it's off
+  by default: in _Edit templates_, turn on _Show all form answers_ in the ⋮
+  menu to make it the last template for the whole team.
 
 The dashboard's _Needs attention_ items, such as _Pending confirmations_ or
 _Age outside event range_, open this page with a matching view already
@@ -23,7 +24,7 @@ filtered.
 
 ## Working with a registration
 
-Open a registration's menu (or tap its row on a phone):
+Open a registration's menu (on a phone, it's also in the details a row opens):
 
 | Action           | What it does                                                                                                   |
 | ---------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -33,6 +34,18 @@ Open a registration's menu (or tap its row on a phone):
 | **Send message** | Writes an email to this registration's addresses                                                               |
 | **Change group** | Moves it to another group (events with several groups). See [Groups](./groups#changing-a-registration-s-group) |
 | **Delete**       | Removes it for good, as a cancellation. See [Cancelling](./registrations#cancelling)                           |
+
+### Details and the other tables
+
+_Show details_ opens an overview of the registration. Below its name, a chip
+for each template the registration appears in shows it through that
+template, so you can look up one person's contacts, allergies or room without
+switching tables. On a phone, tapping a row opens the details on the template
+you're looking at.
+
+There, columns that sit next to each other and read the same repeated
+question, such as an emergency contact's name and phone number, are shown
+entry by entry: each name next to its number.
 
 _Accept_, _Edit_ and _Delete_ ask whether to send the matching
 [automated email](./registrations#emails-along-the-way); they say so when
