@@ -35,8 +35,11 @@ them in their head.
 - Every chip keeps the same header and full action menu.
 - The chip row scrolls sideways (`HorizontalScroller`): the active chip is scrolled into view on open and on every
   switch, an edge with more chips fades, and devices without touch get arrow buttons there.
-- On desktop the dialog has a fixed height (`min(720px, 100vh − 48px)`), so switching views never moves the header
-  and chips; only the body scrolls.
+- On desktop the dialog's top edge stays put (`ResponsiveDialog`'s `anchor-top`), so switching views never moves the
+  header and chips; its height follows the view, up to the screen.
+- A view is a grid of the overview's tiles, in template order: one short value is a tile, an email address two
+  (never split mid-word), lists and long display types (text, address, language skills, editor, files) the full
+  width. Decided by the column's display type, never by data. Name columns are left out: the header shows the name.
 - The table it was opened from stays a chip even when hidden (a dashboard link, Plain while off), as the table's own
   picker keeps it.
 

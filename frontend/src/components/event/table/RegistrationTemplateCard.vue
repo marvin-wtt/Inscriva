@@ -1,7 +1,9 @@
 <template>
+  <!-- Short values as tiles, as many to a row as fit; long ones and lists
+       across the full width. Always in the template's order. -->
   <div
     v-if="fields.length > 0"
-    class="field-list"
+    class="card-grid"
     data-test="registration-template-card"
   >
     <template
@@ -10,12 +12,13 @@
     >
       <div
         v-if="field.kind === 'single'"
-        class="field-row"
+        class="fact rounded-lg"
+        :class="`fact--${field.span}`"
       >
-        <div class="field-label">
+        <div class="fact-label">
           {{ to(field.column.label) }}
         </div>
-        <div class="field-value">
+        <div class="fact-value">
           <table-cell-wrapper
             :renderer="field.renderer"
             :event
@@ -29,12 +32,12 @@
            entry, so the values of an entry stay together. -->
       <div
         v-else
-        class="field-row"
+        class="fact fact--wide rounded-lg"
         data-test="registration-template-list"
       >
         <!-- Too many columns to fit even at their narrowest: the grid
              scrolls sideways, labels with their values. -->
-        <horizontal-scroller>
+        <horizontal-scroller class="full-width">
           <div
             class="list-grid"
             :style="{ gridTemplateColumns: gridColumns(field.columns.length) }"
@@ -42,7 +45,7 @@
             <div
               v-for="column in field.columns"
               :key="column.column.name"
-              class="field-label"
+              class="fact-label"
             >
               {{ to(column.column.label) }}
             </div>
@@ -53,7 +56,7 @@
               <div
                 v-for="(value, position) in entry"
                 :key="position"
-                class="field-value list-value"
+                class="fact-value"
                 data-test="registration-template-list-value"
               >
                 <table-cell-wrapper
@@ -99,9 +102,12 @@ import { valueAtPath } from '@inscriva/common/form';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import {
   cardFields,
+  isHeaderColumn,
+  fieldSpan,
   listEntries,
   templateColumns,
   templateRenderers,
+  type FieldSpan,
 } from '@/components/event/table/tableTemplateView';
 import TableCellWrapper from '@/components/event/table/TableCellWrapper.vue';
 import HorizontalScroller from '@/components/common/HorizontalScroller.vue';
@@ -122,7 +128,12 @@ interface RenderedColumn {
 }
 
 type Field =
-  | ({ kind: 'single'; key: string; value: unknown } & RenderedColumn)
+  | ({
+      kind: 'single';
+      key: string;
+      value: unknown;
+      span: FieldSpan;
+    } & RenderedColumn)
   | {
       kind: 'list';
       key: string;
@@ -130,10 +141,14 @@ type Field =
       entries: unknown[][];
     };
 
-// The data columns: the row index and the action menu mean nothing here.
+// The data columns: the row index and the action menu mean nothing here, and
+// the header already shows the name.
 const columns = computed<CTableColumnTemplate[]>(() =>
   templateColumns(template, event.countries.length > 1).filter(
-    (column) => column.name !== '_index' && column.name !== '_action',
+    (column) =>
+      column.name !== '_index' &&
+      column.name !== '_action' &&
+      !isHeaderColumn(column),
   ),
 );
 
@@ -156,6 +171,7 @@ const fields = computed<Field[]>(() =>
         column: field.column,
         renderer: renderers.value.get(field.column.name)!,
         value: fieldValue(field.column),
+        span: fieldSpan(field),
       };
     }
 
@@ -196,54 +212,69 @@ function cellProps(
 </script>
 
 <style scoped lang="scss">
-.field-list {
-  padding: 4px 0;
+/* The overview's tiles: as many to a row as fit, the narrowest phone still
+   fitting two (a double tile is a full row there). */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  padding: 8px 20px 20px;
 }
 
-.field-row {
+.fact {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 8px 20px;
-  border-bottom: 1px solid var(--md3-outline-variant);
-  transition: background-color 120ms ease;
-
-  &:last-child {
-    border-bottom: none;
-  }
-
-  &:hover {
-    background: var(--md3-surface-container);
-  }
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--md3-surface-container-high);
+  color: var(--md3-on-surface);
 }
 
-.field-label {
-  margin-bottom: 2px;
+.fact--double {
+  grid-column: span 2;
+}
+
+.fact--wide {
+  grid-column: 1 / -1;
+}
+
+// Wraps rather than cutting off: a long question title is still read whole.
+.fact-label {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  letter-spacing: 0.02em;
   color: var(--md3-on-surface-variant);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.2px;
 }
 
-.field-value {
+.fact-value {
   display: flex;
   align-items: center;
-  min-height: 24px;
-  color: var(--md3-on-surface);
-  text-align: left;
-  white-space: normal;
-  word-break: break-word;
+  max-width: 100%;
+  min-height: 1.5rem;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5rem;
+  overflow-wrap: anywhere;
 }
 
-// A small table in the card's own type: the labels head their columns like
-// any field label, each entry is one line of values.
+// A small table in the tile's own type: the labels head their columns, each
+// entry is one line of values.
 .list-grid {
   display: grid;
   column-gap: 24px;
+  row-gap: 2px;
+
+  > .fact-label {
+    margin-bottom: 2px;
+  }
 
   > * {
     min-width: 0;
-    overflow-wrap: anywhere;
   }
 }
 

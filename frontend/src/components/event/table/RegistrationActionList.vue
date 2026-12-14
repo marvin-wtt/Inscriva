@@ -12,6 +12,9 @@
       data-test="registration-details"
       @click="showDetails"
     >
+      <q-item-section avatar>
+        <q-icon name="info" />
+      </q-item-section>
       <q-item-section>
         {{ t('option.details') }}
       </q-item-section>
@@ -24,6 +27,9 @@
       clickable
       @click="sendMessage"
     >
+      <q-item-section avatar>
+        <q-icon name="mail" />
+      </q-item-section>
       <q-item-section>
         {{ t('option.sendMessage') }}
       </q-item-section>
@@ -40,6 +46,9 @@
         clickable
         @click="editItem"
       >
+        <q-item-section avatar>
+          <q-icon name="edit" />
+        </q-item-section>
         <q-item-section>
           {{ t('option.edit') }}
         </q-item-section>
@@ -51,6 +60,9 @@
         data-test="registration-move"
         @click="moveItem"
       >
+        <q-item-section avatar>
+          <q-icon name="swap_horiz" />
+        </q-item-section>
         <q-item-section>
           {{ t('option.move') }}
         </q-item-section>
@@ -62,6 +74,9 @@
         data-test="registration-review"
         @click="review(registration)"
       >
+        <q-item-section avatar>
+          <q-icon name="rule" />
+        </q-item-section>
         <q-item-section>
           {{ t('option.review') }}
         </q-item-section>
@@ -72,6 +87,9 @@
         clickable
         @click="accept(registration)"
       >
+        <q-item-section avatar>
+          <q-icon name="check_circle" />
+        </q-item-section>
         <q-item-section>
           {{ t('option.accept') }}
         </q-item-section>
@@ -87,6 +105,12 @@
         clickable
         @click="deleteItem"
       >
+        <q-item-section avatar>
+          <q-icon
+            name="delete"
+            color="negative"
+          />
+        </q-item-section>
         <q-item-section>
           {{ t('option.delete') }}
         </q-item-section>

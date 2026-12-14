@@ -3,6 +3,8 @@ import type { Registration } from '@inscriva/common/entities';
 import type { CTableTemplate } from '@/types/CTableTemplate';
 import {
   cardFields,
+  isHeaderColumn,
+  fieldSpan,
   listEntries,
   templateColumns,
   templateFilter,
@@ -234,5 +236,53 @@ describe('listEntries', () => {
 
   it('has no entries without a list', () => {
     expect(listEntries(field, { data: {} })).toEqual([]);
+  });
+});
+
+describe('fieldSpan', () => {
+  const column = (
+    extra: Partial<CTableTemplate['columns'][number]> = {},
+  ): CTableTemplate['columns'][number] => ({
+    name: 'c',
+    field: 'data.c',
+    fieldName: 'data.c',
+    label: {},
+    ...extra,
+  });
+  const single = (extra: Partial<CTableTemplate['columns'][number]> = {}) => ({
+    kind: 'single' as const,
+    column: column(extra),
+  });
+
+  it('makes one short value a tile', () => {
+    expect(fieldSpan(single({ renderAs: 'age' }))).toBe('tile');
+    expect(fieldSpan(single({ renderAs: 'phone_number' }))).toBe('tile');
+    expect(fieldSpan(single())).toBe('tile');
+  });
+
+  it('gives an email address two tiles, so it never breaks mid-word', () => {
+    expect(fieldSpan(single({ renderAs: 'email' }))).toBe('double');
+  });
+
+  it('gives long display types and lists the full width', () => {
+    expect(fieldSpan(single({ renderAs: 'text' }))).toBe('wide');
+    expect(fieldSpan(single({ renderAs: 'address' }))).toBe('wide');
+    expect(fieldSpan(single({ isArray: true }))).toBe('wide');
+    expect(
+      fieldSpan({ kind: 'list', list: 'data.l.*', columns: [column()] }),
+    ).toBe('wide');
+  });
+
+  it('keeps a purged list column a tile: it shows one cell', () => {
+    expect(fieldSpan(single({ isArray: true, purged: true }))).toBe('tile');
+  });
+});
+
+describe('isHeaderColumn', () => {
+  it('leaves out the name, which the header shows', () => {
+    const base = { name: 'n', field: 'f', fieldName: 'f', label: {} };
+
+    expect(isHeaderColumn({ ...base, renderAs: 'name' })).toBe(true);
+    expect(isHeaderColumn({ ...base, renderAs: 'email' })).toBe(false);
   });
 });

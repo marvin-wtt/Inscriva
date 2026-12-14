@@ -210,3 +210,48 @@ export function listEntries(
     rests.map((rest) => (rest ? valueAtPath(rest, entry) : entry)),
   );
 }
+
+// Display types whose value runs long or over several lines.
+const WIDE_RENDERERS = new Set<string>([
+  'text',
+  'address',
+  'language_skills',
+  'editor',
+  'file',
+  'file_editor',
+]);
+
+// Display types of one unbreakable word too long for a tile: an address
+// split mid-word is unreadable.
+const DOUBLE_RENDERERS = new Set<string>(['email']);
+
+/** How much of a card's row a field takes. */
+export type FieldSpan = 'tile' | 'double' | 'wide';
+
+/**
+ * The room a card field takes, by its column's display type, never by a
+ * registration's data, so a template's card looks the same for everyone.
+ * Lists (a list column, neighbours reading one list) and long display types
+ * take the full width; one short value is a tile.
+ */
+export function fieldSpan(field: CardField): FieldSpan {
+  if (field.kind === 'list') {
+    return 'wide';
+  }
+  const { column } = field;
+  const renderAs = column.renderAs ?? 'default';
+
+  if (
+    (column.isArray === true && !column.purged) ||
+    WIDE_RENDERERS.has(renderAs)
+  ) {
+    return 'wide';
+  }
+
+  return DOUBLE_RENDERERS.has(renderAs) && !column.purged ? 'double' : 'tile';
+}
+
+/** Columns a card leaves out: what its header already shows, the name. */
+export function isHeaderColumn(column: CTableColumnTemplate): boolean {
+  return column.renderAs === 'name';
+}

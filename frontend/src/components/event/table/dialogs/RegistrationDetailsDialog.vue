@@ -1,6 +1,9 @@
 <template>
+  <!-- Its top stays put: switching views must not move the header and
+       chips, while the dialog still fits each view's height. -->
   <responsive-dialog
     ref="dialogRef"
+    anchor-top
     :snap-points="[0.6, 'full']"
     @hide="onDialogHide"
   >
@@ -32,59 +35,64 @@
           <!-- On a phone only the icon fits beside the name. -->
           <q-tooltip v-if="sheet">{{ t('action.review') }}</q-tooltip>
         </m-btn>
-        <q-btn
+        <!-- A sheet of actions on a phone, where a dropdown is hard to hit. -->
+        <responsive-menu
           class="header-btn"
           dense
-          flat
-          icon="more_vert"
-          round
+          :label="t('action.menu')"
+          :title="fullName"
           data-test="registration-details-menu"
         >
-          <q-tooltip>
-            {{ t('action.menu') }}
-          </q-tooltip>
-          <q-menu auto-close>
-            <registration-action-list
-              :registration="registration"
-              in-details
+          <registration-action-list
+            :registration="registration"
+            in-details
+          >
+            <q-item
+              clickable
+              :disable="!event"
+              @click="showFormData"
             >
-              <q-item
-                clickable
-                :disable="!event"
-                @click="showFormData"
-              >
-                <q-item-section>
-                  {{ t('action.showFormData') }}
-                </q-item-section>
-              </q-item>
-              <!-- Also in the overview's body; here for the table views. -->
-              <q-item
-                clickable
-                data-test="registration-history-action"
-                @click="showHistory"
-              >
-                <q-item-section>
-                  {{ t('history.title') }}
-                </q-item-section>
-              </q-item>
-              <!-- Only here, not on every row: a data request is about one
-                   person, looked up first. -->
-              <q-item
-                v-if="can('event.registrations.export')"
-                clickable
-                data-test="registration-export"
-                @click="exportData"
-              >
-                <q-item-section>
-                  <q-item-label>{{ t('action.exportData') }}</q-item-label>
-                  <q-item-label caption>
-                    {{ t('action.exportDataCaption') }}
-                  </q-item-label>
-                </q-item-section>
-              </q-item>
-            </registration-action-list>
-          </q-menu>
-        </q-btn>
+              <q-item-section avatar>
+                <q-icon name="description" />
+              </q-item-section>
+              <q-item-section>
+                {{ t('action.showFormData') }}
+              </q-item-section>
+            </q-item>
+            <!-- Also in the overview's body; here for the table views. -->
+            <q-item
+              clickable
+              data-test="registration-history-action"
+              @click="showHistory"
+            >
+              <q-item-section avatar>
+                <q-icon name="history" />
+              </q-item-section>
+              <q-item-section>
+                {{ t('history.title') }}
+              </q-item-section>
+            </q-item>
+            <!-- Only here, not on every row: a data request is about one
+                 person, looked up first. -->
+            <q-item
+              v-if="can('event.registrations.export')"
+              clickable
+              data-test="registration-export"
+              @click="exportData"
+            >
+              <q-item-section avatar>
+                <q-icon name="download" />
+              </q-item-section>
+              <q-item-section>
+                <!-- Plain like the other actions; only the caption is a label. -->
+                {{ t('action.exportData') }}
+                <q-item-label caption>
+                  {{ t('action.exportDataCaption') }}
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+          </registration-action-list>
+        </responsive-menu>
 
         <q-btn
           v-close-popup
@@ -460,6 +468,7 @@ import type { ProofRecords } from '@inscriva/common/entities';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import FilterChip from '@/components/common/FilterChip.vue';
+import ResponsiveMenu from '@/components/common/ResponsiveMenu.vue';
 import HorizontalScroller from '@/components/common/HorizontalScroller.vue';
 import RegistrationTemplateCard from '@/components/event/table/RegistrationTemplateCard.vue';
 import { useTemplateStore } from '@/stores/template-store';
@@ -790,14 +799,19 @@ const proofRecords = computed(() => {
     : null;
 });
 
-function showProof(records: ProofRecords): void {
+// Heads the dialogs and the action sheet opened from here.
+const fullName = computed<string>(() => {
   const { firstName, lastName } = registration.value?.computedData ?? {};
+  return [firstName, lastName].filter(Boolean).join(' ');
+});
+
+function showProof(records: ProofRecords): void {
   quasar.dialog({
     component: RegistrationProofDialog,
     componentProps: {
       records,
       displayed: registration.value?.displayedProofRecords ?? null,
-      name: [firstName, lastName].filter(Boolean).join(' '),
+      name: fullName.value,
     },
   });
 }
@@ -807,14 +821,13 @@ function showHistory(): void {
     return;
   }
 
-  const { firstName, lastName } = registration.value.computedData;
   quasar.dialog({
     component: RegistrationTimelineDialog,
     componentProps: {
       eventId,
       registrationId,
       createdAt: registration.value.createdAt,
-      name: [firstName, lastName].filter(Boolean).join(' '),
+      name: fullName.value,
     },
   });
 }
@@ -1096,10 +1109,10 @@ empty: 'Pro tuto registraci nejsou k dispozici žádné podrobnosti'
 </i18n>
 
 <style scoped>
-/* A fixed height on desktop: switching views must not move the header and
-   chips. The sheet sets its own. */
+/* As tall as the view needs, below the dialog's fixed top. The sheet sets
+   its own height. */
 .details-card {
-  height: min(720px, calc(100vh - 48px));
+  max-height: calc(100vh - 96px);
   background: var(--md3-surface-container-low);
   overflow: hidden;
 }
