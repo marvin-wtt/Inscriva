@@ -60,7 +60,7 @@ defineProps<{
   clearable?: boolean | undefined;
 }>();
 
-const model = defineModel<string | undefined>();
+const model = defineModel<string | null | undefined>();
 
 const { t } = useI18n();
 

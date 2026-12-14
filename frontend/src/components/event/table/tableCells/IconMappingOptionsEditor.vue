@@ -59,6 +59,7 @@
                 <icon-picker
                   v-model="mapping.icon"
                   :label="t('icon.label')"
+                  clearable
                 />
               </div>
               <div class="col-6">
@@ -182,7 +183,7 @@ const stored = (model.value ?? {}) as {
 mappings.value = Array.isArray(stored.mappings)
   ? stored.mappings.map((m) => ({
       value: String(m.value ?? ''),
-      icon: m.icon ?? '',
+      icon: m.icon || null,
       color: m.color ?? 'primary',
     }))
   : [];
@@ -198,7 +199,7 @@ watch(
   [mappings, fallback],
   () => {
     model.value = {
-      mappings: mappings.value.map((m) => ({ ...m })),
+      mappings: mappings.value.map((m) => ({ ...m, icon: m.icon || null })),
       fallback: { ...fallback.value },
     };
   },
@@ -206,7 +207,7 @@ watch(
 );
 
 function addMapping(): void {
-  mappings.value.push({ value: '', icon: '', color: 'primary' });
+  mappings.value.push({ value: '', icon: null, color: 'primary' });
 }
 
 function removeMapping(index: number): void {
@@ -236,7 +237,7 @@ function removeMapping(index: number): void {
 <i18n lang="yaml" locale="en">
 mappings:
   label: 'Value mappings'
-  hint: 'Show an icon and color for each value. The first match is used.'
+  hint: 'Show an icon and color for each value. Leave the icon empty to show nothing. The first match is used.'
 value:
   label: 'Value'
   hint: 'Pick a value or type a new one'
@@ -255,7 +256,7 @@ action:
 <i18n lang="yaml" locale="de">
 mappings:
   label: 'Wertzuordnungen'
-  hint: 'Symbol und Farbe je Wert anzeigen. Die erste Übereinstimmung wird verwendet.'
+  hint: 'Symbol und Farbe je Wert anzeigen. Ohne Symbol wird nichts angezeigt. Die erste Übereinstimmung wird verwendet.'
 value:
   label: 'Wert'
   hint: 'Wert auswählen oder einen neuen eingeben'
@@ -274,7 +275,7 @@ action:
 <i18n lang="yaml" locale="fr">
 mappings:
   label: 'Correspondances de valeurs'
-  hint: 'Affiche une icône et une couleur par valeur. La première correspondance est utilisée.'
+  hint: 'Affiche une icône et une couleur par valeur. Sans icône, rien n’est affiché. La première correspondance est utilisée.'
 value:
   label: 'Valeur'
   hint: 'Choisir une valeur ou en saisir une nouvelle'
@@ -293,7 +294,7 @@ action:
 <i18n lang="yaml" locale="pl">
 mappings:
   label: 'Przypisania wartości'
-  hint: 'Pokaż ikonę i kolor dla każdej wartości. Używane jest pierwsze dopasowanie.'
+  hint: 'Pokaż ikonę i kolor dla każdej wartości. Bez ikony nic nie jest wyświetlane. Używane jest pierwsze dopasowanie.'
 value:
   label: 'Wartość'
   hint: 'Wybierz wartość lub wpisz nową'
@@ -312,7 +313,7 @@ action:
 <i18n lang="yaml" locale="cs">
 mappings:
   label: 'Přiřazení hodnot'
-  hint: 'Zobrazí ikonu a barvu pro každou hodnotu. Použije se první shoda.'
+  hint: 'Zobrazí ikonu a barvu pro každou hodnotu. Bez ikony se nic nezobrazí. Použije se první shoda.'
 value:
   label: 'Hodnota'
   hint: 'Vyberte hodnotu nebo zadejte novou'

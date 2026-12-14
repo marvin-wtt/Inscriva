@@ -239,9 +239,16 @@ class TableTemplateSeeder extends BaseSeeder {
             name: 'permission_swim',
             field: 'data.permission_swim',
             label: { en: 'Swim', de: 'Schwimmen', fr: 'Natation' },
-            align: 'left',
+            align: 'center',
             sortable: true,
-            renderAs: 'default',
+            renderAs: 'icon_mapping',
+            renderOptions: {
+              mappings: [
+                { value: 'false', icon: 'pool', color: 'negative' },
+                { value: 'true', icon: null, color: 'primary' },
+              ],
+              fallback: { icon: 'question_mark', color: 'grey' },
+            },
           },
           {
             name: 'permission_written_consent',
@@ -251,9 +258,16 @@ class TableTemplateSeeder extends BaseSeeder {
               de: 'Schriftliche Einwilligung',
               fr: 'Consentement écrit',
             },
-            align: 'left',
+            align: 'center',
             sortable: true,
-            renderAs: 'default',
+            renderAs: 'icon_mapping',
+            renderOptions: {
+              mappings: [
+                { value: 'false', icon: 'assignment_late', color: 'negative' },
+                { value: 'true', icon: null, color: 'grey' },
+              ],
+              fallback: { color: 'grey' },
+            },
           },
           {
             name: 'permission_leave',

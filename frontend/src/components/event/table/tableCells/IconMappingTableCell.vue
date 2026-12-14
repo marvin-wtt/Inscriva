@@ -30,7 +30,9 @@ const match = computed<{ icon: string | undefined; color: string }>(() => {
   const fallbackIcon = fallback ? fallback.icon : 'question_mark';
 
   return {
-    icon: mapping?.icon || fallbackIcon,
+    // A matched mapping without an icon means "show nothing" for that value,
+    // rather than falling through to the default.
+    icon: mapping ? mapping.icon || undefined : fallbackIcon || undefined,
     color: mapping?.color || fallback?.color || 'grey',
   };
 });
