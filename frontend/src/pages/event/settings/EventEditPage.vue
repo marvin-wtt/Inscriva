@@ -427,7 +427,6 @@ import TimezoneSelect from '@/components/common/inputs/TimezoneSelect.vue';
 import { useI18n } from 'vue-i18n';
 import type { QSelectOption } from 'quasar';
 import { deepToRaw } from '@/utils/deepToRaw';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { usePermissions } from '@/composables/permissions';
 import { useDraft } from '@/composables/draft';
 

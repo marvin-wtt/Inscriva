@@ -386,7 +386,6 @@ import { useRegistrationHelper } from '@/composables/registrationHelper';
 import { useEventSettings } from '@/composables/eventSettings';
 import { SETTING_KEYS } from '@inscriva/common/settings';
 import type { RoomPlannerSettings } from '@inscriva/common/settings';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 
 const quasar = useQuasar();
 const { t } = useI18n();

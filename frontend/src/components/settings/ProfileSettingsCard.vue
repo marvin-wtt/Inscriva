@@ -66,7 +66,6 @@
 
 <script lang="ts" setup>
 import LocaleInput from '@/components/common/inputs/LocaleInput.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useI18n } from 'vue-i18n';
 import type { Profile, ProfileUpdateData } from '@inscriva/common/entities';
 import { useDraft } from '@/composables/draft';

@@ -179,7 +179,6 @@ import { useProfileStore } from '@/stores/profile-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { useSheetDrag } from '@/composables/sheetDrag';
 import WorkspaceSwitcherMenu from '@/components/layout/WorkspaceSwitcherMenu.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import {
   areaFromRouteName,
   useWorkspacePrefetch,

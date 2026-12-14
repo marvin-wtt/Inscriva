@@ -247,7 +247,6 @@ import { useEventDetailsStore } from '@/stores/event-details-store';
 import EventManagerUpdateDialog from '@/components/event/settings/access/EventManagerUpdateDialog.vue';
 import RolePermissionsDialog from '@/components/event/settings/access/RolePermissionsDialog.vue';
 import { usePermissions } from '@/composables/permissions';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useRouter } from 'vue-router';
 import { useProfileStore } from '@/stores/profile-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';

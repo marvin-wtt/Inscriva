@@ -68,7 +68,6 @@
 <script lang="ts" setup>
 import { Comment, Fragment, Text, computed, useSlots, type VNode } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import PrivacyResponsibilityNotice from '@/components/privacy/PrivacyResponsibilityNotice.vue';
 
 const props = defineProps<{

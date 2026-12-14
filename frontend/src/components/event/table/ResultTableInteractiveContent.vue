@@ -486,7 +486,6 @@ import type { PrintTablesSelection } from '@/components/event/table/PrintTablesP
 import RegistrationActionList from '@/components/event/table/RegistrationActionList.vue';
 import RegistrationRowCardDialog from '@/components/event/table/dialogs/RegistrationRowCardDialog.vue';
 import { computed, nextTick, ref, toRef } from 'vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 
 // Only mounted by `ResultTableInteractive` once everything has loaded: the
 // table model resolves its initial state (selected template, sort) from these

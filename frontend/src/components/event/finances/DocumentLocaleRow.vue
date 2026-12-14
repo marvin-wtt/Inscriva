@@ -45,7 +45,6 @@
 
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import DetailRow from '@/components/event/finances/DetailRow.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import { useDocumentLocales } from '@/composables/documentLocale';

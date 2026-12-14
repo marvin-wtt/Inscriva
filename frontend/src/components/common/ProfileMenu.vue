@@ -249,7 +249,6 @@ import { useQuasar, type QSelectOption, type QMenuProps } from 'quasar';
 import type { Profile } from '@inscriva/common/entities';
 import { useProfileStore } from '@/stores/profile-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { docsUrl } from '@/utils/docsUrl';
 
 const profileStore = useProfileStore();

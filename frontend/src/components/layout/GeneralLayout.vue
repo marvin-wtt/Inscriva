@@ -231,8 +231,6 @@ import HelpButton from '@/components/common/HelpButton.vue';
 import { useRoute, type RouteLocationRaw, useRouter } from 'vue-router';
 import { useMeta, useQuasar } from 'quasar';
 import type { NavigationItemProps } from '@/components/NavigationItemProps.ts';
-import { MToolbar } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eToolbar';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import NavigationItemSkeleton from '@/components/NavigationItemSkeleton.vue';
 import LayoutFloatingControls from '@/components/layout/LayoutFloatingControls.vue';
 import AdminAccessButton from '@/components/administration/access/AdminAccessButton.vue';

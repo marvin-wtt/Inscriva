@@ -10,8 +10,8 @@ import type { Plugin } from 'vite';
 import type { PublicConfig, ShellContext } from '@inscriva/common/shell';
 // From source: `quasar prepare` runs on install, before common/dist is built.
 import { BRAND_SOURCE_COLOR } from '../common/src/brand/index.js';
-import { freshPaint } from '@anoyomoose/q2-fresh-paint-core';
-import { md3eTheme } from '@anoyomoose/q2-fresh-paint-md3e';
+import { freshPaint } from '@inscriva/quasar-repaint-core';
+import { md3eTheme } from '@inscriva/quasar-repaint-md3e';
 
 export default defineConfig((ctx) => {
   return {
@@ -22,7 +22,8 @@ export default defineConfig((ctx) => {
     // --> boot files are part of "main.js"
     // https://v2.quasar.dev/quasar-cli-vite/boot-files
     boot: [
-      '~@anoyomoose/q2-fresh-paint-md3e/boot',
+      '~@inscriva/quasar-repaint-md3e/boot',
+      '~@inscriva/quasar-repaint-md3e/boot/components',
       'i18n',
       'language-pack',
       'surveyJS',

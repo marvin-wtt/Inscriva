@@ -52,7 +52,6 @@ export type MessageAction =
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import type { Message } from '@inscriva/common/entities';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import MessageDetailsContent from '@/components/event/contact/MessageDetailsContent.vue';
 import MessageUndelivered from '@/components/event/contact/MessageUndelivered.vue';
 

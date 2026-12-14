@@ -122,7 +122,6 @@ import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
-import { MToolbar } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eToolbar';
 
 const { t } = useI18n();
 const { to } = useObjectTranslation();

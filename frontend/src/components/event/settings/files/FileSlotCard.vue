@@ -77,7 +77,6 @@
 import { useI18n } from 'vue-i18n';
 import type { ServiceFile } from '@inscriva/common/entities';
 import { fileIcon, fileTileClass } from '@/utils/fileTypeIcon';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import SettingsSection from '@/components/common/SettingsSection.vue';
 
 const { t } = useI18n();
