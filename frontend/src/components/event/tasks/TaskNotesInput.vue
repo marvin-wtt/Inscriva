@@ -106,7 +106,11 @@ onBeforeUnmount(() => {
   outline: none;
 }
 
-.notes-editor
+/* Like a native input's placeholder, shown only once the label has floated out
+   of the way: ProseMirror's focus class can be set while the field still
+   counts as blurred, which drew the placeholder over the resting label. */
+.q-field--float
+  .notes-editor
   :deep(.ProseMirror-focused p.is-editor-empty:first-child::before) {
   content: attr(data-placeholder);
   float: left;

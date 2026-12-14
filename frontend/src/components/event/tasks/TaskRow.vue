@@ -1,7 +1,6 @@
 <template>
   <q-item
     class="task-row rounded-lg"
-    :class="{ 'task-row--mine': mine }"
     clickable
   >
     <q-item-section
@@ -19,7 +18,7 @@
       class="task-main cursor-pointer"
       @click="emit('open')"
     >
-      <q-item-label class="row items-center no-wrap q-gutter-x-xs">
+      <q-item-label class="task-heading">
         <span
           class="task-title ellipsis"
           :class="{ 'task-title--done': task.completed }"
@@ -49,11 +48,11 @@
 
       <q-item-label
         caption
-        class="task-caption row items-center q-gutter-x-md"
+        class="task-meta"
       >
         <span
-          class="row items-center q-gutter-x-xs"
-          :class="dueTextClass"
+          class="meta-pill"
+          :class="dueClass"
         >
           <q-icon
             name="event"
@@ -65,9 +64,12 @@
               : t('noDueDate')
           }}
         </span>
-        <span class="row items-center q-gutter-x-xs">
+        <span
+          class="meta-pill"
+          :class="{ 'meta-pill--mine': mine }"
+        >
           <q-icon
-            name="person"
+            :name="task.assigneeId ? 'person' : 'person_off'"
             size="14px"
           />
           {{ assigneeLabel }}
@@ -139,34 +141,38 @@ const emit = defineEmits<{
 
 const progress = computed(() => checklistProgress(props.task.notes));
 
-const dueTextClass = computed<string>(() => {
-  return `due-text--${taskPhaseOf(props.task)}`;
+const dueClass = computed<string>(() => {
+  return `meta-pill--${taskPhaseOf(props.task)}`;
 });
 </script>
 
 <style scoped>
 .task-row {
-  padding: 10px 12px;
-}
-
-/* An inset edge rather than a border, so it follows the rounded corners. */
-.task-row--mine {
-  box-shadow: inset 3px 0 0 var(--md3-primary);
-  background: color-mix(in srgb, var(--md3-primary) 8%, transparent);
+  padding: 12px 8px 12px 12px;
+  min-height: 72px;
 }
 
 .task-checkbox {
   min-width: 0;
-  padding-right: 8px;
+  padding-right: 12px;
 }
 
 .task-main {
   min-width: 0;
 }
 
+.task-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .task-title {
   min-width: 0;
+  font-size: 16px;
   font-weight: 500;
+  line-height: 24px;
   text-decoration: line-through;
   text-decoration-color: transparent;
   transition:
@@ -206,24 +212,43 @@ const dueTextClass = computed<string>(() => {
   color: var(--md3-on-primary-container);
 }
 
-.task-caption {
+/* Small pills: neutral by default, filled only when they need attention. */
+.task-meta {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
 }
 
-.due-text--overdue {
-  color: var(--md3-error);
-  font-weight: 600;
-}
-
-.due-text--dueSoon {
-  color: var(--md3-warning);
-  font-weight: 600;
-}
-
-.due-text--upcoming,
-.due-text--noDueDate,
-.due-text--done {
+.meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--md3-surface-container-highest);
   color: var(--md3-on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.meta-pill--overdue {
+  background: var(--md3-error-container);
+  color: var(--md3-on-error-container);
+}
+
+.meta-pill--dueSoon {
+  background: var(--md3-warning-container);
+  color: var(--md3-on-warning-container);
+}
+
+.meta-pill--mine {
+  background: var(--md3-primary-container);
+  color: var(--md3-on-primary-container);
 }
 
 .task-actions {
