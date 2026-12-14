@@ -294,5 +294,26 @@ describe('presetSeed', () => {
         findElement(presetSeed('camp', ['de', 'at']).form, 'language_skills'),
       ).toBeUndefined();
     });
+
+    it('takes its page along when left out', () => {
+      const pages = (presetSeed('camp', ['de']).form.pages ?? []) as {
+        name: string;
+      }[];
+
+      expect(pages.map((page) => page.name)).not.toContain('p_language_skills');
+    });
+
+    it('has a page of its own', () => {
+      const pages = (presetSeed('camp', ['fr', 'de']).form.pages ?? []) as {
+        name: string;
+        elements: { name: string }[];
+      }[];
+
+      expect(
+        pages
+          .find((page) => page.name === 'p_language_skills')
+          ?.elements.map((element) => element.name),
+      ).toEqual(['language_skills']);
+    });
   });
 });

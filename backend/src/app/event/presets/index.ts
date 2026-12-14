@@ -6,7 +6,7 @@ import {
   localeForCountry,
   localesForCountries,
 } from '@inscriva/common/locales';
-import { type Question, SurveyModel } from 'survey-core';
+import { type PageModel, type Question, SurveyModel } from 'survey-core';
 import {
   LANGUAGE_SKILLS_TYPE,
   LANGUAGES_PROPERTY,
@@ -143,7 +143,7 @@ export function withGroupLanguages(
   const languages = groupLanguages(countries);
   for (const question of questions) {
     if (languages.length < 2) {
-      remove(question);
+      remove(model, question);
     } else {
       question.setPropertyValue(LANGUAGES_PROPERTY, languages);
     }
@@ -152,10 +152,16 @@ export function withGroupLanguages(
   return model.toJSON() as Record<string, unknown>;
 }
 
-function remove(question: Question) {
+function remove(model: SurveyModel, question: Question) {
   // Typed as always set, but null outside a page or panel.
   const parent = question.parent as Question['parent'] | null;
+  const page = question.page as PageModel | null;
   parent?.removeElement(question);
+
+  // A page the question had to itself goes with it.
+  if (page?.elements.length === 0) {
+    model.removePage(page);
+  }
 }
 
 /** Everything a preset contributes to a new event, in the event's languages. */

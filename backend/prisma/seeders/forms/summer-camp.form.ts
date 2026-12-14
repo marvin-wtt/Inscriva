@@ -129,7 +129,7 @@ export const summerCampForm = {
           title: {
             en: 'Last Name',
             de: 'Nachname',
-            fr: 'Nom de Famille',
+            fr: 'Nom de famille',
             pl: 'Nazwisko',
             cs: 'Příjmení',
             default: 'Last Name',
@@ -229,30 +229,6 @@ export const summerCampForm = {
             default: 'dd.mm.yyyy',
           },
         },
-        {
-          // The groups' languages, and German added by the author.
-          type: 'language_skills',
-          name: 'language_skills',
-          languages: ['en', 'fr', 'de'],
-          title: {
-            en: 'Language skills',
-            de: 'Sprachkenntnisse',
-            fr: 'Compétences linguistiques',
-            pl: 'Znajomość języków',
-            cs: 'Jazykové znalosti',
-            default: 'Language skills',
-          },
-          description: {
-            en: 'Choose a level for each language.',
-            de: 'Wähle für jede Sprache ein Niveau.',
-            fr: 'Choisis un niveau pour chaque langue.',
-            pl: 'Wybierz poziom dla każdego języka.',
-            cs: 'Vyber úroveň pro každý jazyk.',
-            default: 'Choose a level for each language.',
-          },
-          isRequired: true,
-          eachRowRequired: true,
-        },
       ],
       title: {
         en: 'General Information',
@@ -265,6 +241,15 @@ export const summerCampForm = {
     },
     {
       name: 'p_contact',
+      description: {
+        en: "This page is for the participant's own contact details. For minors, the legal guardians' contact details are asked on the next page.",
+        de: 'Diese Seite ist nur für die Kontaktdaten der teilnehmenden Person. Bei Minderjährigen werden die Kontaktdaten der Sorgeberechtigten auf der nächsten Seite abgefragt.',
+        fr: 'Cette page est réservée aux coordonnées de la personne participante. Pour les mineurs, les coordonnées des responsables légaux sont demandées à la page suivante.',
+        pl: 'Ta strona dotyczy wyłącznie danych kontaktowych uczestnika. W przypadku osób niepełnoletnich dane kontaktowe opiekunów prawnych podaje się na następnej stronie.',
+        cs: 'Tato stránka je určena pouze pro kontaktní údaje účastníka. U nezletilých se kontaktní údaje zákonných zástupců zadávají na další stránce.',
+        default:
+          "This page is for the participant's own contact details. For minors, the legal guardians' contact details are asked on the next page.",
+      },
       elements: [
         {
           type: 'address',
@@ -308,13 +293,13 @@ export const summerCampForm = {
             default: 'Phone Number',
           },
           description: {
-            en: 'If you do not have your own telephone number, you can leave this field blank',
-            de: 'Wenn du keine eigene Telefonnummer hast, kannst du dieses Feld leer lassen',
-            fr: "Si tu n'as pas de numéro de téléphone personnel, tu peux laisser ce champ vide",
-            pl: 'Jeśli nie masz własnego numeru telefonu, możesz pozostawić to pole puste',
-            cs: 'Pokud nemáš vlastní telefonní číslo, můžeš toto pole nechat prázdné',
+            en: 'With country code. Minors without a phone number of their own can leave this field blank.',
+            de: 'Mit Ländervorwahl. Minderjährige ohne eigene Telefonnummer können dieses Feld leer lassen.',
+            fr: "Avec l'indicatif du pays. Les mineurs sans numéro de téléphone personnel peuvent laisser ce champ vide.",
+            pl: 'Z kodem kraju. Osoby niepełnoletnie bez własnego numeru telefonu mogą pozostawić to pole puste.',
+            cs: 'S předvolbou země. Nezletilí bez vlastního telefonního čísla mohou toto pole nechat prázdné.',
             default:
-              'If you do not have your own telephone number, you can leave this field blank',
+              'With country code. Minors without a phone number of their own can leave this field blank.',
           },
           requiredIf: '{isadult}',
           eventDataType: 'phone',
@@ -377,6 +362,7 @@ export const summerCampForm = {
         {
           type: 'text',
           name: 'guardian_first_name',
+          privacyCategory: 'contact_persons',
           title: {
             en: 'First Name',
             de: 'Vorname',
@@ -391,11 +377,12 @@ export const summerCampForm = {
         {
           type: 'text',
           name: 'guardian_last_name',
+          privacyCategory: 'contact_persons',
           startWithNewLine: false,
           title: {
             en: 'Last Name',
             de: 'Nachname',
-            fr: 'Nom',
+            fr: 'Nom de famille',
             pl: 'Nazwisko',
             cs: 'Příjmení',
             default: 'Last Name',
@@ -406,6 +393,7 @@ export const summerCampForm = {
         {
           type: 'text',
           name: 'guardian_email',
+          privacyCategory: 'contact_persons',
           title: {
             en: 'E-Mail',
             de: 'E-Mail',
@@ -423,7 +411,7 @@ export const summerCampForm = {
       visibleIf: '{isminor}',
       title: {
         en: 'Information about legal guardians',
-        de: 'Informationen über Sorgeberechtigten',
+        de: 'Informationen über die Sorgeberechtigten',
         fr: 'Informations sur les tuteurs légaux',
         pl: 'Informacje o opiekunach prawnych',
         cs: 'Informace o zákonných zástupcích',
@@ -477,6 +465,7 @@ export const summerCampForm = {
                 default: 'e.g. mother, father, landline, ...',
               },
               valueName: 'description',
+              privacyCategory: 'contact_persons',
               isRequired: true,
             },
             {
@@ -499,6 +488,7 @@ export const summerCampForm = {
                 default: 'with country code',
               },
               valueName: 'phone_number',
+              privacyCategory: 'contact_persons',
               isRequired: true,
               inputType: 'tel',
               autocomplete: 'tel',
@@ -543,12 +533,13 @@ export const summerCampForm = {
           name: 'permission_swim',
           keepAsProof: true,
           title: {
-            en: '{first_name} can and may swim freely',
+            en: '{first_name} can swim without assistance and is allowed to go swimming',
             de: '{first_name} kann und darf frei schwimmen',
-            fr: '{first_name} peut et sait nager librement',
-            pl: '{first_name} może i potrafi swobodnie pływać',
-            cs: '{first_name} může a umí volně plavat',
-            default: '{first_name} can and may swim freely',
+            fr: '{first_name} sait nager sans aide et a le droit de se baigner',
+            pl: '{first_name} potrafi pływać bez pomocy i może się kąpać',
+            cs: '{first_name} umí plavat bez pomoci a smí se koupat',
+            default:
+              '{first_name} can swim without assistance and is allowed to go swimming',
           },
           isRequired: true,
           labelTrue: {
@@ -677,6 +668,44 @@ export const summerCampForm = {
       },
     },
     {
+      name: 'p_language_skills',
+      elements: [
+        {
+          // The groups' languages, and German added by the author.
+          type: 'language_skills',
+          name: 'language_skills',
+          languages: ['en', 'fr', 'de'],
+          title: {
+            en: 'Language skills',
+            de: 'Sprachkenntnisse',
+            fr: 'Compétences linguistiques',
+            pl: 'Znajomość języków',
+            cs: 'Jazykové znalosti',
+            default: 'Language skills',
+          },
+          description: {
+            en: "Choose a level for each language. You don't need to speak all of them.",
+            de: 'Wähle für jede Sprache ein Niveau. Du musst nicht alle sprechen.',
+            fr: "Choisis un niveau pour chaque langue. Tu n'as pas besoin de toutes les parler.",
+            pl: 'Wybierz poziom dla każdego języka. Nie musisz znać wszystkich.',
+            cs: 'Vyber úroveň pro každý jazyk. Nemusíš mluvit všemi.',
+            default:
+              "Choose a level for each language. You don't need to speak all of them.",
+          },
+          isRequired: true,
+          eachRowRequired: true,
+        },
+      ],
+      title: {
+        en: 'Language skills',
+        de: 'Sprachkenntnisse',
+        fr: 'Compétences linguistiques',
+        pl: 'Znajomość języków',
+        cs: 'Jazykové znalosti',
+        default: 'Language skills',
+      },
+    },
+    {
       name: 'p_additional_information',
       elements: [
         {
@@ -692,13 +721,13 @@ export const summerCampForm = {
             default: 'Medical Restrictions',
           },
           description: {
-            en: 'Illnesses, allergies or other restrictions that could be relevant for the event',
-            de: 'Krankheiten, Allergien oder sonstige Einschränkungen, die für das Event relevant sein könnten',
-            fr: 'Maladies, allergies ou autres restrictions qui pourraient être pertinentes pour le event',
-            pl: 'Choroby, alergie lub inne ograniczenia, które mogą być istotne na obozie',
-            cs: 'Nemoci, alergie či jiná omezení, která mohou být pro tábor relevantní',
+            en: 'Illnesses, allergies or restrictions relevant to the camp, and any medication we should know about',
+            de: 'Krankheiten, Allergien oder Einschränkungen, die für das Camp wichtig sind, sowie Medikamente, über die wir Bescheid wissen sollten',
+            fr: 'Maladies, allergies ou restrictions importantes pour le camp, ainsi que les médicaments dont nous devrions être informés',
+            pl: 'Choroby, alergie lub ograniczenia istotne dla obozu, a także leki, o których powinniśmy wiedzieć',
+            cs: 'Nemoci, alergie či omezení důležitá pro tábor a také léky, o kterých bychom měli vědět',
             default:
-              'Illnesses, allergies or other restrictions that could be relevant for the event',
+              'Illnesses, allergies or restrictions relevant to the camp, and any medication we should know about',
           },
         },
         {
@@ -737,7 +766,7 @@ export const summerCampForm = {
           },
           description: {
             en: "For example friends or siblings you're coming with. We'll try to take it into account, but can't guarantee it.",
-            de: 'Zum Beispiel Freunde oder Geschwister, mit denen du anreist. Wir versuchen, ihn zu berücksichtigen, können ihn aber nicht garantieren.',
+            de: 'Zum Beispiel Freunde oder Geschwister, mit denen du anreist. Wir versuchen, es zu berücksichtigen, können es aber nicht garantieren.',
             fr: "Par exemple des amis ou des frères et sœurs avec qui tu viens. Nous essaierons d'en tenir compte, sans pouvoir le garantir.",
             pl: 'Na przykład przyjaciele lub rodzeństwo, z którymi przyjeżdżasz. Postaramy się je uwzględnić, ale nie możemy tego zagwarantować.',
             cs: 'Například kamarádi nebo sourozenci, se kterými přijedeš. Pokusíme se ho zohlednit, ale nemůžeme ho zaručit.',
@@ -825,7 +854,7 @@ export const summerCampForm = {
           title: {
             en: 'I have read the [event rules]({_file.rules}) and agree to them.',
             de: 'Ich habe die [Eventregeln]({_file.rules}) gelesen und bin damit einverstanden.',
-            fr: "J'ai lu et j'accepte le [règlement]({_file.rules}) de la colonie de vacances.",
+            fr: "J'ai lu et j'accepte le [règlement du camp]({_file.rules}).",
             pl: 'Przeczytałem/łam [regulamin obozu]({_file.rules}) i akceptuję go.',
             cs: 'Přečetl/a jsem si [táborová pravidla]({_file.rules}) a souhlasím s nimi.',
             default:
@@ -944,29 +973,22 @@ export const summerCampForm = {
           visibleIf: '{isminor} = true',
           title: {
             en: 'I confirm that I am the legal guardian of {first_name} {last_name}.',
-            de: 'Ich bestätige, dass ich Sorgeberechtige:r von {first_name} {last_name} bin.',
+            de: 'Ich bestätige, dass ich Sorgeberechtigte:r von {first_name} {last_name} bin.',
             fr: "Je confirme que je suis l'autorité parentale de {first_name} {last_name}.",
             pl: 'Potwierdzam, że jestem opiekunem prawnym {first_name} {last_name}.',
             cs: 'Potvrzuji, že jsem zákonným zástupcem {first_name} {last_name}.',
             default:
               'I confirm that I am the legal guardian of {first_name} {last_name}.',
           },
-          correctAnswer: false,
-          isRequired: true,
-          validators: [
-            {
-              type: 'expression',
-              text: {
-                en: 'You must be a legal guardian',
-                de: 'Sie müssen Sorgeberechtigte:r sein',
-                fr: "Vous devez être titulaire de l'autorité parentale",
-                pl: 'Musisz być opiekunem prawnym',
-                cs: 'Musíš být zákonným zástupcem',
-                default: 'You must be a legal guardian',
-              },
-              expression: '{confirmation_guardian} = true',
-            },
-          ],
+          requireTrue: true,
+          requireTrueErrorText: {
+            en: 'You must be a legal guardian',
+            de: 'Du musst Sorgeberechtigte:r sein',
+            fr: "Tu dois être titulaire de l'autorité parentale",
+            pl: 'Musisz być opiekunem prawnym',
+            cs: 'Musíš být zákonným zástupcem',
+            default: 'You must be a legal guardian',
+          },
         },
       ],
       title: {
