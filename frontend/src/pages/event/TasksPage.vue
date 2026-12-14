@@ -153,7 +153,6 @@ import TaskListSkeleton from '@/components/event/tasks/TaskListSkeleton.vue';
 import { usePermissions } from '@/composables/permissions';
 import { useCurrentManager } from '@/composables/currentManager';
 import { useTaskDialogs } from '@/composables/taskDialogs';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 
 const { t } = useI18n();
 const taskStore = useTaskStore();

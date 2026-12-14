@@ -192,7 +192,6 @@ import { useQuasar } from 'quasar';
 import { storeToRefs } from 'pinia';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useOrganizationDetailsStore } from '@/stores/organization-details-store';
 import { useOrganizationPermissions } from '@/composables/organizationPermissions';
 import { useCreateEventFlow } from '@/composables/createEventFlow';

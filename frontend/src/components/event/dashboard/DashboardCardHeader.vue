@@ -54,7 +54,6 @@
 
 <script lang="ts" setup>
 import type { RouteLocationRaw } from 'vue-router';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 
 // Shared heading row of the dashboard cards: tonal icon, title, caption and an
 // optional action on the right. A `link` to the feature's page stays on the

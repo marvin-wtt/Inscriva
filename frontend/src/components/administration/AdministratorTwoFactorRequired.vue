@@ -32,7 +32,6 @@
 
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 
 const { t } = useI18n();
 </script>

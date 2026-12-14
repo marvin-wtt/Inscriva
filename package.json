@@ -36,7 +36,7 @@
     "url": "https://github.com/marvin-wtt/Inscriva"
   },
   "scripts": {
-    "prepare": "patch-package && husky",
+    "prepare": "husky",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "format": "npm run format --workspaces --if-present",
@@ -59,7 +59,6 @@
     "husky": "^9.1.7",
     "knip": "^6.47.0",
     "lint-staged": "^17.6.0",
-    "patch-package": "^8.0.1",
     "prettier": "^3.9.10",
     "rimraf": "^6.0.1"
   },

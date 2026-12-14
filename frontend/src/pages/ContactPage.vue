@@ -108,7 +108,6 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMeta } from 'quasar';
 import { useRouter } from 'vue-router';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useAPIService } from '@/services/APIService';
 import { useErrorExtractor } from '@/composables/errorText';
 import CaptchaWidget from '@/components/common/CaptchaWidget.vue';

@@ -108,7 +108,6 @@ import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { openURL, useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import type { Income } from '@inscriva/common/entities';
 import ReceiptBadge from '@/components/event/finances/ReceiptBadge.vue';
 import { useFinanceFormat } from '@/composables/financeFormat';

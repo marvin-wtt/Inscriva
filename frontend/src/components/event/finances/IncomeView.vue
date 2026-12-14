@@ -247,7 +247,6 @@ import { LEDGER_SORTS, type LedgerSort, sortLedger } from '@/utils/ledgerSort';
 import { matchesText } from '@/utils/textSearch';
 import { useFinanceDialogs } from '@/composables/financeDialogs';
 import { useFeeDialogs } from '@/composables/feeDialogs';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { usePermissions } from '@/composables/permissions';
 import { useIncomeStore } from '@/stores/income-store';

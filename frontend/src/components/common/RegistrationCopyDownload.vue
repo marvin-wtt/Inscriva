@@ -28,7 +28,6 @@
 <script lang="ts" setup>
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import type { EventDetails, Registration } from '@inscriva/common/entities';
 import { useAPIService } from '@/services/APIService';
 

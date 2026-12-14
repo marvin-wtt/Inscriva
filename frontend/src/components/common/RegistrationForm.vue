@@ -132,7 +132,6 @@ import { lockPurgedQuestions } from '@/composables/purgedData';
 import { computed, onBeforeMount, ref, toRef, watch, watchEffect } from 'vue';
 import { CustomError, SurveyModel } from 'survey-core';
 import { SurveyComponent } from 'survey-vue3-ui';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import RegistrationCopyDownload from '@/components/common/RegistrationCopyDownload.vue';
 import { startAutoThemeUpdate } from '@/composables/survey';
 import { addMarkdownRenderer } from '@/lib/surveyJs/textProcessing';

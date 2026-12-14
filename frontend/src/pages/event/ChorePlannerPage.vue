@@ -510,7 +510,6 @@ import type {
   Registration,
   Room,
 } from '@inscriva/common/entities';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 
 type View = 'today' | 'week' | 'list';
 

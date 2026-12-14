@@ -229,7 +229,6 @@ import { useObjectTranslation } from '@/composables/objectTranslation';
 import RegistrationForm from '@/components/common/RegistrationForm.vue';
 import RegistrationGroupSelect from '@/components/listedEvents/RegistrationGroupSelect.vue';
 import EventIdentity from '@/components/listedEvents/EventIdentity.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import ConfirmDialog from '@/components/common/dialogs/ConfirmDialog.vue';
 import PrivacyNoticeDisclosure from '@/components/privacy/PrivacyNoticeDisclosure.vue';

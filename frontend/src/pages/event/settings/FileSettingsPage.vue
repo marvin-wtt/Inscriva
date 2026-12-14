@@ -444,7 +444,6 @@ import {
 } from '@/stores/event-files-store';
 import { usePermissions } from '@/composables/permissions';
 import { EVENT_LOGO_SLOT, EVENT_BANNER_SLOT } from '@inscriva/common/form';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 
 // eslint-disable-next-line @typescript-eslint/unbound-method
 const { t, te, locale } = useI18n();

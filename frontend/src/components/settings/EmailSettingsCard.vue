@@ -83,7 +83,6 @@
 
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import type { Profile, ProfileUpdateData } from '@inscriva/common/entities';
 import { computed, ref } from 'vue';
 import { useDraft } from '@/composables/draft';

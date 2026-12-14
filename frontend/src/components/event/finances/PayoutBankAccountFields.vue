@@ -80,7 +80,6 @@
 <script lang="ts" setup>
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import type { PayoutBankAccount } from '@inscriva/common/entities';
 import {
   formatIban,

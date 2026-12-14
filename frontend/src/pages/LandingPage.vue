@@ -271,7 +271,6 @@ import { useI18n } from 'vue-i18n';
 import { useMeta } from 'quasar';
 import { storeToRefs } from 'pinia';
 import { useProfileStore } from '@/stores/profile-store';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import LandingFeatures from '@/components/landing/LandingFeatures.vue';
 
 const { t } = useI18n();
@@ -312,7 +311,7 @@ const tracks = [
 <style lang="scss" scoped>
 /*
  * Built entirely on the MD3 design tokens (--md3-*) exposed by
- * @anoyomoose/q2-fresh-paint-md3e, so light and dark themes both work
+ * @inscriva/quasar-repaint-md3e, so light and dark themes both work
  * without manual overrides.
  */
 .landing {

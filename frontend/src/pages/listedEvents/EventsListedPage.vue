@@ -170,7 +170,6 @@
 <script lang="ts" setup>
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import EventCardSkeleton from '@/components/listedEvents/EventCardSkeleton.vue';
 import EventFilterBar from '@/components/listedEvents/EventFilterBar.vue';

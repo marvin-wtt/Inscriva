@@ -6,8 +6,6 @@ import { naiveDateTimeToUtcCarrier } from '../../../src/utils/index.js';
 import type { Data } from '../../../src/form/variables/variables.js';
 
 describe('variables', () => {
-  // Relies on patches/survey-core+3.2.1.patch (surveyjs/survey-library#11830)
-  // until `hasLogo` reads the resolved placeholder upstream.
   describe('logo', () => {
     const logo = 'https://api.test/api/v1/events/1/files/slots/logo';
 

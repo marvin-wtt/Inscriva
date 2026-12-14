@@ -205,8 +205,6 @@
 <script setup lang="ts">
 import PageHeader from '@/components/common/PageHeader.vue';
 import ConfirmDialog from '@/components/common/dialogs/ConfirmDialog.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
-import { MBtnGroup } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtnGroup';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import { computed, ref } from 'vue';

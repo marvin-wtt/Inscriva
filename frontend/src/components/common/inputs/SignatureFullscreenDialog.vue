@@ -63,7 +63,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useDialogPluginComponent, useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import SignaturePad from '@/components/common/inputs/SignaturePad.vue';
 
 const { initial, label, clearLabel } = defineProps<{

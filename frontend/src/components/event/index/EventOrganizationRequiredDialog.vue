@@ -52,7 +52,6 @@ import { computed } from 'vue';
 import { useDialogPluginComponent } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useProfileStore } from '@/stores/profile-store';
 
 const props = defineProps<{

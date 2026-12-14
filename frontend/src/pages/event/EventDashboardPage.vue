@@ -150,7 +150,6 @@ import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useQuasar } from 'quasar';
 import { storeToRefs } from 'pinia';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import EventSummaryHeader from '@/components/event/dashboard/EventSummaryHeader.vue';
 import AttentionCard from '@/components/event/dashboard/AttentionCard.vue';

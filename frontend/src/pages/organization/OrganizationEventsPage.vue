@@ -128,7 +128,6 @@ import { useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useOrganizationEventsStore } from '@/stores/organization-events-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { useOrganizationPermissions } from '@/composables/organizationPermissions';

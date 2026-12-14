@@ -849,7 +849,6 @@ import PageHeader from '@/components/common/PageHeader.vue';
 import { computed, nextTick, ref, watch, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import {
   noticeFramework,
   presetLegalBasis,

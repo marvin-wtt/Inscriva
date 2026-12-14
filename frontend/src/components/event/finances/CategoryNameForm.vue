@@ -76,7 +76,6 @@
 import type { Translatable } from '@inscriva/common/entities';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import TranslatedInput from '@/components/common/inputs/TranslatedInput.vue';
 
 type Name = Translatable;
