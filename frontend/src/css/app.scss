@@ -112,6 +112,13 @@
   max-width: 100%;
 }
 
+// Quasar's autogrow textarea sizes itself with `field-sizing: content`, so its
+// longest unbreakable line (a URL) widens it past its dialog. Only the height
+// should follow the text.
+.q-textarea.q-field--autogrow .q-field__native {
+  contain: inline-size;
+}
+
 // Fix the active item color in rail mode for nested routes
 .body--dark
   .q-list--rail
