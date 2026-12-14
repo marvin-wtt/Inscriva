@@ -7,6 +7,61 @@
     <q-card class="q-dialog-plugin q-pb-none">
       <q-card-section class="row items-center no-wrap q-pr-sm">
         <div class="text-h6 col">{{ t('title') }}</div>
+        <!-- Answers no template shows are found only in each registration's
+             form data. A hint, not a fault, so out of the list's way. -->
+        <q-btn
+          v-if="uncovered.length > 0"
+          icon="info"
+          flat
+          round
+          dense
+          :aria-label="t('uncovered.label', uncovered.length)"
+          data-test="uncovered-questions"
+        >
+          <q-badge
+            :label="uncovered.length"
+            color="secondary"
+            rounded
+            floating
+          />
+          <q-tooltip>{{ t('uncovered.label', uncovered.length) }}</q-tooltip>
+          <q-menu
+            anchor="bottom right"
+            self="top right"
+            class="rounded-lg"
+          >
+            <div class="uncovered q-pa-md">
+              <div class="text-subtitle2">
+                {{ t('uncovered.label', uncovered.length) }}
+              </div>
+              <div class="text-caption uncovered-muted">
+                {{ t('uncovered.caption') }}
+              </div>
+              <!-- Grouped by the form's page, so each title is shown once. -->
+              <div
+                v-for="group in uncoveredGroups"
+                :key="group.title"
+                class="q-mt-md"
+                data-test="uncovered-questions-list"
+              >
+                <div
+                  v-if="group.title"
+                  class="text-overline uncovered-muted"
+                >
+                  {{ group.title }}
+                </div>
+                <ul class="uncovered-list text-body2">
+                  <li
+                    v-for="question in group.questions"
+                    :key="question.path"
+                  >
+                    {{ question.label }}
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </q-menu>
+        </q-btn>
         <!-- Rarely changed, so out of the way: the generated table of every
              answer, which isn't a template of its own. -->
         <q-btn
@@ -106,7 +161,10 @@ import type {
 import TableTemplateEditDialog from '@/components/event/table/dialogs/TableTemplateEditDialog.vue';
 import SortableList from '@/components/common/SortableList.vue';
 import { computed, ref, toRaw } from 'vue';
-import { TableTemplateReferenceChecker } from '@inscriva/common/form';
+import {
+  TableTemplateReferenceChecker,
+  uncoveredQuestions,
+} from '@inscriva/common/form';
 import { usePermissions } from '@/composables/permissions';
 import { deepToRaw } from '@/utils/deepToRaw';
 import type { TableTemplateIndexResult } from '@/components/event/table/TableTemplateIndexResult';
@@ -121,7 +179,7 @@ const { event, templates, registrations, showPlainTemplate } = defineProps<{
 defineEmits([...useDialogPluginComponent.emits]);
 
 const quasar = useQuasar();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { to } = useObjectTranslation();
 const { can } = usePermissions();
 
@@ -146,6 +204,31 @@ const issueCounts = computed(
       ]),
     ),
 );
+
+// Follows the list as it is edited, before it is saved.
+const uncovered = computed(() =>
+  uncoveredQuestions(event.form, modifiedTemplates.value, locale.value),
+);
+
+// The label is the question's titles, its page's first.
+const uncoveredGroups = computed(() => {
+  const groups = new Map<
+    string,
+    { title: string; questions: { path: string; label: string }[] }
+  >();
+  for (const { path, label } of uncovered.value) {
+    const [page = '', ...rest] = label.split(' > ');
+    const title = rest.length > 0 ? page : '';
+    const group = groups.get(title) ?? { title, questions: [] };
+    group.questions.push({
+      path,
+      label: rest.length > 0 ? rest.join(' › ') : page,
+    });
+    groups.set(title, group);
+  }
+
+  return [...groups.values()];
+});
 
 function issueCount(template: TableTemplate): number {
   return issueCounts.value.get(toRaw(template)) ?? 0;
@@ -240,7 +323,27 @@ function onOKClick() {
 }
 </script>
 
-<style scoped></style>
+<style scoped>
+.uncovered {
+  width: 340px;
+  max-width: 90vw;
+}
+
+.uncovered-muted {
+  color: var(--md3-on-surface-variant);
+}
+
+.uncovered-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--md3-on-surface);
+}
+
+.uncovered-list li + li {
+  margin-top: 6px;
+}
+</style>
 
 <i18n lang="yaml" locale="en">
 title: 'Edit Tables'
@@ -258,6 +361,10 @@ default:
 plain:
   label: 'Show all form answers'
   caption: 'A table with every answer as submitted, for the whole team'
+
+uncovered:
+  label: 'One question is in no table | {n} questions are in no table'
+  caption: 'Their answers are only in each registration’s form data'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -276,6 +383,10 @@ default:
 plain:
   label: 'Alle Formularantworten anzeigen'
   caption: 'Eine Tabelle mit jeder Antwort so, wie sie abgeschickt wurde, für das ganze Team'
+
+uncovered:
+  label: 'Eine Frage ist in keiner Tabelle | {n} Fragen sind in keiner Tabelle'
+  caption: 'Ihre Antworten stehen nur in den Formulardaten jeder Anmeldung'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -294,6 +405,10 @@ default:
 plain:
   label: 'Afficher toutes les réponses du formulaire'
   caption: "Un tableau avec chaque réponse telle qu'envoyée, pour toute l'équipe"
+
+uncovered:
+  label: 'Une question ne figure dans aucun tableau | {n} questions ne figurent dans aucun tableau'
+  caption: 'Leurs réponses ne figurent que dans les données du formulaire de chaque inscription'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -312,6 +427,10 @@ default:
 plain:
   label: 'Pokaż wszystkie odpowiedzi z formularza'
   caption: 'Tabela z każdą odpowiedzią w przesłanej postaci, dla całego zespołu'
+
+uncovered:
+  label: 'Jedno pytanie nie występuje w żadnej tabeli | Pytania spoza tabel: {n}'
+  caption: 'Ich odpowiedzi są tylko w danych formularza każdego zgłoszenia'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -330,4 +449,8 @@ default:
 plain:
   label: 'Zobrazit všechny odpovědi z formuláře'
   caption: 'Tabulka se všemi odpověďmi tak, jak byly odeslány, pro celý tým'
+
+uncovered:
+  label: 'Jedna otázka není v žádné tabulce | Otázky mimo tabulky: {n}'
+  caption: 'Jejich odpovědi jsou jen v údajích formuláře každé přihlášky'
 </i18n>

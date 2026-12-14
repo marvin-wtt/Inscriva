@@ -113,6 +113,9 @@ nothing. Check your templates after renaming questions.
 - **_All form answers_ can't be edited.** It's generated from the form and
   always shows every answer as submitted. It's off until _Show all form
   answers_, in the ⋮ menu of _Edit templates_, turns it on for the team.
+- **The ⓘ in _Edit templates_ lists the questions no template shows.** Their
+  answers are then only in each registration's form data. Signatures, consents and
+  confirmations that must be ticked aren't listed.
 - **Templates also show in a registration's details**, one chip each. Keep
   the columns of one repeated question next to each other, such as a contact's
   name and phone, and the details show them entry by entry.
