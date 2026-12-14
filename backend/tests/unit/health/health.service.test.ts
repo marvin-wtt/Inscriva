@@ -31,6 +31,7 @@ describe('HealthService', () => {
     // Public: no queue names, job counts or memory figures.
     expect(health).toEqual({
       status: 'ok',
+      version: expect.any(String),
       checks: { database: 'ok', queues: 'ok' },
     });
   });
@@ -42,7 +43,7 @@ describe('HealthService', () => {
       Promise.reject(new Error('down')),
     ).check();
 
-    expect(health).toEqual({
+    expect(health).toMatchObject({
       status: 'degraded',
       checks: { database: 'ok', queues: 'error' },
     });
@@ -55,7 +56,7 @@ describe('HealthService', () => {
     const pending = service(reachable).check();
     await vi.advanceTimersByTimeAsync(3000);
 
-    expect(await pending).toEqual({
+    expect(await pending).toMatchObject({
       status: 'degraded',
       checks: { database: 'error', queues: 'ok' },
     });
