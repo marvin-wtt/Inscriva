@@ -2,9 +2,9 @@
 CREATE TABLE `event_notes` (
     `id` CHAR(26) NOT NULL,
     `event_id` CHAR(26) NOT NULL,
-    `title` VARCHAR(255) NOT NULL,
-    `body` TEXT NOT NULL,
-    `icon` VARCHAR(32) NOT NULL,
+    `title` JSON NOT NULL,
+    `body` JSON NULL,
+    `icon` VARCHAR(64) NOT NULL,
     `group` VARCHAR(2) NULL,
     `pinned` BOOLEAN NOT NULL DEFAULT false,
     `updated_by_user_id` CHAR(26) NULL,
