@@ -2,6 +2,8 @@ import { fakerDE as faker } from '@faker-js/faker';
 import { Prisma } from '#generated/prisma/client.js';
 import prisma from '../client.js';
 import bcrypt from 'bcryptjs';
+import { isEncrypted } from '#core/encryption';
+import { encryptTotpSecret } from '#app/totp/totp.secret';
 
 /** The TOTP secret of administrators the factory creates. */
 const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
@@ -21,6 +23,15 @@ export const UserFactory = {
             },
           }
         : data.twoFactor;
+
+    // Callers give the plain secret; the app stores it encrypted
+    const create = twoFactor?.create;
+    if (create && !Array.isArray(create) && !isEncrypted(create.secret)) {
+      create.secret = encryptTotpSecret(
+        create.secret,
+        process.env.TOTP_RECOVERY_CODE_SECRET ?? '',
+      );
+    }
 
     return {
       name: faker.person.fullName(),

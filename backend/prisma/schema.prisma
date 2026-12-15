@@ -78,7 +78,7 @@ model AdminAccessGrant {
 
 model UserTwoFactor {
   userId         String    @id @map("user_id") @db.Char(26)
-  secret         String    @db.Char(32)
+  secret         String    @db.VarChar(128)
   /// Set once the user confirmed the setup with a valid code; null while
   /// setup is pending.
   confirmedAt    DateTime? @map("confirmed_at")

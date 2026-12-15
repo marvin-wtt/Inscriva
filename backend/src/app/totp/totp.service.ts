@@ -1,5 +1,6 @@
 import type { User, UserTwoFactor } from '#generated/prisma/client.js';
 import * as OTPAuth from 'otpauth';
+import { decryptTotpSecret, encryptTotpSecret } from './totp.secret.js';
 import { createHmac, randomInt } from 'node:crypto';
 import { type AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
@@ -55,14 +56,19 @@ export class TotpService extends BaseService {
       period: 30,
     });
 
+    const stored = encryptTotpSecret(
+      secret.base32,
+      this.config.totp.recoveryCodeSecret,
+    );
+
     await this.prisma.userTwoFactor.upsert({
       where: { userId: user.id },
       create: {
         userId: user.id,
-        secret: secret.base32,
+        secret: stored,
       },
       update: {
-        secret: secret.base32,
+        secret: stored,
         confirmedAt: null,
         failedAttempts: 0,
         lockedUntil: null,
@@ -191,8 +197,11 @@ export class TotpService extends BaseService {
     return twoFactor;
   }
 
-  private isValidTOTP(secret: string, token: string): boolean {
-    // Create a TOTP object with the user's secret
+  private isValidTOTP(storedSecret: string, token: string): boolean {
+    const secret = decryptTotpSecret(
+      storedSecret,
+      this.config.totp.recoveryCodeSecret,
+    );
     const totp = new OTPAuth.TOTP({
       secret: OTPAuth.Secret.fromBase32(secret),
       algorithm: 'SHA1',

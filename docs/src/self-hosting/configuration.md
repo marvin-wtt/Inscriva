@@ -36,11 +36,11 @@ Generate them with `node scripts/generate-secrets.mjs` in the image (see
 [Installation](./installation#_3-generate-the-secrets)). Changing one signs
 every user out.
 
-| Variable                        | Description                                                                          |
-| ------------------------------- | ------------------------------------------------------------------------------------ |
-| **`JWT_SECRET`**                | Signs the short-lived tokens of the sign-in steps.                                   |
-| **`CSRF_SECRET`**               | Protects forms against cross-site requests.                                          |
-| **`TOTP_RECOVERY_CODE_SECRET`** | Protects two-factor recovery codes. Changing it invalidates existing recovery codes. |
+| Variable                        | Description                                                                                                                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **`JWT_SECRET`**                | Signs the short-lived tokens of the sign-in steps.                                                                                                                                                                                   |
+| **`CSRF_SECRET`**               | Protects forms against cross-site requests.                                                                                                                                                                                          |
+| **`TOTP_RECOVERY_CODE_SECRET`** | Protects two-factor recovery codes and encrypts authenticator app secrets. Keep it: after a change, every authenticator app and recovery code stops working until an administrator resets two-factor authentication for the account. |
 
 ## Sessions and tokens
 

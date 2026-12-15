@@ -8,6 +8,7 @@ import {
 } from './utils/token.js';
 import { hashRecoveryCode } from './utils/recoveryCode.js';
 import prisma from '../utils/prisma.js';
+import { decryptTotpSecret } from '#app/totp/totp.secret';
 
 describe('/api/v1/totp/', () => {
   const TOTP_SECRET = new OTPAuth.Secret().base32;
@@ -58,7 +59,14 @@ describe('/api/v1/totp/', () => {
 
       // Setup is pending until the user confirms with a valid code
       expect(dbTwoFactor?.confirmedAt).toBeNull();
-      expect(dbTwoFactor?.secret).toBe(body.data.secret);
+      // Stored encrypted, never as the seed itself
+      expect(dbTwoFactor?.secret).not.toContain(body.data.secret);
+      expect(
+        decryptTotpSecret(
+          dbTwoFactor!.secret,
+          process.env.TOTP_RECOVERY_CODE_SECRET!,
+        ),
+      ).toBe(body.data.secret);
     });
 
     it('should require a recent sign-in or confirmation', async () => {

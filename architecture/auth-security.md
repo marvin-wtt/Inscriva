@@ -107,10 +107,13 @@ typing their password. Sign-in itself sets `authenticatedAt`.
 **Gap.** `user_two_factor.secret` stores the TOTP seed in plain text; a dump or
 backup yields working second factors.
 
-**Change.** AES-256-GCM under a new required `TOTP_ENCRYPTION_KEY` (like
-`TOTP_RECOVERY_CODE_SECRET`); a data migration encrypts existing rows. A new
-required env var — release notes and `.env.example`. Passkey public keys and
-challenges are not secret and stay as they are.
+> Implemented.
+
+**Change.** AES-256-GCM (`#core/encryption`) under a key derived with HKDF from
+`TOTP_RECOVERY_CODE_SECRET`, so no new required setting; a data migration
+encrypts existing rows. Rotating the secret already invalidates recovery codes,
+so tying the seeds to it loses nothing. Passkey public keys and challenges are
+not secret and stay as they are.
 
 ## D. Second factor required by default
 
@@ -128,8 +131,11 @@ organization role.
 - **Enforced at use**, like admin access: the role guard fails without a second
   factor, with an error the frontend turns into the setup screen. Nobody is
   locked out by a role assignment
-- **30-day grace period per user**, starting the first time the rule applies to
-  them (`User.secondFactorRequiredSince`). Until then a banner with a direct setup
+- **30-day grace period per user**, starting the first time a role guard lets
+  them in without a second factor (`User.secondFactorRequiredSince`, set
+  there). Existing managers get their 30 days from their first visit after the
+  release; someone invited a year later gets theirs from their first visit then,
+  instead of being blocked on day one. Until then a banner with a direct setup
   button; afterwards the setup screen instead of the data. No organization
   opt-in
 - **Recovery:** recovery codes, a nudge to add a second passkey, and a system
@@ -147,10 +153,12 @@ organization role.
   and mail the address owner instead of "Email already taken"
 - **TOTP replay:** store the last accepted time step and reject codes at or
   before it (the window currently accepts one code for ~90 s)
-- **Weak passwords:** `zxcvbn-ts` (offline, language dictionaries) with a
-  minimum score on the server and a strength meter in the frontend. No external
-  breach API — no third-party dependency on sign-up. Raise the 72-character
-  maximum (a bcrypt leftover) to 128
+- **Weak passwords:** no strength estimator and no external breach API.
+  Following NIST SP 800-63B: 8 to 128 characters (the 72-character maximum is a
+  bcrypt leftover; passwords are hashed with argon2), no composition rules, and
+  no passwords built from the context: the email address, its local part, the
+  user's name or the app name. A blocklist of common passwords is left open
+  until there is a well-known package for it
 
 ## F. Account changes and notifications
 
