@@ -41,8 +41,14 @@ export class AuthService extends BaseService {
     return user;
   }
 
-  async loginWithPasskey(response: AuthenticationResponseJSON) {
-    const user = await this.passkeyService.verifyAuthentication(response);
+  async loginWithPasskey(
+    response: AuthenticationResponseJSON,
+    sessionId: string,
+  ) {
+    const user = await this.passkeyService.verifyAuthentication(
+      response,
+      sessionId,
+    );
 
     if (user.locked) {
       throw new ApiError(httpStatus.FORBIDDEN, 'Account is locked');

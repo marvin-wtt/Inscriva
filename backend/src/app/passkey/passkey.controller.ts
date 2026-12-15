@@ -4,7 +4,7 @@ import { PasskeyService } from './passkey.service.js';
 import httpStatus from 'http-status';
 import validator from './passkey.validation.js';
 import { PasskeyOptionsResource, PasskeyResource } from './passkey.resource.js';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
 import { type Request, type Response } from 'express';
 import { BaseController } from '#core/base/BaseController';
 import { isPasswordMatch } from '#core/encryption';

@@ -113,8 +113,13 @@ describe('AuthService.loginWithPasskey', () => {
     const user = buildUser();
     passkeyService.verifyAuthentication.mockResolvedValue(user);
 
-    await expect(service.loginWithPasskey(response)).resolves.toBe(user);
-    expect(passkeyService.verifyAuthentication).toHaveBeenCalledWith(response);
+    await expect(service.loginWithPasskey(response, 'session')).resolves.toBe(
+      user,
+    );
+    expect(passkeyService.verifyAuthentication).toHaveBeenCalledWith(
+      response,
+      'session',
+    );
   });
 
   it('throws when the user is locked', async () => {
@@ -129,7 +134,9 @@ describe('AuthService.loginWithPasskey', () => {
       buildUser({ locked: true }),
     );
 
-    const error = await service.loginWithPasskey(response).catch((e) => e);
+    const error = await service
+      .loginWithPasskey(response, 'session')
+      .catch((e) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).statusCode).toBe(403);
   });

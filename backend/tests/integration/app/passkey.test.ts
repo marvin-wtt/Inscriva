@@ -52,9 +52,13 @@ const registerPasskey = async (
   return { authenticator, passkey: body.data };
 };
 
-const requestLoginOptions = async (): Promise<string> => {
+// Login challenges are bound to the browser's `session` cookie.
+const SESSION = 'passkey-test-session';
+
+const requestLoginOptions = async (session = SESSION): Promise<string> => {
   const { body } = await request()
     .post('/api/v1/auth/passkey/options')
+    .setSessionId(session)
     .expect(200);
 
   return body.data.challenge;
@@ -64,14 +68,16 @@ const requestLoginOptions = async (): Promise<string> => {
 const loginWithPasskey = async (
   authenticator: SoftwareAuthenticator,
   status: number,
-  challenge?: string,
+  { challenge, userHandle }: { challenge?: string; userHandle?: string } = {},
 ) => {
-  const response = authenticator.authenticate({
-    challenge: challenge ?? (await requestLoginOptions()),
-  });
+  const response = authenticator.authenticate(
+    { challenge: challenge ?? (await requestLoginOptions()) },
+    userHandle,
+  );
 
   return request()
     .post('/api/v1/auth/passkey/verify')
+    .setSessionId(SESSION)
     .send({ response })
     .expect(status);
 };
@@ -393,6 +399,7 @@ describe('/api/v1/auth/passkey/', () => {
       expect(challenge).toMatchObject({
         type: 'AUTHENTICATION',
         userId: null,
+        sessionHash: expect.any(String),
       });
     });
   });
@@ -402,7 +409,10 @@ describe('/api/v1/auth/passkey/', () => {
       const user = await UserFactory.create({ password: 'password' });
       const { authenticator, passkey } = await registerPasskey(user);
 
-      const { body } = await loginWithPasskey(authenticator, 200);
+      // Authenticators return the user handle for discoverable credentials.
+      const { body } = await loginWithPasskey(authenticator, 200, {
+        userHandle: user.id,
+      });
 
       expect(body.profile).toHaveProperty('id', user.id);
       expect(body.tokens).toHaveProperty('access');
@@ -470,15 +480,33 @@ describe('/api/v1/auth/passkey/', () => {
       const { authenticator } = await registerPasskey(user);
       const challenge = await requestLoginOptions();
 
-      await loginWithPasskey(authenticator, 200, challenge);
-      await loginWithPasskey(authenticator, 401, challenge);
+      await loginWithPasskey(authenticator, 200, { challenge });
+      await loginWithPasskey(authenticator, 401, { challenge });
+    });
+
+    it('should respond with a `401` status code for a challenge issued to another browser', async () => {
+      const user = await UserFactory.create({ password: 'password' });
+      const { authenticator } = await registerPasskey(user);
+      const challenge = await requestLoginOptions('another-browser');
+
+      await loginWithPasskey(authenticator, 401, { challenge });
+    });
+
+    it("should respond with a `401` status code when the user handle is not the owner's", async () => {
+      const user = await UserFactory.create({ password: 'password' });
+      const other = await UserFactory.create();
+      const { authenticator } = await registerPasskey(user);
+
+      await loginWithPasskey(authenticator, 401, { userHandle: other.id });
     });
 
     it('should respond with a `401` status code for an unknown challenge', async () => {
       const user = await UserFactory.create({ password: 'password' });
       const { authenticator } = await registerPasskey(user);
 
-      await loginWithPasskey(authenticator, 401, 'bm90LWlzc3VlZA');
+      await loginWithPasskey(authenticator, 401, {
+        challenge: 'bm90LWlzc3VlZA',
+      });
     });
 
     it('should respond with a `401` status code when the counter goes backwards', async () => {

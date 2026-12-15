@@ -1,5 +1,9 @@
 import { auth, guest } from '#core/auth/auth.middleware';
-import { authLimiter, refreshLimiter } from '#core/rate-limit/limiters';
+import {
+  authLimiter,
+  passkeyChallengeLimiter,
+  refreshLimiter,
+} from '#core/rate-limit/limiters';
 import { captcha } from '#core/captcha/captcha.middleware';
 import { ensureCsrfSession } from '#core/auth/csrf.middleware';
 import { AuthController } from '#app/auth/auth.controller';
@@ -34,7 +38,7 @@ export class AuthRouter extends ModuleRouter {
     );
     this.router.post(
       '/passkey/options',
-      authLimiter,
+      passkeyChallengeLimiter,
       controller(authController, 'passkeyOptions'),
     );
     this.router.post(

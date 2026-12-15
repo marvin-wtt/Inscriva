@@ -44,8 +44,8 @@ model User {
   postponedEventRetentionStates EventRetentionState[] @relation("EventRetentionStatePostponedBy")
   adminAccessGrants             AdminAccessGrant[]
   updatedEventNotes             EventNote[]           @relation("EventNoteUpdatedBy")
-  passkeys               UserPasskey[]
-  passkeyChallenges      PasskeyChallenge[]
+  passkeys                      UserPasskey[]
+  passkeyChallenges             PasskeyChallenge[]
 
   @@map("users")
 }
@@ -131,13 +131,16 @@ model UserPasskey {
 /// Single-use WebAuthn challenge, consumed on verification and purged once
 /// expired.
 model PasskeyChallenge {
-  id        String               @id @unique(map: "passkey_challenges_id_unique") @default(ulid()) @db.Char(26)
-  challenge String               @db.VarChar(255)
-  type      PasskeyChallengeType
+  id          String               @id @unique(map: "passkey_challenges_id_unique") @default(ulid()) @db.Char(26)
+  challenge   String               @unique(map: "passkey_challenges_challenge_unique") @db.VarChar(255)
+  type        PasskeyChallengeType
   /// Set for registration; null for login, where the user is not yet known.
-  userId    String?              @map("user_id") @db.Char(26)
-  expiresAt DateTime             @map("expires_at")
-  createdAt DateTime             @default(now()) @map("created_at")
+  userId      String?              @map("user_id") @db.Char(26)
+  /// SHA-256 of the browser's `session` cookie; set for login, so a challenge
+  /// is only accepted from the browser it was issued to.
+  sessionHash String?              @map("session_hash") @db.Char(64)
+  expiresAt   DateTime             @map("expires_at")
+  createdAt   DateTime             @default(now()) @map("created_at")
 
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "passkey_challenges_user_id_foreign")
 
@@ -1146,10 +1149,10 @@ model NewsletterMessage {
 }
 
 model ProgramItem {
-  id       String  @id @unique(map: "program_item_id_unique") @default(ulid()) @db.Char(26)
-  eventId  String  @map("event_id") @db.Char(26) // Prisma does not support morth
+  id          String  @id @unique(map: "program_item_id_unique") @default(ulid()) @db.Char(26)
+  eventId     String  @map("event_id") @db.Char(26) // Prisma does not support morth
   /// ![PrismaJson.Translatable]
-  title    Json
+  title       Json
   // Shown on the public program
   /// ![PrismaJson.Translatable]
   description Json?
@@ -1158,12 +1161,12 @@ model ProgramItem {
   notes       Json?
   /// ![PrismaJson.Translatable]
   location    Json?
-  date     String?
-  duration Int?
-  time     String?
-  color    String? @map("color")
-  plan     String  @default("both")
-  event    Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  date        String?
+  duration    Int?
+  time        String?
+  color       String? @map("color")
+  plan        String  @default("both")
+  event       Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@map("program_items")
 }

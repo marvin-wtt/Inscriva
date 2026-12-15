@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { env } from '#config/environment';
 import { appPath } from '#utils/paths';
+import { webauthnOrigins, webauthnRpId } from '#config/schemas/auth.schema';
 
 // release-please bumps the workspace's package.json on every release, and the
 // image ships it, so it is the deployed version.
@@ -255,11 +256,9 @@ const config = {
     recoveryCodeSecret: env.TOTP_RECOVERY_CODE_SECRET,
   },
   webauthn: {
-    rpId: env.WEBAUTHN_RP_ID ?? new URL(env.APP_URL).hostname,
+    rpId: webauthnRpId(env),
     rpName: env.WEBAUTHN_RP_NAME ?? env.APP_NAME,
-    origins: env.WEBAUTHN_ORIGINS?.split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean) ?? [new URL(env.APP_URL).origin],
+    origins: webauthnOrigins(env),
   },
   redis: {
     host: env.REDIS_HOST,

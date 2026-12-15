@@ -8,7 +8,7 @@ import type {
   PasskeyRegistrationOptionsData,
   PasskeyRegistrationVerifyData,
   PasskeyUpdateData,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 
 const base64url = z.string().regex(/^[A-Za-z0-9_-]*$/);
 

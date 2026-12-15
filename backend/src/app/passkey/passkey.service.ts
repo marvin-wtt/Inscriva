@@ -14,13 +14,15 @@ import {
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 import { type AppConfig } from '#config';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { BaseService } from '#core/base/BaseService';
 import { injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators.js';
+import { createHash } from 'node:crypto';
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+const MAX_PASSKEYS_PER_USER = 20;
 
 // One message for every login failure, so responses don't reveal whether a
 // credential exists or which check rejected it.
@@ -39,6 +41,10 @@ export class PasskeyService extends BaseService {
       where: { userId: user.id },
       select: { credentialId: true, transports: true },
     });
+
+    if (existing.length >= MAX_PASSKEYS_PER_USER) {
+      throw new ApiError(httpStatus.CONFLICT, 'Passkey limit reached');
+    }
 
     const options = await generateRegistrationOptions({
       rpName: this.config.webauthn.rpName,
@@ -65,11 +71,11 @@ export class PasskeyService extends BaseService {
         where: { userId: user.id, type: PasskeyChallengeType.REGISTRATION },
       }),
       this.prisma.passkeyChallenge.create({
-        data: this.challengeData(
-          options.challenge,
-          PasskeyChallengeType.REGISTRATION,
-          user.id,
-        ),
+        data: {
+          ...this.challengeData(options.challenge),
+          type: PasskeyChallengeType.REGISTRATION,
+          userId: user.id,
+        },
       }),
     ]);
 
@@ -84,11 +90,10 @@ export class PasskeyService extends BaseService {
     const challenge = extractChallenge(response.response.clientDataJSON);
     if (
       !challenge ||
-      !(await this.consumeChallenge(
-        challenge,
-        PasskeyChallengeType.REGISTRATION,
-        user.id,
-      ))
+      !(await this.consumeChallenge(challenge, {
+        type: PasskeyChallengeType.REGISTRATION,
+        userId: user.id,
+      }))
     ) {
       throw new ApiError(
         httpStatus.BAD_REQUEST,
@@ -128,7 +133,13 @@ export class PasskeyService extends BaseService {
     });
   }
 
-  async generateAuthenticationOptions(): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  /**
+   * @param sessionId the browser's `session` cookie, which the challenge is
+   *   bound to
+   */
+  async generateAuthenticationOptions(
+    sessionId: string,
+  ): Promise<PublicKeyCredentialRequestOptionsJSON> {
     // No allowCredentials: passkeys are discoverable, so the authenticator
     // offers the user's accounts itself.
     const options = await generateAuthenticationOptions({
@@ -136,12 +147,14 @@ export class PasskeyService extends BaseService {
       userVerification: 'required',
     });
 
+    // Several may be open per browser, one per login tab. The rate limiter
+    // and the expiry bound them, not the cookie, which a client can drop.
     await this.prisma.passkeyChallenge.create({
-      data: this.challengeData(
-        options.challenge,
-        PasskeyChallengeType.AUTHENTICATION,
-        null,
-      ),
+      data: {
+        ...this.challengeData(options.challenge),
+        type: PasskeyChallengeType.AUTHENTICATION,
+        sessionHash: hashSessionId(sessionId),
+      },
     });
 
     return options;
@@ -153,15 +166,16 @@ export class PasskeyService extends BaseService {
    */
   async verifyAuthentication(
     response: AuthenticationResponseJSON,
+    sessionId: string,
   ): Promise<User> {
     const challenge = extractChallenge(response.response.clientDataJSON);
     if (
       !challenge ||
-      !(await this.consumeChallenge(
-        challenge,
-        PasskeyChallengeType.AUTHENTICATION,
-        null,
-      ))
+      !(await this.consumeChallenge(challenge, {
+        type: PasskeyChallengeType.AUTHENTICATION,
+        userId: null,
+        sessionHash: hashSessionId(sessionId),
+      }))
     ) {
       throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
     }
@@ -171,7 +185,7 @@ export class PasskeyService extends BaseService {
       include: { user: true },
     });
 
-    if (!passkey) {
+    if (!passkey || !userHandleMatches(response, passkey.userId)) {
       throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
     }
 
@@ -260,15 +274,9 @@ export class PasskeyService extends BaseService {
     return passkey;
   }
 
-  private challengeData(
-    challenge: string,
-    type: PasskeyChallengeType,
-    userId: string | null,
-  ) {
+  private challengeData(challenge: string) {
     return {
       challenge,
-      type,
-      userId,
       expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS),
     };
   }
@@ -277,11 +285,14 @@ export class PasskeyService extends BaseService {
   // concurrent requests. Runs before verification for the same reason.
   private async consumeChallenge(
     challenge: string,
-    type: PasskeyChallengeType,
-    userId: string | null,
+    owner: {
+      type: PasskeyChallengeType;
+      userId: string | null;
+      sessionHash?: string;
+    },
   ): Promise<boolean> {
     const { count } = await this.prisma.passkeyChallenge.deleteMany({
-      where: { challenge, type, userId, expiresAt: { gt: new Date() } },
+      where: { challenge, ...owner, expiresAt: { gt: new Date() } },
     });
 
     return count > 0;
@@ -311,4 +322,25 @@ function extractChallenge(clientDataJSON: string): string | null {
   }
 
   return null;
+}
+
+function hashSessionId(sessionId: string): string {
+  return createHash('sha256').update(sessionId).digest('hex');
+}
+
+/**
+ * The user handle is the owner's id, set at registration. Authenticators
+ * return it for discoverable credentials; when present it must name the
+ * credential's owner.
+ */
+function userHandleMatches(
+  response: AuthenticationResponseJSON,
+  userId: string,
+): boolean {
+  const { userHandle } = response.response;
+  if (userHandle === undefined) {
+    return true;
+  }
+
+  return Buffer.from(userHandle, 'base64url').toString('utf8') === userId;
 }

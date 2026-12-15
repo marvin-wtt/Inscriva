@@ -94,8 +94,10 @@ export class AuthController extends BaseController {
     await this.sendAuthResponse(req, res, user.id, remember);
   }
 
-  async passkeyOptions(_req: Request, res: Response) {
-    const options = await this.passkeyService.generateAuthenticationOptions();
+  async passkeyOptions(req: Request, res: Response) {
+    const options = await this.passkeyService.generateAuthenticationOptions(
+      req.sessionId,
+    );
 
     res.resource(new PasskeyOptionsResource(options));
   }
@@ -105,7 +107,10 @@ export class AuthController extends BaseController {
       body: { response, remember },
     } = await req.validate(validator.loginWithPasskey);
 
-    const user = await this.authService.loginWithPasskey(response);
+    const user = await this.authService.loginWithPasskey(
+      response,
+      req.sessionId,
+    );
 
     // No TOTP step: the passkey required user verification (PIN or
     // biometric), so it already is a second factor.

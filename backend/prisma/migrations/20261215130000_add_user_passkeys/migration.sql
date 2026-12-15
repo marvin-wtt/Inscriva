@@ -24,10 +24,12 @@ CREATE TABLE `passkey_challenges` (
     `challenge` VARCHAR(255) NOT NULL,
     `type` ENUM('REGISTRATION', 'AUTHENTICATION') NOT NULL,
     `user_id` CHAR(26) NULL,
+    `session_hash` CHAR(64) NULL,
     `expires_at` DATETIME(3) NOT NULL,
     `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
     UNIQUE INDEX `passkey_challenges_id_unique`(`id`),
+    UNIQUE INDEX `passkey_challenges_challenge_unique`(`challenge`),
     INDEX `passkey_challenges_user_id_index`(`user_id`),
     INDEX `passkey_challenges_expires_at_index`(`expires_at`),
     PRIMARY KEY (`id`)

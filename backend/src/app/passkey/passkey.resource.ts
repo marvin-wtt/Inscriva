@@ -1,8 +1,5 @@
 import type { UserPasskey } from '#generated/prisma/client.js';
-import type {
-  Passkey,
-  PasskeyCeremonyJSON,
-} from '@camp-registration/common/entities';
+import type { Passkey, PasskeyCeremonyJSON } from '@inscriva/common/entities';
 import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,

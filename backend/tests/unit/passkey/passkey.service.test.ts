@@ -12,7 +12,8 @@ import type {
   UserPasskey,
 } from '#generated/prisma/client.js';
 import type { AppConfig } from '#config';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
+import { createHash } from 'node:crypto';
 
 // Hoisted above the imports, so the mock library has to be loaded here.
 const { prismaMock, webauthn } = await vi.hoisted(async () => ({
@@ -38,6 +39,8 @@ vi.mock('@simplewebauthn/server', async (importOriginal) => ({
 const { PasskeyService } = await import('#app/passkey/passkey.service');
 
 const ORIGIN = 'https://example.com';
+const SESSION = 'browser-session';
+const SESSION_HASH = createHash('sha256').update(SESSION).digest('hex');
 
 const config = {
   webauthn: {
@@ -91,6 +94,7 @@ function registrationResponse(
 
 function authenticationResponse(
   clientData = clientDataJSON('challenge-1'),
+  userHandle?: string,
 ): AuthenticationResponseJSON {
   return {
     id: 'credential-1',
@@ -101,6 +105,7 @@ function authenticationResponse(
       clientDataJSON: clientData,
       authenticatorData: '',
       signature: '',
+      userHandle,
     },
   };
 }
@@ -179,6 +184,15 @@ describe('PasskeyService', () => {
           transports: ['internal'],
         }),
       ]);
+    });
+
+    it('refuses more passkeys once the limit is reached', async () => {
+      prismaMock.userPasskey.findMany.mockResolvedValue(
+        Array.from({ length: 20 }, () => storedPasskey) as never,
+      );
+
+      await expectApiError(service.generateRegistrationOptions(user), 409);
+      expect(prismaMock.passkeyChallenge.create).not.toHaveBeenCalled();
     });
 
     it('replaces any pending registration challenge of the user', async () => {
@@ -300,8 +314,8 @@ describe('PasskeyService', () => {
   });
 
   describe('generateAuthenticationOptions', () => {
-    it('stores a challenge not bound to any user', async () => {
-      const options = await service.generateAuthenticationOptions();
+    it('stores a challenge bound to the browser session, not a user', async () => {
+      const options = await service.generateAuthenticationOptions(SESSION);
 
       expect(options.rpId).toBe('example.com');
       expect(options.userVerification).toBe('required');
@@ -310,7 +324,7 @@ describe('PasskeyService', () => {
         data: {
           challenge: options.challenge,
           type: 'AUTHENTICATION',
-          userId: null,
+          sessionHash: SESSION_HASH,
           expiresAt: expect.any(Date),
         },
       });
@@ -330,6 +344,7 @@ describe('PasskeyService', () => {
 
       const result = await service.verifyAuthentication(
         authenticationResponse(),
+        SESSION,
       );
 
       expect(result).toBe(user);
@@ -338,6 +353,7 @@ describe('PasskeyService', () => {
           challenge: 'challenge-1',
           type: 'AUTHENTICATION',
           userId: null,
+          sessionHash: SESSION_HASH,
           expiresAt: { gt: expect.any(Date) },
         },
       });
@@ -365,7 +381,7 @@ describe('PasskeyService', () => {
         verifiedAuthentication,
       );
 
-      await service.verifyAuthentication(authenticationResponse());
+      await service.verifyAuthentication(authenticationResponse(), SESSION);
 
       expect(prismaMock.userPasskey.update).toHaveBeenCalledWith({
         where: { id: 'passkey-1' },
@@ -381,7 +397,7 @@ describe('PasskeyService', () => {
       prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 0 });
 
       await expectApiError(
-        service.verifyAuthentication(authenticationResponse()),
+        service.verifyAuthentication(authenticationResponse(), SESSION),
         401,
       );
       expect(prismaMock.userPasskey.findUnique).not.toHaveBeenCalled();
@@ -392,7 +408,7 @@ describe('PasskeyService', () => {
       prismaMock.userPasskey.findUnique.mockResolvedValue(null);
 
       await expectApiError(
-        service.verifyAuthentication(authenticationResponse()),
+        service.verifyAuthentication(authenticationResponse(), SESSION),
         401,
       );
       expect(webauthn.verifyAuthenticationResponse).not.toHaveBeenCalled();
@@ -409,7 +425,7 @@ describe('PasskeyService', () => {
       );
 
       await expectApiError(
-        service.verifyAuthentication(authenticationResponse()),
+        service.verifyAuthentication(authenticationResponse(), SESSION),
         401,
       );
       expect(prismaMock.userPasskey.update).not.toHaveBeenCalled();
@@ -427,15 +443,59 @@ describe('PasskeyService', () => {
       });
 
       await expectApiError(
-        service.verifyAuthentication(authenticationResponse()),
+        service.verifyAuthentication(authenticationResponse(), SESSION),
         401,
       );
       expect(prismaMock.userPasskey.update).not.toHaveBeenCalled();
     });
 
+    it('rejects a user handle that is not the credential owner', async () => {
+      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
+      prismaMock.userPasskey.findUnique.mockResolvedValue({
+        ...storedPasskey,
+        user,
+      } as never);
+
+      await expectApiError(
+        service.verifyAuthentication(
+          authenticationResponse(
+            clientDataJSON('challenge-1'),
+            Buffer.from('someone-else').toString('base64url'),
+          ),
+          SESSION,
+        ),
+        401,
+      );
+      expect(webauthn.verifyAuthenticationResponse).not.toHaveBeenCalled();
+    });
+
+    it("accepts the owner's user handle", async () => {
+      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
+      prismaMock.userPasskey.findUnique.mockResolvedValue({
+        ...storedPasskey,
+        user,
+      } as never);
+      webauthn.verifyAuthenticationResponse.mockResolvedValue(
+        verifiedAuthentication,
+      );
+
+      const result = await service.verifyAuthentication(
+        authenticationResponse(
+          clientDataJSON('challenge-1'),
+          Buffer.from(user.id).toString('base64url'),
+        ),
+        SESSION,
+      );
+
+      expect(result).toBe(user);
+    });
+
     it('rejects malformed client data with the same error', async () => {
       await expectApiError(
-        service.verifyAuthentication(authenticationResponse('not-json')),
+        service.verifyAuthentication(
+          authenticationResponse('not-json'),
+          SESSION,
+        ),
         401,
       );
     });
