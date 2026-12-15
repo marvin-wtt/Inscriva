@@ -248,11 +248,11 @@ const LAYOUTS: Record<EventPhase, [CardKey, Column][]> = {
   // On site, phone in hand: the day first, what to look up in an emergency
   // next; the issues are the directors' and can wait a scroll.
   running: [
+    ['attention', 'side'],
     ['program', 'main'],
     ['duties', 'side'],
     ['board', 'side'],
     ['health', 'side'],
-    ['attention', 'side'],
     ['tasks', 'side'],
     ['registrations', 'main'],
     ['demographics', 'main'],
