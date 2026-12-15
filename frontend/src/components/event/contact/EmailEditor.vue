@@ -886,11 +886,13 @@ async function onAddButton() {
   }
 }
 
-.ProseMirror:focus {
+/* Unscoped for the editor's own nodes, so kept to this editor: other TipTap
+   editors (notes, rich text) style their content and placeholder themselves. */
+.email-editor .ProseMirror:focus {
   outline: none;
 }
 
-.tiptap {
+.email-editor .tiptap {
   box-sizing: border-box;
   min-height: 100%;
   padding: 10px;

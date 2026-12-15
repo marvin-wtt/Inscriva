@@ -43,6 +43,7 @@ model User {
   createdPaymentRefunds         PaymentRefund[]       @relation("PaymentRefundCreatedBy")
   postponedEventRetentionStates EventRetentionState[] @relation("EventRetentionStatePostponedBy")
   adminAccessGrants             AdminAccessGrant[]
+  updatedEventNotes             EventNote[]           @relation("EventNoteUpdatedBy")
 
   @@map("users")
 }
@@ -244,6 +245,7 @@ model Event {
   programItems         ProgramItem[]
   programPublishedDays ProgramPublishedDay[]
   tasks                Task[]
+  notes                EventNote[]
   chores               Chore[]
   choreAssignments     ChoreAssignment[]
   eventSettings        EventSetting[]
@@ -1148,6 +1150,30 @@ model Task {
   @@index([assigneeId], map: "tasks_assignee_id_foreign")
   @@index([dueDate], map: "tasks_due_date_index")
   @@map("tasks")
+}
+
+/// An entry on the event's noticeboard: practical information for the team.
+model EventNote {
+  id              String   @id @default(ulid()) @db.Char(26)
+  eventId         String   @map("event_id") @db.Char(26)
+  /// ![PrismaJson.Translatable]
+  title           Json
+  /// ![PrismaJson.Translatable]
+  body            Json?
+  icon            String   @db.VarChar(64)
+  /// The group a note is about, by its country code; null for everyone.
+  group           String?  @db.VarChar(2)
+  pinned          Boolean  @default(false)
+  updatedByUserId String?  @map("updated_by_user_id") @db.Char(26)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  event     Event @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "event_notes_event_id_foreign")
+  updatedBy User? @relation("EventNoteUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "event_notes_updated_by_user_id_foreign")
+
+  @@index([eventId], map: "event_notes_event_id_foreign")
+  @@index([updatedByUserId], map: "event_notes_updated_by_user_id_index")
+  @@map("event_notes")
 }
 
 enum ChoreRotationUnit {

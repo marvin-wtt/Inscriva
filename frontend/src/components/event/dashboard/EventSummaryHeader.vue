@@ -113,6 +113,7 @@
       </div>
 
       <copy-event-link-button
+        v-if="showCopyLink"
         :event
         class="copy-link-btn"
       />
@@ -199,6 +200,16 @@ const timing = computed<string | undefined>(() => {
 const showRegistrationStatus = computed<boolean>(
   () =>
     (actualPhase.value !== 'running' && actualPhase.value !== 'wrapUp') ||
+    (!!event.value &&
+      ['open', 'closes'].includes(registrationStatus(event.value).kind)),
+);
+
+// The link is for getting registrations: from setting up until registration
+// closes, and later only while it is still open.
+const showCopyLink = computed<boolean>(
+  () =>
+    actualPhase.value === 'setup' ||
+    actualPhase.value === 'registration' ||
     (!!event.value &&
       ['open', 'closes'].includes(registrationStatus(event.value).kind)),
 );

@@ -17,6 +17,7 @@ export * from './newsletter-message.factory';
 export * from './program-item.factory';
 export * from './program-published-day.factory';
 export * from './task.factory';
+export * from './event-note.factory';
 export * from './chore.factory';
 export * from './chore-assignment.factory';
 export * from './event-setting.factory';

@@ -36,6 +36,7 @@ _Role permissions_ on the Access page shows this table in the app.
 | Program                               |   edit   |    edit     |     –     |    edit     |  see   |
 | Tasks                                 |   edit   |    edit     |     –     |    edit     |  see   |
 | Chores and duty roster                |   edit   |    edit     |     –     |    edit     |  see   |
+| Noticeboard                           |   edit   |    edit     |     –     |    edit     |  see   |
 | Registration fees                     |   all    | see, record |    all    |      –      |  see   |
 | Expenses                              |   all    |     own     |    all    |     own     |   –    |
 | Income                                |    ✓     |      –      |     ✓     |      –      |   –    |

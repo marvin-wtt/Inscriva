@@ -14,8 +14,15 @@
     <q-card-section>
       <dashboard-card-header
         icon="bar_chart"
-        tone="tertiary"
+        tone="secondary"
         :title="t('title')"
+        :action="{
+          label: t('explore'),
+          icon: 'unfold_more',
+          disable: loading || people.length === 0,
+          dataTest: 'dashboard-demographics-explore',
+        }"
+        @action="expanded = true"
       >
         <template #caption>
           <q-skeleton
@@ -24,18 +31,6 @@
             width="40%"
           />
           <template v-else>{{ t('people', people.length) }}</template>
-        </template>
-        <template #action>
-          <m-btn
-            :label="t('explore')"
-            :disable="loading || people.length === 0"
-            icon="unfold_more"
-            primary
-            tonal
-            no-caps
-            data-test="dashboard-demographics-explore"
-            @click="expanded = true"
-          />
         </template>
       </dashboard-card-header>
     </q-card-section>

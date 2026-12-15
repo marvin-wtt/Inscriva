@@ -6,9 +6,15 @@
     <q-card-section class="demographics-header">
       <dashboard-card-header
         icon="bar_chart"
-        tone="tertiary"
+        tone="secondary"
         :title="t('title')"
         :caption="t('subtitle')"
+        :action="
+          collapsible
+            ? { label: t('collapse'), icon: 'unfold_less' }
+            : undefined
+        "
+        @action="emit('collapse')"
       >
         <template #action>
           <div class="row items-center no-wrap">
@@ -52,18 +58,6 @@
                 <q-tooltip>{{ t('resetFilters') }}</q-tooltip>
               </q-btn>
             </div>
-            <m-btn
-              v-if="collapsible"
-              :aria-label="t('collapse')"
-              icon="unfold_less"
-              class="q-ml-xs"
-              primary
-              text
-              round
-              @click="emit('collapse')"
-            >
-              <q-tooltip>{{ t('collapse') }}</q-tooltip>
-            </m-btn>
           </div>
         </template>
       </dashboard-card-header>
@@ -937,7 +931,7 @@ const chartOptions = computed<ApexOptions>(() => {
 
 <i18n lang="yaml" locale="en">
 title: 'Demographics'
-collapse: 'Show summary only'
+collapse: 'Collapse'
 subtitle: 'Break down the people by age, gender and group.'
 shown: '{shown} of {total} people'
 total: '{total} people'
@@ -974,7 +968,7 @@ gender:
 
 <i18n lang="yaml" locale="de">
 title: 'Demografie'
-collapse: 'Nur Zusammenfassung anzeigen'
+collapse: 'Einklappen'
 subtitle: 'Teilnehmende nach Alter, Geschlecht und Gruppe aufschlüsseln.'
 shown: '{shown} von {total} Personen'
 total: '{total} Personen'
@@ -1011,7 +1005,7 @@ gender:
 
 <i18n lang="yaml" locale="fr">
 title: 'Démographie'
-collapse: 'Afficher uniquement le résumé'
+collapse: 'Réduire'
 subtitle: 'Répartir les personnes par âge, genre et groupe.'
 shown: '{shown} personnes sur {total}'
 total: '{total} personnes'
@@ -1048,7 +1042,7 @@ gender:
 
 <i18n lang="yaml" locale="pl">
 title: 'Demografia'
-collapse: 'Pokaż tylko podsumowanie'
+collapse: 'Zwiń'
 subtitle: 'Podziel osoby według wieku, płci i grupy.'
 shown: '{shown} z {total} osób'
 total: '{total} osób'
@@ -1085,7 +1079,7 @@ gender:
 
 <i18n lang="yaml" locale="cs">
 title: 'Demografie'
-collapse: 'Zobrazit jen souhrn'
+collapse: 'Sbalit'
 subtitle: 'Rozdělte osoby podle věku, pohlaví a skupiny.'
 shown: '{shown} z {total} osob'
 total: '{total} osob'

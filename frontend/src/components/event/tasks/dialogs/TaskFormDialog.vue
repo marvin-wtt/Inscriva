@@ -49,7 +49,7 @@
           </template>
         </q-select>
 
-        <task-notes-input
+        <notes-input
           v-model="data.notes"
           :label="t('field.notes.label')"
         />
@@ -80,7 +80,7 @@ import { type QSelectOption, useDialogPluginComponent } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
-import TaskNotesInput from '@/components/event/tasks/TaskNotesInput.vue';
+import NotesInput from '@/components/common/notes/NotesInput.vue';
 import { useTaskStore } from '@/stores/task-store';
 import { computed, reactive, ref } from 'vue';
 import type { EventManager, TaskCreateData } from '@inscriva/common/entities';
