@@ -25,6 +25,35 @@
       <slot name="action" />
     </div>
     <div
+      v-if="action"
+      class="header-link"
+    >
+      <m-btn
+        :label="action.label"
+        :icon="action.icon"
+        :disable="action.disable"
+        :data-test="action.dataTest"
+        primary
+        tonal
+        no-caps
+        class="header-link--full"
+        @click="emit('action')"
+      />
+      <m-btn
+        :aria-label="action.label"
+        :icon="action.icon"
+        :disable="action.disable"
+        :data-test="action.dataTest && `${action.dataTest}-compact`"
+        primary
+        tonal
+        round
+        class="header-link--compact"
+        @click="emit('action')"
+      >
+        <q-tooltip>{{ action.label }}</q-tooltip>
+      </m-btn>
+    </div>
+    <div
       v-if="link"
       class="header-link"
     >
@@ -56,14 +85,22 @@
 import type { RouteLocationRaw } from 'vue-router';
 
 // Shared heading row of the dashboard cards: tonal icon, title, caption and an
-// optional action on the right. A `link` to the feature's page stays on the
-// title row, shrinking to a chevron on narrow cards.
+// optional action on the right. A `link` to the feature's page and an
+// `action` stay on the title row, shrinking to an icon on narrow cards; the
+// `action` slot is for anything else, and wraps below there.
 const { tone = 'primary' } = defineProps<{
   icon: string;
   title: string;
   caption?: string | undefined;
   link?: { label: string; to: RouteLocationRaw } | undefined;
+  action?:
+    | { label: string; icon: string; disable?: boolean; dataTest?: string }
+    | undefined;
   tone?: 'primary' | 'secondary' | 'tertiary' | 'warning' | 'positive';
+}>();
+
+const emit = defineEmits<{
+  action: [];
 }>();
 </script>
 
@@ -149,12 +186,15 @@ const { tone = 'primary' } = defineProps<{
     flex-basis: calc(100% - 52px);
   }
 
+  /* Below the title even next to a link or action, which keep the top right. */
   .header-action {
+    order: 1;
+    flex-basis: calc(100% - 52px);
     margin-left: 52px;
   }
 
-  /* The link keeps its place: the text takes what the chevron leaves. */
-  .header-text:has(+ .header-link) {
+  /* The link keeps its place: the text takes what the icon button leaves. */
+  .dashboard-card-header:has(> .header-link) > .header-text {
     flex-basis: 0;
   }
 

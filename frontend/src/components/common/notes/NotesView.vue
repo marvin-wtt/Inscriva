@@ -1,15 +1,16 @@
 <template>
   <div
-    class="notes-view task-notes-content"
+    class="notes-view notes-content"
     :class="{
       'notes-view--editable': editable,
       'notes-view--editing': editing,
       'notes-view--static': !editable,
+      'notes-view--plain': plain,
     }"
     :tabindex="editable && !editing ? 0 : undefined"
     :role="editable && !editing ? 'button' : undefined"
     :aria-label="editable && !editing ? t('edit') : undefined"
-    data-test="task-notes-view"
+    data-test="notes-view"
     @click="onClick"
     @change="onChange"
     @keydown.enter.self.prevent="startEditing()"
@@ -19,7 +20,7 @@
       :editor
       class="notes-view__content"
     />
-    <task-notes-toolbar
+    <notes-toolbar
       v-if="editor && editing"
       :editor
       class="notes-view__toolbar"
@@ -40,16 +41,25 @@ import { EditorContent, useEditor } from '@tiptap/vue-3';
 import Placeholder from '@tiptap/extension-placeholder';
 import {
   applyReadOnlyCheck,
-  taskNotesExtensions,
+  notesExtensions,
   useNotesModel,
-} from '@/components/event/tasks/taskNotesEditor';
-import TaskNotesToolbar from '@/components/event/tasks/TaskNotesToolbar.vue';
+} from '@/components/common/notes/notesEditor';
+import NotesToolbar from '@/components/common/notes/NotesToolbar.vue';
+import { PhoneLinks } from '@/components/common/notes/phoneLinks';
 
 // Rendered notes. With `editable`, checklist items tick in place and a click
 // on the text turns the same editor instance editable — switching instances
 // would lose the tap, and with it the iOS keyboard and the click position.
-const { editable = false } = defineProps<{
+// `plain` drops the box, for notes shown inside a card of their own; phone
+// numbers call, national ones read in `phoneCountry`.
+const {
+  editable = false,
+  plain = false,
+  phoneCountry,
+} = defineProps<{
   editable?: boolean;
+  plain?: boolean;
+  phoneCountry?: string | undefined;
 }>();
 
 const modelValue = defineModel<string>({ default: '' });
@@ -65,7 +75,7 @@ const editing = ref<boolean>(false);
 
 const editor = useEditor({
   extensions: [
-    ...taskNotesExtensions(
+    ...notesExtensions(
       (item) => t('checkboxLabel', { item }),
       () => editable,
     ),
@@ -73,6 +83,7 @@ const editor = useEditor({
       placeholder: () => (editable ? t('placeholder') : ''),
       showOnlyWhenEditable: false,
     }),
+    PhoneLinks.configure({ country: phoneCountry }),
   ],
   content: modelValue.value,
   contentType: 'markdown',
@@ -134,7 +145,7 @@ onBeforeUnmount(() => {
 });
 </script>
 
-<style src="./taskNotesContent.css"></style>
+<style src="./notesContent.css"></style>
 
 <style scoped>
 .notes-view {
@@ -173,6 +184,15 @@ onBeforeUnmount(() => {
 .notes-view__content {
   flex: 1;
   min-width: 0;
+}
+
+.notes-view__content :deep(.ProseMirror) {
+  outline: none;
+}
+
+.notes-view--plain {
+  padding: 0;
+  background: transparent;
 }
 
 /* An editable area of a few lines, like the create dialog's field. */

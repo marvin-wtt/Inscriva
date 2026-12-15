@@ -61,6 +61,12 @@ export type TaskPermission =
   | 'event.tasks.edit'
   | 'event.tasks.delete';
 
+export type NotePermission =
+  | 'event.notes.view'
+  | 'event.notes.create'
+  | 'event.notes.edit'
+  | 'event.notes.delete';
+
 export type ChorePermission =
   | 'event.chores.view'
   | 'event.chores.create'
@@ -147,6 +153,7 @@ export type EventScopedPermission =
   | BedPermission
   | ProgramItemPermission
   | TaskPermission
+  | NotePermission
   | ChorePermission
   | ChoreAssignmentPermission
   | ExpensePermission

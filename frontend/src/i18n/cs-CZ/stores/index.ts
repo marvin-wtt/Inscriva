@@ -14,6 +14,7 @@ import newsletterSubscriber from './newsletter-subscriber';
 import newsletterMessage from './newsletter-message';
 import newsletterManager from './newsletter-manager';
 import task from './task';
+import note from './note';
 import chore from './chore';
 import choreAssignment from './chore-assignment';
 import room from './room';
@@ -44,6 +45,7 @@ export default {
   newsletterMessage,
   newsletterManager,
   task,
+  note,
   chore,
   choreAssignment,
   room,

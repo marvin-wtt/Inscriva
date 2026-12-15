@@ -93,6 +93,19 @@
               :fees="features.fees"
               :style="card.style"
             />
+            <noticeboard-card
+              v-else-if="card.key === 'board' && event"
+              :loading="noteStore.isLoading"
+              :groups="event.countries"
+              :locales="event.locales"
+              :style="card.style"
+            />
+            <health-summary-card
+              v-else-if="card.key === 'health' && event"
+              :event
+              :loading
+              :style="card.style"
+            />
             <tasks-card
               v-else-if="card.key === 'tasks'"
               :loading="taskStore.isLoading"
@@ -154,6 +167,9 @@ import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import EventSummaryHeader from '@/components/event/dashboard/EventSummaryHeader.vue';
 import AttentionCard from '@/components/event/dashboard/AttentionCard.vue';
 import TasksCard from '@/components/event/dashboard/TasksCard.vue';
+import NoticeboardCard from '@/components/event/dashboard/NoticeboardCard.vue';
+import HealthSummaryCard from '@/components/event/dashboard/HealthSummaryCard.vue';
+import { asksHealthQuestions } from '@/components/event/dashboard/healthAnswers';
 import OnboardingChecklistCard from '@/components/event/dashboard/OnboardingChecklistCard.vue';
 import TodayProgramCard from '@/components/event/dashboard/TodayProgramCard.vue';
 import TodayDutiesCard from '@/components/event/dashboard/TodayDutiesCard.vue';
@@ -171,6 +187,7 @@ import { useProfileStore } from '@/stores/profile-store';
 import { useRegistrationsStore } from '@/stores/registration-store';
 import { useEventFilesStore } from '@/stores/event-files-store';
 import { useTaskStore } from '@/stores/task-store';
+import { useEventNoteStore } from '@/stores/event-note-store';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useFeeStore } from '@/stores/fee-store';
 import { useProgramPlannerStore } from '@/stores/program-planner-store';
@@ -186,6 +203,8 @@ type CardKey =
   | 'onboarding'
   | 'attention'
   | 'tasks'
+  | 'board'
+  | 'health'
   | 'program'
   | 'duties'
   | 'registrations'
@@ -197,12 +216,13 @@ type CardKey =
 type Column = 'main' | 'side';
 
 // Ordered by priority, which is also the order on narrow screens. Detected
-// issues always lead.
+// issues lead, except on site: there the team needs the day first.
 const LAYOUTS: Record<EventPhase, [CardKey, Column][]> = {
   setup: [
     ['attention', 'side'],
     ['onboarding', 'main'],
     ['tasks', 'side'],
+    ['board', 'side'],
     ['registrations', 'main'],
   ],
   registration: [
@@ -210,6 +230,7 @@ const LAYOUTS: Record<EventPhase, [CardKey, Column][]> = {
     ['onboarding', 'main'],
     ['tasks', 'side'],
     ['registrations', 'main'],
+    ['board', 'side'],
     ['demographics', 'main'],
     ['languages', 'main'],
   ],
@@ -217,15 +238,21 @@ const LAYOUTS: Record<EventPhase, [CardKey, Column][]> = {
     ['attention', 'side'],
     ['onboarding', 'main'],
     ['tasks', 'side'],
-    ['registrations', 'main'],
     ['readiness', 'side'],
+    ['registrations', 'main'],
+    ['board', 'side'],
+    ['health', 'side'],
     ['demographics', 'main'],
     ['languages', 'main'],
   ],
+  // On site, phone in hand: the day first, what to look up in an emergency
+  // next; the issues are the directors' and can wait a scroll.
   running: [
     ['attention', 'side'],
     ['program', 'main'],
     ['duties', 'side'],
+    ['board', 'side'],
+    ['health', 'side'],
     ['tasks', 'side'],
     ['registrations', 'main'],
     ['demographics', 'main'],
@@ -236,6 +263,7 @@ const LAYOUTS: Record<EventPhase, [CardKey, Column][]> = {
     ['retention', 'side'],
     ['tasks', 'side'],
     ['registrations', 'main'],
+    ['board', 'side'],
     ['demographics', 'main'],
   ],
 };
@@ -248,6 +276,7 @@ const profileStore = useProfileStore();
 const registrationStore = useRegistrationsStore();
 const eventFilesStore = useEventFilesStore();
 const taskStore = useTaskStore();
+const noteStore = useEventNoteStore();
 const financeStore = useFinanceStore();
 const feeStore = useFeeStore();
 const programStore = useProgramPlannerStore();
@@ -297,6 +326,7 @@ const features = computed(() => ({
   registrations: can('event.registrations.view') && !registrationsPurged.value,
   files: can('event.files.view'),
   tasks: can('event.tasks.view') && isShown('tasks'),
+  board: can('event.notes.view'),
   duties:
     can('event.chore_assignments.view', 'event.chores.view') &&
     isShown('chore_planner'),
@@ -335,6 +365,10 @@ fetchWhen(
 fetchWhen(
   () => features.value.tasks,
   () => taskStore.fetchData(),
+);
+fetchWhen(
+  () => features.value.board,
+  () => noteStore.fetchData(),
 );
 fetchWhen(
   () => features.value.program,
@@ -390,6 +424,16 @@ function isAvailable(key: CardKey): boolean {
       return can('event.edit');
     case 'tasks':
       return features.value.tasks;
+    case 'board':
+      return features.value.board;
+    case 'health':
+      // Answers are gone once deleted; the deletion needs the event ended.
+      return (
+        features.value.registrations &&
+        !!event.value &&
+        !event.value.sensitiveDataPurgedAt &&
+        asksHealthQuestions(event.value.form)
+      );
     case 'program':
       return features.value.program;
     case 'duties':

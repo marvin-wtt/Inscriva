@@ -1,149 +1,131 @@
 <template>
-  <q-select
-    v-model="model"
-    :label="label"
-    :options="filteredOptions"
-    use-input
-    fill-input
-    hide-selected
-    input-debounce="200"
-    new-value-mode="add-unique"
-    :clearable="clearable"
+  <q-field
+    :model-value="model"
+    :label
+    :dense
+    :clearable
+    class="icon-picker"
     outlined
     rounded
-    dense
-    @filter="filterFn"
+    stack-label
+    data-test="icon-picker"
+    @clear="model = null"
   >
-    <template #prepend>
+    <template #control>
+      <div
+        class="icon-picker__control row items-center no-wrap"
+        tabindex="0"
+        role="button"
+        :aria-label="label"
+        @keydown.enter.prevent="open = true"
+        @keydown.space.prevent="open = true"
+      >
+        <q-icon
+          v-if="model"
+          :name="model"
+          size="24px"
+        />
+        <span
+          class="icon-picker__name ellipsis"
+          :class="{ 'icon-picker__name--empty': !model }"
+        >
+          {{ model ? iconLabel(model) : t('choose') }}
+        </span>
+      </div>
+    </template>
+
+    <template #append>
       <q-icon
-        v-if="model"
-        :name="model"
+        name="arrow_drop_down"
+        class="icon-picker__arrow"
+        :class="{ 'icon-picker__arrow--open': open }"
       />
     </template>
 
-    <template #option="scope">
-      <q-item v-bind="scope.itemProps">
-        <q-item-section avatar>
-          <q-icon :name="scope.opt" />
-        </q-item-section>
-        <q-item-section>
-          <q-item-label>{{ scope.opt }}</q-item-label>
-        </q-item-section>
-      </q-item>
-    </template>
-
-    <template #no-option="{ inputValue }">
-      <q-item v-if="inputValue">
-        <q-item-section avatar>
-          <q-icon :name="inputValue" />
-        </q-item-section>
-        <q-item-section class="text-grey">
-          {{ t('useCustom', { name: inputValue }) }}
-        </q-item-section>
-      </q-item>
-      <q-item v-else>
-        <q-item-section class="text-grey">
-          {{ t('typeToSearch') }}
-        </q-item-section>
-      </q-item>
-    </template>
-  </q-select>
+    <icon-picker-menu
+      v-model="model"
+      v-model:open="open"
+      :suggestions
+      fit
+    />
+  </q-field>
 </template>
 
 <script lang="ts" setup>
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { materialIconNames } from '@/utils/materialIcons';
+import IconPickerMenu from '@/components/common/inputs/IconPickerMenu.vue';
+import { iconLabel } from '@/utils/materialIcons';
 
-defineProps<{
+// A field showing the chosen icon; it opens the icon grid.
+const {
+  label,
+  dense = false,
+  clearable = false,
+  suggestions,
+} = defineProps<{
   label?: string | undefined;
+  dense?: boolean | undefined;
   clearable?: boolean | undefined;
+  suggestions?: readonly string[] | undefined;
 }>();
 
 const model = defineModel<string | null | undefined>();
 
 const { t } = useI18n();
 
-// Full Material Icons set is ~2100 entries. Rendering all of them (each with a
-// rendered glyph) is wasteful, so we only show a capped slice of matches and
-// rely on the search input to narrow things down. Any name can still be entered
-// manually via `new-value-mode`.
-const MAX_RESULTS = 50;
-
-// Shown before the user starts typing — alphabetical order would otherwise
-// surface obscure icons like `10k` first.
-const COMMON_ICONS: string[] = [
-  'person',
-  'group',
-  'groups',
-  'check',
-  'check_circle',
-  'close',
-  'cancel',
-  'done',
-  'schedule',
-  'hourglass_top',
-  'star',
-  'flag',
-  'favorite',
-  'thumb_up',
-  'thumb_down',
-  'warning',
-  'error',
-  'info',
-  'help',
-  'question_mark',
-  'priority_high',
-  'block',
-  'verified',
-  'lock',
-  'lock_open',
-  'visibility',
-  'visibility_off',
-  'home',
-  'directions_walk',
-  'escalator_warning',
-];
-
-const filteredOptions = ref<string[]>(COMMON_ICONS);
-
-function filterFn(val: string, update: (cb: () => void) => void): void {
-  update(() => {
-    const needle = val.toLowerCase();
-    if (!needle) {
-      filteredOptions.value = COMMON_ICONS;
-      return;
-    }
-    filteredOptions.value = materialIconNames
-      .filter((icon) => icon.includes(needle))
-      .slice(0, MAX_RESULTS);
-  });
-}
+const open = ref<boolean>(false);
 </script>
 
-<style scoped></style>
+<style scoped>
+.icon-picker__control {
+  gap: 12px;
+  min-height: 24px;
+  width: 100%;
+  outline: none;
+  cursor: pointer;
+}
+
+.icon-picker__name {
+  min-width: 0;
+  color: var(--md3-on-surface);
+}
+
+.icon-picker__name--empty {
+  color: var(--md3-on-surface-variant);
+}
+
+.icon-picker__arrow {
+  transition: transform 150ms ease;
+}
+
+.icon-picker__arrow--open {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-picker__arrow {
+    transition: none;
+  }
+}
+</style>
 
 <i18n lang="yaml" locale="en">
-useCustom: 'Use "{name}"'
-typeToSearch: 'Type to search icons…'
+choose: 'Choose an icon'
 </i18n>
 
 <i18n lang="yaml" locale="de">
-useCustom: '"{name}" verwenden'
-typeToSearch: 'Zum Suchen tippen…'
+choose: 'Symbol wählen'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-useCustom: 'Utiliser « {name} »'
-typeToSearch: 'Saisir pour rechercher…'
+choose: 'Choisir une icône'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-useCustom: 'Użyj „{name}”'
-typeToSearch: 'Wpisz, aby wyszukać…'
+choose: 'Wybierz ikonę'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-useCustom: 'Použít „{name}“'
-typeToSearch: 'Pište pro vyhledávání…'
+choose: 'Vybrat ikonu'
 </i18n>

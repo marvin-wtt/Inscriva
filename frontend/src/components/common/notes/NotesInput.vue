@@ -4,40 +4,48 @@
     :label
     outlined
     rounded
-    data-test="task-notes-input"
+    data-test="notes-input"
     @click="focusFromField"
   >
     <template #prepend>
-      <q-icon name="description" />
+      <slot name="prepend">
+        <q-icon name="description" />
+      </slot>
     </template>
 
     <template #control>
       <editor-content
         v-if="editor"
         :editor
-        class="notes-editor task-notes-content full-width"
+        class="notes-editor notes-content full-width"
       />
     </template>
 
     <template #append>
-      <task-notes-toolbar
+      <!-- One of several languages: only the field being edited shows its
+           buttons, kept in place so nothing shifts as focus moves. -->
+      <notes-toolbar
         v-if="editor"
         :editor
+        class="notes-input__toolbar"
+        :class="{ 'notes-input__toolbar--hidden': translated && !focused }"
       />
+      <slot name="append" />
     </template>
   </q-field>
 </template>
 
 <script lang="ts" setup>
-import { onBeforeUnmount } from 'vue';
+import { inject, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import Placeholder from '@tiptap/extension-placeholder';
 import {
-  taskNotesExtensions,
+  notesExtensions,
   useNotesModel,
-} from '@/components/event/tasks/taskNotesEditor';
-import TaskNotesToolbar from '@/components/event/tasks/TaskNotesToolbar.vue';
+} from '@/components/common/notes/notesEditor';
+import NotesToolbar from '@/components/common/notes/NotesToolbar.vue';
+import { TRANSLATED_FIELD_KEY } from '@/components/common/inputs/translatedField';
 
 const { label } = defineProps<{
   label: string;
@@ -52,15 +60,24 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
+const translated = inject(TRANSLATED_FIELD_KEY, ref(false));
+const focused = ref<boolean>(false);
+
 const editor = useEditor({
   extensions: [
-    ...taskNotesExtensions((item) => t('checkboxLabel', { item })),
+    ...notesExtensions((item) => t('checkboxLabel', { item })),
     Placeholder.configure({ placeholder: () => t('placeholder') }),
   ],
   content: modelValue.value ?? '',
   contentType: 'markdown',
-  onFocus: () => emit('focus'),
-  onBlur: () => emit('blur'),
+  onFocus: () => {
+    focused.value = true;
+    emit('focus');
+  },
+  onBlur: () => {
+    focused.value = false;
+    emit('blur');
+  },
   onUpdate: ({ editor }) => onEditorUpdate(editor),
 });
 
@@ -78,7 +95,7 @@ onBeforeUnmount(() => {
 });
 </script>
 
-<style src="./taskNotesContent.css"></style>
+<style src="./notesContent.css"></style>
 
 <style scoped>
 /* Pin icon and buttons to the first line, not the middle of a long note. */
@@ -86,6 +103,21 @@ onBeforeUnmount(() => {
 :deep(.q-field__append) {
   align-self: flex-start;
   height: 56px;
+}
+
+.notes-input__toolbar {
+  transition: opacity 150ms ease;
+}
+
+.notes-input__toolbar--hidden {
+  visibility: hidden;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notes-input__toolbar {
+    transition: none;
+  }
 }
 
 /* Textarea-like: the field grows from the top instead of centring one line. */
@@ -102,7 +134,7 @@ onBeforeUnmount(() => {
 
 /* Room for a few lines up front; the whole area takes clicks. */
 .notes-editor :deep(.ProseMirror) {
-  min-height: 120px;
+  min-height: 72px;
   outline: none;
 }
 

@@ -3,12 +3,12 @@ import { Editor } from '@tiptap/vue-3';
 import {
   applyReadOnlyCheck,
   notesMarkdown,
-  taskNotesExtensions,
-} from '@/components/event/tasks/taskNotesEditor';
+  notesExtensions,
+} from '@/components/common/notes/notesEditor';
 
 function createEditor(notes: string): Editor {
   return new Editor({
-    extensions: taskNotesExtensions(),
+    extensions: notesExtensions(),
     content: notes,
     contentType: 'markdown',
   });
@@ -21,13 +21,14 @@ function roundTrip(notes: string): string {
   return result;
 }
 
-describe('taskNotesExtensions', () => {
+describe('notesExtensions', () => {
   it.each([
     'Buy for the BBQ:\n\n- [ ] Bread\n- [x] Sausages',
     '- Ask the kitchen first\n- Keep the receipt',
     'line one\nline two',
     '**Bold**, *italic* and ~~gone~~',
     '[Shop](https://example.com)',
+    '[Call the hospital](tel:+4930123456)',
     '- [ ] outer\n  - [ ] inner',
   ])('round-trips %j', (notes) => {
     expect(roundTrip(notes)).toBe(notes);
@@ -45,7 +46,7 @@ describe('applyReadOnlyCheck', () => {
     const updates: string[] = [];
     const editor = new Editor({
       element: document.createElement('div'),
-      extensions: taskNotesExtensions(),
+      extensions: notesExtensions(),
       content: '- [ ] Bread\n- [ ] Sausages\n  - [ ] Mustard',
       contentType: 'markdown',
       editable: false,

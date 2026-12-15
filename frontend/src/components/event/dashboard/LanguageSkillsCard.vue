@@ -16,6 +16,13 @@
         icon="translate"
         tone="secondary"
         :title="t('title')"
+        :action="{
+          label: t('explore'),
+          icon: 'unfold_more',
+          disable: loading || !anyAnswered,
+          dataTest: 'dashboard-language-skills-explore',
+        }"
+        @action="expanded = true"
       >
         <template #caption>
           <q-skeleton
@@ -31,18 +38,6 @@
               })
             }}
           </template>
-        </template>
-        <template #action>
-          <m-btn
-            :label="t('explore')"
-            :disable="loading || !anyAnswered"
-            icon="unfold_more"
-            primary
-            tonal
-            no-caps
-            data-test="dashboard-language-skills-explore"
-            @click="expanded = true"
-          />
         </template>
       </dashboard-card-header>
     </q-card-section>

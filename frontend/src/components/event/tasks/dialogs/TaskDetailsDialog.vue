@@ -217,7 +217,7 @@
           </div>
         </div>
 
-        <task-notes-view
+        <notes-view
           v-if="canUpdate"
           :model-value="notes"
           editable
@@ -225,7 +225,7 @@
           @focus="notesFocused = true"
           @blur="onNotesBlur"
         />
-        <task-notes-view
+        <notes-view
           v-else-if="task.notes"
           :model-value="task.notes"
         />
@@ -326,7 +326,7 @@ import { checklistProgress } from '@/utils/taskNotes';
 import { useTaskStore } from '@/stores/task-store';
 import { useCurrentManager } from '@/composables/currentManager';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
-import TaskNotesView from '@/components/event/tasks/TaskNotesView.vue';
+import NotesView from '@/components/common/notes/NotesView.vue';
 import TaskStatusToggle from '@/components/event/tasks/TaskStatusToggle.vue';
 
 const quasar = useQuasar();
