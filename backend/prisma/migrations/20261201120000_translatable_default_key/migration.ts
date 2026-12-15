@@ -181,22 +181,22 @@ export async function up(tx: Prisma.TransactionClient): Promise<void> {
   }
 
   const items = await tx.programItem.findMany({
-    select: { id: true, title: true, details: true, location: true },
+    select: { id: true, title: true, notes: true, location: true },
   });
   for (const item of items) {
     const title = wrap(item.title as Json, false) as Json;
-    const details = wrap(item.details as Json, true) as Json;
+    const notes = wrap(item.notes as Json, true) as Json;
     const location = wrap(item.location as Json, true) as Json;
     if (
       changed(item.title, title) ||
-      changed(item.details, details) ||
+      changed(item.notes, notes) ||
       changed(item.location, location)
     ) {
       await tx.programItem.update({
         where: { id: item.id },
         data: {
           title: json(title),
-          details: json(details),
+          notes: json(notes),
           location: json(location),
         },
       });
