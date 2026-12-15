@@ -149,6 +149,24 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    path: '/email-change',
+    component: () => import('@/layouts/AuthenticationLayout.vue'),
+    children: [
+      {
+        name: 'email-change.confirm',
+        path: 'confirm',
+        component: () => import('@/pages/auth/EmailChangePage.vue'),
+        props: { action: 'confirm' },
+      },
+      {
+        name: 'email-change.revert',
+        path: 'revert',
+        component: () => import('@/pages/auth/EmailChangePage.vue'),
+        props: { action: 'revert' },
+      },
+    ],
+  },
+  {
     path: '/verify-otp',
     component: () => import('@/layouts/AuthenticationLayout.vue'),
     children: [

@@ -1,6 +1,6 @@
 # Authentication & Session Security — Plan
 
-> Status: proposed, not implemented. Written alongside [passkeys](passkeys.md)
+> Status: A–F implemented on `feat/passkey`; G open. Written alongside [passkeys](passkeys.md)
 > (review of 15.12.2026). Sections A–F ship as one PR with one commit per
 > section; G is a separate PR.
 
@@ -192,6 +192,14 @@ organization role.
 - **Security notification emails** through the mail queue, always on: password
   changed, email change requested, TOTP enabled/disabled, recovery codes
   regenerated, passkey added or removed
+
+> Implemented. The new address travels signed inside the `CHANGE_EMAIL`
+> token, so nothing is stored until it is confirmed. The undo token
+> (`REVERT_EMAIL_CHANGE`, seven days) carries the old address; earlier ones stay
+> valid so A → B → C still lets A undo. Undoing voids every emailed link,
+> signs out everywhere and mails a password reset. It doesn't remove passkeys
+> or TOTP an attacker may have added; the notice emails tell the user about
+> those. Notices: `SecurityNoticeMessage` with one variant per event.
 
 Not planned: emails or email codes per sign-in or per new device. Without a
 long-lived device cookie every sign-in without "remember me" looks new, so they

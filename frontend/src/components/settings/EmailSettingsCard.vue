@@ -4,6 +4,16 @@
     @reset="onReset"
   >
     <div>
+      <q-banner
+        v-if="pendingEmail"
+        class="bg-secondary-container text-on-secondary-container rounded-lg q-mb-md"
+        data-test="email-change-pending"
+      >
+        <template #avatar>
+          <q-icon name="mark_email_unread" />
+        </template>
+        {{ t('pending', { email: pendingEmail }) }}
+      </q-banner>
       <div class="row q-col-gutter-md">
         <q-input
           v-model="data.email"
@@ -70,8 +80,10 @@ import { useDraft } from '@/composables/draft';
 
 const { t } = useI18n();
 
-const { profile } = defineProps<{
+const { profile, pendingEmail } = defineProps<{
   profile: Profile;
+  /** Asked for, but not confirmed through the link sent to it yet */
+  pendingEmail?: string | undefined;
 }>();
 
 const emit = defineEmits<{
@@ -104,6 +116,7 @@ function onReset() {
 <style scoped></style>
 
 <i18n lang="yaml" locale="en">
+pending: 'We sent a link to {email}. Your email address changes once you open it.'
 field:
   confirmEmail:
     label: 'Confirm E-Mail'
@@ -121,6 +134,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="de">
+pending: 'Wir haben einen Link an {email} geschickt. Deine E-Mail-Adresse ändert sich, sobald du ihn öffnest.'
 field:
   confirmEmail:
     label: 'E-Mail bestätigen'
@@ -138,6 +152,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+pending: 'Nous avons envoyé un lien à {email}. Ton adresse e-mail change dès que tu l’ouvres.'
 field:
   confirmEmail:
     label: 'Confirmer l’e-mail'
@@ -155,6 +170,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+pending: 'Wysłaliśmy link na adres {email}. Twój adres e-mail zmieni się, gdy go otworzysz.'
 field:
   confirmEmail:
     label: 'Potwierdź e-mail'
@@ -172,6 +188,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+pending: 'Poslali jsme odkaz na {email}. Tvoje e-mailová adresa se změní, jakmile ho otevřeš.'
 field:
   confirmEmail:
     label: 'Potvrďte e-mail'

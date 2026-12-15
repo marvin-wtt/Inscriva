@@ -7,8 +7,11 @@ settings are under _Profile menu → Account_, in three parts.
 
 - **Personal details**: your name, shown to the other members of the events,
   newsletters and organizations you work in.
-- **Email address**: used to sign in and for notifications. You confirm the new
-  address with the link you're sent.
+- **Email address**: used to sign in and for notifications. Your account
+  switches to a new address only once you open the link sent to it. Your old
+  address gets a notice with an _Undo the change_ link, valid for seven days:
+  it keeps the old address, signs out every device and sends you a link to
+  choose a new password.
 
 ## Security
 
@@ -55,6 +58,10 @@ or deleting your account, asks you to **confirm it's you** first: with a
 passkey, or your password plus a code from your authenticator app when
 two-factor authentication is on. You're not
 asked again for the next ten minutes.
+
+You get an email whenever your password changes, two-factor authentication is
+turned on or off, new recovery codes are created, or a passkey is added or
+removed. If it wasn't you, reset your password right away.
 
 ## Account
 

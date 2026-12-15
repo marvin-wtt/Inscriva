@@ -10,6 +10,9 @@ import { AuthService } from '#app/auth/auth.service';
 import { MailableRegistry } from '#core/mail/mail.registry';
 import {
   AccountExistsMessage,
+  ConfirmEmailChangeMessage,
+  EmailChangeRequestedMessage,
+  SecurityNoticeMessage,
   ResetPasswordMessage,
   VerifyEmailMessage,
 } from '#app/auth/auth.messages';
@@ -25,6 +28,9 @@ export class AuthModule implements AppModule {
     resolve(MailableRegistry).register(VerifyEmailMessage);
     resolve(MailableRegistry).register(ResetPasswordMessage);
     resolve(MailableRegistry).register(AccountExistsMessage);
+    resolve(MailableRegistry).register(ConfirmEmailChangeMessage);
+    resolve(MailableRegistry).register(EmailChangeRequestedMessage);
+    resolve(MailableRegistry).register(SecurityNoticeMessage);
   }
 
   registerApiRoutes(router: AppRouter): void {

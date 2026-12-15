@@ -74,6 +74,12 @@ const verifyEmail = z.object({
   }),
 });
 
+const emailChange = z.object({
+  body: z.object({
+    token: z.string(),
+  }),
+});
+
 const sendEmailVerification = z.object({
   body: z.object({
     token: z.string(),
@@ -89,5 +95,6 @@ export default {
   forgotPassword,
   resetPassword,
   verifyEmail,
+  emailChange,
   sendEmailVerification,
 };

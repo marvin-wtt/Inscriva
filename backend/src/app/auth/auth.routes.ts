@@ -86,6 +86,17 @@ export class AuthRouter extends ModuleRouter {
       authLimiter,
       controller(authController, 'verifyEmail'),
     );
+    // No auth(): the link may open in another browser
+    this.router.post(
+      '/email-change/confirm',
+      authLimiter,
+      controller(authController, 'confirmEmailChange'),
+    );
+    this.router.post(
+      '/email-change/revert',
+      authLimiter,
+      controller(authController, 'revertEmailChange'),
+    );
     this.router.get(
       '/csrf-token',
       authLimiter,

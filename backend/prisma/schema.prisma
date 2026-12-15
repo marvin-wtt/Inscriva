@@ -582,6 +582,10 @@ enum TokenType {
   RESET_PASSWORD
   VERIFY_EMAIL
   RESTRICTED_ACCESS
+  /// Sent to the new address; carries it, signed
+  CHANGE_EMAIL
+  /// Sent to the old address; carries it, signed
+  REVERT_EMAIL_CHANGE
 }
 
 enum UploadStatus {

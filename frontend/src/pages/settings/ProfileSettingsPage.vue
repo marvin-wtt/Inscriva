@@ -32,7 +32,8 @@
         >
           <email-settings-card
             :profile="user"
-            @save="updateProfile"
+            :pending-email="pendingEmail"
+            @save="changeEmail"
           />
         </settings-section>
       </template>
@@ -49,6 +50,7 @@ import { storeToRefs } from 'pinia';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import ProfileSettingsCard from '@/components/settings/ProfileSettingsCard.vue';
 import EmailSettingsCard from '@/components/settings/EmailSettingsCard.vue';
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();
@@ -58,6 +60,16 @@ const { user, isLoading: loading, error } = storeToRefs(profileStore);
 
 function updateProfile(data: ProfileUpdateData) {
   void profileStore.updateProfile(data);
+}
+
+// The address changes only once the link sent to it is opened
+const pendingEmail = ref<string>();
+
+function changeEmail(data: ProfileUpdateData) {
+  profileStore.updateProfile(data).then(
+    () => (pendingEmail.value = data.email),
+    () => undefined,
+  );
 }
 </script>
 

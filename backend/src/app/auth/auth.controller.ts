@@ -145,6 +145,28 @@ export class AuthController extends BaseController {
     await this.sendAuthResponse(req, res, userId, remember, true);
   }
 
+  async confirmEmailChange(req: Request, res: Response) {
+    const {
+      body: { token },
+    } = await req.validate(validator.emailChange);
+
+    await this.authService.confirmEmailChange(token, req.authSession?.id);
+
+    res.sendStatus(httpStatus.NO_CONTENT);
+  }
+
+  async revertEmailChange(req: Request, res: Response) {
+    const {
+      body: { token },
+    } = await req.validate(validator.emailChange);
+
+    await this.authService.revertEmailChange(token);
+
+    // This device is signed out too
+    res.clearCookie(SESSION_COOKIE, secureCookieOptions());
+    res.sendStatus(httpStatus.NO_CONTENT);
+  }
+
   async confirmOptions(req: Request, res: Response) {
     const options = await this.passkeyService.generateConfirmationOptions(
       req.authUserId(),

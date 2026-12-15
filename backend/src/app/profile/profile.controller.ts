@@ -1,11 +1,10 @@
-import { TokenService } from '#app/token/token.service';
 import { UserService } from '#app/user/user.service';
 import { AuthService } from '#app/auth/auth.service';
 import httpStatus from 'http-status';
 import { ProfileResource } from './profile.resource.js';
 import validator from './profile.validation.js';
 import { type Request, type Response } from 'express';
-import { VerifyEmailMessage } from '#app/auth/auth.messages';
+import { SecurityNoticeMessage } from '#app/auth/auth.messages';
 import { BaseController } from '#core/base/BaseController';
 import { assertRecentAuth } from '#core/auth/auth.middleware';
 import { inject, injectable } from 'inversify';
@@ -22,7 +21,6 @@ export class ProfileController extends BaseController {
   constructor(
     @inject(UserService) private readonly userService: UserService,
     @inject(AuthService) private readonly authService: AuthService,
-    @inject(TokenService) private readonly tokenService: TokenService,
   ) {
     super();
   }
@@ -67,30 +65,21 @@ export class ProfileController extends BaseController {
       }
     }
 
-    // Mark email as unverified if it is updated
-    const emailVerified = email !== undefined ? false : undefined;
     const user = await this.userService.updateUserById(userId, {
       name,
-      email,
       password,
       locale,
-      emailVerified,
     });
 
     // Sign out every other device; this one just confirmed it's the user
-    if (password || email) {
+    if (password) {
       await this.authService.revokeAllUserTokens(userId, req.authSession?.id);
+      await SecurityNoticeMessage.enqueue({ user, notice: 'passwordChanged' });
     }
 
-    // Send email verification
-    if (emailVerified === false) {
-      const verifyEmailToken =
-        await this.tokenService.generateVerifyEmailToken(user);
-
-      await VerifyEmailMessage.enqueue({
-        user,
-        token: verifyEmailToken,
-      });
+    // Applies once the new address is confirmed
+    if (email !== undefined && email !== user.email) {
+      await this.authService.requestEmailChange(user, email);
     }
 
     const profileUser = await this.userService.getProfileUserById(userId);

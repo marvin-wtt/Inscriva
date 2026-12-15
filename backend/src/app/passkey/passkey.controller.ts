@@ -7,6 +7,7 @@ import { type Request, type Response } from 'express';
 import { BaseController } from '#core/base/BaseController';
 import { inject, injectable } from 'inversify';
 import { SessionService } from '#app/session/session.service';
+import { SecurityNoticeMessage } from '#app/auth/auth.messages';
 
 @injectable()
 export class PasskeyController extends BaseController {
@@ -51,6 +52,7 @@ export class PasskeyController extends BaseController {
     if (req.authSession) {
       await this.sessionService.markSecondFactor(req.authSession.id);
     }
+    await SecurityNoticeMessage.enqueue({ user, notice: 'passkeyAdded' });
 
     res.status(httpStatus.CREATED).resource(new PasskeyResource(passkey));
   }
@@ -75,7 +77,9 @@ export class PasskeyController extends BaseController {
       params: { passkeyId },
     } = await req.validate(validator.destroy);
 
-    await this.passkeyService.deletePasskey(req.authUserId(), passkeyId);
+    const user = await this.userService.getUserByIdOrFail(req.authUserId());
+    await this.passkeyService.deletePasskey(user.id, passkeyId);
+    await SecurityNoticeMessage.enqueue({ user, notice: 'passkeyRemoved' });
 
     res.sendStatus(httpStatus.NO_CONTENT);
   }

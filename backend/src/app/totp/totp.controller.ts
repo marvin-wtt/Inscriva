@@ -7,6 +7,10 @@ import { type Request, type Response } from 'express';
 import { BaseController } from '#core/base/BaseController';
 import { inject, injectable } from 'inversify';
 import { SessionService } from '#app/session/session.service';
+import {
+  type SecurityNotice,
+  SecurityNoticeMessage,
+} from '#app/auth/auth.messages';
 
 @injectable()
 export class TotPController extends BaseController {
@@ -37,21 +41,29 @@ export class TotPController extends BaseController {
     if (req.authSession) {
       await this.sessionService.markSecondFactor(req.authSession.id);
     }
+    await this.notify(userId, 'twoFactorEnabled');
 
     res.sendStatus(httpStatus.NO_CONTENT);
   }
 
   async disable(req: Request, res: Response) {
-    await this.totpService.disableTOTP(req.authUserId());
+    const userId = req.authUserId();
+    await this.totpService.disableTOTP(userId);
+    await this.notify(userId, 'twoFactorDisabled');
 
     res.status(httpStatus.NO_CONTENT).end();
   }
 
   async generateRecoveryCodes(req: Request, res: Response) {
-    const codes = await this.totpService.generateRecoveryCodes(
-      req.authUserId(),
-    );
+    const userId = req.authUserId();
+    const codes = await this.totpService.generateRecoveryCodes(userId);
+    await this.notify(userId, 'recoveryCodesRegenerated');
 
     res.resource(new TotpRecoveryCodesResource(codes));
+  }
+
+  private async notify(userId: string, notice: SecurityNotice) {
+    const user = await this.userService.getUserByIdOrFail(userId);
+    await SecurityNoticeMessage.enqueue({ user, notice });
   }
 }

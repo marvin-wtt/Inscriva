@@ -193,32 +193,6 @@ describe('/api/v1/profile', () => {
       });
     });
 
-    it('should require email verification when email changes', async () => {
-      const user = await UserFactory.create({
-        emailVerified: true,
-        password: 'password',
-      });
-      const accessToken = await generateAccessToken(user);
-
-      const data = {
-        email: 'test@example.com',
-      };
-
-      await request()
-        .patch(`/api/v1/profile/`)
-        .auth(accessToken, { type: 'bearer' })
-        .send(data)
-        .expect(200);
-
-      const updatedUser = await prisma.user.findFirst({
-        where: { id: user.id },
-      });
-
-      expect(updatedUser?.emailVerified).toBe(false);
-    });
-
-    it('should send the email verification email', async () => {});
-
     it('should not require email verification when email does not change', async () => {
       const user = await UserFactory.create({
         emailVerified: true,
@@ -276,43 +250,6 @@ describe('/api/v1/profile', () => {
         where: {
           userId: user.id,
           blacklisted: false,
-        },
-      });
-
-      expect(count).toBe(0);
-    });
-
-    it('should sign out every other device when email is updated', async () => {
-      const user = await UserFactory.create({
-        emailVerified: true,
-        password: 'password',
-      });
-      const accessToken = await generateAccessToken(user);
-      const otherDevice = await generateAccessToken(user);
-
-      await TokenFactory.create({
-        type: TokenType.RESET_PASSWORD,
-        user: { connect: { id: user.id } },
-      });
-
-      const data = { email: 'test2@example.com' };
-
-      await request()
-        .patch(`/api/v1/profile/`)
-        .auth(accessToken, { type: 'bearer' })
-        .send(data)
-        .expect(200);
-
-      await request()
-        .get(`/api/v1/profile/`)
-        .auth(otherDevice, { type: 'bearer' })
-        .expect(401);
-
-      const count = await prisma.token.count({
-        where: {
-          userId: user.id,
-          blacklisted: false,
-          type: { not: 'VERIFY_EMAIL' },
         },
       });
 

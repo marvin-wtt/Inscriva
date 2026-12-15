@@ -8,6 +8,9 @@ import { BaseService } from '#core/base/BaseService';
 import { injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators';
 
+// Long enough to notice the mail after a holiday
+const REVERT_EMAIL_CHANGE_DAYS = 7;
+
 @injectable()
 export class TokenService extends BaseService {
   constructor(@Config() private readonly config: AppConfig) {
@@ -142,6 +145,51 @@ export class TokenService extends BaseService {
     await this.saveToken(verifyEmailToken, user.id, expires, type);
 
     return verifyEmailToken;
+  }
+
+  /** For the new address; replaces an earlier pending change. */
+  async generateChangeEmailToken(userId: string, email: string) {
+    const expires = moment().add(
+      this.config.jwt.verifyEmailExpirationMinutes,
+      'minutes',
+    );
+    const type = TokenType.CHANGE_EMAIL;
+    const token = this.generateToken(userId, expires, type, { email });
+    await this.revokeTokens(userId, type);
+    await this.saveToken(token, userId, expires, type);
+
+    return token;
+  }
+
+  /**
+   * For the old address. Earlier ones stay valid: after A → B → C, the owner
+   * of A still needs theirs.
+   */
+  async generateRevertEmailChangeToken(userId: string, email: string) {
+    const expires = moment().add(REVERT_EMAIL_CHANGE_DAYS, 'days');
+    const type = TokenType.REVERT_EMAIL_CHANGE;
+    const token = this.generateToken(userId, expires, type, { email });
+    await this.saveToken(token, userId, expires, type);
+
+    return token;
+  }
+
+  /** Verifies and consumes an email change token. */
+  async consumeEmailChangeToken(
+    token: string,
+    type: 'CHANGE_EMAIL' | 'REVERT_EMAIL_CHANGE',
+  ): Promise<{ userId: string; email: string }> {
+    const payload: Record<string, unknown> = this.verifyToken(token, type);
+    const email = payload.email;
+    const stored = await this.verifyDatabaseToken(token, type);
+
+    if (typeof email !== 'string') {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token');
+    }
+
+    await this.prisma.token.delete({ where: { id: stored.id } });
+
+    return { userId: stored.userId, email };
   }
 
   generateTotpToken(user: Pick<User, 'id'>) {
