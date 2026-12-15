@@ -192,7 +192,8 @@ const items = computed<AttentionItem[]>(() => {
       count: stats.placeSplit.value.reserved,
       icon: 'move_up',
       template: LOCAL_TEMPLATE_WAITLISTED,
-      shown: registrations,
+      // Once the event runs, nobody moves up from the waiting list any more.
+      shown: registrations && !running && phase !== 'wrapUp',
     },
     {
       key: 'rooms',

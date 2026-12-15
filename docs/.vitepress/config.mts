@@ -99,6 +99,7 @@ export default defineConfig({
                 { text: 'Duty roster', link: '/events/duty-roster' },
                 { text: 'Program', link: '/events/program' },
                 { text: 'Tasks', link: '/events/tasks' },
+                { text: 'Info board', link: '/events/info-board' },
               ],
             },
             {

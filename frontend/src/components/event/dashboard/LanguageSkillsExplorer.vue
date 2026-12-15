@@ -15,6 +15,8 @@
             total: people.length,
           })
         "
+        :action="{ label: t('collapse'), icon: 'unfold_less' }"
+        @action="emit('collapse')"
       >
         <template #action>
           <div class="row items-center no-wrap">
@@ -35,17 +37,6 @@
                 @click="audience = option"
               />
             </m-btn-group>
-            <m-btn
-              :aria-label="t('collapse')"
-              icon="unfold_less"
-              class="q-ml-xs"
-              primary
-              text
-              round
-              @click="emit('collapse')"
-            >
-              <q-tooltip>{{ t('collapse') }}</q-tooltip>
-            </m-btn>
           </div>
         </template>
       </dashboard-card-header>

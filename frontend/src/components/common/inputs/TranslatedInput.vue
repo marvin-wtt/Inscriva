@@ -10,7 +10,8 @@
           v-if="!useTranslations || !enabled"
           class="layer1"
         >
-          <q-input
+          <component
+            :is="props.input ?? QInput"
             v-model="value"
             :model-modifiers="modifiers"
             v-bind="inputProps"
@@ -24,7 +25,7 @@
             >
               <slot :name />
             </template>
-          </q-input>
+          </component>
         </div>
 
         <!-- Translated input -->
@@ -133,7 +134,8 @@
             </template>
             <!-- Other inputs -->
             <template v-else>
-              <q-input
+              <component
+                :is="props.input ?? QInput"
                 v-for="(locale, index) in shownKeys"
                 :key="locale"
                 v-model="translations[locale]"
@@ -213,7 +215,7 @@
                 >
                   <slot :name />
                 </template>
-              </q-input>
+              </component>
             </template>
             <!-- One language at a time: with many locales a field each would be
                  a long list, so the author adds the ones they write in. -->
@@ -246,9 +248,10 @@
 <script lang="ts" setup>
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import AddLocaleMenu from '@/components/common/localization/AddLocaleMenu.vue';
-import { computed, ref, watch } from 'vue';
-import { type QInputProps } from 'quasar';
+import { type Component, computed, provide, ref, watch } from 'vue';
+import { QInput, type QInputProps } from 'quasar';
 import TranslationToggleBtn from '@/components/common/inputs/TranslationToggleBtn.vue';
+import { TRANSLATED_FIELD_KEY } from '@/components/common/inputs/translatedField';
 import { useI18n } from 'vue-i18n';
 import {
   type ForwardedFieldSlots,
@@ -287,6 +290,9 @@ interface Props extends Omit<
   // A native attribute, not a QInput prop — declared so it is forwarded to the
   // inputs instead of falling through to the wrapper's root element.
   placeholder?: string | undefined;
+  // Renders each text in this field instead of a QInput, e.g. a rich-text
+  // editor; it takes QInput's v-model, props and slots it uses.
+  input?: Component | undefined;
 }
 
 // Global scope for the `country.*` lookup in localeName() below — explicit
@@ -331,6 +337,7 @@ const inputProps = usePassthroughProps(props, [
   'noTranslation',
   'addLanguages',
   'perGroup',
+  'input',
 ]);
 
 const keys = computed<string[]>(() => props.countries ?? props.locales);
@@ -351,6 +358,11 @@ const translations = ref<Translations>(defaultTranslations());
 const enabled = computed<boolean>(() => {
   return keys.value.length > 1;
 });
+
+provide(
+  TRANSLATED_FIELD_KEY,
+  computed<boolean>(() => useTranslations.value && enabled.value),
+);
 
 const addsLocales = computed<boolean>(
   () => props.addLanguages && !props.countries,

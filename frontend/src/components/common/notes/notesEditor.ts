@@ -4,11 +4,11 @@ import StarterKit from '@tiptap/starter-kit';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Markdown } from '@tiptap/markdown';
 
-const SAFE_URL = /^(https?:\/\/|mailto:)/i;
+const SAFE_URL = /^(https?:\/\/|mailto:|tel:)/i;
 
-// Task notes are stored as GitHub-flavoured Markdown. The editor and the
+// Notes are stored as GitHub-flavoured Markdown. The editor and the
 // read-only view share this setup so both read a note the same way.
-export function taskNotesExtensions(
+export function notesExtensions(
   checkboxLabel: (text: string) => string = (text) => text,
   canTick: () => boolean = () => true,
 ): Extensions {

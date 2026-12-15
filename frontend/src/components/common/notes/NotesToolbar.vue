@@ -5,7 +5,7 @@
       :aria-label="t('action.checklist')"
       :color="editor.isActive('taskList') ? 'primary' : 'on-surface-variant'"
       icon="checklist"
-      data-test="task-notes-taskList"
+      data-test="notes-taskList"
       flat
       round
       dense
@@ -19,7 +19,7 @@
       :aria-label="t('action.format')"
       icon="text_format"
       color="on-surface-variant"
-      data-test="task-notes-format"
+      data-test="notes-format"
       flat
       round
       dense
@@ -29,7 +29,7 @@
       <q-menu
         anchor="bottom right"
         self="top right"
-        class="task-notes-format-menu"
+        class="notes-format-menu"
         no-focus
         no-refocus
       >
@@ -37,7 +37,7 @@
           <q-item
             v-for="option in formatOptions"
             :key="option.name"
-            :data-test="`task-notes-${option.name}`"
+            :data-test="`notes-${option.name}`"
             clickable
             @mousedown.prevent
             @click="option.toggle"

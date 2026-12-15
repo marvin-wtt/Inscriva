@@ -60,6 +60,7 @@
                   v-model="mapping.icon"
                   :label="t('icon.label')"
                   clearable
+                  dense
                 />
               </div>
               <div class="col-6">
@@ -106,6 +107,7 @@
           v-model="fallback.icon"
           :label="t('icon.label')"
           clearable
+          dense
         />
       </div>
       <div class="col-6">

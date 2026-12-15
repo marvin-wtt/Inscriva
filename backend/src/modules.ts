@@ -30,6 +30,7 @@ import { ProgramPublicModule } from '#app/programPublic/program-public.module';
 import { SeoModule } from '#app/seo/seo.module';
 import { ProgramPublishedDayModule } from '#app/programPublishedDay/program-published-day.module';
 import { TaskModule } from '#app/task/task.module';
+import { EventNoteModule } from '#app/eventNote/event-note.module';
 import { ChoreModule } from '#app/chore/chore.module';
 import { ChoreAssignmentModule } from '#app/choreAssignment/chore-assignment.module';
 import { SettingModule } from '#app/setting/setting.module';
@@ -112,6 +113,7 @@ export const createAppModules = (): AppModule[] => [
   new ProgramPublicModule(),
   new ProgramPublishedDayModule(),
   new TaskModule(),
+  new EventNoteModule(),
   new ChoreModule(),
   new ChoreAssignmentModule(),
   new FinanceModule(),
