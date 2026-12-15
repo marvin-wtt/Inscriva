@@ -86,3 +86,20 @@ export function parseTimeToMinutes(time: string): number | null {
 
   return hours * 60 + minutes;
 }
+
+/**
+ * Reads a typed time leniently: hours alone (`6`), or hours and minutes with
+ * or without the colon (`630`, `06:30`). The `##:##` mask turns `630` into
+ * `63:0`, so the colon's position is ignored.
+ */
+export function parseTimeInput(text: string): number | null {
+  const digits = text.replace(':', '');
+  if (!/^\d{1,4}$/.test(digits)) {
+    return null;
+  }
+
+  const split = digits.length <= 2 ? digits.length : digits.length - 2;
+  return parseTimeToMinutes(
+    `${digits.slice(0, split)}:${digits.slice(split) || '0'}`,
+  );
+}

@@ -144,6 +144,32 @@ describe('/api/v1/events/:eventId/program-public', () => {
       );
     });
 
+    it('serves the description but never the team notes', async () => {
+      const event = await createEvent();
+      await enablePublicProgram(event);
+      await ProgramPublishedDayFactory.create({
+        event: { connect: { id: event.id } },
+        date: '2026-01-05',
+        plan: 'both',
+      });
+      await ProgramItemFactory.create({
+        event: { connect: { id: event.id } },
+        date: '2026-01-05',
+        description: { default: 'Bring a towel' },
+        notes: { default: 'Booking code 1234' },
+      });
+
+      const { body } = await request()
+        .get(`/api/v1/events/${event.id}/program-public`)
+        .query({ date: '2026-01-05' })
+        .expect(200);
+
+      expect(body.data.items[0]).toHaveProperty('description', {
+        default: 'Bring a towel',
+      });
+      expect(body.data.items[0]).not.toHaveProperty('notes');
+    });
+
     it('lets a participant browse to a future day within the event', async () => {
       const event = await createEvent();
       await enablePublicProgram(event);

@@ -1,5 +1,9 @@
 <template>
-  <q-page class="print-page">
+  <!-- The printed language, for hyphenation; set before the fit is measured -->
+  <q-page
+    class="print-page"
+    :lang="primaryLocale"
+  >
     <div
       v-if="error"
       class="q-pa-md"
@@ -228,7 +232,9 @@ interface PrintData {
   printLocale?: string | null;
   // Missing on older payloads; locations then show, as they always did
   showLocation?: boolean;
-  showDetails?: boolean;
+  showDescription?: boolean;
+  // Off unless chosen: a printout may end up on a wall
+  showNotes?: boolean;
   monochrome?: boolean;
   birthdays?: Record<string, { name: string; age: number }[]>;
   event: PrintEvent;
@@ -561,7 +567,12 @@ function toPlacedEvent(box: EventBox): PlacedEvent {
     meta: [`${time}–${formatMinutesAsTime(box.endMinutes)}`, location]
       .filter(Boolean)
       .join(' · '),
-    details: data.value?.showDetails ? toAll(event.details) : '',
+    details: [
+      data.value?.showDescription ? toAll(event.description) : '',
+      data.value?.showNotes ? toAll(event.notes) : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
     compact: box.compact,
     style: {
       top: `${box.top}px`,
@@ -965,6 +976,7 @@ $rule-hair: #f0f0f0;
       font-weight: 700;
       color: $ink;
       overflow-wrap: anywhere;
+      hyphens: auto;
     }
 
     &__meta {
@@ -972,6 +984,7 @@ $rule-hair: #f0f0f0;
       font-size: 0.85em;
       color: $ink-soft;
       overflow-wrap: anywhere;
+      hyphens: auto;
     }
 
     &__details {
@@ -983,6 +996,7 @@ $rule-hair: #f0f0f0;
       color: $ink;
       white-space: pre-line;
       overflow-wrap: anywhere;
+      hyphens: auto;
     }
 
     &__time {

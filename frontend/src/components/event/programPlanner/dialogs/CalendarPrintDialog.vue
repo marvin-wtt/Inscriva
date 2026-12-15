@@ -116,7 +116,8 @@ export interface CalendarPrintOptions {
   locale: string | null;
   plan: 'a' | 'b' | 'both';
   location: boolean;
-  details: boolean;
+  description: boolean;
+  notes: boolean;
   birthdays: boolean;
   monochrome: boolean;
 }
@@ -197,7 +198,8 @@ const languageOptions = computed(() => [
   ...locales.map((code) => ({ label: languageName(code), value: code })),
 ]);
 
-type ToggleKey = 'location' | 'details' | 'birthdays' | 'monochrome';
+type ToggleKey =
+  'location' | 'description' | 'notes' | 'birthdays' | 'monochrome';
 
 const toggles = computed<{ key: ToggleKey; icon: string; label: string }[]>(
   () => [
@@ -206,7 +208,12 @@ const toggles = computed<{ key: ToggleKey; icon: string; label: string }[]>(
       icon: 'place',
       label: t('field.location.label'),
     },
-    { key: 'details' as const, icon: 'notes', label: t('field.details.label') },
+    {
+      key: 'description' as const,
+      icon: 'description',
+      label: t('field.description.label'),
+    },
+    { key: 'notes' as const, icon: 'lock', label: t('field.notes.label') },
     ...(birthdaysAvailable
       ? [
           {
@@ -289,8 +296,10 @@ field:
     both: 'Both'
   location:
     label: 'Locations'
-  details:
-    label: 'Details'
+  description:
+    label: 'Descriptions'
+  notes:
+    label: 'Internal notes'
   birthdays:
     label: 'Birthdays'
   monochrome:
@@ -319,8 +328,10 @@ field:
     both: 'Beide'
   location:
     label: 'Orte'
-  details:
-    label: 'Details'
+  description:
+    label: 'Beschreibungen'
+  notes:
+    label: 'Interne Notizen'
   birthdays:
     label: 'Geburtstage'
   monochrome:
@@ -349,8 +360,10 @@ field:
     both: 'Les deux'
   location:
     label: 'Lieux'
-  details:
-    label: 'Détails'
+  description:
+    label: 'Descriptions'
+  notes:
+    label: 'Notes internes'
   birthdays:
     label: 'Anniversaires'
   monochrome:
@@ -379,8 +392,10 @@ field:
     both: 'Oba'
   location:
     label: 'Miejsca'
-  details:
-    label: 'Szczegóły'
+  description:
+    label: 'Opisy'
+  notes:
+    label: 'Notatki wewnętrzne'
   birthdays:
     label: 'Urodziny'
   monochrome:
@@ -409,8 +424,10 @@ field:
     both: 'Oba'
   location:
     label: 'Místa'
-  details:
-    label: 'Podrobnosti'
+  description:
+    label: 'Popisy'
+  notes:
+    label: 'Interní poznámky'
   birthdays:
     label: 'Narozeniny'
   monochrome:

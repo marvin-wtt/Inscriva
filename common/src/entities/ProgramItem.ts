@@ -3,7 +3,10 @@ import type { Translatable } from './Translatable.js';
 
 export interface ProgramItem extends Identifiable {
   title: Translatable;
-  details: Translatable | null;
+  /** Shown on the public program. */
+  description: Translatable | null;
+  /** Team only: never sent to the public program. */
+  notes: Translatable | null;
   location: Translatable | null;
   date: string | null;
   time: string | null;
@@ -11,6 +14,9 @@ export interface ProgramItem extends Identifiable {
   color: string | null;
   plan: 'a' | 'b' | 'both';
 }
+
+/** An item as the public program sends it, without the team's notes. */
+export type PublicProgramItem = Omit<ProgramItem, 'notes'>;
 
 export type ProgramItemCreateData = Partial<Omit<ProgramItem, 'id' | 'title'>> &
   Pick<ProgramItem, 'title'>;

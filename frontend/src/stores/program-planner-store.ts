@@ -20,7 +20,8 @@ function placeholder(id: string, item: ProgramItemCreateData): ProgramItem {
   return {
     id,
     title: item.title,
-    details: item.details ?? null,
+    description: item.description ?? null,
+    notes: item.notes ?? null,
     location: item.location ?? null,
     date: item.date ?? null,
     time: item.time ?? null,

@@ -13,8 +13,13 @@ parents.
 - Select several with **Ctrl / ⌘ + click** and move, resize or delete them
   together. _Shortcuts & tips_ in the toolbar lists everything.
 
-Each activity has a title, date and time (or _Full Day_), a location, details
-and a color, each translatable into the event's languages.
+Each activity has a title, date and time (or _Full Day_) and a color. Add a
+**location**, a **description** or **internal notes** with the buttons below
+the title; each is translatable into the event's languages.
+
+- The **description** is for participants: it shows on the public program.
+- **Internal notes** are for the team only, e.g. a booking link or a contact.
+  They are never shown on the public program, and printed only when chosen.
 
 ### Unscheduled
 
@@ -48,7 +53,7 @@ over.
 
 _Print calendar_ prints a period (a limited number of days at a time), in one
 or all languages, for plan A, plan B or both, with or without locations,
-details and birthdays, in color or black and white.
+descriptions, internal notes and birthdays, in color or black and white.
 
 ## Good to know
 

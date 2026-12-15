@@ -44,7 +44,8 @@ export class ProgramItemController extends BaseController {
       event.id,
       {
         title: body.title,
-        details: body.details ?? undefined,
+        description: body.description ?? undefined,
+        notes: body.notes ?? undefined,
         location: body.location ?? undefined,
         date: body.date,
         time: body.time,
@@ -75,7 +76,8 @@ export class ProgramItemController extends BaseController {
       programItem.id,
       {
         title: body.title,
-        details: body.details,
+        description: body.description,
+        notes: body.notes,
         location: body.location,
         date: body.date,
         time: body.time,

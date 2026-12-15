@@ -193,6 +193,49 @@ describe('TranslatedInput', () => {
     expect(wrapper.props().modelValue).not.toHaveProperty('default');
   });
 
+  it('should seed the translations from the edited single text', async () => {
+    const wrapper = mount(TranslatedInput, {
+      props: {
+        modelValue: { default: 'Old' },
+        locales: ['de', 'fr'],
+        'onUpdate:modelValue': (e) => wrapper.setProps({ modelValue: e }),
+      },
+    });
+
+    await wrapper.find('input').setValue('New');
+    await wrapper.find('button[aria-label="action.enable"]').trigger('click');
+    await flushPromises();
+
+    const values = wrapper.findAll('input').map((input) => input.element.value);
+    expect(values).not.toContain('Old');
+    expect(values).toContain('New');
+    expect(translateText).toHaveBeenCalledWith(
+      'New',
+      expect.anything(),
+      undefined,
+    );
+  });
+
+  it('should drop hidden translations once the single text is edited', async () => {
+    const wrapper = mount(TranslatedInput, {
+      props: {
+        modelValue: { de: 'Lager', fr: 'Camp' },
+        locales: ['de', 'fr'],
+        'onUpdate:modelValue': (e) => wrapper.setProps({ modelValue: e }),
+      },
+    });
+
+    await wrapper.find('button[aria-label="action.disable"]').trigger('click');
+    await wrapper.find('input').setValue('Zeltlager');
+    await wrapper.find('button[aria-label="action.enable"]').trigger('click');
+    await flushPromises();
+
+    const values = wrapper.findAll('input').map((input) => input.element.value);
+    expect(values).toContain('Zeltlager');
+    expect(values).not.toContain('Lager');
+    expect(values).not.toContain('Camp');
+  });
+
   it('should store only the locales with text', async () => {
     const wrapper = mount(TranslatedInput, {
       props: {
