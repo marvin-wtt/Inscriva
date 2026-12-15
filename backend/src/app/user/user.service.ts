@@ -19,6 +19,7 @@ const profileAccessInclude = () =>
     eventRoles: true,
     newsletterManagers: true,
     twoFactor: { select: { confirmedAt: true } },
+    _count: { select: { passkeys: true } },
     organizationMembers: {
       include: {
         organization: {

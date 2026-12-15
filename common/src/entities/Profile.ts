@@ -47,6 +47,7 @@ export interface Profile {
   name: string;
   role: 'USER' | 'ADMIN';
   twoFactorEnabled: boolean;
+  passkeyCount: number;
   locale: string;
   eventAccess: EventAccess[];
   newsletterAccess: NewsletterAccess[];

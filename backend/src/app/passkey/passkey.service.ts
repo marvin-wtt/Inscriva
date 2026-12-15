@@ -82,10 +82,15 @@ export class PasskeyService extends BaseService {
     return options;
   }
 
+  /**
+   * @param automatic created by the browser right after a sign-in, which
+   *   skips user verification; every sign-in with it still requires it
+   */
   async verifyRegistration(
     user: User,
     response: RegistrationResponseJSON,
     name: string,
+    automatic = false,
   ): Promise<UserPasskey> {
     const challenge = extractChallenge(response.response.clientDataJSON);
     if (
@@ -106,7 +111,7 @@ export class PasskeyService extends BaseService {
       expectedChallenge: challenge,
       expectedOrigin: this.config.webauthn.origins,
       expectedRPID: this.config.webauthn.rpId,
-      requireUserVerification: true,
+      requireUserVerification: !automatic,
     }).catch(() => ({ verified: false as const }));
 
     if (!verification.verified) {

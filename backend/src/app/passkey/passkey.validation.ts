@@ -62,6 +62,7 @@ const registrationVerify = z.object({
   body: z.object({
     response: registrationResponse,
     name,
+    automatic: z.boolean().default(false),
   }) satisfies ZodType<PasskeyRegistrationVerifyData>,
 });
 

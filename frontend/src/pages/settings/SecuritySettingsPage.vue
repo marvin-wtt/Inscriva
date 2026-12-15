@@ -20,6 +20,20 @@
       </settings-section>
 
       <settings-section
+        icon="key"
+        :title="t('section.passkeys.title')"
+        :summary="t('section.passkeys.hint')"
+      >
+        <passkeys-settings-card
+          :passkeys="passkeys ?? []"
+          :loading="passkeysLoading"
+          @add="addPasskey"
+          @rename="renamePasskey"
+          @remove="removePasskey"
+        />
+      </settings-section>
+
+      <settings-section
         icon="shield"
         :title="t('section.twoFactor.title')"
         :summary="t('section.twoFactor.hint')"
@@ -108,6 +122,8 @@ import TwoFactorEnableCard from '@/components/settings/twoFactor/TwoFactorEnable
 import TwoFactorSetupCard from '@/components/settings/twoFactor/TwoFactorSetupCard.vue';
 import TwoFactorRecoveryCodesCard from '@/components/settings/twoFactor/TwoFactorRecoveryCodesCard.vue';
 import SessionsSettingsCard from '@/components/settings/SessionsSettingsCard.vue';
+import PasskeysSettingsCard from '@/components/settings/PasskeysSettingsCard.vue';
+import { usePasskeyStore } from '@/stores/passkey-store';
 import { useSessionStore } from '@/stores/session-store';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -122,6 +138,11 @@ const {
   error,
   recoveryCodes,
 } = storeToRefs(totpStore);
+
+const passkeyStore = usePasskeyStore();
+const { data: passkeys, isLoading: passkeysLoading } =
+  storeToRefs(passkeyStore);
+void passkeyStore.fetchData();
 
 const sessionStore = useSessionStore();
 const { data: sessions, isLoading: sessionsLoading } =
@@ -156,6 +177,18 @@ function clearRecoveryCodes() {
   totpStore.clearRecoveryCodes();
 }
 
+function addPasskey() {
+  void passkeyStore.addPasskey();
+}
+
+function renamePasskey(passkeyId: string, name: string) {
+  void passkeyStore.renamePasskey(passkeyId, name);
+}
+
+function removePasskey(passkeyId: string) {
+  void passkeyStore.deletePasskey(passkeyId);
+}
+
 function signOutSession(sessionId: string) {
   void sessionStore.signOut(sessionId);
 }
@@ -179,6 +212,9 @@ section:
   password:
     title: 'Password'
     hint: 'Choose a password you do not use anywhere else.'
+  passkeys:
+    title: 'Passkeys'
+    hint: 'Sign in with your fingerprint, face or screen lock.'
   twoFactor:
     title: 'Two-factor authentication'
     hint: 'Require a one-time code from your authenticator app in addition to your password.'
@@ -197,6 +233,9 @@ section:
   password:
     title: 'Passwort'
     hint: 'Wähle ein Passwort, das du nirgendwo sonst verwendest.'
+  passkeys:
+    title: 'Passkeys'
+    hint: 'Melde dich mit Fingerabdruck, Gesicht oder Bildschirmsperre an.'
   twoFactor:
     title: 'Zwei-Faktor-Authentifizierung'
     hint: 'Zusätzlich zum Passwort wird ein Einmalcode aus deiner Authentifizierungs-App verlangt.'
@@ -215,6 +254,9 @@ section:
   password:
     title: 'Mot de passe'
     hint: 'Choisissez un mot de passe que vous n’utilisez nulle part ailleurs.'
+  passkeys:
+    title: 'Clés d’accès'
+    hint: 'Connectez-vous avec votre empreinte, votre visage ou le verrouillage de l’écran.'
   twoFactor:
     title: 'Authentification à deux facteurs'
     hint: 'Exige un code à usage unique de votre application d’authentification en plus du mot de passe.'
@@ -233,6 +275,9 @@ section:
   password:
     title: 'Hasło'
     hint: 'Wybierz hasło, którego nie używasz nigdzie indziej.'
+  passkeys:
+    title: 'Klucze dostępu'
+    hint: 'Loguj się odciskiem palca, twarzą lub blokadą ekranu.'
   twoFactor:
     title: 'Uwierzytelnianie dwuskładnikowe'
     hint: 'Oprócz hasła wymagany jest jednorazowy kod z aplikacji uwierzytelniającej.'
@@ -251,6 +296,9 @@ section:
   password:
     title: 'Heslo'
     hint: 'Zvolte heslo, které nepoužíváte nikde jinde.'
+  passkeys:
+    title: 'Přístupové klíče'
+    hint: 'Přihlaste se otiskem prstu, obličejem nebo zámkem obrazovky.'
   twoFactor:
     title: 'Dvoufázové ověřování'
     hint: 'Kromě hesla je vyžadován jednorázový kód z vaší ověřovací aplikace.'

@@ -1,6 +1,12 @@
 import { defineStore } from 'pinia';
 import { useAPIService } from '@/services/APIService';
-import type { Authentication, Profile } from '@inscriva/common/entities';
+import type {
+  Authentication,
+  PasskeyCeremonyJSON,
+  Profile,
+} from '@inscriva/common/entities';
+import { usePasskeyStore } from '@/stores/passkey-store';
+import { isPasskeyCeremonyCancelled, startAuthentication } from '@/lib/passkey';
 import { useRoute, useRouter } from 'vue-router';
 import type { RouteLocationRaw } from 'vue-router';
 import { useAuthBus } from '@/composables/bus';
@@ -127,38 +133,83 @@ export const useAuthStore = defineStore('auth', () => {
       try {
         const result = await apiService.login(email, password, remember);
 
-        await handleAuthentication(result);
+        await handleAuthentication(result, { password: true });
       } catch (error) {
-        const response = apiService.extractPartialAuthResponse(error);
-        if (!response) {
-          throw error;
-        }
-
-        partialAuthToken = response.token;
-        if (partialAuthToken === undefined) {
-          throw error;
-        }
-
-        switch (response.partialAuthType) {
-          case 'TOTP_REQUIRED':
-            await router.push({
-              name: 'verify-otp',
-              query: {
-                origin: route.query.origin,
-                remember: remember ? 'true' : undefined,
-              },
-            });
-            break;
-          case 'EMAIL_NOT_VERIFIED':
-            await router.push({
-              name: 'verify-email',
-            });
-            break;
-          default:
-            throw error;
-        }
+        await continuePartialAuth(error, remember);
       }
     });
+  }
+
+  /**
+   * @param autofill offer passkeys in the email field's autofill instead of
+   *   opening the browser's prompt; waits until the user picks one
+   */
+  async function loginWithPasskey(
+    remember: boolean,
+    autofill = false,
+  ): Promise<void> {
+    let response: PasskeyCeremonyJSON;
+    try {
+      const optionsJSON = await apiService.fetchPasskeyLoginOptions();
+      response = {
+        ...(await startAuthentication({
+          optionsJSON,
+          useBrowserAutofill: autofill,
+        })),
+      };
+    } catch (error) {
+      // Autofill fails quietly, a closed prompt too
+      if (!autofill && !isPasskeyCeremonyCancelled(error)) {
+        await form.submit(() =>
+          Promise.reject(
+            error instanceof Error ? error : new Error(String(error)),
+          ),
+        );
+      }
+      return;
+    }
+
+    await form.submit(async () => {
+      try {
+        const result = await apiService.loginWithPasskey(response, remember);
+
+        await handleAuthentication(result);
+      } catch (error) {
+        await continuePartialAuth(error, remember);
+      }
+    });
+  }
+
+  // Rethrows anything that isn't a further sign-in step
+  async function continuePartialAuth(error: unknown, remember: boolean) {
+    const response = apiService.extractPartialAuthResponse(error);
+    if (!response) {
+      throw error;
+    }
+
+    partialAuthToken = response.token;
+    if (partialAuthToken === undefined) {
+      throw error;
+    }
+
+    switch (response.partialAuthType) {
+      case 'TOTP_REQUIRED':
+        await router.push({
+          name: 'verify-otp',
+          query: {
+            origin: route.query.origin,
+            remember: remember ? 'true' : undefined,
+          },
+        });
+        break;
+      case 'EMAIL_NOT_VERIFIED':
+        await router.push({
+          name: 'verify-email',
+        });
+        break;
+      default:
+        throw error;
+    }
   }
 
   async function verifyOtp(otp: string) {
@@ -179,14 +230,22 @@ export const useAuthStore = defineStore('auth', () => {
       }
       const result = await apiService.verifyOtp(token, otp, remember);
 
-      await handleAuthentication(result);
+      await handleAuthentication(result, { password: true });
     });
   }
 
-  async function handleAuthentication(auth: Authentication) {
+  async function handleAuthentication(
+    auth: Authentication,
+    { password = false }: { password?: boolean } = {},
+  ) {
     bus.emit('login', auth.profile);
 
     await continueToOrigin();
+
+    if (password) {
+      // The browser may save a passkey for next time without asking
+      void usePasskeyStore().registerAutomatically();
+    }
 
     maybeSuggestTwoFactor(auth.profile);
   }
@@ -352,6 +411,7 @@ export const useAuthStore = defineStore('auth', () => {
     reset,
     checkSession,
     login,
+    loginWithPasskey,
     continueToOrigin,
     logout,
     register,

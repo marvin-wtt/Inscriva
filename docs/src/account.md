@@ -14,6 +14,13 @@ settings are under _Profile menu → Account_, in three parts.
 
 - **Password**: choose one you don't use anywhere else. Forgotten it? Use
   _Forgot password_ on the sign-in page.
+- **Passkeys**: sign in with your fingerprint, face or screen lock instead of
+  your password and a code. Add one with _Add a passkey_; after you sign in
+  with your password, some browsers save one for you. A passkey synced through
+  your phone's or computer's account (iCloud Keychain, Google Password Manager
+  or a password manager) works on all your devices there. On another computer,
+  choose _use a phone_ when signing in and scan the QR code with the phone that
+  holds your passkey.
 - **Two-factor authentication**: after your password, sign-in asks for a
   six-digit code from an authenticator app on your phone (such as Aegis,
   Google Authenticator or 1Password). Turn it on here; you scan a QR code with
@@ -36,9 +43,10 @@ instance can reset two-factor authentication for your account.
 **Signed-in devices** lists where your account is signed in right now. Sign out
 any device you don't recognize, or all of them except the one you're using.
 
-Changing your email address or password, two-factor authentication or deleting
-your account asks you to **confirm it's you** first: your password, plus a code
-from your authenticator app when two-factor authentication is on. You're not
+Changing your email address, password, passkeys or two-factor authentication,
+or deleting your account, asks you to **confirm it's you** first: with a
+passkey, or your password plus a code from your authenticator app when
+two-factor authentication is on. You're not
 asked again for the next ten minutes.
 
 ## Account

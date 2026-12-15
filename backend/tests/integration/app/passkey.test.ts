@@ -244,6 +244,39 @@ describe('/api/v1/passkeys/', () => {
         .expect(400);
     });
 
+    it('should accept an automatic registration without user verification, but not a sign-in', async () => {
+      const user = await UserFactory.create({ password: 'password' });
+      const authenticator = new SoftwareAuthenticator();
+      const { body: options } = await requestRegistrationOptions(
+        await generateAccessToken(user),
+      ).expect(200);
+
+      await request()
+        .post('/api/v1/passkeys/registration/verify')
+        .auth(await generateAccessToken(user), { type: 'bearer' })
+        .send({
+          response: authenticator.register({
+            challenge: options.data.challenge,
+            userVerified: false,
+          }),
+          name: 'Laptop',
+          automatic: true,
+        })
+        .expect(201);
+
+      const challenge = await requestLoginOptions();
+      await request()
+        .post('/api/v1/auth/passkey/verify')
+        .setSessionId(SESSION)
+        .send({
+          response: authenticator.authenticate({
+            challenge,
+            userVerified: false,
+          }),
+        })
+        .expect(401);
+    });
+
     it('should respond with a `400` status code for a foreign origin', async () => {
       const user = await UserFactory.create({ password: 'password' });
       const { body: options } = await requestRegistrationOptions(

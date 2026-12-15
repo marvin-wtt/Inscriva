@@ -1,7 +1,8 @@
 # Passkeys as an additional login
 
-> Status: backend implemented on `feat/passkey` (phases 1, 2 and 4 unit +
-> integration), open fixes included; frontend and E2E are not. Part of the wider
+> Status: implemented on `feat/passkey`, open fixes included. Not done: the
+> Signal API (see phase 3), the "save a passkey on this device too?" offer, and
+> the notification emails (auth security, F). Part of the wider
 > [auth security plan](auth-security.md).
 
 Users can register passkeys (WebAuthn credentials) from their security settings
@@ -158,8 +159,10 @@ exist.
   setting. Silent when unsupported or refused. The options endpoint needs a
   variant gated by "just signed in" instead of the recent-auth step
 - A cancelled browser prompt (`NotAllowedError`) is silent — no error toast
-- Keep the browser's passkey list current with the WebAuthn Signal API, where
-  supported: `signalUnknownCredential` when a login names a deleted credential,
+- **Deferred:** keep the browser's passkey list current with the WebAuthn
+  Signal API. Login failures are one generic 401, so `signalUnknownCredential`
+  could hide a valid passkey after an expired challenge; it needs a distinct
+  "unknown credential" answer first. Where supported: `signalUnknownCredential` when a login names a deleted credential,
   `signalAllAcceptedCredentials` after a delete, `signalCurrentUserDetails`
   after a name or email change
 - Translation keys in all 5 locales

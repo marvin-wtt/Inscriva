@@ -17,6 +17,8 @@ export type PasskeyCeremonyJSON = Record<string, unknown>;
 export interface PasskeyRegistrationVerifyData {
   response: PasskeyCeremonyJSON;
   name: string;
+  /** Created by the browser right after a sign-in, without user verification. */
+  automatic?: boolean;
 }
 
 export interface PasskeyUpdateData {

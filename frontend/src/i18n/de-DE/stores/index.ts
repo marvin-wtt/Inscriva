@@ -5,6 +5,7 @@ import eventManager from './event-manager';
 import eventFiles from './event-files';
 import eventRetention from './event-retention';
 import auth from './auth';
+import passkey from './passkey';
 import profile from './profile';
 import programPlanner from './program-planner';
 import programPublishedDay from './program-published-day';
@@ -37,6 +38,7 @@ export default {
   eventFiles,
   eventRetention,
   auth,
+  passkey,
   profile,
   programPlanner,
   programPublishedDay,

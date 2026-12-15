@@ -86,7 +86,7 @@
             v-model="email"
             :label="t('fields.email.label')"
             type="email"
-            autocomplete="username"
+            autocomplete="username webauthn"
             :disable="loading"
             :rules="[
               (val: string) => !!val || t('fields.email.rules.required'),
@@ -152,6 +152,24 @@
           />
         </q-card-actions>
 
+        <q-card-actions
+          v-if="passkeysSupported"
+          class="q-px-md q-pt-sm q-pb-none"
+        >
+          <q-btn
+            :label="t('action.passkey')"
+            :disable="loading"
+            icon="key"
+            color="primary"
+            size="lg"
+            class="full-width"
+            data-test="passkey-login"
+            rounded
+            flat
+            @click="loginWithPasskey"
+          />
+        </q-card-actions>
+
         <q-card-section
           v-if="error"
           class="text-negative text-center text-bold q-py-sm"
@@ -177,7 +195,12 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import {
+  passkeyAutofillSupported,
+  passkeysSupported as browserSupportsPasskeys,
+  WebAuthnAbortService,
+} from '@/lib/passkey';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/stores/auth-store';
 import { useProfileStore } from '@/stores/profile-store';
@@ -246,18 +269,40 @@ onMounted(async () => {
   // Verify email
   if (typeof queryToken === 'string') {
     await authStore.verifyEmail(queryToken);
+    return;
+  }
+
+  // Offer passkeys in the email field's autofill; waits until one is picked
+  if (await passkeyAutofillSupported()) {
+    void authStore.loginWithPasskey(remember.value, true);
   }
 });
 
-async function login() {
+onBeforeUnmount(() => {
+  WebAuthnAbortService.cancelCeremony();
+});
+
+const passkeysSupported = browserSupportsPasskeys();
+
+function loginWithPasskey() {
+  void withSubmitting(() => authStore.loginWithPasskey(remember.value));
+}
+
+async function withSubmitting(fn: () => Promise<void>) {
   submitting.value = true;
   try {
-    await authStore.login(email.value, password.value, remember.value);
+    await fn();
   } finally {
     if (authStore.status !== 'authenticated') {
       submitting.value = false;
     }
   }
+}
+
+function login() {
+  void withSubmitting(() =>
+    authStore.login(email.value, password.value, remember.value),
+  );
 }
 </script>
 
@@ -280,6 +325,7 @@ fields:
   remember: 'Stay logged in'
 
 action:
+  passkey: 'Sign in with a passkey'
   login: 'Login'
   register: 'Register'
   forgot_password: 'Forgot password ?'
@@ -306,6 +352,7 @@ fields:
   remember: 'Angemeldet bleiben'
 
 action:
+  passkey: 'Mit Passkey anmelden'
   login: 'Anmelden'
   register: 'Registrieren'
   forgot_password: 'Passwort vergessen?'
@@ -332,6 +379,7 @@ fields:
   remember: 'Rester connecté'
 
 action:
+  passkey: 'Se connecter avec une clé d’accès'
   login: 'Connexion'
   register: "S'inscrire"
   forgot_password: 'Mot de passe oublié ?'
@@ -358,6 +406,7 @@ fields:
   remember: 'Pozostań zalogowany'
 
 action:
+  passkey: 'Zaloguj się kluczem dostępu'
   login: 'Zaloguj się'
   register: 'Zarejestruj się'
   forgot_password: 'Zapomniałeś hasła?'
@@ -384,6 +433,7 @@ fields:
   remember: 'Zůstat přihlášen'
 
 action:
+  passkey: 'Přihlásit se přístupovým klíčem'
   login: 'Přihlásit se'
   register: 'Registrovat se'
   forgot_password: 'Zapomněli jste heslo?'

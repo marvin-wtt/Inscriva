@@ -34,7 +34,7 @@ export class PasskeyController extends BaseController {
 
   async registrationVerify(req: Request, res: Response) {
     const {
-      body: { response, name },
+      body: { response, name, automatic },
     } = await req.validate(validator.registrationVerify);
 
     // No recentAuth() here: the challenge is bound to the user and only
@@ -44,6 +44,7 @@ export class PasskeyController extends BaseController {
       user,
       response,
       name,
+      automatic,
     );
 
     res.status(httpStatus.CREATED).resource(new PasskeyResource(passkey));

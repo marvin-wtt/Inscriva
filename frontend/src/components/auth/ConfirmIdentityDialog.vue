@@ -22,12 +22,28 @@
         </q-card-section>
 
         <q-card-section class="q-gutter-y-md">
+          <template v-if="passkeyAvailable">
+            <m-btn
+              :label="t('action.passkey')"
+              :loading="form.isLoading.value"
+              icon="key"
+              color="primary"
+              rounded
+              class="full-width"
+              data-test="confirm-identity-passkey"
+              @click="onPasskey"
+            />
+            <div class="text-center text-body2 text-on-surface-variant">
+              {{ t('or') }}
+            </div>
+          </template>
+
           <q-input
             v-model="password"
             :label="t('field.password.label')"
             type="password"
             autocomplete="current-password"
-            autofocus
+            :autofocus="!passkeyAvailable"
             :rules="[
               (val?: string) => !!val || t('field.password.rule.required'),
             ]"
@@ -93,6 +109,12 @@ import { useAPIService } from '@/services/APIService';
 import { useProfileStore } from '@/stores/profile-store';
 import { useFormSubmission } from '@/composables/formSubmission';
 import TwoFactorCodeInput from '@/components/settings/twoFactor/TwoFactorCodeInput.vue';
+import {
+  isPasskeyCeremonyCancelled,
+  passkeysSupported,
+  startAuthentication,
+} from '@/lib/passkey';
+import { markReported } from '@/utils/reportedError';
 
 defineEmits([...useDialogPluginComponent.emits]);
 
@@ -106,9 +128,26 @@ const form = useFormSubmission();
 const password = ref<string>('');
 const otp = ref<string>('');
 
+const passkeyAvailable = computed<boolean>(
+  () => (profileStore.user?.passkeyCount ?? 0) > 0 && passkeysSupported(),
+);
+
 const twoFactorEnabled = computed<boolean>(
   () => profileStore.user?.twoFactorEnabled ?? false,
 );
+
+function onPasskey() {
+  void form.submit(async () => {
+    const optionsJSON = await api.fetchPasskeyConfirmOptions();
+    const response = await startAuthentication({ optionsJSON }).catch(
+      (error: unknown) => {
+        throw isPasskeyCeremonyCancelled(error) ? markReported(error) : error;
+      },
+    );
+    await api.confirmAuthentication({ response: { ...response } });
+    onDialogOK();
+  });
+}
 
 function onSubmit() {
   void form.submit(async () => {
@@ -143,7 +182,9 @@ field:
     label: 'Password'
     rule:
       required: 'The password is required.'
+or: 'or'
 action:
+  passkey: 'Use a passkey'
   cancel: 'Cancel'
   confirm: 'Continue'
 </i18n>
@@ -158,7 +199,9 @@ field:
     label: 'Passwort'
     rule:
       required: 'Das Passwort ist erforderlich.'
+or: 'oder'
 action:
+  passkey: 'Passkey verwenden'
   cancel: 'Abbrechen'
   confirm: 'Weiter'
 </i18n>
@@ -173,7 +216,9 @@ field:
     label: 'Mot de passe'
     rule:
       required: 'Le mot de passe est obligatoire.'
+or: 'ou'
 action:
+  passkey: 'Utiliser une clé d’accès'
   cancel: 'Annuler'
   confirm: 'Continuer'
 </i18n>
@@ -188,7 +233,9 @@ field:
     label: 'Hasło'
     rule:
       required: 'Hasło jest wymagane.'
+or: 'lub'
 action:
+  passkey: 'Użyj klucza dostępu'
   cancel: 'Anuluj'
   confirm: 'Dalej'
 </i18n>
@@ -203,7 +250,9 @@ field:
     label: 'Heslo'
     rule:
       required: 'Heslo je povinné.'
+or: 'nebo'
 action:
+  passkey: 'Použít přístupový klíč'
   cancel: 'Zrušit'
   confirm: 'Pokračovat'
 </i18n>

@@ -72,7 +72,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import Bowser from 'bowser';
+import { parseUserAgent } from '@/utils/userAgent';
 import type { UserSession } from '@inscriva/common/entities';
 
 const { t, d } = useI18n();
@@ -106,16 +106,14 @@ function describeDevice(session: UserSession) {
     return { label: t('unknownDevice'), icon: 'devices' };
   }
 
-  const parser = Bowser.getParser(session.userAgent);
-  const browser = parser.getBrowserName();
-  const os = parser.getOSName();
+  const { browser, os, platform } = parseUserAgent(session.userAgent);
 
   return {
     label:
       browser && os
         ? t('browserOn', { browser, os })
-        : browser || os || t('unknownDevice'),
-    icon: PLATFORM_ICONS[parser.getPlatformType()] ?? 'computer',
+        : (browser ?? os ?? t('unknownDevice')),
+    icon: PLATFORM_ICONS[platform ?? 'desktop'] ?? 'computer',
   };
 }
 </script>
