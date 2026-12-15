@@ -1,27 +1,39 @@
 <template>
-  <q-dialog
+  <responsive-dialog
     ref="dialogRef"
     @hide="onDialogHide"
   >
-    <q-card class="q-dialog-plugin">
-      <q-card-section class="text-h6">
-        {{ t('title') }}
-      </q-card-section>
-
-      <q-card-section class="q-pt-none">
+    <dialog-card
+      :title="t('title')"
+      :subtitle="personName"
+      icon="how_to_reg"
+      :width="480"
+      no-form
+      @cancel="onDialogCancel"
+    >
+      <div class="column no-wrap accept-body">
         <i18n-t
           keypath="text"
           tag="p"
+          class="text-body2 q-my-none"
         >
           <template #name>
-            <i>
-              <strong>{{ personName }}</strong>
-            </i>
+            <strong>{{ personName }}</strong>
           </template>
         </i18n-t>
-      </q-card-section>
 
-      <q-card-section>
+        <div
+          v-if="placesLeft !== null && placesLeft <= 0"
+          class="text-body2 text-error row items-center no-wrap"
+          data-test="accept-full"
+        >
+          <q-icon
+            name="group_off"
+            class="q-mr-sm"
+          />
+          {{ t('full') }}
+        </div>
+
         <q-checkbox
           v-if="hasTemplate"
           v-model="confirmationMessage"
@@ -31,37 +43,44 @@
         />
         <span
           v-else
-          class="text-caption text-grey-7"
+          class="text-caption text-on-surface-variant"
         >
           {{ t('field.noTemplate') }}
         </span>
-      </q-card-section>
+      </div>
 
-      <q-card-actions align="right">
-        <q-btn
+      <template #actions>
+        <m-btn
           :label="t('action.cancel')"
           color="primary"
+          text
           rounded
-          outline
           @click="onDialogCancel"
         />
-        <q-btn
-          :label="countdown > 0 ? countdown : t('action.accept')"
+        <m-btn
+          :label="
+            countdown > 0
+              ? `${t('action.accept')} (${countdown})`
+              : t('action.accept')
+          "
           :disable="countdown > 0"
-          color="warning"
+          color="primary"
+          unelevated
           rounded
           @click="onConfirm"
         />
-      </q-card-actions>
-    </q-card>
-  </q-dialog>
+      </template>
+    </dialog-card>
+  </responsive-dialog>
 </template>
 
 <script setup lang="ts">
 import { useDialogPluginComponent } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import { computed, onUnmounted, ref } from 'vue';
-import type { Registration } from '@camp-registration/common/entities';
+import type { Registration } from '@inscriva/common/entities';
+import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
+import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 
 defineEmits([...useDialogPluginComponent.emits]);
 
@@ -69,9 +88,15 @@ const { t } = useI18n();
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
 
-const { registration, hasTemplate } = defineProps<{
+const {
+  registration,
+  hasTemplate,
+  placesLeft = null,
+} = defineProps<{
   registration: Registration;
   hasTemplate: boolean;
+  // Places left to accept in the group; null when no limit applies.
+  placesLeft?: number | null;
 }>();
 
 onUnmounted(() => {
@@ -106,12 +131,18 @@ function onConfirm() {
 }
 </script>
 
-<style scoped></style>
+<style scoped>
+.accept-body {
+  gap: 16px;
+}
+</style>
 
 <i18n locale="en" lang="yaml">
 title: 'Accept Registration'
 
 text: 'Are you sure you want to accept the registration of {name}? This action cannot be undone.'
+
+full: 'No places left to accept: accepting goes over the limit.'
 
 field:
   sendAutomatedMessage:
@@ -128,6 +159,8 @@ title: 'Anmeldung Akzeptieren'
 
 text: 'Bist du sicher, dass du die Anmeldung von {name} akzeptieren möchtest? Diese Aktion kann nicht rückgängig gemacht werden.'
 
+full: 'Keine Plätze mehr frei: Annehmen überschreitet das Limit.'
+
 field:
   sendAutomatedMessage:
     label: 'Automatische Bestätigungsnachricht senden'
@@ -142,6 +175,8 @@ action:
 title: "Accepter l'inscription"
 
 text: "Êtes-vous sûr de vouloir accepter l'inscription de {name} ? Cette action est irréversible."
+
+full: 'Plus aucune place à accorder : accepter dépasse la limite.'
 
 field:
   sendAutomatedMessage:
@@ -158,6 +193,8 @@ title: 'Zaakceptuj rejestrację'
 
 text: 'Czy na pewno chcesz zaakceptować rejestrację {name}? Tej akcji nie można cofnąć.'
 
+full: 'Brak wolnych miejsc: przyjęcie przekroczy limit.'
+
 field:
   sendAutomatedMessage:
     label: 'Wyślij zautomatyzowaną wiadomość potwierdzającą'
@@ -172,6 +209,8 @@ action:
 title: 'Přijmout registraci'
 
 text: 'Opravdu chcete přijmout registraci {name}? Tuto akci nelze vrátit zpět.'
+
+full: 'Žádná volná místa: přijetí překročí limit.'
 
 field:
   sendAutomatedMessage:

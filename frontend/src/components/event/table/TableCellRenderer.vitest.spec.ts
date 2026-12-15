@@ -13,7 +13,7 @@ function makeColumn(
 ): CTableColumnTemplate {
   return {
     name: 'field',
-    label: 'Field',
+    label: { default: 'Field' },
     field: 'field',
     fieldName: 'field',
     ...overrides,
@@ -25,6 +25,7 @@ function makeCtx(overrides: Partial<CsvFormatContext> = {}): CsvFormatContext {
     translate: (value) => (typeof value === 'string' ? value : ''),
     translateCountry: (country) => country,
     getFormSelectOptions: () => undefined,
+    purgedLabel: 'Deleted',
     ...overrides,
   };
 }

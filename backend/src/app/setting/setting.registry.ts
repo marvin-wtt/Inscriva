@@ -1,8 +1,8 @@
-import type { EventScopedPermission } from '@camp-registration/common/permissions';
-import type { SettingKey } from '@camp-registration/common/settings';
+import type { EventScopedPermission } from '@inscriva/common/permissions';
+import type { SettingKey } from '@inscriva/common/settings';
 import type { ZodType } from 'zod';
 import { injectable } from 'inversify';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 
 export interface SettingDefinition<T = unknown> {
@@ -35,6 +35,15 @@ export class SettingsRegistry {
     }
 
     return definition;
+  }
+
+  /** What it takes to see every registered setting, e.g. to copy them all. */
+  viewPermissions(): Set<EventScopedPermission> {
+    return new Set(
+      [...this.definitions.values()].map(
+        ({ viewPermission }) => viewPermission,
+      ),
+    );
   }
 
   keyOrFail(key: string): SettingKey {

@@ -20,6 +20,11 @@ export default {
     error: "Échec de suppression de l'inscription",
     invalid: "ID d'inscription ou d'événement invalide",
   },
+  export: {
+    progress: 'Préparation de l’export des données...',
+    success: 'Export des données téléchargé',
+    error: 'Échec de l’export des données',
+  },
   realtimeCreate: {
     message: 'Nouvelle inscription reçue',
     caption: '{name} vient de s’inscrire.',

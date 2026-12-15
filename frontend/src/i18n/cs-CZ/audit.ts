@@ -18,6 +18,7 @@ export default {
         registrationOpensAt: 'Registrace se otevírá',
         registrationClosesAt: 'Registrace se zavírá',
         confirmationMode: 'Režim potvrzení',
+        archivedAt: 'Archivováno',
         countries: 'Země',
         name: 'Název',
         organizer: 'Organizátor',
@@ -31,10 +32,31 @@ export default {
         location: 'Místo',
         timezone: 'Časové pásmo',
         form: 'Registrační formulář',
+        payoutNumberPrefix: 'Předpona čísel výplat',
+        incomeNumberPrefix: 'Předpona čísel příjmů',
+        transferNumberPrefix: 'Předpona čísel převodů',
+        locked: 'Finance',
+      },
+      values: {
+        locked: {
+          true: 'Uzamčené',
+          false: 'Odemčené',
+        },
       },
     },
     registration: {
       label: 'Registrace',
+      actions: {
+        payment_recorded: 'Platba zaznamenána',
+        payment_updated: 'Platba změněna',
+        payment_deleted: 'Platba smazána',
+        payment_refunded: 'Poplatek vrácen',
+        payment_refund_deleted: 'Vrácení smazáno',
+        payment_settled: 'Platby vyúčtovány při smazání',
+        amount_due_adjusted: 'Dlužná částka stanovena',
+        amount_due_reset: 'Dlužná částka vrácena na nabídku',
+        exported: 'Údaje exportovány',
+      },
       fields: {
         data: 'Odpověď z formuláře',
         customData: 'Vlastní pole',
@@ -42,12 +64,31 @@ export default {
         status: 'Stav',
         country: 'Země',
         group: 'Skupina',
+        amount: 'Částka',
+        method: 'Způsob platby',
+        paidOn: 'Zaplaceno',
+        refundedOn: 'Vráceno',
+        amountDueReduction: 'Odečteno z dlužné částky',
+        refunded: 'Vráceno',
+        held: 'Drženo',
+        settlement: 'Vyúčtování',
+        quotedAmount: 'Nabídka',
+        from: 'Z',
+        to: 'Na',
       },
       values: {
         status: {
           ACCEPTED: 'Přijato',
           PENDING: 'Čeká na schválení',
           WAITLISTED: 'Na čekací listině',
+        },
+        method: {
+          BANK_TRANSFER: 'Převod',
+          CASH: 'Hotovost',
+          OTHER: 'Jiné',
+        },
+        settlement: {
+          RETAINED: 'Ponecháno',
         },
       },
       reasons: {
@@ -74,6 +115,7 @@ export default {
         role: {
           DIRECTOR: 'Vedení',
           COORDINATOR: 'Koordinace',
+          TREASURER: 'Pokladna',
           COUNSELOR: 'Dozor',
           VIEWER: 'Jen čtení',
         },
@@ -90,6 +132,119 @@ export default {
       view: 'Zobrazit zprávu',
       gone: 'Tato zpráva již neexistuje',
     },
+    expense: {
+      label: 'Výdaj',
+      fields: {
+        fundId: 'Pokladna',
+        type: 'Druh',
+        amount: 'Částka',
+        originalAmount: 'Původní částka',
+        originalCurrency: 'Původní měna',
+        date: 'Datum dokladu',
+        paidOn: 'Zaplaceno dne',
+        description: 'Popis',
+        categoryId: 'Kategorie',
+        paidByUserId: 'Zaplatil(a)',
+        paidByName: 'Zaplatil(a) (jméno)',
+        files: 'Soubory dokladů',
+        receiptNumber: 'Číslo dokladu',
+      },
+      values: {
+        type: {
+          EXPENSE: 'Výdaj',
+          REFUND: 'Vratka',
+        },
+      },
+    },
+    financeCategory: {
+      label: 'Finanční kategorie',
+      fields: {
+        name: 'Název',
+        parentId: 'Skupina',
+        position: 'Pořadí',
+        archivedAt: 'Archivováno',
+      },
+    },
+    financeFund: {
+      label: 'Pokladna',
+      fields: {
+        name: 'Název',
+        kind: 'Druh',
+        bankAccountHolder: 'Majitel účtu',
+        bankIban: 'IBAN',
+        bankBic: 'BIC',
+        openingBalance: 'Počáteční stav',
+        position: 'Pořadí',
+        archivedAt: 'Archivováno',
+      },
+    },
+    fundTransfer: {
+      label: 'Převod mezi pokladnami',
+      fields: {
+        fromFundId: 'Z',
+        toFundId: 'Do',
+        amount: 'Částka',
+        transferredOn: 'Převedeno dne',
+        note: 'Poznámka',
+        locale: 'Jazyk dokladu',
+        files: 'Dokumenty',
+      },
+    },
+    retention: {
+      label: 'Uchovávání údajů',
+      actions: {
+        postponed: 'Lhůta odložena',
+        sensitive_purged: 'Citlivé údaje smazány',
+        registrations_purged: 'Všechny přihlášky smazány',
+      },
+      fields: {
+        count: 'Dotčené přihlášky',
+        postponedUntil: 'Odloženo na',
+      },
+      kinds: {
+        sensitive: 'Citlivé údaje',
+        registrations: 'Všechny údaje z přihlášek',
+      },
+    },
+    income: {
+      label: 'Příjem',
+      fields: {
+        fundId: 'Pokladna',
+        amount: 'Částka',
+        originalAmount: 'Původní částka',
+        originalCurrency: 'Původní měna',
+        receivedOn: 'Přijato dne',
+        description: 'Popis',
+        payerName: 'Od',
+        categoryId: 'Kategorie',
+        files: 'Dokumenty',
+      },
+    },
+    payout: {
+      label: 'Výplata',
+      actions: {
+        signed: 'Podepsáno',
+        unsigned: 'Podpis odebrán',
+      },
+      fields: {
+        fundId: 'Pokladna',
+        scans: 'Skeny',
+        recipientUserId: 'Příjemce',
+        recipientName: 'Příjemce (jméno)',
+        direction: 'Směr',
+        amount: 'Částka',
+        note: 'Poznámka',
+        number: 'Číslo',
+        paidOn: 'Zaplaceno',
+        signedAt: 'Podepsáno',
+      },
+      values: {
+        direction: {
+          OUT: 'Vyplaceno',
+          IN: 'Vráceno',
+        },
+      },
+    },
     messageTemplate: {
       label: 'Automatický e-mail',
       fields: {
@@ -100,6 +255,7 @@ export default {
         priority: 'Priorita',
         replyTo: 'Adresa pro odpověď',
         attachments: 'Přílohy',
+        paused: 'Pozastaveno',
       },
       values: {
         trigger: {
@@ -109,7 +265,15 @@ export default {
           registration_waitlist_accepted: 'Registrace z čekací listiny přijata',
           registration_updated: 'Registrace aktualizována',
           registration_canceled: 'Registrace zrušena',
+          payment_received: 'Platba přijata',
         },
+      },
+    },
+    adminAccessGrant: {
+      label: 'Přístup administrátora',
+      actions: {
+        granted: 'Uděleno',
+        ended: 'Ukončeno předčasně',
       },
     },
   },

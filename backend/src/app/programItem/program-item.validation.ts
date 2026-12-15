@@ -1,13 +1,14 @@
 import { z, type ZodType } from 'zod';
 import {
-  translatedValue,
+  translatable,
+  nullableTranslatable,
   DateSchema,
   TimeSchema,
 } from '#core/validation/helper';
 import type {
   ProgramItemCreateData,
   ProgramItemUpdateData,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 
 const planSchema = z.enum(['a', 'b', 'both']);
 const colorSchema = z.string().regex(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/);
@@ -30,9 +31,10 @@ const store = z.object({
     eventId: z.ulid(),
   }),
   body: z.object({
-    title: translatedValue(z.string()),
-    details: translatedValue(z.string()).optional().nullable(),
-    location: translatedValue(z.string()).optional().nullable(),
+    title: translatable(z.string()),
+    description: nullableTranslatable(z.string()).optional(),
+    notes: nullableTranslatable(z.string()).optional(),
+    location: nullableTranslatable(z.string()).optional(),
     date: DateSchema.optional().nullable(),
     time: TimeSchema.optional().nullable(),
     duration: z.number().min(1).optional().nullable(),
@@ -48,9 +50,10 @@ const update = z.object({
   }),
   body: z
     .object({
-      title: translatedValue(z.string()),
-      details: translatedValue(z.string()).nullable(),
-      location: translatedValue(z.string()).nullable(),
+      title: translatable(z.string()),
+      description: nullableTranslatable(z.string()),
+      notes: nullableTranslatable(z.string()),
+      location: nullableTranslatable(z.string()),
       date: DateSchema.nullable(),
       time: TimeSchema.nullable(),
       duration: z.number().min(1).nullable(),

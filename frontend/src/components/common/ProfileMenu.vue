@@ -194,6 +194,25 @@
           </q-item-section>
         </q-item>
 
+        <!-- On large screens help sits beside the profile button instead
+             (`HelpButton`); the mobile top bar has no room for it. A plain
+             href: the docs are a separate site, not a route. -->
+        <q-item
+          v-if="quasar.screen.lt.sm"
+          v-close-popup
+          clickable
+          :href="docsUrl()"
+          target="_blank"
+          rel="noopener"
+        >
+          <q-item-section avatar>
+            <q-icon name="help_outline" />
+          </q-item-section>
+          <q-item-section>
+            {{ t('help') }}
+          </q-item-section>
+        </q-item>
+
         <q-separator spaced />
 
         <q-item
@@ -224,12 +243,13 @@
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
 import { computed } from 'vue';
+import { initials as nameInitials } from '@/utils/initials';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import { useQuasar, type QSelectOption, type QMenuProps } from 'quasar';
-import type { Profile } from '@camp-registration/common/entities';
+import type { Profile } from '@inscriva/common/entities';
 import { useProfileStore } from '@/stores/profile-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
+import { docsUrl } from '@/utils/docsUrl';
 
 const profileStore = useProfileStore();
 const authStore = useAuthStore();
@@ -256,22 +276,10 @@ const profile = computed<Profile | undefined>(() => {
   return profileStore.user;
 });
 
-const initials = computed<string>(() => {
-  const name = profile.value?.name?.trim();
-  if (!name) {
-    return '';
-  }
-
-  const parts = name.split(/\s+/).filter(Boolean);
-  const first = parts[0]?.charAt(0) ?? '';
-  const last =
-    parts.length > 1 ? (parts[parts.length - 1]?.charAt(0) ?? '') : '';
-
-  return (first + last).toUpperCase();
-});
+const initials = computed(() => nameInitials(profile.value?.name));
 
 const loading = computed<boolean>(() => {
-  return authStore.loading || profileStore.loading;
+  return authStore.isLoading || profileStore.isLoading;
 });
 
 const authenticated = computed<boolean>(() => {
@@ -344,6 +352,7 @@ function logout() {
 </style>
 
 <i18n lang="yaml" locale="en">
+help: 'Help'
 account: 'Account'
 username: 'Signed in as'
 events: 'Events'
@@ -358,6 +367,7 @@ dark_mode: 'Dark Mode'
 </i18n>
 
 <i18n lang="yaml" locale="de">
+help: 'Hilfe'
 account: 'Konto'
 username: 'Angemeldet als'
 events: 'Veranstaltungen'
@@ -372,6 +382,7 @@ dark_mode: 'Dunkelmodus'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+help: 'Aide'
 account: 'Compte'
 username: 'Connecté en tant que'
 events: 'Événements'
@@ -386,6 +397,7 @@ dark_mode: 'Mode sombre'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+help: 'Pomoc'
 account: 'Konto'
 username: 'Zalogowany jako'
 events: 'Wydarzenia'
@@ -400,6 +412,7 @@ dark_mode: 'Tryb ciemny'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+help: 'Nápověda'
 account: 'Účet'
 username: 'Přihlášen jako'
 events: 'Akce'

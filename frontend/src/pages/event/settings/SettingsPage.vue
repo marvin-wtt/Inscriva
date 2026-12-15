@@ -5,7 +5,7 @@
     class="settings-page row justify-center"
   >
     <div
-      class="col-12 col-sm-10 col-md-8 col-lg-6 column no-wrap q-gutter-y-lg"
+      class="settings-content col-12 col-md-11 col-lg-10 column no-wrap q-gutter-y-lg"
     >
       <page-header
         :title="t('title')"
@@ -27,16 +27,14 @@
         />
       </page-header>
 
-      <q-list
+      <div
         v-if="loading"
-        bordered
-        separator
-        class="rounded-borders overflow-hidden"
+        class="settings-grid"
       >
         <q-item
-          v-for="width in ['45%', '60%', '35%', '55%', '40%']"
+          v-for="width in ['45%', '60%', '35%', '55%', '40%', '50%']"
           :key="width"
-          class="q-py-md"
+          class="settings-tile bg-surface-container rounded-lg q-py-md"
         >
           <q-item-section avatar>
             <q-skeleton type="QAvatar" />
@@ -53,47 +51,48 @@
             />
           </q-item-section>
         </q-item>
-      </q-list>
+      </div>
 
-      <q-list
-        v-else
-        bordered
-        separator
-        class="rounded-borders overflow-hidden"
-      >
-        <q-item
-          v-for="item in filteredItems"
-          :key="item.name"
-          :to="item.to"
-          v-ripple
-          clickable
-          class="q-py-md"
+      <template v-else>
+        <section
+          v-for="group in groups"
+          :key="group.name"
         >
-          <q-item-section avatar>
-            <q-avatar
-              :color="item.color"
-              text-color="white"
-              :icon="item.icon"
-            />
-          </q-item-section>
+          <h2
+            class="text-subtitle2 text-weight-medium text-on-surface-variant q-mt-none q-mb-sm"
+          >
+            {{ t(`groups.${group.name}`) }}
+          </h2>
 
-          <q-item-section>
-            <q-item-label class="text-weight-medium">
-              {{ item.label }}
-            </q-item-label>
-            <q-item-label caption>
-              {{ item.description }}
-            </q-item-label>
-          </q-item-section>
+          <div class="settings-grid">
+            <q-item
+              v-for="item in group.items"
+              :key="item.name"
+              :to="{ name: item.routeName }"
+              v-ripple
+              clickable
+              class="settings-tile bg-surface-container rounded-lg q-py-md"
+            >
+              <q-item-section avatar>
+                <q-avatar
+                  :color="`${group.color}-container`"
+                  :text-color="`on-${group.color}-container`"
+                  :icon="item.icon"
+                />
+              </q-item-section>
 
-          <q-item-section side>
-            <q-icon
-              name="chevron_right"
-              color="grey-5"
-            />
-          </q-item-section>
-        </q-item>
-      </q-list>
+              <q-item-section>
+                <q-item-label class="text-weight-medium">
+                  {{ item.label }}
+                </q-item-label>
+                <q-item-label caption>
+                  {{ item.description }}
+                </q-item-label>
+              </q-item-section>
+            </q-item>
+          </div>
+        </section>
+      </template>
     </div>
   </page-state-handler>
 </template>
@@ -103,16 +102,14 @@ import PageHeader from '@/components/common/PageHeader.vue';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { type RouteLocationRaw } from 'vue-router';
-import { usePermissions } from '@/composables/permissions';
-import type { PermissionRequirement } from '@/composables/scopePermissions';
+import { useEventRouteAccess } from '@/composables/permissions';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { storeToRefs } from 'pinia';
 import { useProfileStore } from '@/stores/profile-store';
 import OwningOrganizationChip from '@/components/common/OwningOrganizationChip.vue';
 
 const { t } = useI18n();
-const { canAccess } = usePermissions();
+const { canAccessRoute } = useEventRouteAccess();
 const profileStore = useProfileStore();
 const { data: event, error: eventError } = storeToRefs(useEventDetailsStore());
 
@@ -129,92 +126,78 @@ interface SettingsItem {
   label: string;
   description: string;
   icon: string;
-  color: string;
-  to: RouteLocationRaw;
-  permission?: PermissionRequirement<'event'>;
+  routeName: string;
 }
 
-const items = computed<SettingsItem[]>(() => [
+interface SettingsGroup {
+  name: 'setup' | 'content' | 'compliance';
+  color: 'primary' | 'secondary' | 'tertiary';
+  items: SettingsItem[];
+}
+
+function item(name: string, icon: string): SettingsItem {
+  return {
+    name,
+    label: t(`${name}.label`),
+    description: t(`${name}.description`),
+    icon,
+    routeName: `management.event.settings.${name}`,
+  };
+}
+
+const allGroups = computed<SettingsGroup[]>(() => [
   {
-    name: 'edit',
-    label: t('edit.label'),
-    description: t('edit.description'),
-    icon: 'edit',
+    name: 'setup',
     color: 'primary',
-    to: { name: 'management.event.settings.edit' },
-    permission: 'event.edit',
+    items: [
+      item('edit', 'edit'),
+      item('form', 'feed'),
+      item('navigation', 'visibility'),
+    ],
   },
   {
-    name: 'form',
-    label: t('form.label'),
-    description: t('form.description'),
-    icon: 'feed',
-    color: 'primary',
-    to: { name: 'management.event.settings.form' },
-    permission: { all: ['event.edit', 'event.files.view'] },
-  },
-  {
-    name: 'access',
-    label: t('access.label'),
-    description: t('access.description'),
-    icon: 'key',
-    color: 'tertiary',
-    to: { name: 'management.event.settings.access' },
-    permission: 'event.managers.view',
-  },
-  {
-    name: 'emails',
-    label: t('emails.label'),
-    description: t('emails.description'),
-    icon: 'email',
+    name: 'content',
     color: 'secondary',
-    to: { name: 'management.event.settings.emails' },
-    permission: 'event.message_templates.view',
+    items: [item('emails', 'email'), item('files', 'folder')],
   },
   {
-    name: 'files',
-    label: t('files.label'),
-    description: t('files.description'),
-    icon: 'folder',
-    color: 'secondary',
-    to: { name: 'management.event.settings.files' },
-    permission: 'event.files.view',
-  },
-  {
-    name: 'privacy',
-    label: t('privacy.label'),
-    description: t('privacy.description'),
-    icon: 'privacy_tip',
+    name: 'compliance',
     color: 'tertiary',
-    to: { name: 'management.event.settings.privacy' },
-    permission: 'event.edit',
-  },
-  {
-    name: 'navigation',
-    label: t('navigation.label'),
-    description: t('navigation.description'),
-    icon: 'visibility',
-    color: 'primary',
-    to: { name: 'management.event.settings.navigation' },
-    permission: 'event.edit',
-  },
-  {
-    name: 'audit',
-    label: t('audit.label'),
-    description: t('audit.description'),
-    icon: 'history',
-    color: 'tertiary',
-    to: { name: 'management.event.settings.audit' },
-    permission: 'event.audit.view',
+    items: [
+      item('access', 'key'),
+      item('privacy', 'privacy_tip'),
+      item('data', 'delete_sweep'),
+      item('audit', 'history'),
+    ],
   },
 ]);
 
-const filteredItems = computed<SettingsItem[]>(() => {
-  return items.value.filter((item) => canAccess(item.permission));
-});
+const groups = computed<SettingsGroup[]>(() =>
+  allGroups.value
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((i) => canAccessRoute(i.routeName)),
+    }))
+    .filter((group) => group.items.length > 0),
+);
 </script>
 
 <style scoped>
+/* Fills as many ~300px columns as fit: one on phones, up to three on desktop. */
+.settings-content {
+  max-width: 960px;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.settings-tile {
+  align-items: flex-start;
+}
+
 /* The default page padding feels cramped under the app bar on phones. */
 @media (max-width: 599px) {
   .settings-page {
@@ -226,6 +209,10 @@ const filteredItems = computed<SettingsItem[]>(() => {
 <i18n lang="yaml" locale="en">
 title: 'Settings'
 subtitle: 'Configure your event.'
+groups:
+  setup: 'Event setup'
+  content: 'Content & communication'
+  compliance: 'Access & compliance'
 access:
   label: 'Access'
   description: 'Manage who can view and edit this event.'
@@ -244,6 +231,9 @@ emails:
 files:
   label: 'Files'
   description: 'Upload and manage files for this event.'
+data:
+  label: 'Data & deletion'
+  description: 'Retention periods, and deleting registration data or the event.'
 privacy:
   label: 'Privacy'
   description: 'What this event adds to the privacy information of its organisation.'
@@ -255,6 +245,10 @@ audit:
 <i18n lang="yaml" locale="de">
 title: 'Einstellungen'
 subtitle: 'Konfiguriere deine Veranstaltung.'
+groups:
+  setup: 'Einrichtung'
+  content: 'Inhalte & Kommunikation'
+  compliance: 'Zugriff & Datenschutz'
 access:
   label: 'Zugriff'
   description: 'Verwalte, wer diese Veranstaltung ansehen und bearbeiten kann.'
@@ -273,6 +267,9 @@ emails:
 files:
   label: 'Dateien'
   description: 'Lade Dateien für diese Veranstaltung hoch und verwalte sie.'
+data:
+  label: 'Daten & Löschung'
+  description: 'Speicherfristen sowie das Löschen von Anmeldedaten oder der Veranstaltung.'
 privacy:
   label: 'Datenschutz'
   description: 'Was diese Freizeit den Datenschutzinformationen ihrer Organisation hinzufügt.'
@@ -284,6 +281,10 @@ audit:
 <i18n lang="yaml" locale="fr">
 title: 'Paramètres'
 subtitle: 'Configurez votre événement.'
+groups:
+  setup: 'Configuration'
+  content: 'Contenu et communication'
+  compliance: 'Accès et conformité'
 access:
   label: 'Accès'
   description: 'Gérez qui peut consulter et modifier cet événement.'
@@ -302,6 +303,9 @@ emails:
 files:
   label: 'Fichiers'
   description: 'Téléchargez et gérez les fichiers de cet événement.'
+data:
+  label: 'Données et suppression'
+  description: 'Durées de conservation et suppression des données d’inscription ou de l’événement.'
 privacy:
   label: 'Confidentialité'
   description: 'Ce que ce séjour ajoute aux informations de son organisation.'
@@ -313,6 +317,10 @@ audit:
 <i18n lang="yaml" locale="pl">
 title: 'Ustawienia'
 subtitle: 'Skonfiguruj swoje wydarzenie.'
+groups:
+  setup: 'Konfiguracja'
+  content: 'Treści i komunikacja'
+  compliance: 'Dostęp i zgodność'
 access:
   label: 'Dostęp'
   description: 'Zarządzaj tym, kto może przeglądać i edytować ten wydarzenie.'
@@ -331,6 +339,9 @@ emails:
 files:
   label: 'Pliki'
   description: 'Przesyłaj pliki dla tego wydarzenia i zarządzaj nimi.'
+data:
+  label: 'Dane i usuwanie'
+  description: 'Okresy przechowywania oraz usuwanie danych zgłoszeń lub wydarzenia.'
 privacy:
   label: 'Prywatność'
   description: 'Co ten wydarzenie dodaje do informacji swojej organizacji.'
@@ -342,6 +353,10 @@ audit:
 <i18n lang="yaml" locale="cs">
 title: 'Nastavení'
 subtitle: 'Nakonfigurujte svou akci.'
+groups:
+  setup: 'Nastavení akce'
+  content: 'Obsah a komunikace'
+  compliance: 'Přístup a soulad'
 access:
   label: 'Přístup'
   description: 'Spravujte, kdo může tuto akci zobrazit a upravovat.'
@@ -360,6 +375,9 @@ emails:
 files:
   label: 'Soubory'
   description: 'Nahrávejte a spravujte soubory pro tuto akci.'
+data:
+  label: 'Údaje a mazání'
+  description: 'Lhůty uchování a mazání údajů z přihlášek nebo akce.'
 privacy:
   label: 'Soukromí'
   description: 'Co tato akce doplňuje k informacím své organizace.'

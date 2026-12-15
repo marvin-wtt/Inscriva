@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { NewsletterManagerService } from '#app/newsletterManager/newsletter-manager.service.js';
-import type { ScopePermission } from '@camp-registration/common/permissions';
+import type { ScopePermission } from '@inscriva/common/permissions';
 import { resolve } from '#core/ioc/container';
 import type { GuardFn } from '#core/guard';
 import { scoped, type ScopeResolver } from '#core/permission/permission.guard';
@@ -27,5 +27,17 @@ export const newsletterManager = (
 export const newsletterOrganizationVerified = (req: Request): boolean => {
   return (
     req.modelOrFail('newsletter').organization.verificationStatus === 'VERIFIED'
+  );
+};
+
+/**
+ * Whether the public sign-up page takes visitors: switched on by its managers,
+ * and, as every way of gaining subscribers, only once the organization is
+ * verified. A state rule that never depends on who asks.
+ */
+export const newsletterPublicSignupOpen = (req: Request): boolean => {
+  return (
+    req.modelOrFail('newsletter').publicSignup &&
+    newsletterOrganizationVerified(req)
   );
 };

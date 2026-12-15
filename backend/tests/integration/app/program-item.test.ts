@@ -222,7 +222,9 @@ describe('/api/v1/events/:eventId/program-items', () => {
         .expect(201);
 
       expect(body).toHaveProperty('data.id');
-      expect(body).toHaveProperty('data.title', validPayload.title);
+      expect(body).toHaveProperty('data.title', {
+        default: validPayload.title,
+      });
       expect(body).toHaveProperty('data.date', validPayload.date);
       expect(body).toHaveProperty('data.time', validPayload.time);
       expect(body).toHaveProperty('data.duration', validPayload.duration);
@@ -252,7 +254,8 @@ describe('/api/v1/events/:eventId/program-items', () => {
 
       const data = {
         title: 'Evening Activity',
-        details: 'Eventfire and songs',
+        description: 'Eventfire and songs',
+        notes: 'Firewood is in the shed',
         location: 'Main Field',
         date: '2025-07-16',
         time: '20:00',
@@ -267,8 +270,11 @@ describe('/api/v1/events/:eventId/program-items', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
 
-      expect(body).toHaveProperty('data.details', data.details);
-      expect(body).toHaveProperty('data.location', data.location);
+      expect(body).toHaveProperty('data.description', {
+        default: data.description,
+      });
+      expect(body).toHaveProperty('data.notes', { default: data.notes });
+      expect(body).toHaveProperty('data.location', { default: data.location });
       expect(body).toHaveProperty('data.plan', 'a');
     });
 
@@ -369,7 +375,8 @@ describe('/api/v1/events/:eventId/program-items', () => {
 
       const update = {
         title: 'Updated Title',
-        details: 'New details',
+        description: 'New description',
+        notes: 'New notes',
         location: 'Sports Hall',
         date: '2025-08-01',
         time: '14:00',
@@ -385,9 +392,14 @@ describe('/api/v1/events/:eventId/program-items', () => {
         .expect(200);
 
       expect(body).toHaveProperty('data.id', programItem.id);
-      expect(body).toHaveProperty('data.title', update.title);
-      expect(body).toHaveProperty('data.details', update.details);
-      expect(body).toHaveProperty('data.location', update.location);
+      expect(body).toHaveProperty('data.title', { default: update.title });
+      expect(body).toHaveProperty('data.description', {
+        default: update.description,
+      });
+      expect(body).toHaveProperty('data.notes', { default: update.notes });
+      expect(body).toHaveProperty('data.location', {
+        default: update.location,
+      });
       expect(body).toHaveProperty('data.date', update.date);
       expect(body).toHaveProperty('data.time', update.time);
       expect(body).toHaveProperty('data.duration', update.duration);
@@ -398,7 +410,7 @@ describe('/api/v1/events/:eventId/program-items', () => {
     it('should update only the provided fields', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const programItem = await createProgramItemForEvent(event, {
-        title: 'Original Title',
+        title: { default: 'Original Title' },
         plan: 'a',
       });
 

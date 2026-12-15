@@ -1,7 +1,7 @@
 import { BedService } from './bed.service.js';
 import { RegistrationService } from '#app/registration/registration.service';
 import httpStatus from 'http-status';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
 import validator from './bed.validation.js';
 import type { Request, Response } from 'express';
 import { BedResource } from '#app/bed/bed.resource';
@@ -63,6 +63,23 @@ export class BedController extends BaseController {
     void this.realtimeService.emit(event.id, 'room', room.id, 'updated');
 
     res.resource(new BedResource(updatedBed));
+  }
+
+  async swap(req: Request, res: Response) {
+    const event = req.modelOrFail('event');
+    const room = req.modelOrFail('room');
+    const bed = req.modelOrFail('bed');
+    const {
+      body: { bedId },
+    } = await req.validate(validator.swap);
+
+    const otherRoomId = await this.bedService.swapBeds(event.id, bed.id, bedId);
+
+    for (const roomId of new Set([room.id, otherRoomId])) {
+      void this.realtimeService.emit(event.id, 'room', roomId, 'updated');
+    }
+
+    res.sendStatus(httpStatus.NO_CONTENT);
   }
 
   async destroy(req: Request, res: Response) {

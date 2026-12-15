@@ -240,32 +240,24 @@
 </template>
 
 <script lang="ts" setup>
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ContactSelect from '@/components/event/contact/ContactSelect.vue';
 import type {
   Message,
   Registration,
   ServiceFile,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import type { Contact, ContactDraft } from '@/components/event/contact/Contact';
 import { QForm, type QSelectOption, useQuasar } from 'quasar';
 import { type QRejectedEntry } from 'quasar';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import RegistrationEmailEditor from '@/components/event/contact/RegistrationEmailEditor.vue';
-import { useServiceNotifications } from '@/composables/serviceHandler';
+import { useAction } from '@/composables/action';
 import { useAPIService } from '@/services/APIService';
 import FileInput, {
   type FileInputModel,
 } from '@/components/common/inputs/FileInput.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { usePermissions } from '@/composables/permissions';
 import MessageSendCheckDialog from '@/components/event/contact/MessageSendCheckDialog.vue';
 import {
@@ -274,7 +266,8 @@ import {
 } from '@/composables/messageDraft';
 import { useRegistrationContact } from '@/composables/registrationContact';
 import { uniqueRegistrations } from '@/components/event/contact/contactHelpers';
-import { eventGroup, forGroup } from '@camp-registration/common/utils';
+import { forGroup } from '@inscriva/common/utils';
+import { eventGroup } from '@inscriva/common/domain/event';
 
 const {
   registrations,
@@ -297,11 +290,12 @@ const quasar = useQuasar();
 const { t } = useI18n();
 const apiService = useAPIService();
 const eventDetailsStore = useEventDetailsStore();
-const { withResultNotification } = useServiceNotifications();
+const { run } = useAction();
 const { can } = usePermissions();
 const { contactFor } = useRegistrationContact();
 
-onMounted(async () => {
+// Called at the end of setup, once the refs it fills are declared.
+async function initialize() {
   if (initialContacts?.length) {
     to.value = [...initialContacts];
   } else if (!draft) {
@@ -316,7 +310,7 @@ onMounted(async () => {
   if (to.value.length > 0) {
     applyDefaultReplyTo();
   }
-});
+}
 
 const formRef = ref<QForm>();
 const to = ref<Contact[]>([]);
@@ -539,19 +533,22 @@ async function send() {
 
   sendInProgress.value = true;
   try {
-    const message = await withResultNotification('send', async () => {
-      return apiService.createMessage(eventId, {
-        // Selected groups may overlap; the server expects each id once.
-        registrationIds: [...recipientIds(to.value)],
-        replyTo: replyTo.value,
-        subject: subject.value,
-        body: text.value,
-        priority: priority.value,
-        attachmentIds: attachments.value
-          ?.filter((v) => v.id !== undefined)
-          .map((file) => file.id),
-      });
-    });
+    const message = await run(
+      'send',
+      () =>
+        apiService.createMessage(eventId, {
+          // Selected groups may overlap; the server expects each id once.
+          registrationIds: [...recipientIds(to.value)],
+          replyTo: replyTo.value,
+          subject: subject.value,
+          body: text.value,
+          priority: priority.value,
+          attachmentIds: attachments.value
+            ?.filter((v) => v.id !== undefined)
+            .map((file) => file.id),
+        }),
+      { feedback: 'result' },
+    );
 
     // Reset all fields on success
     reset();
@@ -839,6 +836,8 @@ function discard() {
 }
 
 defineExpose({ dirty, unsaved, hasContent, load });
+
+void initialize();
 </script>
 
 <style scoped>
@@ -854,7 +853,8 @@ defineExpose({ dirty, unsaved, hasContent, load });
   display: flex;
   width: 100%;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: var(--md3-surface);
   flex: 1 1 0;
   flex-direction: column;
@@ -887,15 +887,17 @@ defineExpose({ dirty, unsaved, hasContent, load });
   min-width: 160px;
 }
 
+/* The floor sits on the box, not the editor: an editor taller than its box
+   spills over the actions on short screens. The composer scrolls instead. */
 .composer-message {
   display: flex;
-  min-height: 0;
+  box-sizing: content-box;
+  min-height: 160px;
   padding: 16px 20px;
   flex: 1 1 auto;
 }
 
 .message-editor {
-  min-height: 160px;
   flex: 1 1 auto;
 }
 

@@ -4,7 +4,7 @@ import type {
   BindOptions,
   ModuleOptions,
 } from '#core/base/AppModule';
-import { SETTING_KEYS } from '@camp-registration/common/settings';
+import { SETTING_KEYS } from '@inscriva/common/settings';
 import { resolve } from '#core/ioc/container';
 import { SettingsRegistry } from '#app/setting/setting.registry';
 import { ProgramPublicSettingsValidation } from './program-public.validation.js';
@@ -24,7 +24,7 @@ export class ProgramPublicModule implements AppModule {
     resolve(SettingsRegistry).register(SETTING_KEYS.PROGRAM_PUBLIC, {
       schema: ProgramPublicSettingsValidation,
       viewPermission: 'event.program_items.view',
-      editPermission: 'event.program_items.update',
+      editPermission: 'event.program_items.edit',
     });
   }
 
@@ -36,6 +36,6 @@ export class ProgramPublicModule implements AppModule {
   }
 
   registerWebRoutes(router: AppRouter): void {
-    router.use('/events', createProgramPublicMetaRouter());
+    router.use(createProgramPublicMetaRouter());
   }
 }

@@ -6,6 +6,7 @@
     v-if="quasar.screen.lt.sm"
     v-model="open"
     :persistent
+    :no-focus
     :snap-points
     no-padding
     @hide="emit('hide')"
@@ -16,6 +17,8 @@
     v-else
     v-model="open"
     :persistent
+    :no-focus
+    :class="{ 'responsive-dialog--top': anchorTop }"
     @hide="emit('hide')"
   >
     <slot />
@@ -26,9 +29,20 @@
 import { useQuasar } from 'quasar';
 import BottomSheet, { type SnapPoint } from '@/components/BottomSheet.vue';
 
-const { persistent = false, snapPoints = undefined } = defineProps<{
+const {
+  persistent = false,
+  snapPoints = undefined,
+  noFocus = false,
+  anchorTop = false,
+} = defineProps<{
   persistent?: boolean;
+  noFocus?: boolean;
   snapPoints?: SnapPoint[] | undefined;
+  /**
+   * Keep the dialog's top edge in place while its content changes height,
+   * instead of centring it: what sits at its top never moves.
+   */
+  anchorTop?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -44,3 +58,12 @@ defineExpose({
   hide: () => (open.value = false),
 });
 </script>
+
+<style>
+/* Unscoped: Quasar teleports the dialog out of this component. The class
+   lands on the dialog's root, the layout is its inner container's. */
+.responsive-dialog--top .q-dialog__inner {
+  align-items: flex-start;
+  padding-top: 48px;
+}
+</style>

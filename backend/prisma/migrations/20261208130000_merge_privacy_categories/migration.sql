@@ -1,0 +1,3 @@
+-- This is an empty migration.
+-- It hosts the data migration in `migration.ts`, which merges retired privacy
+-- data categories in saved forms and appends notice versions without them.

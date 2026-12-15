@@ -1,9 +1,12 @@
 import { BaseService } from '#core/base/BaseService';
 import { permissionRegistry } from '#core/permission/permission.registry';
 import type { Prisma } from '#generated/prisma/client.js';
-import type { EventScopedPermission } from '@camp-registration/common/permissions';
-import type { AccountDeletionBlocker } from '@camp-registration/common/entities';
-import { RESOURCE_VIEW_PERMISSION } from '@camp-registration/common/realtime';
+import type {
+  EventScopedPermission,
+  ScopeGrant,
+} from '@inscriva/common/permissions';
+import type { AccountDeletionBlocker } from '@inscriva/common/entities';
+import { RESOURCE_VIEW_PERMISSION } from '@inscriva/common/realtime';
 import { inject, injectable } from 'inversify';
 import { OrganizationMemberService } from '#app/organizationMember/organization-member.service';
 import { AuditService } from '#app/audit/audit.service';
@@ -25,7 +28,7 @@ type ManagerUpdateData = Pick<
 
 export interface ManagerAuthorization {
   managerId: string;
-  permissions: Set<EventScopedPermission>;
+  permissions: Set<ScopeGrant<'event'>>;
   expiresAt: Date | null;
   revalidate?: boolean;
 }
@@ -62,15 +65,8 @@ export class EventManagerService extends BaseService {
 
     // An expired record grants nothing, but must not mask organization-derived
     // access, which has no expiry of its own.
-    const expired =
-      manager !== null &&
-      manager.expiresAt !== null &&
-      manager.expiresAt <= new Date();
-    const active = expired ? null : manager;
-
-    const managerPermissions = active
-      ? permissionRegistry.for('event').getPermissions(active.role)
-      : [];
+    const active = manager && isActive(manager) ? manager : null;
+    const managerPermissions = active ? recordPermissions(active) : [];
 
     if (
       managerPermissions.length === 0 &&
@@ -88,6 +84,29 @@ export class EventManagerService extends BaseService {
   }
 
   /**
+   * The users whose own live manager record grants `permission` on the event,
+   * for bulk mails: each record resolved as `getManagerAuthorization` does.
+   * Organization-derived access is not included: it has no record to address.
+   */
+  async usersWithManagerPermission(
+    eventId: string,
+    permission: EventScopedPermission,
+  ) {
+    const managers = await this.prisma.eventManager.findMany({
+      where: { eventId },
+      select: {
+        role: true,
+        expiresAt: true,
+        user: { select: { name: true, email: true, locale: true } },
+      },
+    });
+
+    return managers.flatMap(({ user, ...manager }) =>
+      user && recordPermissions(manager).includes(permission) ? [user] : [],
+    );
+  }
+
+  /**
    * Authorization for a system administrator, who is not a event manager and so
    * has no manager record. Grants every resource view permission (so
    * `shouldDeliver` passes for all events), a never-expiring snapshot, and an
@@ -97,24 +116,9 @@ export class EventManagerService extends BaseService {
   getAdminAuthorization(): ManagerAuthorization {
     return {
       managerId: '',
-      permissions: new Set(Object.values(RESOURCE_VIEW_PERMISSION)),
+      permissions: new Set(Object.values(RESOURCE_VIEW_PERMISSION).flat()),
       expiresAt: null,
     };
-  }
-
-  async eventManagerExistsWithUserIdAndEventId(
-    eventId: string,
-    userId: string,
-  ) {
-    return this.prisma.eventManager
-      .findFirst({
-        where: {
-          eventId,
-          userId,
-          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-        },
-      })
-      .then((value) => value !== null);
   }
 
   async eventManagerHasPermission(
@@ -349,4 +353,20 @@ export class EventManagerService extends BaseService {
       return deleted;
     });
   }
+}
+
+interface ManagerRecord {
+  role: string;
+  expiresAt: Date | null;
+}
+
+function isActive(manager: ManagerRecord): boolean {
+  return manager.expiresAt === null || manager.expiresAt > new Date();
+}
+
+/** What a manager record grants: the one place a record is resolved. */
+function recordPermissions(manager: ManagerRecord) {
+  return isActive(manager)
+    ? permissionRegistry.for('event').getPermissions(manager.role)
+    : [];
 }

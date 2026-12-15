@@ -1,14 +1,16 @@
+import type { Translatable } from '@inscriva/common/entities';
 import { Prisma } from '#generated/prisma/client';
 import { BaseService } from '#core/base/BaseService';
 import { injectable } from 'inversify';
 
-type NullableTranslation = string | Record<string, string> | null | undefined;
+type NullableTranslation = Translatable | null | undefined;
 
 interface ProgramItemUpdateDto extends Omit<
   Prisma.ProgramItemUpdateInput,
-  'id' | 'details' | 'location'
+  'id' | 'description' | 'notes' | 'location'
 > {
-  details: NullableTranslation;
+  description: NullableTranslation;
+  notes: NullableTranslation;
   location: NullableTranslation;
 }
 
@@ -66,7 +68,9 @@ export class ProgramItemService extends BaseService {
       data: {
         ...data,
         location: data.location === null ? Prisma.JsonNull : data.location,
-        details: data.details === null ? Prisma.JsonNull : data.details,
+        description:
+          data.description === null ? Prisma.JsonNull : data.description,
+        notes: data.notes === null ? Prisma.JsonNull : data.notes,
       },
     });
   }

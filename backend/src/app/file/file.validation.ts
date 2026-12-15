@@ -1,9 +1,6 @@
 import { z, type ZodType } from 'zod';
-import type { ServiceFileUpdateData } from '@camp-registration/common/entities';
-import {
-  EVENT_BANNER_SLOT,
-  EVENT_LOGO_SLOT,
-} from '@camp-registration/common/form';
+import type { ServiceFileUpdateData } from '@inscriva/common/entities';
+import { EVENT_BANNER_SLOT, EVENT_LOGO_SLOT } from '@inscriva/common/form';
 
 const stream = z.object({
   params: z.object({
@@ -47,9 +44,15 @@ const index = z.object({
     .partial(),
 });
 
+// An empty name or field arrives as null; treat it as not given.
+const OPTIONAL_STRING = z
+  .string()
+  .nullish()
+  .transform((value) => value ?? undefined);
+
 const metadata = z.object({
-  name: z.string().optional(),
-  field: z.string().optional(),
+  name: OPTIONAL_STRING,
+  field: OPTIONAL_STRING,
   locale: z.string().nullable().optional(),
   group: GROUP.nullable().optional(),
   accessLevel: z.enum(['private', 'public']).optional(),

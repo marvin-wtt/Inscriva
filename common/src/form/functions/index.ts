@@ -5,7 +5,6 @@ import htmlDate from './htmlDate.js';
 import translate from './translate.js';
 import objectValues from './objectValues.js';
 import joinStrings from './joinStrings.js';
-import isWaitingList from './isWaitingList.js';
 import daysBetween from './daysBetween.js';
 
 interface FunctionRegistrationParams {
@@ -48,24 +47,9 @@ const functions: FunctionRegistrationParams[] = [
     func: joinStrings,
   },
   {
-    name: 'isWaitingList',
-    func: isWaitingList,
-  },
-  {
     name: 'daysBetween',
     func: daysBetween,
   },
 ];
-
-export {
-  isMinor,
-  isAdult,
-  subtractYears,
-  htmlDate,
-  translate,
-  isWaitingList,
-  daysBetween,
-  functions,
-};
 
 export default functions;

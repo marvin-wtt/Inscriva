@@ -31,11 +31,11 @@
         </q-select>
 
         <div class="field-grid field-grid--2">
-          <chore-date-input
+          <event-date-input
             v-model="from"
             :label="t('field.from')"
           />
-          <chore-date-input
+          <event-date-input
             v-model="to"
             :label="t('field.to')"
             :min="from ?? undefined"
@@ -85,11 +85,11 @@ import { computed, ref } from 'vue';
 import type {
   ChoreMemberRemovalQuery,
   Registration,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import { formatPersonName } from '@/utils/formatters';
 import { formatLocalDate } from '@/utils/date';
-import ChoreDateInput from '@/components/event/chorePlanner/ChoreDateInput.vue';
+import EventDateInput from '@/components/event/EventDateInput.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 

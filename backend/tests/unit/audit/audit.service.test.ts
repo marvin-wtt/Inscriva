@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockDeep, type DeepMockProxy } from 'vitest-mock-extended';
 import type { AuditLog, PrismaClient } from '#generated/prisma/client.js';
-import type { AuditDetails } from '@camp-registration/common/entities';
+import type { AuditDetails } from '@inscriva/common/entities';
 import { AuditService } from '#app/audit/audit.service';
 import type { AuditChangePolicy, AuditSubject } from '#app/audit/audit.policy';
 import { runWithRequestContext } from '#core/context/requestContext';
@@ -31,7 +31,7 @@ function latestEntry(overrides: Partial<AuditLog> = {}): AuditLog {
 // Runs `fn` as if inside a request authenticated as `userId`.
 function asUser<T>(userId: string | undefined, fn: () => Promise<T>) {
   return new Promise<T>((resolve, reject) => {
-    runWithRequestContext({ userId }, () => {
+    runWithRequestContext({ requestId: 'req-1', userId }, () => {
       fn().then(resolve, reject);
     });
   });

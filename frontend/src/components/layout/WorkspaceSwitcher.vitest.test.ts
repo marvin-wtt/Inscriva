@@ -28,7 +28,7 @@ vi.mock('vue-i18n', () => ({
 
 vi.mock('@/stores/event-details-store', () => ({
   useEventDetailsStore: () => ({
-    data: { name: EVENT_NAME },
+    data: { name: { default: EVENT_NAME } },
     isLoading: false,
   }),
 }));
@@ -39,6 +39,10 @@ vi.mock('@/stores/organization-details-store', () => ({
 
 vi.mock('@/stores/newsletter-store', () => ({
   useNewsletterStore: () => ({ data: [], isLoading: false }),
+}));
+
+vi.mock('@/stores/profile-store', () => ({
+  useProfileStore: () => ({ adminAccess: [] }),
 }));
 
 // The panel itself is exercised through its own stores; here only the shell it

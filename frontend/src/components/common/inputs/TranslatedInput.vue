@@ -13,7 +13,9 @@
           <q-input
             v-model="value"
             :model-modifiers="modifiers"
+            @update:model-value="onSingleInput"
             v-bind="inputProps"
+            :autofocus="props.autofocus"
           >
             <!-- Parent slots -->
             <template
@@ -43,15 +45,16 @@
             <template v-if="modifiers.number">
               <!-- Numeric inputs -->
               <q-input
-                v-for="(locale, index) in keys"
-                :key="index"
+                v-for="(locale, index) in shownKeys"
+                :key="locale"
                 v-model.number="translations[locale]"
                 v-bind="inputProps"
+                :autofocus="props.autofocus && index === 0"
                 :lang="languageOf(locale)"
                 :aria-label="fieldAriaLabel(locale)"
                 :disable="Boolean(props.disable) || isAutoTranslating(locale)"
                 :loading="Boolean(props.loading) || isAutoTranslating(locale)"
-                clearable
+                :clearable="!canRemove(locale)"
                 @clear="clearTranslation(locale)"
               >
                 <template #prepend>
@@ -71,7 +74,11 @@
                 </template>
 
                 <template
-                  v-if="canAutoTranslate(locale) || slots.append"
+                  v-if="
+                    canAutoTranslate(locale) ||
+                    canRemove(locale) ||
+                    slots.append
+                  "
                   #append
                 >
                   <q-btn
@@ -88,6 +95,25 @@
                   >
                     <q-tooltip>
                       {{ t('autoTranslate') }}
+                    </q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-if="canRemove(locale)"
+                    icon="close"
+                    round
+                    flat
+                    dense
+                    size="sm"
+                    class="translate-action"
+                    :disable="Boolean(props.disable)"
+                    :aria-label="
+                      t('removeLocale', { language: localeName(locale) })
+                    "
+                    :data-test="`remove-translation-${locale}`"
+                    @click.stop="clearTranslation(locale)"
+                  >
+                    <q-tooltip>
+                      {{ t('removeLocale', { language: localeName(locale) }) }}
                     </q-tooltip>
                   </q-btn>
                   <slot
@@ -109,15 +135,16 @@
             <!-- Other inputs -->
             <template v-else>
               <q-input
-                v-for="(locale, index) in keys"
-                :key="index"
+                v-for="(locale, index) in shownKeys"
+                :key="locale"
                 v-model="translations[locale]"
                 v-bind="inputProps"
+                :autofocus="props.autofocus && index === 0"
                 :lang="languageOf(locale)"
                 :aria-label="fieldAriaLabel(locale)"
                 :disable="Boolean(props.disable) || isAutoTranslating(locale)"
                 :loading="Boolean(props.loading) || isAutoTranslating(locale)"
-                clearable
+                :clearable="!canRemove(locale)"
                 @clear="clearTranslation(locale)"
               >
                 <template #prepend>
@@ -133,7 +160,11 @@
                 </template>
 
                 <template
-                  v-if="canAutoTranslate(locale) || slots.append"
+                  v-if="
+                    canAutoTranslate(locale) ||
+                    canRemove(locale) ||
+                    slots.append
+                  "
                   #append
                 >
                   <q-btn
@@ -149,6 +180,25 @@
                     @click.stop="autoTranslateInto(locale)"
                   >
                     <q-tooltip>{{ t('autoTranslate') }}</q-tooltip>
+                  </q-btn>
+                  <q-btn
+                    v-if="canRemove(locale)"
+                    icon="close"
+                    round
+                    flat
+                    dense
+                    size="sm"
+                    class="translate-action"
+                    :disable="Boolean(props.disable)"
+                    :aria-label="
+                      t('removeLocale', { language: localeName(locale) })
+                    "
+                    :data-test="`remove-translation-${locale}`"
+                    @click.stop="clearTranslation(locale)"
+                  >
+                    <q-tooltip>
+                      {{ t('removeLocale', { language: localeName(locale) }) }}
+                    </q-tooltip>
                   </q-btn>
                   <slot
                     v-if="slots.append"
@@ -166,6 +216,19 @@
                 </template>
               </q-input>
             </template>
+            <!-- One language at a time: with many locales a field each would be
+                 a long list, so the author adds the ones they write in. -->
+            <div
+              v-if="missingKeys.length"
+              class="row"
+              data-test="add-translation"
+            >
+              <add-locale-menu
+                :locales="missingKeys"
+                :disable="Boolean(props.disable)"
+                @add="addLocale"
+              />
+            </div>
           </div>
         </div>
       </transition>
@@ -183,6 +246,7 @@
 
 <script lang="ts" setup>
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
+import AddLocaleMenu from '@/components/common/localization/AddLocaleMenu.vue';
 import { computed, ref, watch } from 'vue';
 import { type QInputProps } from 'quasar';
 import TranslationToggleBtn from '@/components/common/inputs/TranslationToggleBtn.vue';
@@ -193,6 +257,8 @@ import {
 } from '@/composables/passthroughProps';
 import { useTranslationStore } from '@/stores/translation-store';
 import { COUNTRY_LOCALES } from '@/i18n/locales';
+import { useAddedLocales, useLanguageName } from '@/composables/addedLocales';
+import { DEFAULT_LOCALE_KEY } from '@inscriva/common/entities';
 
 type Translations = Record<string, string | number>;
 type ModelValueType = undefined | null | string | number | Translations;
@@ -213,6 +279,15 @@ interface Props extends Omit<
   // itself — for values that can differ per locale but aren't language text,
   // e.g. a number.
   noTranslation?: boolean | undefined;
+  // Show the user's language and those with text, adding others one at a
+  // time. Ignored with `countries`: every country group needs its own value.
+  addLanguages?: boolean | undefined;
+  // A `PerGroup` value: a single value is stored bare. Otherwise the value is
+  // a `Translatable`, and a single text is stored under its `default` key.
+  perGroup?: boolean | undefined;
+  // A native attribute, not a QInput prop — declared so it is forwarded to the
+  // inputs instead of falling through to the wrapper's root element.
+  placeholder?: string | undefined;
 }
 
 // Global scope for the `country.*` lookup in localeName() below — explicit
@@ -228,7 +303,10 @@ const { t } = useI18n();
 // language-translation API makes no sense.
 const translationStore = useTranslationStore();
 const translationAvailable = computed<boolean>(
-  () => !props.noTranslation && translationStore.available === true,
+  () =>
+    !props.noTranslation &&
+    !props.perGroup &&
+    translationStore.available === true,
 );
 
 const [model, modifiers] = defineModel<ModelValueType>();
@@ -239,14 +317,21 @@ const props = withDefaults(defineProps<Props>(), {
   always: false,
   defaultUntranslated: false,
   noTranslation: false,
+  addLanguages: false,
+  perGroup: false,
 });
 
+// `autofocus` goes to the first input only: on each of them, the last
+// would win, and the first would lose focus and show its rule's error.
 const inputProps = usePassthroughProps(props, [
+  'autofocus',
   'locales',
   'countries',
   'always',
   'defaultUntranslated',
   'noTranslation',
+  'addLanguages',
+  'perGroup',
 ]);
 
 const keys = computed<string[]>(() => props.countries ?? props.locales);
@@ -268,6 +353,33 @@ const enabled = computed<boolean>(() => {
   return keys.value.length > 1;
 });
 
+const addsLocales = computed<boolean>(
+  () => props.addLanguages && !props.countries,
+);
+
+const addedLocales = useAddedLocales(keys, () =>
+  keys.value.filter((key) => hasContent(translations.value[key])),
+);
+
+const shownKeys = computed<string[]>(() =>
+  addsLocales.value ? addedLocales.shownLocales.value : keys.value,
+);
+
+const missingKeys = computed<string[]>(() =>
+  addsLocales.value ? addedLocales.missingLocales.value : [],
+);
+
+function canRemove(locale: string): boolean {
+  return addsLocales.value && addedLocales.canRemove(locale);
+}
+
+function addLocale(locale: string) {
+  addedLocales.add(locale);
+  if (canAutoTranslate(locale)) {
+    void autoTranslateInto(locale);
+  }
+}
+
 // In translated mode the per-locale flag stands in for the field icon, so the
 // parent's `before` slot is dropped to avoid doubling up glyphs on every row.
 // `prepend` and `append` are dropped too — they're composed alongside the locale
@@ -283,18 +395,14 @@ const translatedSlots = computed<Partial<ForwardedFieldSlots>>(() => {
 
 // Localized country/language name for the locale marker tooltip; falls back to
 // the uppercased code when the name is unknown.
+const languageName = useLanguageName();
 function localeName(value: string): string {
   if (props.countries) {
     const key = `country.${value.toLowerCase()}`;
     return te(key) ? tGlobal(key) : value.toUpperCase();
   }
 
-  try {
-    const names = new Intl.DisplayNames([locale.value], { type: 'language' });
-    return names.of(value) ?? value.toUpperCase();
-  } catch {
-    return value.toUpperCase();
-  }
+  return languageName(value);
 }
 
 // The flag + code prepend is visual only, so screen readers can't tell one
@@ -310,43 +418,96 @@ function defaultUseTranslations(): boolean {
     return !props.defaultUntranslated;
   }
 
-  return typeof model.value === 'object';
+  return isTranslated(model.value);
+}
+
+// Translated once a key other than the untranslated text is set.
+function isTranslated(value: ModelValueType): value is Translations {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  return (
+    props.perGroup ||
+    Object.keys(value).some((key) => key !== DEFAULT_LOCALE_KEY)
+  );
 }
 
 function defaultValue(): string | number {
-  // If the model value if an object and there is only one locale, we assume that the object is a translation and
-  //  contains a translation for the given locale
-  if (
-    keys.value.length === 1 &&
-    model.value !== null &&
-    typeof model.value === 'object'
-  ) {
-    const locale = keys.value[0]!;
-
-    if (!(locale in model.value)) {
-      return Object.values(model.value)[0] ?? '';
-    }
-
-    return model.value[locale] ?? '';
+  const current = model.value;
+  if (current == null) {
+    return '';
   }
 
-  return typeof model.value === 'string' || typeof model.value === 'number'
-    ? model.value
-    : '';
+  if (typeof current !== 'object') {
+    return current;
+  }
+
+  // A single locale edits one value; the untranslated text wins over it.
+  const single = props.perGroup ? undefined : current[DEFAULT_LOCALE_KEY];
+  const locale = keys.value.length === 1 ? keys.value[0] : undefined;
+
+  return (
+    single ??
+    (locale !== undefined ? current[locale] : undefined) ??
+    Object.values(current)[0] ??
+    ''
+  );
 }
 
+// Untranslated text isn't spread over the locales here: turning translations
+// on seeds them from the single input, which may have been edited by then.
 function defaultTranslations(): Translations {
-  return typeof model.value === 'object' && model.value ? model.value : {};
+  return isTranslated(model.value) ? toTranslations(model.value) : {};
+}
+
+// Translations kept while the single input is shown were written for its old
+// text, so an edit there drops them for a fresh seed when switching back.
+function onSingleInput() {
+  translations.value = {};
+}
+
+// Only what the fields show: untranslated text next to translations fills the
+// locales without their own and is dropped, never stored unseen.
+function toTranslations(value: Translations): Translations {
+  if (props.perGroup) {
+    return { ...value };
+  }
+
+  const { [DEFAULT_LOCALE_KEY]: untranslated, ...result } = value;
+  if (untranslated !== undefined && hasContent(untranslated)) {
+    for (const key of keys.value) {
+      if (!hasContent(result[key])) {
+        result[key] = untranslated;
+      }
+    }
+  }
+  return result;
+}
+
+// What the single input stores: a translatable keeps even a lone text in a
+// record, and is none at all without text — an empty record would read as set.
+function singleModelValue(single: string | number): ModelValueType {
+  if (props.perGroup) {
+    return single;
+  }
+
+  return hasContent(single) ? { [DEFAULT_LOCALE_KEY]: single } : null;
+}
+
+function currentModelValue(): ModelValueType {
+  return useTranslations.value && enabled.value
+    ? translatedModelValue()
+    : singleModelValue(value.value);
 }
 
 const lastEmittedValue = ref<ModelValueType>();
 watch(
   [translations, value, useTranslations],
   () => {
-    const v =
-      useTranslations.value && enabled.value ? translations.value : value.value;
+    const v = currentModelValue();
 
-    if (v !== lastEmittedValue.value) {
+    if (!sameValue(v, lastEmittedValue.value)) {
       lastEmittedValue.value = v;
 
       model.value = v;
@@ -355,10 +516,33 @@ watch(
   { deep: true },
 );
 
+// What the per-locale inputs store: only the locales with text, and none at
+// all without any — an empty entry would read as written.
+function translatedModelValue(): ModelValueType {
+  if (props.perGroup) {
+    return { ...translations.value };
+  }
+
+  const entries = Object.entries(translations.value).filter(([, text]) =>
+    hasContent(text),
+  );
+  return entries.length > 0 ? Object.fromEntries(entries) : null;
+}
+
+function sameValue(a: ModelValueType, b: ModelValueType): boolean {
+  if (typeof a !== 'object' || a === null) {
+    return a === b;
+  }
+
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+// With languages added one at a time, clearing one removes its field too.
 function clearTranslation(locale: string) {
   if (locale in translations.value) {
     delete translations.value[locale];
   }
+  addedLocales.remove(locale);
 }
 
 // Bumped on every run, so a superseded one can neither write its stale result
@@ -372,7 +556,7 @@ const autoTranslating = computed<boolean>(
 const userLocale = computed<string>(() => locale.value.split('-')[0]!);
 
 function hasContent(value: string | number | undefined): boolean {
-  return value != null && value !== '';
+  return value != null && String(value).trim() !== '';
 }
 
 // True while this locale's field is being filled by an in-flight request — it
@@ -442,12 +626,11 @@ async function fillTranslations(
       return;
     }
 
-    // A missing/null entry means that locale's translation failed — either
-    // the whole request failed (store already surfaced an error
-    // notification) or just that locale did within an otherwise-successful
-    // batch; either way, leave that field untouched.
+    // A missing/null entry means just that locale failed within the batch;
+    // leave its field untouched. A failed request has been reported and
+    // rejected before this point.
     targetLocales.forEach((targetLocale) => {
-      const translated = results?.[languageOf(targetLocale)];
+      const translated = results[languageOf(targetLocale)];
       if (translated == null) {
         return;
       }
@@ -504,7 +687,9 @@ watch(
         translations.value[seedLocale] = value.value;
       }
 
-      if (translationAvailable.value) {
+      // Languages are added one at a time, each translated as it is added;
+      // filling all of them here would list every one again.
+      if (translationAvailable.value && !addsLocales.value) {
         // The text isn't necessarily written in the user's own locale, so the
         // freshly seeded field is translated too and the source language is
         // detected rather than assumed. Locales the user already filled are
@@ -541,38 +726,52 @@ watch(
 watch(
   () => model.value,
   (newValue) => {
-    if (typeof newValue === 'string' || typeof newValue === 'number') {
-      value.value = newValue;
-      useTranslations.value = false;
-    } else if (typeof newValue === 'object' && newValue !== null) {
-      translations.value = newValue;
-      useTranslations.value = true;
-    } else {
+    if (sameValue(newValue, lastEmittedValue.value)) {
+      return;
+    }
+
+    if (newValue == null) {
       value.value = '';
       translations.value = {};
+    } else if (isTranslated(newValue)) {
+      translations.value = toTranslations(newValue);
+      useTranslations.value = true;
+    } else {
+      translations.value = {};
+      value.value = defaultValue();
+      useTranslations.value = false;
     }
+
+    // A value from the parent is mirrored, not echoed back: rewritten to what
+    // the fields show, it would turn a reset draft or a refetch into an edit.
+    lastEmittedValue.value = currentModelValue();
   },
 );
 </script>
 
 <i18n lang="yaml" locale="en">
 autoTranslate: 'Translate from another language'
+removeLocale: 'Remove {language}'
 </i18n>
 
 <i18n lang="yaml" locale="de">
 autoTranslate: 'Aus einer anderen Sprache übersetzen'
+removeLocale: '{language} entfernen'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
 autoTranslate: 'Traduire depuis une autre langue'
+removeLocale: 'Retirer : {language}'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
 autoTranslate: 'Przetłumacz z innego języka'
+removeLocale: 'Usuń: {language}'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
 autoTranslate: 'Přeložit z jiného jazyka'
+removeLocale: 'Odebrat: {language}'
 </i18n>
 
 <style scoped>

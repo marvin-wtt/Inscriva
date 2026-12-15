@@ -1,6 +1,4 @@
 import {
-  MatrixDropdownRowModelBase,
-  MatrixDynamicRowModel,
   PanelModel,
   QuestionPanelDynamicModel,
   SurveyModel,
@@ -10,8 +8,24 @@ import 'survey-core/i18n/french';
 import 'survey-core/i18n/polish';
 import 'survey-core/i18n/czech';
 import type { IDataIssue, IPanel, PanelModelBase, Question } from 'survey-core';
-import { setVariables } from '@camp-registration/common/form';
+import {
+  answeredSpecialCategoryQuestions,
+  clearSpecialCategoryAnswers,
+  consentAnswers,
+  displayValueOf,
+  proofRecords,
+  withoutSensitiveProof,
+  isSpecialCategory,
+  unconsentedQuestions,
+  extractEventData,
+  extractPaymentAmounts,
+  answerPathOf,
+  joinPath,
+  prepareEventSurvey,
+} from '@inscriva/common/form';
+import { type ProofRecords } from '@inscriva/common/entities';
 import type { EventWithFreePlaces } from '#app/event/event.types';
+import { eventLogoUrl } from '#app/event/event.util';
 import { withTimeout } from '#utils/promiseUtils';
 
 /** One field of a form, flattened out of the survey's structure. */
@@ -26,6 +40,8 @@ export interface FormAnswer {
   displayValue: unknown;
   /** The answer is a stored file reference, never something to print. */
   isFile: boolean;
+  /** Tagged with a special category: never printed in a mail. */
+  isSensitive: boolean;
 }
 
 /** A reason the submitted data does not fit the form. */
@@ -45,13 +61,8 @@ interface PlainDataEntry {
   value: unknown;
   displayValue: unknown;
   questionType?: string;
+  privacyCategory?: unknown;
   data?: PlainDataEntry[];
-}
-
-interface TaggedPlainDataEntry {
-  value: unknown;
-  eventDataType?: unknown;
-  data?: TaggedPlainDataEntry[];
 }
 
 /**
@@ -73,7 +84,6 @@ const FILE_TYPE = 'file';
 // is async, so this only bounds a fallback.
 const ASYNC_VALIDATION_TIMEOUT_MS = 5_000;
 
-const PATH_SEPARATOR = '.';
 const LABEL_SEPARATOR = ' > ';
 
 const ISSUE_MESSAGES: Record<IDataIssue['type'], string> = {
@@ -97,41 +107,47 @@ const fileValues = (question: Question): unknown[] => {
   return Array.isArray(value) ? value : [value];
 };
 
-// The location of a question's value in the form data, in the notation
-// `setData()` uses for its issues: `panel[1].question`, `matrix[0].column` for
-// a dynamic matrix row, `matrix.row.column` for a named one.
-const questionPath = (question: Question): string => {
-  const name = question.getValueName();
-  const parent = question.parentQuestion;
-  // Typed as always set, but null for a question that is not nested.
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-  if (!parent) {
-    return name;
-  }
+// SurveyJS reports where an issue sits as `panel[1].question`; the form's
+// own notation is `panel.1.question`.
+const issuePath = (path: string): string => path.replace(/\[(\d+)]/g, '.$1');
 
-  const parentPath = questionPath(parent);
-  const row: unknown = question.data;
+/** A plain-data entry with whether its answer must never be printed. */
+interface SensitivityEntry extends PlainDataEntry {
+  isSensitive: boolean;
+  data?: SensitivityEntry[];
+}
 
-  if (parent instanceof QuestionPanelDynamicModel) {
-    const index = parent.panels.findIndex((panel) =>
-      panel.questions.includes(question),
-    );
-    return `${parentPath}[${String(index)}].${name}`;
-  }
-  if (row instanceof MatrixDynamicRowModel) {
-    return `${parentPath}[${String(row.rowIndex - 1)}].${name}`;
-  }
-  if (row instanceof MatrixDropdownRowModelBase) {
-    return `${parentPath}.${String(row.rowName)}.${name}`;
-  }
-
-  return `${parentPath}.${name}`;
-};
-
-function flattenAnswers(
+/**
+ * Marks what a special-category tag covers: the tagged question and, for a
+ * container, everything inside it — as the purge clears it. Its children
+ * carry no tag of their own.
+ */
+function markSensitive(
   entries: PlainDataEntry[],
-  trail: { path: string; label: string }[],
-): FormAnswer[] {
+  inherited = false,
+): SensitivityEntry[] {
+  return entries.map((entry) => {
+    const isSensitive = inherited || isSpecialCategory(entry.privacyCategory);
+
+    return {
+      ...entry,
+      isSensitive,
+      data: entry.data && markSensitive(entry.data, isSensitive),
+    };
+  });
+}
+
+interface FlatEntry<T> {
+  entry: T;
+  path: string;
+  label: string;
+}
+
+/** The answers of a plain-data tree, each with where it sits in the form. */
+function flattenEntries<T extends PlainDataEntry & { data?: T[] }>(
+  entries: T[],
+  trail: { path: string; label: string }[] = [],
+): FlatEntry<T>[] {
   return entries.flatMap((entry) => {
     const name = String(entry.name);
     // The rows and panels a container expands into are titled generically
@@ -155,19 +171,52 @@ function flattenAnswers(
       children?.length &&
       (questionType === undefined || CONTAINER_TYPES.has(questionType))
     ) {
-      return flattenAnswers(children, nested);
+      return flattenEntries(children, nested);
     }
 
     return [
       {
-        path: nested.map((part) => part.path).join(PATH_SEPARATOR),
+        entry,
+        path: joinPath(...nested.map((part) => part.path)),
         label: nested.map((part) => part.label).join(LABEL_SEPARATOR),
-        value: entry.value,
-        displayValue: entry.displayValue,
-        isFile: questionType === FILE_TYPE,
       },
     ];
   });
+}
+
+// A promise would outlive the loan: another response could be loaded into the
+// form before it settles.
+type NotAPromise<T> = T extends PromiseLike<unknown> ? never : T;
+
+/** A stored registration, as `registrationForms` reads it. */
+export interface StoredResponse {
+  group: string | null;
+  locale: string;
+  data: unknown;
+}
+
+/**
+ * One form per group and locale of an event, for code that walks many of its
+ * registrations: building the survey is the costly part, loading a response
+ * into it is not. A form is lent with the response loaded, for a synchronous
+ * read only — what it returns is all that leaves the loan.
+ */
+export function registrationForms(event: EventWithFreePlaces) {
+  const forms = new Map<string, RegistrationForm>();
+
+  return <T>(
+    response: StoredResponse,
+    read: (form: RegistrationForm) => NotAPromise<T>,
+  ): T => {
+    const key = `${response.group ?? ''}|${response.locale}`;
+    let form = forms.get(key);
+    if (!form) {
+      form = new RegistrationForm(event, response.group, response.locale);
+      forms.set(key, form);
+    }
+
+    return read(form.load(response.data));
+  };
 }
 
 /**
@@ -179,17 +228,20 @@ export class RegistrationForm {
   private readonly survey: SurveyModel;
   private issues: IDataIssue[] = [];
 
-  // `group` is the group the form is answered for. Without one, only a
-  // single-group event knows it — enough to read the answers back.
+  // `group` is the group the form is answered for: it can change what the
+  // form shows and computes. Null only a single-group event can resolve.
   constructor(
-    event: EventWithFreePlaces,
-    options?: { locale?: string; group?: string | null | undefined },
+    event: EventWithFreePlaces & { hasLogo?: boolean },
+    group: string | null,
+    locale = 'en-US',
   ) {
     this.survey = new SurveyModel(event.form);
-
-    // SurveyJS resolves `de-DE` to its `de` strings, but not `de_DE`.
-    this.survey.locale = (options?.locale ?? 'en-US').replace('_', '-');
-    setVariables(this.survey, event, { group: options?.group });
+    // As the browser sets it up: proof texts are compared with its own.
+    prepareEventSurvey(
+      this.survey,
+      { ...event, logo: eventLogoUrl(event) },
+      { group, locale },
+    );
   }
 
   /** Replaces the response the form holds, running the form's logic on it. */
@@ -216,7 +268,7 @@ export class RegistrationForm {
    */
   async dataErrors(): Promise<FormDataError[]> {
     const structuralErrors = this.issues.map((issue) => ({
-      path: issue.path,
+      path: issuePath(issue.path),
       message: ISSUE_MESSAGES[issue.type],
     }));
 
@@ -227,7 +279,7 @@ export class RegistrationForm {
         fileValues(question).some((value) => typeof value !== 'string'),
       )
       .map((question) => ({
-        path: questionPath(question),
+        path: answerPathOf(question),
         message: 'Invalid file reference',
       }));
 
@@ -245,31 +297,83 @@ export class RegistrationForm {
   }
 
   /** The answers of the questions tagged with an `eventDataType`, by tag. */
-  extractEventData(): Record<string, unknown[]> {
-    const plain = this.survey.getPlainData({
-      includeEmpty: true,
-      includeValues: true,
-      calculations: [{ propertyName: 'eventDataType' }],
-    });
+  extractEventData(
+    field: 'value' | 'displayValue' = 'value',
+  ): Record<string, unknown[]> {
+    return extractEventData(this.survey, field);
+  }
 
-    const eventData: Record<string, unknown[]> = {};
-    // The survey lists only top-level questions; those of a dynamic panel or
-    // matrix sit in the `data` of its panel and row entries.
-    const collect = (entries: TaggedPlainDataEntry[]) => {
-      for (const entry of entries) {
-        const tag = entry.eventDataType;
-        if (typeof tag !== 'string' || !tag) {
-          collect(entry.data ?? []);
-          continue;
-        }
-
-        // Undefined is not accepted by prisma and must be replaced with null
-        (eventData[tag] ??= []).push(entry.value ?? null);
+  /**
+   * `data` as a reader sees it in the survey's locale: choices by their labels,
+   * yes/no as words, dates numeric — in `dateLocale`'s format. Answers no
+   * question of the form holds any more stay as stored.
+   */
+  displayData(dateLocale = this.survey.locale): Record<string, unknown> {
+    const display: Record<string, unknown> = { ...this.data };
+    for (const question of this.survey.getAllQuestions()) {
+      if (!question.isEmpty()) {
+        display[question.getValueName()] = displayValueOf(question, dateLocale);
       }
-    };
-    collect(plain);
+    }
 
-    return eventData;
+    return display;
+  }
+
+  /**
+   * The questions kept as proof, as the survey shows them in the response's
+   * locale: consents (Art. 7(1)) and any the form marks.
+   */
+  proofRecords(): ProofRecords {
+    return proofRecords(this.survey);
+  }
+
+  /** `records` without answers this form now tags sensitive; null if unchanged. */
+  withoutSensitiveProof(records: ProofRecords): ProofRecords | null {
+    return withoutSensitiveProof(records, this.survey);
+  }
+
+  /**
+   * The columns the consents imply (architecture/privacy.md, 5): `newsletterConsent`
+   * from the consent asked for the newsletter, null when the form never asks.
+   * Any yes counts — the newsletter goes to the registration's address.
+   */
+  consentColumns(): { newsletterConsent: boolean | null } {
+    const answers = consentAnswers(this.survey, 'newsletter');
+
+    return {
+      newsletterConsent:
+        answers.length > 0 ? answers.some((value) => value === true) : null,
+    };
+  }
+
+  /** Questions answered without the consent their category rests on. */
+  unconsentedQuestions(consentCategories: ReadonlySet<string>): string[] {
+    return unconsentedQuestions(this.survey, consentCategories).map(
+      (question) => question.getValueName(),
+    );
+  }
+
+  /** Special-category questions this response answers. */
+  sensitiveAnswers(): string[] {
+    return answeredSpecialCategoryQuestions(this.survey).map((question) =>
+      question.getValueName(),
+    );
+  }
+
+  /**
+   * The response without answers to special-category questions (architecture/privacy.md,
+   * 6 and 8). Clears them in this form: what is read afterwards is the cleared
+   * response, until the next `load`.
+   */
+  withoutSensitiveAnswers(): Record<string, unknown> {
+    clearSpecialCategoryAnswers(this.survey);
+
+    return this.data;
+  }
+
+  /** What the answers add to the event price, for `computeAmountDue`. */
+  paymentAmounts(): number[] {
+    return extractPaymentAmounts(this.survey);
   }
 
   /**
@@ -281,9 +385,19 @@ export class RegistrationForm {
     const plain = this.survey.getPlainData({
       includeEmpty: true,
       includeQuestionTypes: true,
+      calculations: [{ propertyName: 'privacyCategory' }],
     });
 
-    return flattenAnswers(plain, []);
+    return flattenEntries(markSensitive(plain)).map(
+      ({ entry, path, label }) => ({
+        path,
+        label,
+        value: entry.value,
+        displayValue: entry.displayValue,
+        isFile: entry.questionType === FILE_TYPE,
+        isSensitive: entry.isSensitive,
+      }),
+    );
   }
 
   // Runs the form's own rules (required, validators, ...) and returns whether
@@ -332,7 +446,7 @@ export class RegistrationForm {
   private validationErrors(): FormDataError[] {
     const errors = [
       ...this.survey.getAllQuestions(true, undefined, true).map((question) => ({
-        path: questionPath(question),
+        path: answerPathOf(question),
         element: question,
       })),
       ...this.panels(),
@@ -358,7 +472,10 @@ export class RegistrationForm {
 
       return panels
         .filter((panel) => panel instanceof PanelModel)
-        .map((panel) => ({ path: `${prefix}${panel.name}`, element: panel }));
+        .map((panel) => ({
+          path: joinPath(prefix, panel.name),
+          element: panel,
+        }));
     };
 
     const staticPanels = this.survey.pages.flatMap((page) => located('', page));
@@ -367,14 +484,14 @@ export class RegistrationForm {
       .getAllQuestions(true, undefined, true)
       .filter((question) => question instanceof QuestionPanelDynamicModel)
       .flatMap((question) => {
-        const path = questionPath(question);
+        const path = answerPathOf(question);
 
         return question.panels.flatMap((panel, index) => {
-          const itemPath = `${path}[${String(index)}]`;
+          const itemPath = joinPath(path, index);
 
           return [
             { path: itemPath, element: panel },
-            ...located(`${itemPath}${PATH_SEPARATOR}`, panel),
+            ...located(itemPath, panel),
           ];
         });
       });

@@ -1,13 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SurveyModel } from 'survey-core';
 import { fakeEventData } from '../../util/faker.js';
-import { setVariables } from '../../../src/form/index.js';
+import { readsWaitingList, setVariables } from '../../../src/form/index.js';
 import { naiveDateTimeToUtcCarrier } from '../../../src/utils/index.js';
 import type { Data } from '../../../src/form/variables/variables.js';
 
 describe('variables', () => {
-  // Relies on patches/survey-core+3.2.1.patch (surveyjs/survey-library#11830)
-  // until `hasLogo` reads the resolved placeholder upstream.
   describe('logo', () => {
     const logo = 'https://api.test/api/v1/events/1/files/slots/logo';
 
@@ -127,7 +125,7 @@ describe('variables', () => {
       setVariables(model, fakeEventData(event));
 
       expect(model.getVariable('event.group')).toBeNull();
-      expect(model.getVariable('event.freePlaces')).toBeNull();
+      expect(model.getVariable('event.waitingList')).toBeNull();
       expect(model.getVariable('event.organizer')).toBe('Verein / Association');
       expect(model.getVariable('event.contactEmail')).toBe('de@test, fr@test');
       expect(model.getVariable('event.maxParticipants')).toBe(15);
@@ -141,23 +139,18 @@ describe('variables', () => {
         group: 'de',
       });
 
-      expect(model.getVariable('event.freePlaces')).toBe(0);
+      expect(model.getVariable('event.waitingList')).toBe(true);
     });
 
-    // Older forms pass the answer along; the free places are the group's.
-    it('should keep forms that pass the free places to isWaitingList working', () => {
+    it("should decide the waiting list by the group's own places", () => {
       const waitingList = (group: string) => {
         const model = new SurveyModel({
-          elements: [{ type: 'country', name: 'country' }],
           calculatedValues: [
-            {
-              name: 'waitingList',
-              expression: 'isWaitingList({event.freePlaces}, {country})',
-            },
+            { name: 'full', expression: '{event.waitingList} = true' },
           ],
         });
-        setVariables(model, fakeEventData(event), { group: group });
-        return model.getVariable('waitingList') as unknown;
+        setVariables(model, fakeEventData(event), { group });
+        return model.getVariable('full') as unknown;
       };
 
       expect(waitingList('fr')).toBe(true);
@@ -200,7 +193,7 @@ describe('variables', () => {
       expect(model.getVariable('event.organizer')).toBe('Association');
       expect(model.getVariable('event.contactEmail')).toBe('fr@test');
       expect(model.getVariable('event.maxParticipants')).toBe(5);
-      expect(model.getVariable('event.freePlaces')).toBe(0);
+      expect(model.getVariable('event.waitingList')).toBe(true);
     });
 
     it('should not follow the answers', () => {
@@ -229,6 +222,96 @@ describe('variables', () => {
       setVariables(model, fakeEventData(event), { group: 'it' });
 
       expect(model.getVariable('event.group')).toBeNull();
+    });
+  });
+
+  describe('price', () => {
+    it('should give the group’s price in major units', () => {
+      const model = new SurveyModel({});
+
+      setVariables(
+        model,
+        fakeEventData({
+          countries: ['de', 'pl'],
+          price: { de: 15000, pl: 12050 },
+        }),
+        { group: 'pl' },
+      );
+
+      expect(model.getVariable('event.price')).toBe(120.5);
+    });
+
+    it('should give it formatted for text, in the form’s language', () => {
+      const model = new SurveyModel({});
+      model.locale = 'de';
+
+      setVariables(model, fakeEventData({ price: 15000, currency: 'EUR' }));
+
+      expect(model.getVariable('event.priceWithCurrency')).toBe('150,00 €');
+    });
+  });
+
+  // Consent texts embed these, and the server compares the wording the browser
+  // showed exactly: every engine must write them alike (architecture/privacy.md, 5).
+  describe('formatting alike on every side', () => {
+    const formatted = (locale: string) => {
+      const model = new SurveyModel();
+      model.locale = locale;
+      setVariables(
+        model,
+        fakeEventData({
+          startAt: '2026-07-01T09:05:00',
+          price: 123450,
+          currency: 'EUR',
+        }),
+      );
+
+      return ['startAtDate', 'startAtTime', 'priceWithCurrency'].map((name) =>
+        model.getVariable(`event.${name}`),
+      );
+    };
+
+    it.each([
+      ['en', ['07/01/2026', '09:05', '€1,234.50']],
+      ['de', ['01.07.2026', '09:05', '1.234,50 €']],
+      ['fr', ['01/07/2026', '09:05', '1 234,50 €']],
+      ['pl', ['01.07.2026', '09:05', '1234,50 €']],
+      ['cs', ['01. 07. 2026', '09:05', '1 234,50 €']],
+    ])('writes %s with one kind of space only', (locale, expected) => {
+      expect(formatted(locale)).toEqual(expected);
+    });
+
+    it('keeps a time in the runtime zone’s DST gap', () => {
+      // 02:30 does not exist in Berlin on that day; read as local time it
+      // would come out as 03:30 there, unlike on a UTC server.
+      vi.stubEnv('TZ', 'Europe/Berlin');
+      const model = new SurveyModel();
+      model.locale = 'de';
+      setVariables(model, fakeEventData({ startAt: '2026-03-29T02:30:00' }));
+      vi.unstubAllEnvs();
+
+      expect(model.getVariable('event.startAtTime')).toBe('02:30');
+    });
+
+    it('reads a carrier after a JSON round trip, as in a queued mail', () => {
+      const naive = '2026-07-01T09:05:00';
+      const queued = JSON.parse(
+        JSON.stringify({ startAt: naiveDateTimeToUtcCarrier(naive) }),
+      ) as { startAt: string };
+      const model = new SurveyModel();
+      model.locale = 'de';
+      setVariables(model, fakeEventData({ startAt: queued.startAt }));
+
+      expect(model.getVariable('event.startAt')).toBe(naive);
+      expect(model.getVariable('event.startAtDate')).toBe('01.07.2026');
+      expect(model.getVariable('event.startAtTime')).toBe('09:05');
+    });
+
+    it('leaves the date empty while none is set', () => {
+      const model = new SurveyModel();
+      setVariables(model, fakeEventData({ startAt: '' }));
+
+      expect(model.getVariable('event.startAtDate')).toBeUndefined();
     });
   });
 
@@ -303,5 +386,24 @@ describe('variables', () => {
 
       expect(model.getVariable('_validationEnabled')).toBe(false);
     });
+  });
+});
+
+describe('readsWaitingList', () => {
+  it('finds the variable anywhere in the form, in any case', () => {
+    expect(
+      readsWaitingList({
+        elements: [{ type: 'html', visibleIf: '{Event.WaitingList} = true' }],
+      }),
+    ).toBe(true);
+    expect(
+      readsWaitingList({ title: { de: 'Warteliste: {event.waitinglist}' } }),
+    ).toBe(true);
+  });
+
+  it('ignores forms without it', () => {
+    expect(readsWaitingList({ elements: [{ name: 'waitingList' }] })).toBe(
+      false,
+    );
   });
 });

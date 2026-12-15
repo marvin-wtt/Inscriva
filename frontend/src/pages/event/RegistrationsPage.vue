@@ -1,6 +1,11 @@
 <template>
   <page-state-handler :error>
+    <registration-data-purged-state
+      v-if="event?.registrationDataPurgedAt"
+      class="absolute fit"
+    />
     <result-table-interactive
+      v-else
       class="absolute fit"
       :loading
       :questions="columns"
@@ -19,12 +24,12 @@ import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useRegistrationsStore } from '@/stores/registration-store';
 import ResultTableInteractive from '@/components/event/table/ResultTableInteractive.vue';
 import { useTemplateStore } from '@/stores/template-store';
-import { useObjectTranslation } from '@/composables/objectTranslation';
 import { useRouteQueryParams } from '@/composables/useRouteQueryParams';
-import type { TableColumnTemplate } from '@camp-registration/common/entities';
+import type { TableColumnTemplate } from '@inscriva/common/entities';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
+import RegistrationDataPurgedState from '@/components/privacy/RegistrationDataPurgedState.vue';
 import RegistrationDetailsDialog from '@/components/event/table/dialogs/RegistrationDetailsDialog.vue';
-import { extractFormFields } from '@/utils/surveyJS';
+import { formQuestionColumns } from '@/components/event/table/useTableTemplateList';
 import type {
   PrintTablesPayload,
   PrintTablesSelection,
@@ -45,8 +50,7 @@ const router = useRouter();
 const route = useRoute();
 const { getStringQueryParam } = useRouteQueryParams();
 const quasar = useQuasar();
-const { locale } = useI18n();
-const { to } = useObjectTranslation();
+const { locale } = useI18n({ useScope: 'global' });
 
 // Started during setup, not awaited: the stores flag themselves loading before
 // the first render, so the page renders its skeletons instead of an idle frame.
@@ -109,21 +113,9 @@ const error = computed<string | null>(() => {
   );
 });
 
-const columns = computed<TableColumnTemplate[]>(() => {
-  if (!event.value?.form) {
-    return [];
-  }
-
-  return extractFormFields(event.value.form).map<TableColumnTemplate>(
-    ({ label, value }) => ({
-      name: value,
-      label: to(label),
-      field: value,
-      align: 'left',
-      sortable: true,
-    }),
-  );
-});
+const columns = computed<TableColumnTemplate[]>(() =>
+  formQuestionColumns(event.value?.form),
+);
 
 function onTemplatesPrint({ templateIds, groups }: PrintTablesSelection) {
   if (!templateStore.data || !event.value) {

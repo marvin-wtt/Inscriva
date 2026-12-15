@@ -1,42 +1,101 @@
 export default {
   email: {
-    reason: '$t(email:footer.cause) vous êtes inscrit à cet événement.',
+    reason: '$t(email:footer.cause) tu t’es inscrit(e) à cet événement.',
     privacyLink:
       'Informations sur la protection des données pour cet événement',
     changes: {
       cleared: 'supprimé',
       file: 'fichier mis à jour',
+      sensitive: 'modifié',
     },
     managerNotification: {
-      subject: 'Nouvelle inscription | {{ event.name }}',
-      preview: "Nouvelle inscription pour l'événement : {{ event.name }}",
-      text: {
-        title: 'Salut,',
-        information:
-          "{{ registration.firstName }} {{ registration.lastName }} s'est inscrit pour {{ event.name }}.",
-        button: 'Voir les inscriptions',
-        greeting: 'Cordialement,',
-        teamName: 'Équipe {{ appName }}',
+      accepted: {
+        subject: 'Nouvelle inscription | {{ event.name }}',
+        preview: 'Nouvelle inscription pour {{ event.name }}',
+        text: {
+          title: 'Nouvelle inscription',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} vient de s’inscrire à {{ event.name }}. L’inscription a été acceptée.',
+          button: 'Voir l’inscription',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) tu es un contact de cet événement.',
+        },
       },
-      footer: {
-        cause: '$t(email:footer.cause) tu es un contact de cet événement.',
+      waitlisted: {
+        subject: 'Nouvelle inscription sur liste d’attente | {{ event.name }}',
+        preview:
+          'Nouvelle inscription sur liste d’attente pour {{ event.name }}',
+        text: {
+          title: 'Nouvelle inscription sur liste d’attente',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} vient de s’inscrire à {{ event.name }}. Il n’y a plus de place, l’inscription est donc sur liste d’attente.',
+          button: 'Voir l’inscription',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) tu es un contact de cet événement.',
+        },
+      },
+      pending: {
+        subject: 'Action requise : nouvelle inscription | {{ event.name }}',
+        preview:
+          'Une nouvelle inscription pour {{ event.name }} attend ta vérification',
+        text: {
+          title: 'Ta vérification est nécessaire',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} vient de s’inscrire à {{ event.name }}. L’inscription reste en attente jusqu’à ce que tu l’acceptes ou la mettes sur liste d’attente.',
+          button: 'Vérifier l’inscription',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) tu es un contact de cet événement.',
+        },
+      },
+      review: {
+        subject:
+          'À vérifier avant d’accepter : nouvelle inscription | {{ event.name }}',
+        preview:
+          'Une nouvelle inscription pour {{ event.name }} doit être vérifiée attentivement',
+        text: {
+          title: 'Vérifie cette inscription avant de l’accepter',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} vient de s’inscrire à {{ event.name }}, mais son navigateur a affiché une autre formulation des questions conservées comme preuve que celle enregistrée. L’inscription reste en attente. Compare les deux versions et clarifie avec la personne inscrite avant de l’accepter.',
+          button: 'Vérifier l’inscription',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) tu es un contact de cet événement.',
+        },
       },
     },
     messageBounced: {
       subject: 'Message non distribué | {{ event.name }}',
       preview:
-        "Un message à {{ recipient }} n'a pas pu être distribué pour {{ event.name }}",
+        'Un message à {{ recipient }} n’a pas pu être distribué pour {{ event.name }}',
       text: {
-        title: 'Salut,',
+        title: 'Ton message n’a pas été distribué',
         information:
-          "Votre message « {{ messageSubject }} » à {{ recipient }} pour {{ event.name }} n'a pas pu être distribué.",
+          '« {{ messageSubject }} » à {{ recipient }} pour {{ event.name }} n’a pas pu être distribué. Vérifie l’adresse e-mail de cette inscription.',
         button: 'Voir les inscriptions',
-        greeting: 'Cordialement,',
-        teamName: 'Équipe {{ appName }}',
       },
       footer: {
         cause: '$t(email:footer.cause) tu es un contact de cet événement.',
       },
+    },
+  },
+  export: {
+    readme: {
+      title: 'Tes données pour {{eventName}}',
+      intro:
+        'Cette archive contient tout ce qui est enregistré sur l’inscription de {{name}} à {{eventName}}, à la date du {{exportedAt}}.',
+      json: 'toutes les données dans un format lisible par machine',
+      csv: 'tes réponses au formulaire, une par ligne',
+      files: 'les fichiers envoyés avec l’inscription',
+      emails: 'les e-mails qui t’ont été envoyés à ce sujet',
+      contact:
+        'Pour toute question sur tes données, adresse-toi à l’organisateur de l’événement.',
+    },
+    column: {
+      question: 'Question',
+      answer: 'Réponse',
     },
   },
 };

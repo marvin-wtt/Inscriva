@@ -14,7 +14,7 @@ import type {
   Registration,
   TableColumnTemplate,
   TableTemplate,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 
 // The helper pulls in the event/registration stores; the template selection
 // under test never calls into it.
@@ -33,14 +33,14 @@ function makePagination(overrides: Partial<Pagination> = {}): Pagination {
 
 const nameColumn: CTableColumnTemplate = {
   name: 'name',
-  label: 'Name',
+  label: { default: 'Name' },
   field: (row) => (row as Registration & { name: string }).name,
   fieldName: 'name',
 };
 
 const ageColumn: CTableColumnTemplate = {
   name: 'age',
-  label: 'Age',
+  label: { default: 'Age' },
   field: (row) => (row as Registration & { age: number }).age,
   fieldName: 'age',
 };
@@ -130,8 +130,14 @@ describe('sortRows', () => {
 
 describe('useResultTableModel template selection', () => {
   const storedTemplates = [
-    { id: 'a', title: 'A', columns: [], order: 1 },
-    { id: 'b', title: 'B', columns: [], order: 2, sortBy: 'name' },
+    { id: 'a', title: { default: 'A' }, columns: [], order: 1 },
+    {
+      id: 'b',
+      title: { default: 'B' },
+      columns: [],
+      order: 2,
+      sortBy: 'name',
+    },
   ] as unknown as TableTemplate[];
 
   // The model is only ever created with its data loaded (the table mounts
@@ -173,7 +179,7 @@ describe('useResultTableModel template selection', () => {
     const { input, model } = setup();
 
     input.templates.value = [
-      { id: 'c', title: 'C', columns: [], order: 0 },
+      { id: 'c', title: { default: 'C' }, columns: [], order: 0 },
       ...storedTemplates,
     ];
     await nextTick();
@@ -186,11 +192,11 @@ describe('useResultTableModel template selection', () => {
     select(model, 'b');
 
     input.templates.value = storedTemplates.map((t) =>
-      t.id === 'b' ? { ...t, title: 'B (renamed)' } : t,
+      t.id === 'b' ? { ...t, title: { default: 'B (renamed)' } } : t,
     );
     await nextTick();
 
-    expect(model.template.value.title).toBe('B (renamed)');
+    expect(model.template.value.title).toEqual({ default: 'B (renamed)' });
   });
 
   it('falls back to the default when the selected template is deleted', async () => {
@@ -240,8 +246,17 @@ describe('useResultTableModel template selection', () => {
 
 describe('useResultTableModel group column', () => {
   const columns = [
-    { name: 'last_name', field: 'computedData.lastName', label: 'Name' },
-    { name: 'group', field: 'group', source: 'meta', label: 'Group' },
+    {
+      name: 'last_name',
+      field: 'computedData.lastName',
+      label: { default: 'Name' },
+    },
+    {
+      name: 'group',
+      field: 'group',
+      source: 'meta',
+      label: { default: 'Group' },
+    },
   ] as TableColumnTemplate[];
 
   function columnNames(countries: string[]) {
@@ -290,6 +305,7 @@ describe('useResultTableModel phases', () => {
       templates: ref(stored),
       event: ref({ countries: [] } as unknown as EventDetails),
       phase: ref(phase),
+      showPlainTemplate: ref(true),
     });
   }
 
@@ -336,5 +352,148 @@ describe('useResultTableModel phases', () => {
     );
 
     expect(model.template.value.id).toBe('overview');
+  });
+});
+
+describe('useResultTableModel plain template', () => {
+  const stored = [
+    { id: 'a', title: 'A', columns: [], order: 1 },
+  ] as unknown as TableTemplate[];
+
+  function setup(
+    showPlainTemplate: boolean,
+    templates: TableTemplate[] = stored,
+    initialTemplateId: string | null = null,
+  ) {
+    return useResultTableModel(
+      {
+        questions: ref<TableColumnTemplate[]>([]),
+        registrations: ref<Registration[]>([]),
+        templates: ref(templates),
+        event: ref({ countries: [] } as unknown as EventDetails),
+        showPlainTemplate: ref(showPlainTemplate),
+      },
+      { initialTemplateId },
+    );
+  }
+
+  const ids = (model: ReturnType<typeof setup>) =>
+    model.templateOptions.value.map((t) => t.id);
+
+  it('is not offered by default', () => {
+    expect(ids(setup(false))).toEqual(['a']);
+  });
+
+  it('is offered last when the event asks for it', () => {
+    expect(ids(setup(true))).toEqual(['a', PLAIN_TEMPLATE_ID]);
+  });
+
+  it('still opens from a link while hidden', () => {
+    const model = setup(false, stored, PLAIN_TEMPLATE_ID);
+
+    expect(model.template.value.id).toBe(PLAIN_TEMPLATE_ID);
+    expect(ids(model)).toEqual(['a', PLAIN_TEMPLATE_ID]);
+  });
+
+  it('stands in while hidden when the event has no template', () => {
+    expect(setup(false, []).template.value.id).toBe(PLAIN_TEMPLATE_ID);
+  });
+});
+
+describe('useResultTableModel purged columns', () => {
+  const columns = [
+    {
+      name: 'name',
+      field: 'data.name',
+      label: { default: 'Name' },
+      sortable: true,
+    },
+    {
+      name: 'allergies',
+      field: 'data.allergies',
+      label: { default: 'Allergies' },
+      sortable: true,
+      renderAs: 'text',
+      hideIf: '{data.allergies} empty',
+    },
+  ] as TableColumnTemplate[];
+  const form = {
+    elements: [
+      { type: 'text', name: 'name' },
+      { type: 'comment', name: 'allergies', privacyCategory: 'allergies' },
+    ],
+  };
+  const registrations = [
+    // A stale value, as from a deletion still running.
+    { data: { name: 'Bob', allergies: 'nuts' } },
+    { data: { name: 'Ann' } },
+  ] as unknown as Registration[];
+
+  const DELETED = '2026-11-01T00:00:00.000Z';
+
+  function build(
+    sensitiveDataPurgedAt: string | null,
+    sensitiveDataClearedAt = sensitiveDataPurgedAt,
+  ) {
+    const model = useResultTableModel({
+      questions: ref<TableColumnTemplate[]>([]),
+      registrations: ref(registrations),
+      templates: ref([
+        {
+          id: 'a',
+          title: 'A',
+          columns,
+          order: 1,
+          actions: false,
+          sortBy: 'allergies',
+        },
+      ] as unknown as TableTemplate[]),
+      event: ref({
+        countries: ['de'],
+        form,
+        sensitiveDataPurgedAt,
+        sensitiveDataClearedAt,
+        registrationDataPurgedAt: null,
+      } as unknown as EventDetails),
+    });
+    return model;
+  }
+
+  it('leaves the columns alone while nothing was deleted', () => {
+    const model = build(null);
+
+    expect(model.columns.value.map((column) => column.purged)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('shows the answers an interrupted deletion left stored', () => {
+    const model = build(DELETED, null);
+
+    expect(model.columns.value.map((column) => column.purged)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('marks deleted answers, unsortable and always shown', () => {
+    const model = build(DELETED);
+    const [name, allergies] = model.columns.value;
+
+    expect(name?.purged).toBeUndefined();
+    expect(allergies).toMatchObject({ purged: true, sortable: false });
+    expect(model.renderers.value.get('allergies')?.isVisible({})).toBe(true);
+    // The template's sort on the deleted column is ignored.
+    expect(model.rows.value).toEqual(registrations);
+  });
+
+  it('keeps deleted columns out of the search', () => {
+    const model = build(DELETED);
+    model.searchFilter.value = 'Ann';
+    expect(model.rows.value).toHaveLength(1);
+
+    model.searchFilter.value = 'nuts';
+    expect(model.rows.value).toEqual([]);
   });
 });

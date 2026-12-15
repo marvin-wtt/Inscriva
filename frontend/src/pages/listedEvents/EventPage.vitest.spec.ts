@@ -4,7 +4,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import { defineComponent, h } from 'vue';
 import { Dialog, Meta } from 'quasar';
 import type * as QuasarModule from 'quasar';
-import type { EventDetails } from '@camp-registration/common/entities';
+import type { EventDetails } from '@inscriva/common/entities';
 import { installQuasarPlugin } from '@/../test/vitest/utils/quasar';
 import EventPage from '@/pages/listedEvents/EventPage.vue';
 
@@ -64,6 +64,9 @@ function eventWith(
     freePlaces: Object.fromEntries(countries.map((c) => [c, 3])),
     maxParticipants: Object.fromEntries(countries.map((c) => [c, 10])),
     registrationStatus: 'open',
+    sensitiveDataPurgedAt: null,
+    sensitiveDataClearedAt: null,
+    registrationDataPurgedAt: null,
     startAt: '2027-01-26T09:00:00',
     endAt: '2027-02-02T17:00:00',
     location: 'Sometown',

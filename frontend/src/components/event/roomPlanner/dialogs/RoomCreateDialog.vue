@@ -14,7 +14,7 @@
           v-model="room.name"
           :label="t('fields.name.label')"
           :rules="[
-            (val: string | Record<string, string> | undefined) =>
+            (val: string | undefined) =>
               !!val || t('fields.name.rules.required'),
           ]"
           :locales="locales"
@@ -60,7 +60,7 @@
 import { useDialogPluginComponent } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import { reactive } from 'vue';
-import type { RoomCreateData } from '@camp-registration/common/entities';
+import type { RoomCreateData } from '@inscriva/common/entities';
 import TranslatedInput from '@/components/common/inputs/TranslatedInput.vue';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
@@ -76,7 +76,7 @@ const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
 
 const room = reactive<RoomCreateData>({
-  name: '',
+  name: {},
   capacity: 4,
 });
 

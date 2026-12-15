@@ -1,8 +1,8 @@
-# Copilot Instructions for CampRegistration
+# Copilot Instructions for Inscriva
 
 ## Project Overview
 
-CampRegistration is a full-stack web application for managing youth camp registrations. It provides camp organizers with tools to create registration forms, manage participants, assign rooms and beds, send email notifications, and handle multi-language content.
+Inscriva is a full-stack platform for national and international event registrations — camps, seminars, workshops, youth exchanges, and similar events. Organizations run their events and newsletters on it: custom registration forms, participant management, room and bed assignment, program and chore planning, finances, email notifications, privacy notices, and multi-language content.
 
 ## Repository Structure
 
@@ -11,21 +11,21 @@ This is an **npm workspaces monorepo** with the following workspaces:
 - **`backend/`** – Node.js/Express REST API
 - **`frontend/`** – Vue 3/Quasar SPA
 - **`common/`** – Shared TypeScript types, entities, form definitions, and permissions
-- **`e2e/`** – Cypress end-to-end tests
+- **`e2e/`** – Playwright end-to-end tests
 
 ## Technology Stack
 
 ### Backend
 
-- **Runtime**: Node.js 22–24
+- **Runtime**: Node.js >=24
 - **Language**: TypeScript (strict mode)
 - **Framework**: Express 5
 - **ORM**: Prisma (MySQL/MariaDB)
 - **Dependency Injection**: InversifyJS
-- **Queue**: BullMQ + Redis
+- **Queue**: driver-based (`database`, Redis/BullMQ, `memory`) + croner scheduler
 - **Auth**: Passport.js + JWT + TOTP 2FA
 - **Email**: Nodemailer + MJML templates
-- **Logging**: Winston
+- **Logging**: Pino
 - **Validation**: Zod
 - **Testing**: Vitest (unit + integration)
 
@@ -43,8 +43,8 @@ This is an **npm workspaces monorepo** with the following workspaces:
 
 ### E2E
 
-- Cypress 15 (Chrome + Firefox)
-- cypress-maildev for email testing
+- Playwright (desktop: Chromium, Firefox, WebKit; mobile: Pixel 7, iPhone 14)
+- MailDev REST API (`e2e/support/maildev.ts`) for email testing
 - OTPlib for TOTP testing
 
 ## Development Commands
@@ -123,10 +123,18 @@ Each feature is an `AppModule` with four responsibilities:
 
 ```ts
 class ExampleModule implements AppModule {
-  bindContainers(container: Container): void { /* register DI bindings */ }
-  configure(app: Application): void { /* middleware, config */ }
-  registerRoutes(app: Application): void { /* mount router */ }
-  registerPermissions(): void { /* define RBAC permissions */ }
+  bindContainers(container: Container): void {
+    /* register DI bindings */
+  }
+  configure(app: Application): void {
+    /* middleware, config */
+  }
+  registerRoutes(app: Application): void {
+    /* mount router */
+  }
+  registerPermissions(): void {
+    /* define RBAC permissions */
+  }
 }
 ```
 
@@ -146,7 +154,7 @@ Request → Router → Controller (validation) → Service (business logic) → 
 ### Routing (ModuleRouter)
 
 - Extend `ModuleRouter` base class
-- Use model binding for route parameters (e.g., `:campId` → `Camp` entity)
+- Use model binding for route parameters (e.g., `:eventId` → `Event` entity)
 - Sub-routers use `mergeParams: true`
 
 ### Validation
@@ -169,7 +177,7 @@ Request → Router → Controller (validation) → Service (business logic) → 
 ### Authentication & Authorization
 
 - JWT bearer tokens for API authentication
-- Roles: `USER`, `ADMIN` (system-wide) and `DIRECTOR`, `COORDINATOR`, `COUNSELOR`, `VIEWER` (per-camp)
+- Roles: `USER`, `ADMIN` (system-wide); `DIRECTOR`, `COORDINATOR`, `TREASURER`, `COUNSELOR`, `VIEWER` (per event); `OWNER`, `EDITOR`, `VIEWER` (per newsletter); `ADMIN`, `MEMBER` (per organization)
 - Use permission guards provided by the RBAC system, not ad-hoc role checks
 
 ### Email
@@ -229,22 +237,22 @@ src/
 - Tests live in `backend/tests/`
 - Run migrations before the test suite
 
-### E2E Tests (Cypress)
+### E2E Tests (Playwright)
 
-- Tests live in `e2e/cypress/`
+- Tests live in `e2e/tests/`
 - Run against a fully started backend + frontend
-- Use `cypress-maildev` for email assertions
+- Use `support/maildev.ts` (MailDev REST API) for email assertions
 - Use `otplib` for TOTP code generation in auth flows
-- Prefer `data-cy` attributes for element selectors; avoid CSS class selectors
+- Prefer `data-test` attributes (`page.getByTestId()`); avoid CSS class selectors
 
 ## CI/CD
 
 ### Workflows
 
-| Workflow | Trigger | Jobs |
-|----------|---------|------|
-| `test.yml` | Push to `main`, PRs | verify-migrations, test-backend (Node 22 & 24), test-frontend, test-e2e (Chrome + Firefox) |
-| `style.yml` | PRs | lint, format |
+| Workflow    | Trigger             | Jobs                                                                                       |
+| ----------- | ------------------- | ------------------------------------------------------------------------------------------ |
+| `test.yml`  | Push to `main`, PRs | verify-migrations, test-backend (Node 24 & 26), test-frontend, test-e2e (Chrome + Firefox) |
+| `style.yml` | PRs                 | lint, format                                                                               |
 
 ### PR Requirements
 

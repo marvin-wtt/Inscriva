@@ -18,6 +18,7 @@ export default {
         registrationOpensAt: 'Anmeldung öffnet am',
         registrationClosesAt: 'Anmeldung schließt am',
         confirmationMode: 'Bestätigungsmodus',
+        archivedAt: 'Archiviert',
         countries: 'Länder',
         name: 'Name',
         organizer: 'Veranstalter',
@@ -31,10 +32,31 @@ export default {
         location: 'Ort',
         timezone: 'Zeitzone',
         form: 'Anmeldeformular',
+        payoutNumberPrefix: 'Präfix der Auszahlungsnummern',
+        incomeNumberPrefix: 'Präfix der Einnahmenummern',
+        transferNumberPrefix: 'Präfix der Umbuchungsnummern',
+        locked: 'Finanzen',
+      },
+      values: {
+        locked: {
+          true: 'Gesperrt',
+          false: 'Entsperrt',
+        },
       },
     },
     registration: {
       label: 'Anmeldung',
+      actions: {
+        payment_recorded: 'Zahlung erfasst',
+        payment_updated: 'Zahlung geändert',
+        payment_deleted: 'Zahlung gelöscht',
+        payment_refunded: 'Beitrag erstattet',
+        payment_refund_deleted: 'Erstattung gelöscht',
+        payment_settled: 'Zahlungen beim Löschen abgerechnet',
+        amount_due_adjusted: 'Offener Betrag festgelegt',
+        amount_due_reset: 'Offener Betrag auf das Angebot zurückgesetzt',
+        exported: 'Daten exportiert',
+      },
       fields: {
         data: 'Formularantwort',
         customData: 'Benutzerdefiniertes Feld',
@@ -42,12 +64,31 @@ export default {
         status: 'Status',
         country: 'Land',
         group: 'Gruppe',
+        amount: 'Betrag',
+        method: 'Zahlungsart',
+        paidOn: 'Bezahlt am',
+        refundedOn: 'Erstattet am',
+        amountDueReduction: 'Vom Betrag abgezogen',
+        refunded: 'Erstattet',
+        held: 'Gehalten',
+        settlement: 'Abrechnung',
+        quotedAmount: 'Angebot',
+        from: 'Von',
+        to: 'Auf',
       },
       values: {
         status: {
           ACCEPTED: 'Akzeptiert',
           PENDING: 'Ausstehend',
           WAITLISTED: 'Warteliste',
+        },
+        method: {
+          BANK_TRANSFER: 'Überweisung',
+          CASH: 'Bar',
+          OTHER: 'Sonstiges',
+        },
+        settlement: {
+          RETAINED: 'Einbehalten',
         },
       },
       reasons: {
@@ -74,6 +115,7 @@ export default {
         role: {
           DIRECTOR: 'Leitung',
           COORDINATOR: 'Koordination',
+          TREASURER: 'Kasse',
           COUNSELOR: 'Betreuung',
           VIEWER: 'Lesezugriff',
         },
@@ -90,6 +132,119 @@ export default {
       view: 'Nachricht ansehen',
       gone: 'Diese Nachricht existiert nicht mehr',
     },
+    expense: {
+      label: 'Ausgabe',
+      fields: {
+        fundId: 'Kasse',
+        type: 'Art',
+        amount: 'Betrag',
+        originalAmount: 'Ursprünglicher Betrag',
+        originalCurrency: 'Ursprüngliche Währung',
+        date: 'Belegdatum',
+        paidOn: 'Bezahlt am',
+        description: 'Beschreibung',
+        categoryId: 'Kategorie',
+        paidByUserId: 'Bezahlt von',
+        paidByName: 'Bezahlt von (Name)',
+        files: 'Belegdateien',
+        receiptNumber: 'Belegnummer',
+      },
+      values: {
+        type: {
+          EXPENSE: 'Ausgabe',
+          REFUND: 'Erstattung',
+        },
+      },
+    },
+    financeCategory: {
+      label: 'Finanzkategorie',
+      fields: {
+        name: 'Name',
+        parentId: 'Gruppe',
+        position: 'Position',
+        archivedAt: 'Archiviert',
+      },
+    },
+    financeFund: {
+      label: 'Kasse',
+      fields: {
+        name: 'Name',
+        kind: 'Art',
+        bankAccountHolder: 'Kontoinhaber',
+        bankIban: 'IBAN',
+        bankBic: 'BIC',
+        openingBalance: 'Anfangsbestand',
+        position: 'Position',
+        archivedAt: 'Archiviert',
+      },
+    },
+    fundTransfer: {
+      label: 'Umbuchung',
+      fields: {
+        fromFundId: 'Von',
+        toFundId: 'An',
+        amount: 'Betrag',
+        transferredOn: 'Umgebucht am',
+        note: 'Notiz',
+        locale: 'Sprache des Belegs',
+        files: 'Dokumente',
+      },
+    },
+    retention: {
+      label: 'Speicherfristen',
+      actions: {
+        postponed: 'Frist verschoben',
+        sensitive_purged: 'Sensible Daten gelöscht',
+        registrations_purged: 'Alle Anmeldungen gelöscht',
+      },
+      fields: {
+        count: 'Betroffene Anmeldungen',
+        postponedUntil: 'Verschoben auf',
+      },
+      kinds: {
+        sensitive: 'Sensible Daten',
+        registrations: 'Alle Anmeldedaten',
+      },
+    },
+    income: {
+      label: 'Einnahme',
+      fields: {
+        fundId: 'Kasse',
+        amount: 'Betrag',
+        originalAmount: 'Originalbetrag',
+        originalCurrency: 'Originalwährung',
+        receivedOn: 'Eingegangen am',
+        description: 'Beschreibung',
+        payerName: 'Von',
+        categoryId: 'Kategorie',
+        files: 'Dokumente',
+      },
+    },
+    payout: {
+      label: 'Auszahlung',
+      actions: {
+        signed: 'Unterschrieben',
+        unsigned: 'Unterschrift entfernt',
+      },
+      fields: {
+        fundId: 'Kasse',
+        scans: 'Scans',
+        recipientUserId: 'Empfänger:in',
+        recipientName: 'Empfänger:in (Name)',
+        direction: 'Richtung',
+        amount: 'Betrag',
+        note: 'Notiz',
+        number: 'Nummer',
+        paidOn: 'Bezahlt am',
+        signedAt: 'Unterschrieben',
+      },
+      values: {
+        direction: {
+          OUT: 'Ausgezahlt',
+          IN: 'Zurückgezahlt',
+        },
+      },
+    },
     messageTemplate: {
       label: 'Automatische E-Mail',
       fields: {
@@ -100,6 +255,7 @@ export default {
         priority: 'Priorität',
         replyTo: 'Antwortadresse',
         attachments: 'Anhänge',
+        paused: 'Pausiert',
       },
       values: {
         trigger: {
@@ -109,7 +265,15 @@ export default {
           registration_waitlist_accepted: 'Wartelistenanmeldung akzeptiert',
           registration_updated: 'Anmeldung aktualisiert',
           registration_canceled: 'Anmeldung storniert',
+          payment_received: 'Zahlung eingegangen',
         },
+      },
+    },
+    adminAccessGrant: {
+      label: 'Administratorzugriff',
+      actions: {
+        granted: 'Gewährt',
+        ended: 'Vorzeitig beendet',
       },
     },
   },

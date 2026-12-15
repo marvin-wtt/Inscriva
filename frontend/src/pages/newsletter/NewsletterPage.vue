@@ -2,26 +2,17 @@
   <page-state-handler :error>
     <div class="newsletter-page">
       <div class="newsletter-page__inner">
-        <!-- Header -->
-        <div class="newsletter-header">
-          <div class="newsletter-header__main">
-            <div
-              class="text-overline text-grey-6 text-uppercase letter-spacing-1"
-            >
-              {{ t('header.label') }}
-            </div>
-            <div class="newsletter-header__title text-weight-medium">
-              {{ newsletter?.name }}
-            </div>
-            <div
-              v-if="newsletter?.description"
-              class="newsletter-header__description text-body2 text-grey-6 q-mt-xs"
-            >
-              {{ newsletter.description }}
-            </div>
+        <page-header
+          :title="newsletter?.name ?? ''"
+          :subtitle="newsletter?.description ?? undefined"
+          :inline-actions="quasar.screen.xs"
+          class="newsletter-header"
+        >
+          <div
+            class="row items-center q-gutter-x-md q-gutter-y-xs q-mt-sm text-body2 text-on-surface-variant"
+          >
             <owning-organization-chip
               v-if="newsletter"
-              class="q-mt-xs"
               subject="newsletter"
               :organization-id="newsletter.organizationId"
               :organization-name="newsletter.organizationName"
@@ -29,7 +20,7 @@
             />
             <div
               v-if="newsletter?.replyTo"
-              class="row items-center q-gutter-x-xs q-mt-xs text-body2 text-grey-6"
+              class="row items-center q-gutter-x-xs"
             >
               <q-icon
                 name="reply"
@@ -38,38 +29,57 @@
               <span>{{ newsletter.replyTo }}</span>
             </div>
             <div
-              class="row items-center q-gutter-x-md q-mt-sm text-body2 text-grey-6"
+              v-if="visibleTabs.includes('subscribers')"
+              class="row items-center q-gutter-x-xs"
             >
-              <div class="row items-center q-gutter-x-xs">
-                <q-icon
-                  name="people"
-                  size="xs"
-                />
-                <span>
-                  {{ t('header.subscribers', { count: subscribers.length }) }}
-                </span>
-              </div>
-              <div class="row items-center q-gutter-x-xs">
-                <q-icon
-                  name="send"
-                  size="xs"
-                />
-                <span>{{ t('header.sent', { count: messages.length }) }}</span>
-              </div>
+              <q-icon
+                name="people"
+                size="xs"
+              />
+              <span>
+                {{
+                  t('header.subscribers', {
+                    count: confirmedSubscribers.length,
+                  })
+                }}
+              </span>
+            </div>
+            <div class="row items-center q-gutter-x-xs">
+              <q-icon
+                name="send"
+                size="xs"
+              />
+              <span>{{ t('header.sent', { count: messages.length }) }}</span>
             </div>
           </div>
-          <q-btn
-            v-if="canNewsletter('newsletter.edit')"
-            flat
-            round
-            icon="edit"
-            color="grey-7"
-            class="q-mt-sm"
-            @click="showEditDialog"
+
+          <!-- Phones get one overflow menu on the title line, as elsewhere in
+               the app; wider screens show each action as a button. -->
+          <template
+            v-if="headerActions.length > 0"
+            #actions
           >
-            <q-tooltip>{{ t('header.edit') }}</q-tooltip>
-          </q-btn>
-        </div>
+            <responsive-menu
+              v-if="quasar.screen.xs"
+              :items="headerActions"
+              :label="t('header.more')"
+              :title="newsletter?.name"
+              data-test="newsletter-actions"
+            />
+            <template v-else>
+              <m-btn
+                v-for="action in headerActions"
+                :key="action.label"
+                :label="action.label"
+                :icon="action.icon"
+                tonal
+                primary
+                no-caps
+                @click="action.onClick"
+              />
+            </template>
+          </template>
+        </page-header>
 
         <!-- Tabs -->
         <div class="newsletter-tabs">
@@ -186,7 +196,7 @@
                         blockedReason
                           ? t('compose.blocked')
                           : t('compose.recipientInfo', {
-                              count: subscribers.length,
+                              count: confirmedSubscribers.length,
                             })
                       }}
                     </span>
@@ -244,20 +254,18 @@
 
               <q-list
                 v-else
-                bordered
-                separator
-                class="rounded-borders"
+                class="panel-list bg-surface-container rounded-xl"
               >
                 <q-expansion-item
                   v-for="message in messages"
                   :key="message.id"
-                  expand-separator
+                  class="rounded-lg overflow-hidden"
                 >
                   <template #header>
                     <q-item-section avatar>
                       <q-avatar
-                        color="primary"
-                        text-color="white"
+                        color="secondary-container"
+                        text-color="on-secondary-container"
                         size="36px"
                         icon="email"
                       />
@@ -333,6 +341,18 @@
               name="subscribers"
               class="newsletter-panel newsletter-panel--contained"
             >
+              <!-- Adding sends confirmation mails, so it waits for verification. -->
+              <organization-unverified-notice
+                v-if="
+                  newsletter && canNewsletter('newsletter.subscribers.create')
+                "
+                class="q-mb-md"
+                subject="newsletter"
+                :organization-id="newsletter.organizationId"
+                :organization-name="newsletter.organizationName"
+                :verification-status="newsletter.organizationVerificationStatus"
+              />
+
               <!-- Toolbar + Search -->
               <div class="row items-center no-wrap q-gutter-sm q-mb-md">
                 <q-input
@@ -350,6 +370,7 @@
                 </q-input>
                 <q-btn
                   v-if="canNewsletter('newsletter.subscribers.create')"
+                  :disable="blockedReason !== null"
                   outline
                   color="primary"
                   icon="file_upload"
@@ -368,6 +389,7 @@
                 </q-btn>
                 <q-btn
                   v-if="canNewsletter('newsletter.subscribers.create')"
+                  :disable="blockedReason !== null"
                   color="primary"
                   icon="person_add"
                   :label="
@@ -417,6 +439,7 @@
                 </div>
                 <q-btn
                   v-if="canNewsletter('newsletter.subscribers.create')"
+                  :disable="blockedReason !== null"
                   color="primary"
                   icon="person_add"
                   :label="t('subscribers.action.add')"
@@ -446,20 +469,18 @@
               <!-- Subscriber list -->
               <q-list
                 v-else
-                bordered
-                separator
-                class="rounded-borders list-scroll"
+                class="panel-list list-scroll bg-surface-container rounded-xl"
               >
                 <q-item
                   v-for="subscriber in filteredSubscribers"
                   :key="subscriber.id"
                   dense
-                  class="subscriber-item"
+                  class="subscriber-item rounded-lg"
                 >
                   <q-item-section avatar>
                     <q-avatar
-                      color="primary"
-                      text-color="white"
+                      color="secondary-container"
+                      text-color="on-secondary-container"
                       size="24px"
                       class="text-caption"
                     >
@@ -484,12 +505,81 @@
                       </span>
                     </q-item-label>
                   </q-item-section>
+                  <q-item-section side>
+                    <q-chip
+                      v-if="subscriber.status === 'pending'"
+                      :label="t('subscribers.status.pending')"
+                      color="tertiary-container"
+                      text-color="on-tertiary-container"
+                      icon="schedule"
+                      size="sm"
+                      dense
+                    />
+                    <span
+                      v-else-if="quasar.screen.gt.xs"
+                      class="text-caption text-grey-6"
+                    >
+                      {{
+                        d(
+                          subscriber.confirmedAt ?? subscriber.subscribedAt,
+                          'date',
+                        )
+                      }}
+                    </span>
+                    <q-tooltip>
+                      <div>
+                        {{
+                          t('subscribers.consentedAt', {
+                            date: d(subscriber.consentedAt, 'date'),
+                          })
+                        }}
+                      </div>
+                      <div v-if="subscriber.confirmedAt">
+                        {{
+                          t('subscribers.confirmedAt', {
+                            date: d(subscriber.confirmedAt, 'date'),
+                          })
+                        }}
+                      </div>
+                      <div v-else-if="subscriber.confirmationSentAt">
+                        {{
+                          t('subscribers.confirmationSentAt', {
+                            date: d(subscriber.confirmationSentAt, 'date'),
+                          })
+                        }}
+                      </div>
+                    </q-tooltip>
+                  </q-item-section>
                   <q-item-section
-                    v-if="quasar.screen.gt.xs"
+                    v-if="
+                      subscriber.status === 'pending' &&
+                      canNewsletter('newsletter.subscribers.create') &&
+                      blockedReason === null
+                    "
                     side
-                    class="text-caption text-grey-6"
                   >
-                    {{ d(subscriber.subscribedAt, 'date') }}
+                    <!-- A disabled button shows no tooltip; the wrapper does. -->
+                    <div>
+                      <q-btn
+                        flat
+                        round
+                        dense
+                        icon="forward_to_inbox"
+                        color="primary"
+                        size="sm"
+                        :disable="resendAvailableAt(subscriber) !== null"
+                        @click="resendConfirmation(subscriber)"
+                      />
+                      <q-tooltip>
+                        {{
+                          resendAvailableAt(subscriber)
+                            ? t('subscribers.resendAvailableAt', {
+                                time: d(resendAvailableAt(subscriber)!, 'time'),
+                              })
+                            : t('subscribers.action.resendConfirmation')
+                        }}
+                      </q-tooltip>
+                    </div>
                   </q-item-section>
                   <q-item-section
                     v-if="canNewsletter('newsletter.subscribers.delete')"
@@ -542,19 +632,16 @@
                 />
               </div>
 
-              <q-list
-                bordered
-                separator
-                class="rounded-borders"
-              >
+              <q-list class="panel-list bg-surface-container rounded-xl">
                 <q-item
                   v-for="manager in managers"
                   :key="manager.id"
+                  class="rounded-lg"
                 >
                   <q-item-section avatar>
                     <q-avatar
-                      color="primary"
-                      text-color="white"
+                      color="secondary-container"
+                      text-color="on-secondary-container"
                       size="36px"
                     >
                       {{
@@ -612,19 +699,20 @@
 
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
-import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useNewsletterStore } from '@/stores/newsletter-store';
 import { useNewsletterManagerStore } from '@/stores/newsletter-manager-store';
 import { useNewsletterSubscriberStore } from '@/stores/newsletter-subscriber-store';
 import { useNewsletterMessageStore } from '@/stores/newsletter-message-store';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
+import PageHeader from '@/components/common/PageHeader.vue';
 import OwningOrganizationChip from '@/components/common/OwningOrganizationChip.vue';
 import EmailEditor from '@/components/event/contact/EmailEditor.vue';
 import FileInput, {
   type FileInputModel,
 } from '@/components/common/inputs/FileInput.vue';
-import { useQuasar } from 'quasar';
+import { copyToClipboard, useQuasar } from 'quasar';
 import SafeDeleteDialog from '@/components/common/dialogs/SafeDeleteDialog.vue';
 import type {
   NewsletterManager,
@@ -634,12 +722,15 @@ import type {
   NewsletterUpdateData,
   NewsletterSubscriberCreateData,
   NewsletterSubscriberImportData,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
+import { NEWSLETTER_CONFIRMATION_RESEND_COOLDOWN_MS } from '@inscriva/common/entities';
 import type {
   NewsletterManagerRole,
   NewsletterPermission,
-} from '@camp-registration/common/permissions';
+} from '@inscriva/common/permissions';
 import NewsletterEditDialog from '@/components/newsletter/NewsletterEditDialog.vue';
+import ResponsiveMenu from '@/components/common/ResponsiveMenu.vue';
+import type { ResponsiveMenuItem } from '@/types/menu';
 import NewsletterSubscriberAddDialog from '@/components/newsletter/NewsletterSubscriberAddDialog.vue';
 import NewsletterSubscriberImportDialog from '@/components/newsletter/NewsletterSubscriberImportDialog.vue';
 import NewsletterManagerAddDialog from '@/components/newsletter/NewsletterManagerAddDialog.vue';
@@ -665,6 +756,7 @@ const TABS = Object.keys(TAB_PERMISSION) as Tab[];
 const { t, d } = useI18n();
 const quasar = useQuasar();
 const route = useRoute();
+const router = useRouter();
 const api = useAPIService();
 
 const { canNewsletter } = useNewsletterPermissions();
@@ -695,9 +787,16 @@ const compact = computed<boolean>(() => quasar.screen.lt.sm);
 
 const newsletterId = computed(() => route.params.newsletterId as string);
 
-onMounted(async () => {
-  await loadNewsletter();
-});
+const noAccess = ref(false);
+
+// Re-evaluates the resend cooldowns without a reload.
+const now = ref(Date.now());
+const clock = setInterval(() => {
+  now.value = Date.now();
+}, 30_000);
+onBeforeUnmount(() => clearInterval(clock));
+
+void loadNewsletter();
 
 // Fetch only what the user may read. Re-runs when the profile lands, since the
 // auth guard lets a page through while the profile is still loading.
@@ -722,6 +821,9 @@ async function loadNewsletter() {
   if (!newsletter.value) {
     await newsletterStore.fetchById(newsletterId.value);
   }
+  // The layout shows a missing newsletter, so one that never arrived is
+  // forbidden.
+  noAccess.value = !newsletter.value && !newsletterStore.error;
 }
 
 const userEmail = computed<string | undefined>(() => {
@@ -735,7 +837,7 @@ const newsletter = computed(() =>
 /** `null` while the organization is verified and the newsletter can send. */
 const blockedReason = computed<'pending' | 'rejected' | null>(() => {
   const status = newsletter.value?.organizationVerificationStatus;
-  if (status === 'PENDING') {
+  if (status === 'PENDING' || status === 'DRAFT') {
     return 'pending';
   }
   if (status === 'REJECTED') {
@@ -748,13 +850,16 @@ const managers = computed<NewsletterManager[]>(() => managerStore.data ?? []);
 const subscribers = computed<NewsletterSubscriber[]>(
   () => subscriberStore.data ?? [],
 );
+const confirmedSubscribers = computed<NewsletterSubscriber[]>(() =>
+  subscribers.value.filter((subscriber) => subscriber.status === 'confirmed'),
+);
 const messages = computed<NewsletterMessage[]>(() => messageStore.data ?? []);
 
 const canSend = computed<boolean>(
   () =>
     !!sendSubject.value &&
     !!sendBody.value &&
-    subscribers.value.length > 0 &&
+    confirmedSubscribers.value.length > 0 &&
     blockedReason.value === null,
 );
 
@@ -764,7 +869,9 @@ const canSend = computed<boolean>(
  * in here replaced the entire page with an error for anyone holding a partial
  * permission set.
  */
-const error = computed<string | null>(() => newsletterStore.error ?? null);
+const error = computed<string | null>(
+  () => newsletterStore.error ?? (noAccess.value ? t('noAccess') : null),
+);
 
 const sanitizedBodies = computed<Record<string, string>>(() =>
   Object.fromEntries(
@@ -784,6 +891,57 @@ const filteredSubscribers = computed<NewsletterSubscriber[]>(() => {
       (s.name?.toLowerCase().includes(query) ?? false),
   );
 });
+
+/** The header's actions; one list for the buttons and the phone menu. */
+const headerActions = computed<ResponsiveMenuItem[]>(() =>
+  [
+    {
+      label: t('header.copySignupLink'),
+      icon: 'link',
+      hidden: !newsletter.value?.publicSignup,
+      onClick: () => void copySignupLink(),
+    },
+    {
+      label: t('header.edit'),
+      icon: 'edit',
+      hidden: !canNewsletter('newsletter.edit'),
+      onClick: showEditDialog,
+    },
+  ].filter((action) => !action.hidden),
+);
+
+async function copySignupLink() {
+  const current = newsletter.value;
+  if (!current) {
+    return;
+  }
+
+  const url =
+    window.location.origin +
+    router.resolve({
+      name: 'newsletter.signup',
+      params: { newsletterId: current.id },
+    }).href;
+
+  // The page turns everyone away until the organization is verified, so the
+  // link can be shared but won't work yet.
+  const caveat =
+    current.organizationVerificationStatus === 'VERIFIED'
+      ? null
+      : t('signupLink.unverified', { organization: current.organizationName });
+
+  try {
+    await copyToClipboard(url);
+    quasar.notify({
+      type: caveat ? 'warning' : 'positive',
+      message: t('signupLink.copied'),
+      caption: caveat ?? '',
+      icon: 'assignment_turned_in',
+    });
+  } catch {
+    quasar.notify({ type: 'negative', message: t('signupLink.copyFailed') });
+  }
+}
 
 function showEditDialog() {
   quasar
@@ -816,10 +974,26 @@ function showImportDialog() {
         await subscriberStore.fetchData(newsletterId.value);
         quasar.notify({
           type: 'positive',
-          message: t('subscribers.importResult', result),
+          message: t('subscribers.importResult', { ...result }),
         });
       })();
     });
+}
+
+/** When the resend cooldown ends, or `null` once resending is allowed. */
+function resendAvailableAt(subscriber: NewsletterSubscriber): Date | null {
+  if (!subscriber.confirmationSentAt) {
+    return null;
+  }
+  const at =
+    new Date(subscriber.confirmationSentAt).getTime() +
+    NEWSLETTER_CONFIRMATION_RESEND_COOLDOWN_MS;
+
+  return at > now.value ? new Date(at) : null;
+}
+
+function resendConfirmation(subscriber: NewsletterSubscriber) {
+  void subscriberStore.resendConfirmation(newsletterId.value, subscriber.id);
 }
 
 function showDeleteSubscriberDialog(subscriber: NewsletterSubscriber) {
@@ -953,6 +1127,7 @@ function confirmSend() {
 </script>
 
 <i18n lang="yaml" locale="en">
+noAccess: "You don't have access to this newsletter."
 tab:
   compose: 'Compose'
   history: 'History'
@@ -960,10 +1135,16 @@ tab:
   managers: 'Managers'
 
 header:
-  label: 'Newsletter'
   subscribers: '{count} subscribers'
   sent: '{count} sent'
   edit: 'Edit newsletter'
+  copySignupLink: 'Copy sign-up link'
+  more: 'More actions'
+
+signupLink:
+  copied: 'Sign-up link copied to clipboard'
+  copyFailed: 'Failed to copy link to clipboard'
+  unverified: 'The page only takes sign-ups once {organization} is verified.'
 
 compose:
   subject: 'Subject'
@@ -995,10 +1176,17 @@ subscribers:
   emptyHint: 'Add subscribers manually or import them from an event.'
   noResults: 'No subscribers match your search.'
   search: 'Search subscribers...'
+  status:
+    pending: 'Awaiting confirmation'
+  consentedAt: 'Consent given on {date}'
+  confirmedAt: 'Confirmed on {date}'
+  confirmationSentAt: 'Confirmation email sent on {date}'
+  resendAvailableAt: 'Resending is possible again at {time}'
   action:
     add: 'Add Subscriber'
     import: 'Import from Event'
-  importResult: 'Imported {added} new subscribers, {skipped} already subscribed.'
+    resendConfirmation: 'Resend confirmation email'
+  importResult: 'Invited {added} new subscribers by email, {skipped} were already on the list.'
   dialog:
     delete:
       title: 'Remove Subscriber'
@@ -1020,6 +1208,7 @@ managers:
 </i18n>
 
 <i18n lang="yaml" locale="de">
+noAccess: 'Du hast keinen Zugriff auf diesen Newsletter.'
 tab:
   compose: 'Verfassen'
   history: 'Verlauf'
@@ -1027,10 +1216,16 @@ tab:
   managers: 'Verwalter'
 
 header:
-  label: 'Newsletter'
   subscribers: '{count} Abonnenten'
   sent: '{count} gesendet'
   edit: 'Newsletter bearbeiten'
+  copySignupLink: 'Anmeldelink kopieren'
+  more: 'Weitere Aktionen'
+
+signupLink:
+  copied: 'Anmeldelink in die Zwischenablage kopiert'
+  copyFailed: 'Link konnte nicht kopiert werden'
+  unverified: 'Die Seite nimmt erst Anmeldungen an, wenn {organization} verifiziert ist.'
 
 compose:
   subject: 'Betreff'
@@ -1062,10 +1257,17 @@ subscribers:
   emptyHint: 'Abonnenten manuell hinzufügen oder aus einer Veranstaltung importieren.'
   noResults: 'Keine Abonnenten entsprechen deiner Suche.'
   search: 'Abonnenten suchen...'
+  status:
+    pending: 'Wartet auf Bestätigung'
+  consentedAt: 'Eingewilligt am {date}'
+  confirmedAt: 'Bestätigt am {date}'
+  confirmationSentAt: 'Bestätigungs-E-Mail gesendet am {date}'
+  resendAvailableAt: 'Erneutes Senden ist ab {time} Uhr möglich'
   action:
     add: 'Abonnent hinzufügen'
     import: 'Aus Veranstaltung importieren'
-  importResult: '{added} neue Abonnenten importiert, {skipped} bereits abonniert.'
+    resendConfirmation: 'Bestätigungs-E-Mail erneut senden'
+  importResult: '{added} neue Abonnenten per E-Mail eingeladen, {skipped} waren bereits in der Liste.'
   dialog:
     delete:
       title: 'Abonnent entfernen'
@@ -1087,6 +1289,7 @@ managers:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+noAccess: "Tu n'as pas accès à cette newsletter."
 tab:
   compose: 'Rédiger'
   history: 'Historique'
@@ -1094,10 +1297,16 @@ tab:
   managers: 'Gestionnaires'
 
 header:
-  label: 'Newsletter'
   subscribers: '{count} abonnés'
   sent: '{count} envoyés'
   edit: 'Modifier la newsletter'
+  copySignupLink: 'Copier le lien d’inscription'
+  more: 'Plus d’actions'
+
+signupLink:
+  copied: 'Lien d’inscription copié dans le presse-papiers'
+  copyFailed: 'Échec de la copie du lien'
+  unverified: 'La page n’accepte les inscriptions qu’une fois {organization} vérifiée.'
 
 compose:
   subject: 'Sujet'
@@ -1129,10 +1338,17 @@ subscribers:
   emptyHint: 'Ajoutez des abonnés manuellement ou importez-les depuis un événement.'
   noResults: 'Aucun abonné ne correspond à votre recherche.'
   search: 'Rechercher des abonnés...'
+  status:
+    pending: 'En attente de confirmation'
+  consentedAt: 'Consentement donné le {date}'
+  confirmedAt: 'Confirmé le {date}'
+  confirmationSentAt: 'E-mail de confirmation envoyé le {date}'
+  resendAvailableAt: 'Renvoi possible à partir de {time}'
   action:
     add: 'Ajouter un abonné'
     import: 'Importer depuis un événement'
-  importResult: '{added} nouveaux abonnés importés, {skipped} déjà abonnés.'
+    resendConfirmation: "Renvoyer l'e-mail de confirmation"
+  importResult: '{added} nouveaux abonnés invités par e-mail, {skipped} étaient déjà dans la liste.'
   dialog:
     delete:
       title: 'Supprimer un abonné'
@@ -1154,6 +1370,7 @@ managers:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+noAccess: 'Nie masz dostępu do tego newslettera.'
 tab:
   compose: 'Utwórz'
   history: 'Historia'
@@ -1161,10 +1378,16 @@ tab:
   managers: 'Zarządzający'
 
 header:
-  label: 'Newsletter'
   subscribers: '{count} subskrybentów'
   sent: '{count} wysłanych'
   edit: 'Edytuj newsletter'
+  copySignupLink: 'Kopiuj link do zapisu'
+  more: 'Więcej działań'
+
+signupLink:
+  copied: 'Link do zapisu skopiowany do schowka'
+  copyFailed: 'Nie udało się skopiować linku'
+  unverified: 'Strona przyjmuje zapisy dopiero po zweryfikowaniu {organization}.'
 
 compose:
   subject: 'Temat'
@@ -1196,10 +1419,17 @@ subscribers:
   emptyHint: 'Dodaj subskrybentów ręcznie lub importuj z wydarzenia.'
   noResults: 'Brak subskrybentów pasujących do wyszukiwania.'
   search: 'Szukaj subskrybentów...'
+  status:
+    pending: 'Oczekuje na potwierdzenie'
+  consentedAt: 'Zgoda wyrażona {date}'
+  confirmedAt: 'Potwierdzono {date}'
+  confirmationSentAt: 'E-mail z potwierdzeniem wysłano {date}'
+  resendAvailableAt: 'Ponowne wysłanie będzie możliwe o {time}'
   action:
     add: 'Dodaj subskrybenta'
     import: 'Importuj z wydarzenia'
-  importResult: 'Zaimportowano {added} nowych subskrybentów, {skipped} już zapisanych.'
+    resendConfirmation: 'Wyślij ponownie e-mail z potwierdzeniem'
+  importResult: 'Zaproszono e-mailem {added} nowych subskrybentów, {skipped} było już na liście.'
   dialog:
     delete:
       title: 'Usuń subskrybenta'
@@ -1221,6 +1451,7 @@ managers:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+noAccess: 'K tomuto newsletteru nemáš přístup.'
 tab:
   compose: 'Napsat'
   history: 'Historie'
@@ -1228,10 +1459,16 @@ tab:
   managers: 'Správci'
 
 header:
-  label: 'Newsletter'
   subscribers: '{count} odběratelů'
   sent: '{count} odesláno'
   edit: 'Upravit newsletter'
+  copySignupLink: 'Kopírovat odkaz k přihlášení'
+  more: 'Další akce'
+
+signupLink:
+  copied: 'Odkaz k přihlášení zkopírován do schránky'
+  copyFailed: 'Odkaz se nepodařilo zkopírovat'
+  unverified: 'Stránka přijímá přihlášky až po ověření {organization}.'
 
 compose:
   subject: 'Předmět'
@@ -1263,10 +1500,17 @@ subscribers:
   emptyHint: 'Přidejte odběratele ručně nebo je importujte z akce.'
   noResults: 'Žádní odběratelé neodpovídají vašemu hledání.'
   search: 'Hledat odběratele...'
+  status:
+    pending: 'Čeká na potvrzení'
+  consentedAt: 'Souhlas udělen {date}'
+  confirmedAt: 'Potvrzeno {date}'
+  confirmationSentAt: 'Potvrzovací e-mail odeslán {date}'
+  resendAvailableAt: 'Znovu odeslat bude možné v {time}'
   action:
     add: 'Přidat odběratele'
     import: 'Importovat z akce'
-  importResult: 'Importováno {added} nových odběratelů, {skipped} již přihlášených.'
+    resendConfirmation: 'Znovu odeslat potvrzovací e-mail'
+  importResult: 'E-mailem pozváno {added} nových odběratelů, {skipped} už bylo v seznamu.'
   dialog:
     delete:
       title: 'Odstranit odběratele'
@@ -1310,29 +1554,15 @@ managers:
 }
 
 .newsletter-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
   margin-bottom: 24px;
-  gap: 8px;
 }
 
-.newsletter-header__main {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.newsletter-header__title {
-  font-size: 1.5rem;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-.newsletter-header__description {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+/* A filled card of rounded rows, as in the other lists. */
+.panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
 }
 
 .newsletter-tabs {
@@ -1452,10 +1682,6 @@ managers:
 
   .newsletter-header {
     margin-bottom: 12px;
-  }
-
-  .newsletter-header__title {
-    font-size: 1.25rem;
   }
 
   .newsletter-panel {

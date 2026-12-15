@@ -5,6 +5,7 @@
 common/dist
 backend/build
 frontend/dist
+docs/.vitepress/cache
 
 # Generated Prisma client (regenerated during build)
 backend/src/generated

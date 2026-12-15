@@ -20,6 +20,11 @@ export default {
     error: 'Chyba při odstraňování přihlášky',
     invalid: 'Neplatné ID přihlášky nebo akce',
   },
+  export: {
+    progress: 'Připravuje se export údajů...',
+    success: 'Export údajů stažen',
+    error: 'Údaje se nepodařilo exportovat',
+  },
   realtimeCreate: {
     message: 'Přijata nová přihláška',
     caption: '{name} se právě přihlásil(a).',

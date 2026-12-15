@@ -4,8 +4,8 @@ import {
   EVENT_PHASES,
   type Event,
   type EventPhase,
-} from '@camp-registration/common/entities';
-import { zonedInstant } from '@camp-registration/common/utils';
+} from '@inscriva/common/entities';
+import { zonedInstant } from '@inscriva/common/utils';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import {
   addDays,
@@ -46,10 +46,7 @@ export function eventPhaseOf(event: Event, now = Date.now()): EventPhase {
     case 'upcoming':
       return 'setup';
     case 'closed':
-      // Without a registration window the event was never opened.
-      return event.registrationOpensAt || event.registrationClosesAt
-        ? 'preparation'
-        : 'setup';
+      return 'preparation';
   }
 }
 

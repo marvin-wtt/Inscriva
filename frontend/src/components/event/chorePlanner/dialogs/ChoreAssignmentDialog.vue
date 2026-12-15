@@ -46,7 +46,7 @@
           class="field-grid"
           :class="{ 'field-grid--2': slotOptions.length > 0 }"
         >
-          <chore-date-input
+          <event-date-input
             v-model="date"
             :label="t('field.date.label')"
           />
@@ -273,7 +273,7 @@ import type {
   ChoreRotationUnit,
   Registration,
   Room,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { useChoreStore } from '@/stores/chore-store';
 import { useChoreAssignmentStore } from '@/stores/chore-assignment-store';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
@@ -283,7 +283,7 @@ import { formatPersonName } from '@/utils/formatters';
 import { formatLocalDate } from '@/utils/date';
 import { findSlot, requiredCount } from '@/utils/chores';
 import ChoreDialog from '@/components/event/chorePlanner/dialogs/ChoreDialog.vue';
-import ChoreDateInput from '@/components/event/chorePlanner/ChoreDateInput.vue';
+import EventDateInput from '@/components/event/EventDateInput.vue';
 import ChoreRoleSection from '@/components/event/chorePlanner/ChoreRoleSection.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
@@ -762,10 +762,8 @@ async function autoFill(role: ChoreMemberRole) {
 
 async function createChore(payload: ChoreCreateData) {
   const chore = await choreStore.createData(payload);
-  if (chore) {
-    choreId.value = chore.id;
-    onChoreChange();
-  }
+  choreId.value = chore.id;
+  onChoreChange();
 }
 
 function addChore() {

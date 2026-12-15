@@ -1,7 +1,6 @@
 <template>
   <q-card
     flat
-    bordered
     class="header-card"
   >
     <div class="header-accent" />
@@ -61,17 +60,13 @@
             />
             {{ timing }}
           </span>
-          <span
-            v-if="showRegistrationStatus"
-            class="status-pill"
-            :class="`registration-${registrationStatus.tone}`"
-          >
-            <q-icon
-              :name="registrationStatus.icon"
-              size="16px"
-            />
-            {{ registrationStatus.label }}
-          </span>
+          <event-registration-status-chip
+            v-if="event && showRegistrationStatus"
+            :event
+            :editable="canEditWindow"
+            :loading="windowSaving"
+            @edit="editWindow"
+          />
         </div>
 
         <div
@@ -134,13 +129,20 @@
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useQuasar } from 'quasar';
 import { storeToRefs } from 'pinia';
 import EventAvatar from '@/components/event/EventAvatar.vue';
 import DashboardPhaseSwitcher from '@/components/event/dashboard/DashboardPhaseSwitcher.vue';
 import CopyEventLinkButton from '@/components/event/dashboard/CopyEventLinkButton.vue';
+import EventRegistrationStatusChip from '@/components/event/EventRegistrationStatusChip.vue';
+import RegistrationScheduleDialog, {
+  type RegistrationScheduleResult,
+} from '@/components/event/RegistrationScheduleDialog.vue';
+import { registrationStatus } from '@/composables/registrationStatus';
+import { usePermissions } from '@/composables/permissions';
+import { isRetentionPurged } from '@inscriva/common/privacy';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { eventDayOf, useEventPhase } from '@/composables/eventPhase';
@@ -157,6 +159,7 @@ const { to } = useObjectTranslation();
 const quasar = useQuasar();
 const eventDetailsStore = useEventDetailsStore();
 const { actualPhase } = useEventPhase();
+const { can } = usePermissions();
 
 const { data: event } = storeToRefs(eventDetailsStore);
 
@@ -192,51 +195,54 @@ const timing = computed<string | undefined>(() => {
   }
 });
 
-const registrationStatus = computed(() => {
-  const c = event.value;
-  if (!c || (!c.registrationOpensAt && !c.registrationClosesAt)) {
-    return {
-      label: t('registration.unset'),
-      tone: 'neutral',
-      icon: 'help',
-    };
-  }
-
-  if (c.registrationStatus === 'upcoming') {
-    return {
-      label: t('registration.upcoming'),
-      tone: 'info',
-      icon: 'schedule',
-    };
-  }
-  if (c.registrationStatus === 'closed') {
-    return {
-      label: t('registration.closed'),
-      tone: 'neutral',
-      icon: 'lock',
-    };
-  }
-
-  return {
-    label: t('registration.open'),
-    tone: 'positive',
-    icon: 'lock_open',
-  };
-});
-
 // Once the event runs, a closed registration is a given; one still open is news.
 const showRegistrationStatus = computed<boolean>(
   () =>
     (actualPhase.value !== 'running' && actualPhase.value !== 'wrapUp') ||
-    event.value?.registrationStatus === 'open',
+    (!!event.value &&
+      ['open', 'closes'].includes(registrationStatus(event.value).kind)),
 );
+
+// After a deletion the window is frozen (architecture/privacy.md, 8).
+const canEditWindow = computed<boolean>(
+  () => !!event.value && can('event.edit') && !isRetentionPurged(event.value),
+);
+
+const windowSaving = ref<boolean>(false);
+
+function editWindow() {
+  const current = event.value;
+  if (!current) {
+    return;
+  }
+  quasar
+    .dialog({
+      component: RegistrationScheduleDialog,
+      componentProps: {
+        name: eventName.value,
+        opensAt: current.registrationOpensAt,
+        closesAt: current.registrationClosesAt,
+      },
+    })
+    .onOk((result: RegistrationScheduleResult) => void saveWindow(result));
+}
+
+async function saveWindow(result: RegistrationScheduleResult) {
+  windowSaving.value = true;
+  try {
+    await eventDetailsStore.updateData(result);
+  } finally {
+    windowSaving.value = false;
+  }
+}
 </script>
 
 <style scoped>
 .header-card {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 28px;
+  background: var(--md3-surface-container);
 }
 
 .header-accent {
@@ -303,21 +309,6 @@ const showRegistrationStatus = computed<boolean>(
   background: var(--md3-primary-container);
 }
 
-.registration-positive {
-  color: var(--md3-on-positive-container);
-  background: var(--md3-positive-container);
-}
-
-.registration-info {
-  color: var(--md3-on-info-container);
-  background: var(--md3-info-container);
-}
-
-.registration-neutral {
-  color: var(--md3-on-surface-variant);
-  background: var(--md3-surface-container-highest);
-}
-
 .status-pill-skeleton {
   height: 26px;
   border-radius: 999px;
@@ -359,8 +350,7 @@ const showRegistrationStatus = computed<boolean>(
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 12px 16px 16px;
-  background: var(--md3-surface-container-low);
-  border-top: 1px solid var(--md3-outline-variant);
+  background: var(--md3-surface);
 }
 
 @media (max-width: 599px) {
@@ -394,11 +384,6 @@ timing:
   today: 'Starts today'
   day: 'Day {day} of {days}'
   over: 'Finished'
-registration:
-  open: 'Registration open'
-  closed: 'Registration closed'
-  upcoming: 'Registration upcoming'
-  unset: 'No registration dates'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -409,11 +394,6 @@ timing:
   today: 'Beginnt heute'
   day: 'Tag {day} von {days}'
   over: 'Beendet'
-registration:
-  open: 'Anmeldung offen'
-  closed: 'Anmeldung geschlossen'
-  upcoming: 'Anmeldung bevorstehend'
-  unset: 'Keine Anmeldedaten'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -424,11 +404,6 @@ timing:
   today: "Commence aujourd'hui"
   day: 'Jour {day} sur {days}'
   over: 'Terminé'
-registration:
-  open: 'Inscription ouverte'
-  closed: 'Inscription fermée'
-  upcoming: 'Inscription à venir'
-  unset: "Aucune date d'inscription"
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -439,11 +414,6 @@ timing:
   today: 'Zaczyna się dziś'
   day: 'Dzień {day} z {days}'
   over: 'Zakończono'
-registration:
-  open: 'Rejestracja otwarta'
-  closed: 'Rejestracja zamknięta'
-  upcoming: 'Rejestracja wkrótce'
-  unset: 'Brak dat rejestracji'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -454,9 +424,4 @@ timing:
   today: 'Začíná dnes'
   day: 'Den {day} z {days}'
   over: 'Ukončeno'
-registration:
-  open: 'Registrace otevřena'
-  closed: 'Registrace uzavřena'
-  upcoming: 'Registrace již brzy'
-  unset: 'Žádná data registrace'
 </i18n>

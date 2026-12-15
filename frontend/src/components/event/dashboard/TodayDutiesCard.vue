@@ -1,7 +1,6 @@
 <template>
   <q-card
     flat
-    bordered
     class="duties-card"
     :class="{ 'duties-card--open': openCount > 0 }"
   >
@@ -100,7 +99,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { Event } from '@camp-registration/common/entities';
+import type { Event } from '@inscriva/common/entities';
 import DashboardCardHeader from '@/components/event/dashboard/DashboardCardHeader.vue';
 import { type DayDuty, useDayDuties } from '@/composables/dayDuties';
 import { eventDayOf, shownEventDate } from '@/composables/eventPhase';
@@ -148,11 +147,14 @@ const {
 
 <style scoped>
 .duties-card {
-  border-radius: 16px;
+  border-radius: 28px;
+  background: var(--md3-surface-container);
 }
 
+/* Needs attention: a warning outline, like the settings cards' danger one. */
 .duties-card--open {
-  border-color: color-mix(in srgb, var(--md3-warning) 45%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--md3-warning) 45%, transparent);
+  outline-offset: -1px;
 }
 
 .today-section {

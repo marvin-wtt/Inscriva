@@ -1,11 +1,14 @@
-import type {
-  Registration,
-  RegistrationCreateData,
-  RegistrationDeleteQuery,
-  RegistrationUpdateData,
-  RegistrationUpdateQuery,
-} from '@camp-registration/common/entities';
-import { api } from '@/services/api';
+import {
+  REGISTRATION_CONSENT_MISSING,
+  REGISTRATION_FORM_CHANGED,
+  type Registration,
+  type RegistrationCreateData,
+  type RegistrationDeleteQuery,
+  type RegistrationUpdateData,
+  type RegistrationUpdateQuery,
+} from '@inscriva/common/entities';
+import { api, downloadFile, withCaptcha } from '@/services/api';
+import axios from 'axios';
 
 export function useRegistrationService() {
   async function fetchRegistrations(eventId: string): Promise<Registration[]> {
@@ -29,7 +32,11 @@ export function useRegistrationService() {
     eventId: string,
     data: RegistrationCreateData,
   ): Promise<Registration> {
-    const response = await api.post(`events/${eventId}/registrations/`, data);
+    const response = await api.post(
+      `events/${eventId}/registrations/`,
+      data,
+      withCaptcha('registration'),
+    );
 
     return response?.data?.data;
   }
@@ -59,11 +66,52 @@ export function useRegistrationService() {
     });
   }
 
+  /** Everything stored about one registration, as a ZIP (GDPR Art. 15, 20). */
+  function downloadRegistrationExport(eventId: string, registrationId: string) {
+    return downloadFile(
+      `events/${eventId}/registrations/${registrationId}/export/`,
+    );
+  }
+
   return {
+    downloadRegistrationExport,
     fetchRegistrations,
     fetchRegistration,
     createRegistration,
     updateRegistration,
     deleteRegistration,
   };
+}
+
+/** Whether the server refused a registration with the given error code. */
+function hasRegistrationErrorCode(error: unknown, code: string): boolean {
+  if (!axios.isAxiosError(error)) {
+    return false;
+  }
+  const body = error.response?.data as { errorCode?: unknown } | undefined;
+
+  return body?.errorCode === code;
+}
+
+// Refusals the form explains itself. A changed form means the page is
+// outdated; a missing consent, a form the organizer still has to fix
+// (architecture/privacy.md, 5).
+const REFUSALS = {
+  [REGISTRATION_FORM_CHANGED]: 'formChanged',
+  [REGISTRATION_CONSENT_MISSING]: 'consentMissing',
+} as const;
+
+export type RegistrationRefusal = (typeof REFUSALS)[keyof typeof REFUSALS];
+
+/** Why the server refused a submission, when the form can explain it. */
+export function registrationRefusal(
+  error: unknown,
+): RegistrationRefusal | null {
+  for (const [code, refusal] of Object.entries(REFUSALS)) {
+    if (hasRegistrationErrorCode(error, code)) {
+      return refusal;
+    }
+  }
+
+  return null;
 }

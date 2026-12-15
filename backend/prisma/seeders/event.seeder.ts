@@ -4,6 +4,7 @@ import { RegistrationSeeder } from './registration.seeder';
 import { ProgramItemSeeder } from './program-item.seeder';
 import { MessageSeeder } from './message.seeder';
 import { RoomSeeder } from './room.seeder';
+import { RoommatePreferenceSeeder } from './roommate-preference.seeder';
 import { EventSettingSeeder } from './event-setting.seeder';
 import { EventFileSeeder } from './file.seeder';
 import {
@@ -63,8 +64,8 @@ class EventSeeder extends BaseSeeder {
       endAt: seedDate(PHASE.upcoming.end, '10:00'),
       registrationOpensAt: seedDate(-60, '08:00'),
       registrationClosesAt: seedDate(PHASE.upcoming.start - 14, '23:59'),
-      price: 200,
-      location: 'Blackthorn Manor, Somerset',
+      price: 20000,
+      location: { default: 'Blackthorn Manor, Somerset' },
       form: summerCampForm,
       messageTemplates: {
         createMany: {
@@ -114,6 +115,7 @@ class EventSeeder extends BaseSeeder {
     await new ProgramItemSeeder(event).seed();
     await new MessageSeeder(event).seed();
     await new RoomSeeder(event).seed();
+    await new RoommatePreferenceSeeder(event).seed();
     await new EventSettingSeeder(event).seed();
 
     // The form links its rules and terms through {_file.<slot>}, so both are
@@ -139,7 +141,7 @@ class EventSeeder extends BaseSeeder {
     const files = await EventFactory.create({
       id: EVENT_IDS.files,
       organization,
-      name: 'Files Event',
+      name: { default: 'Files Event' },
       organizer: 'Youth Adventures UK',
       listed: true,
       countries: ['gb'],
@@ -150,8 +152,8 @@ class EventSeeder extends BaseSeeder {
       endAt: seedDate(67, '10:00'),
       // Not open yet: the public page must show the countdown, not the form.
       registrationOpensAt: seedDate(20, '08:00'),
-      price: 150,
-      location: 'Riverside Lodge',
+      price: 15000,
+      location: { default: 'Riverside Lodge' },
       form: {
         name: 'Files test event',
         description: 'Event without special fields or translations',
@@ -180,7 +182,7 @@ class EventSeeder extends BaseSeeder {
     const autumn = await EventFactory.create({
       id: EVENT_IDS.autumn,
       organization,
-      name: 'Autumn Retreat',
+      name: { default: 'Autumn Retreat' },
       organizer: 'Youth Adventures UK',
       listed: true,
       countries: ['gb'],
@@ -190,8 +192,8 @@ class EventSeeder extends BaseSeeder {
       startAt: seedDate(120, '16:00'),
       endAt: seedDate(124, '10:00'),
       registrationOpensAt: seedDate(-10, '08:00'),
-      price: 95,
-      location: 'Hollow Brook Retreat',
+      price: 9500,
+      location: { default: 'Hollow Brook Retreat' },
       form: EVENT_PRESETS.seminar.form,
       tableTemplates: presetTableTemplates('seminar'),
     });
@@ -205,7 +207,7 @@ class EventSeeder extends BaseSeeder {
     const spring = await EventFactory.create({
       id: EVENT_IDS.spring,
       organization,
-      name: 'Spring Event',
+      name: { default: 'Spring Event' },
       organizer: 'Youth Adventures UK',
       listed: true,
       countries: ['gb'],
@@ -216,8 +218,8 @@ class EventSeeder extends BaseSeeder {
       endAt: seedDate(PHASE.recentlyEnded.end, '10:00'),
       registrationOpensAt: seedDate(-120, '08:00'),
       registrationClosesAt: seedDate(PHASE.recentlyEnded.start - 7, '23:59'),
-      price: 180,
-      location: 'Blackthorn Manor, Somerset',
+      price: 18000,
+      location: { default: 'Blackthorn Manor, Somerset' },
       form: EVENT_PRESETS.camp.form,
       tableTemplates: presetTableTemplates('camp'),
     });
@@ -229,7 +231,7 @@ class EventSeeder extends BaseSeeder {
     const winter = await EventFactory.create({
       id: EVENT_IDS.winter,
       organization,
-      name: 'Winter Event',
+      name: { default: 'Winter Event' },
       organizer: 'Youth Adventures UK',
       listed: false,
       countries: ['gb'],
@@ -240,14 +242,61 @@ class EventSeeder extends BaseSeeder {
       endAt: seedDate(PHASE.past.end, '10:00'),
       registrationOpensAt: seedDate(-250, '08:00'),
       registrationClosesAt: seedDate(PHASE.past.start - 14, '23:59'),
-      price: 210,
-      location: 'Snowfield Chalet',
+      price: 21000,
+      location: { default: 'Snowfield Chalet' },
       form: EVENT_PRESETS.seminar.form,
       tableTemplates: presetTableTemplates('seminar'),
     });
 
     await new RegistrationSeeder(winter).seed(26, { status: 'ACCEPTED' });
     await new EventFileSeeder(winter).seedFormSlots();
+
+    // A form asking for allergies without a consent question (the notice
+    // declares allergies on explicit consent): the privacy check refuses its
+    // registrations, the dashboard says why, and the public page says
+    // registration is unavailable.
+    await EventFactory.create({
+      id: EVENT_IDS.forest,
+      organization,
+      name: { default: 'Forest Week' },
+      organizer: 'Youth Adventures UK',
+      listed: true,
+      countries: ['gb'],
+      maxParticipants: 20,
+      minAge: 8,
+      maxAge: 12,
+      startAt: seedDate(70, '15:00'),
+      endAt: seedDate(75, '10:00'),
+      registrationOpensAt: seedDate(-5, '08:00'),
+      registrationClosesAt: seedDate(50, '23:59'),
+      price: 9000,
+      location: { default: 'Oakwood Lodge' },
+      form: {
+        title: 'Forest Week',
+        elements: [
+          {
+            name: 'first_name',
+            type: 'text',
+            title: 'First name',
+            required: true,
+            eventDataType: 'first_name',
+          },
+          {
+            name: 'last_name',
+            type: 'text',
+            title: 'Last name',
+            required: true,
+            eventDataType: 'last_name',
+          },
+          {
+            name: 'allergies',
+            type: 'comment',
+            title: 'Allergies or intolerances',
+            privacyCategory: 'allergies',
+          },
+        ],
+      },
+    });
   }
 
   /**
@@ -273,8 +322,8 @@ class EventSeeder extends BaseSeeder {
       startAt: seedDate(75, '14:00'),
       endAt: seedDate(89, '11:00'),
       registrationOpensAt: seedDate(-45, '08:00'),
-      price: 320,
-      location: 'Garmisch-Partenkirchen',
+      price: 32000,
+      location: { default: 'Garmisch-Partenkirchen' },
       form: EVENT_PRESETS.camp.form,
       tableTemplates: presetTableTemplates('camp'),
     });
@@ -300,8 +349,8 @@ class EventSeeder extends BaseSeeder {
       endAt: seedDate(PHASE.ongoing.end, '11:00'),
       registrationOpensAt: seedDate(-90, '08:00'),
       registrationClosesAt: seedDate(-7, '23:59'),
-      price: 120,
-      location: 'München',
+      price: 12000,
+      location: { default: 'München' },
       form: EVENT_PRESETS.camp.form,
       tableTemplates: presetTableTemplates('camp'),
     });
@@ -329,7 +378,7 @@ class EventSeeder extends BaseSeeder {
     const simple = await EventFactory.create({
       id: EVENT_IDS.simple,
       organization,
-      name: 'Simple Event',
+      name: { default: 'Simple Event' },
       organizer: 'Alpine Explorers',
       contactEmail: 'info@alpine-explorers.example.com',
       listed: true,
@@ -342,8 +391,8 @@ class EventSeeder extends BaseSeeder {
       // No window at all — registration is always open.
       registrationOpensAt: null,
       registrationClosesAt: null,
-      price: 80,
-      location: 'Kempten',
+      price: 8000,
+      location: { default: 'Kempten' },
       form: {
         name: 'Simple test event',
         description: 'Event without special fields or translations',
@@ -383,8 +432,8 @@ class EventSeeder extends BaseSeeder {
       startAt: seedDate(110, '09:00'),
       endAt: seedDate(117, '17:00'),
       registrationOpensAt: seedDate(-20, '08:00'),
-      price: 410,
-      location: 'Pitztal',
+      price: 41000,
+      location: { default: 'Pitztal' },
       form: EVENT_PRESETS.seminar.form,
       tableTemplates: presetTableTemplates('seminar'),
     });
@@ -410,8 +459,8 @@ class EventSeeder extends BaseSeeder {
       startAt: seedDate(140, '15:00'),
       endAt: seedDate(147, '10:00'),
       registrationOpensAt: seedDate(-5, '08:00'),
-      price: 260,
-      location: 'Ardèche',
+      price: 26000,
+      location: { default: 'Ardèche' },
       form: EVENT_PRESETS.camp.form,
       tableTemplates: presetTableTemplates('camp'),
     });
@@ -425,7 +474,7 @@ class EventSeeder extends BaseSeeder {
     const harbour = await EventFactory.create({
       id: EVENT_IDS.harbourSailing,
       organization: { connect: { id: ORGANIZATION_IDS.harbourTrust } },
-      name: 'Harbour Sailing Week',
+      name: { default: 'Harbour Sailing Week' },
       organizer: 'Harbour Youth Trust',
       contactEmail: 'sailing@harbour-trust.example.com',
       listed: false,
@@ -436,8 +485,8 @@ class EventSeeder extends BaseSeeder {
       startAt: seedDate(80, '10:00'),
       endAt: seedDate(85, '16:00'),
       registrationOpensAt: seedDate(-30, '08:00'),
-      price: 300,
-      location: 'Plymouth Marina',
+      price: 30000,
+      location: { default: 'Plymouth Marina' },
       form: EVENT_PRESETS.seminar.form,
       tableTemplates: presetTableTemplates('seminar'),
     });
@@ -452,7 +501,7 @@ class EventSeeder extends BaseSeeder {
     const seaside = await EventFactory.create({
       id: EVENT_IDS.seaside,
       organization: { connect: { id: ORGANIZATION_IDS.coastalEvents } },
-      name: 'Seaside Event',
+      name: { default: 'Seaside Event' },
       organizer: 'Coastal Events',
       contactEmail: 'seaside@coastal-events.example.com',
       listed: true,
@@ -463,8 +512,8 @@ class EventSeeder extends BaseSeeder {
       startAt: seedDate(55, '15:00'),
       endAt: seedDate(62, '10:00'),
       registrationOpensAt: seedDate(-40, '08:00'),
-      price: 175,
-      location: 'Brighton Beach House',
+      price: 17500,
+      location: { default: 'Brighton Beach House' },
       form: EVENT_PRESETS.camp.form,
       tableTemplates: presetTableTemplates('camp'),
     });

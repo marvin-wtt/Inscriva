@@ -88,21 +88,24 @@ import OrganizationReviewDialog, {
 } from '@/components/organization/OrganizationReviewDialog.vue';
 import SafeDeleteDialog from '@/components/common/dialogs/SafeDeleteDialog.vue';
 import { useAPIService } from '@/services/APIService';
+import { useAdminAccessRequest } from '@/composables/adminAccess';
 import { useServerTable } from '@/composables/serverTable';
-import { useServiceNotifications } from '@/composables/serviceHandler';
+import { useAction } from '@/composables/action';
 import { useRouter } from 'vue-router';
 import { countryName } from '@/utils/countries';
 import type {
   Organization,
   OrganizationQuery,
   OrganizationVerificationStatus,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 
 const { t, d, locale } = useI18n();
 const quasar = useQuasar();
 const router = useRouter();
 const api = useAPIService();
-const { withErrorNotification } = useServiceNotifications();
+const { ensureAdminAccess } = useAdminAccessRequest();
+// Each call passes its own error message instead of the store's wording.
+const pageAction = useAction();
 
 const status = ref<OrganizationVerificationStatus | null>(null);
 
@@ -117,7 +120,7 @@ const {
   onVirtualScroll,
   identitySort,
   reload,
-  withProgressNotification,
+  run,
 } = useServerTable<Organization, OrganizationQuery>({
   storeName: 'organization',
   sortBy: 'submittedAt',
@@ -139,6 +142,7 @@ const {
 // Clearing the select removes the filter entirely, matching the other admin
 // tables — so there is no explicit "all" option.
 const statusOptions = computed(() => [
+  { label: t('status.DRAFT'), value: 'DRAFT' },
   { label: t('status.PENDING'), value: 'PENDING' },
   { label: t('status.VERIFIED'), value: 'VERIFIED' },
   { label: t('status.REJECTED'), value: 'REJECTED' },
@@ -177,7 +181,7 @@ const columns = computed<QTableColumn<Organization>[]>(() => [
     field: 'submittedAt',
     align: 'left',
     sortable: true,
-    format: (val: string) => d(new Date(val), 'short'),
+    format: (val: string | null) => (val ? d(new Date(val), 'short') : '—'),
   },
   {
     name: 'action',
@@ -191,6 +195,7 @@ const columns = computed<QTableColumn<Organization>[]>(() => [
 function statusColor(status: OrganizationVerificationStatus): string {
   if (status === 'VERIFIED') return 'positive';
   if (status === 'REJECTED') return 'negative';
+  if (status === 'DRAFT') return 'tertiary';
   return 'warning';
 }
 
@@ -259,15 +264,16 @@ function showDetails(organization: Organization) {
  * confirm and only then being refused.
  */
 async function onDelete(organization: Organization) {
-  const details = await withErrorNotification(
-    'details',
-    () => api.fetchOrganization(organization.id),
-    { message: t('notify.detailsFailed') },
-  );
-
-  if (details === undefined) {
+  const subject = { scope: 'organization', id: organization.id } as const;
+  if (!(await ensureAdminAccess(subject))) {
     return;
   }
+
+  const details = await pageAction.run(
+    'details',
+    () => api.fetchOrganization(organization.id),
+    { errorMessage: t('notify.detailsFailed') },
+  );
 
   if (details.ownedEvents > 0 || details.ownedNewsletters > 0) {
     quasar.dialog({
@@ -296,13 +302,9 @@ async function onDelete(organization: Organization) {
       },
     })
     .onOk(() => {
-      void withProgressNotification('delete', () =>
-        api.deleteOrganization(organization.id),
-      ).then(
-        () => reload(),
-        // Already reported by the progress notification.
-        () => undefined,
-      );
+      void run('delete', () => api.deleteOrganization(organization.id), {
+        feedback: 'progress',
+      }).then(() => reload());
     });
 }
 
@@ -313,20 +315,16 @@ function review(organization: Organization) {
       componentProps: { organization },
     })
     .onOk((decision: OrganizationReviewResult) => {
-      void (async () => {
-        // The decision can legitimately be refused — an organization cannot be
-        // verified before its privacy notice is published, which is the state of
-        // every fresh submission. Without this the dialog just closes.
-        const result = await withErrorNotification(
+      // The decision can legitimately be refused — an organization cannot be
+      // verified before its privacy notice is published, which is the state of
+      // every fresh submission. Without this the dialog just closes.
+      void pageAction
+        .run(
           'review',
           () => api.reviewOrganization(organization.id, decision),
-          { message: t('notify.reviewFailed') },
-        );
-
-        if (result !== undefined) {
-          reload();
-        }
-      })();
+          { errorMessage: t('notify.reviewFailed') },
+        )
+        .then(() => reload());
     });
 }
 </script>
@@ -335,6 +333,7 @@ function review(organization: Organization) {
 title: 'Organizations'
 search: 'Search by name'
 status:
+  DRAFT: 'Not submitted'
   PENDING: 'Awaiting review'
   VERIFIED: 'Verified'
   REJECTED: 'Rejected'
@@ -373,6 +372,7 @@ notify:
 title: 'Organisationen'
 search: 'Nach Name suchen'
 status:
+  DRAFT: 'Nicht eingereicht'
   PENDING: 'Wartet auf Prüfung'
   VERIFIED: 'Verifiziert'
   REJECTED: 'Abgelehnt'
@@ -411,6 +411,7 @@ notify:
 title: 'Organisations'
 search: 'Rechercher par nom'
 status:
+  DRAFT: 'Non soumise'
   PENDING: 'En attente de contrôle'
   VERIFIED: 'Vérifiée'
   REJECTED: 'Refusée'
@@ -449,6 +450,7 @@ notify:
 title: 'Organizacje'
 search: 'Szukaj po nazwie'
 status:
+  DRAFT: 'Nie zgłoszono'
   PENDING: 'Oczekuje na sprawdzenie'
   VERIFIED: 'Zweryfikowana'
   REJECTED: 'Odrzucona'
@@ -487,6 +489,7 @@ notify:
 title: 'Organizace'
 search: 'Hledat podle názvu'
 status:
+  DRAFT: 'Neodesláno'
   PENDING: 'Čeká na kontrolu'
   VERIFIED: 'Ověřená'
   REJECTED: 'Zamítnutá'

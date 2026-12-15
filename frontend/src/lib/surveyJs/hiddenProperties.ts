@@ -1,4 +1,5 @@
 import { type Base, Serializer } from 'survey-core';
+import { EVENT_DATA_TYPE_PROPERTY } from '@inscriva/common/form';
 
 function hideProperty(className: string, propertyName: string) {
   const property = Serializer.getProperty(className, propertyName);
@@ -30,8 +31,19 @@ export function hideIrrelevantProperties(): void {
   hideProperty('survey', 'timerInfoMode');
   hideProperty('question', 'correctAnswer');
 
+  // A random order differs between the browser and the server, so the proof
+  // of what was shown couldn't be compared (architecture/stale-forms.md).
+  Serializer.getProperty('selectbase', 'choicesOrder')?.setChoices([
+    'none',
+    'asc',
+    'desc',
+  ]);
+
   // Content-only elements collect no answer that could be mapped.
-  const eventDataType = Serializer.getProperty('question', 'eventDataType');
+  const eventDataType = Serializer.getProperty(
+    'question',
+    EVENT_DATA_TYPE_PROPERTY,
+  );
   if (eventDataType) {
     eventDataType.visibleIf = (obj: Base) =>
       !['html', 'image'].includes(obj.getType());

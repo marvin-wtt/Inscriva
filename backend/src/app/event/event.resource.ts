@@ -1,23 +1,15 @@
 import {
   type Event as EventResourceData,
   type EventDetails as EventDetailsResourceData,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
-import { localesForCountries } from '@camp-registration/common/locales';
-import { eventRegistrationStatus } from '#app/event/event.util';
-import { utcCarrierToNaiveDateTime } from '@camp-registration/common/utils';
+import { localesForCountries } from '@inscriva/common/locales';
+import { eventLogoUrl, eventRegistrationStatus } from '#app/event/event.util';
+import { utcCarrierToNaiveDateTime } from '@inscriva/common/utils';
 import type { EventWithRelations } from '#app/event/event.types';
-import {
-  EVENT_LOGO_SLOT,
-  EVENT_BANNER_SLOT,
-} from '@camp-registration/common/form';
+import { formVersionOf } from '#app/event/event.form-version';
+import { EVENT_BANNER_SLOT } from '@inscriva/common/form';
 import { generateApiUrl } from '#utils/url';
-
-function eventLogoUrl(event: EventWithRelations): string | null {
-  return event.hasLogo
-    ? generateApiUrl(['events', event.id, 'files', 'slots', EVENT_LOGO_SLOT])
-    : null;
-}
 
 function eventBannerUrl(event: EventWithRelations): string | null {
   return event.hasBanner
@@ -52,10 +44,18 @@ export class EventResource extends JsonResource<
       endAt: utcCarrierToNaiveDateTime(this.data.endAt),
       timezone: this.data.timezone,
       price: this.data.price,
+      currency: this.data.currency,
       location: this.data.location ?? null,
       freePlaces: this.data.freePlaces,
       freePlacesTotal: this.data.freePlacesTotal,
       registrationStatus: eventRegistrationStatus(this.data),
+      sensitiveDataPurgedAt:
+        this.data.sensitiveDataPurgedAt?.toISOString() ?? null,
+      sensitiveDataClearedAt:
+        this.data.sensitiveDataClearedAt?.toISOString() ?? null,
+      registrationDataPurgedAt:
+        this.data.registrationDataPurgedAt?.toISOString() ?? null,
+      archivedAt: this.data.archivedAt?.toISOString() ?? null,
       logo: eventLogoUrl(this.data),
       banner: eventBannerUrl(this.data),
     };
@@ -69,9 +69,9 @@ export class EventDetailsResource extends JsonResource<
   transform(): EventDetailsResourceData {
     return {
       ...new EventResource(this.data).transform(),
-      // TODO Replace prisma schema with correct definition
-      form: this.data.form as unknown as EventDetailsResourceData['form'],
+      form: this.data.form,
       themes: this.data.themes as unknown as EventDetailsResourceData['themes'],
+      formVersion: formVersionOf(this.data),
     };
   }
 }

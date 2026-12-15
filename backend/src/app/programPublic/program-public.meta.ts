@@ -1,9 +1,8 @@
-import type { Event } from '@camp-registration/common/entities';
+import type { Event } from '@inscriva/common/entities';
 import type { PageMeta } from '#core/seo/pageMeta';
-import { translate } from '@camp-registration/common/utils';
-import { generateUrl } from '#utils/url';
+import { translate } from '@inscriva/common/utils';
+import { generateWebUrl } from '#utils/url';
 import i18n from '#core/i18n/i18n.client';
-import config from '#config/index';
 
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : '';
@@ -25,9 +24,8 @@ export function buildProgramPublicPageMeta(
 
   return {
     title: name,
-    siteName: config.appName,
     description: t('description', { name }),
-    url: generateUrl(['events', event.id, 'program']),
+    url: generateWebUrl('event.program', { eventId: event.id }),
     locale: language === locale ? language : locale.replace('-', '_'),
     image: event.logo ?? undefined,
     // Always: a camp's day-by-day schedule has no place in search results.

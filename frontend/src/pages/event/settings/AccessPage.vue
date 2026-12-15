@@ -3,236 +3,199 @@
     padding
     :error
     :loading
-    class="access-page row justify-center"
+    class="row justify-center"
   >
     <div
-      class="access-content col-12 col-md-11 col-lg-10 column no-wrap q-gutter-y-lg"
+      class="access-shell column no-wrap col-12 col-md-11 col-lg-10 q-gutter-y-md"
     >
       <page-header
         :title="t('title')"
         :subtitle="t('subtitle')"
       >
         <template #actions>
-          <q-btn
-            :label="quasar.screen.gt.sm ? t('action.roles') : undefined"
+          <m-btn
+            :label="quasar.screen.gt.xs ? t('action.roles') : undefined"
             :aria-label="t('action.roles')"
+            :round="quasar.screen.xs"
             icon="info_outline"
-            flat
+            text
+            primary
             no-caps
-            dense
-            class="text-grey-6"
             @click="showPermissionsDialog"
           />
           <m-btn
             v-if="can('event.managers.create')"
             :label="t('action.add')"
-            color="primary"
             icon="person_add"
+            primary
+            no-caps
             @click="showAddDialog"
           />
         </template>
       </page-header>
 
       <!-- Members / pending invitations -->
-      <q-card
+      <settings-section
         v-for="section in sections"
         :key="section.key"
-        flat
-        bordered
-        class="section-card"
+        :icon="section.icon"
+        :title="t('section.' + section.key)"
       >
-        <q-card-section class="q-pb-none">
-          <div class="row items-center no-wrap q-gutter-sm">
-            <q-icon
-              :name="section.icon"
-              color="primary"
-              size="20px"
-            />
-            <div class="text-subtitle2 text-weight-bold">
-              {{ t('section.' + section.key) }}
-            </div>
-            <q-badge
-              rounded
-              class="count-badge"
-              :label="section.managers.length"
-            />
-          </div>
-        </q-card-section>
+        <template #aside>
+          <q-chip
+            dense
+            square
+            color="surface-container-highest"
+            text-color="on-surface-variant"
+            class="q-ma-none"
+            :label="section.managers.length"
+          />
+        </template>
 
-        <q-card-section class="q-px-none q-pb-xs">
-          <q-list>
-            <q-item
-              v-for="manager in section.managers"
-              :key="manager.id"
-              class="member-row"
+        <q-list class="member-list">
+          <member-row
+            v-for="manager in section.managers"
+            :key="manager.id"
+            :name="manager.name"
+            :email="manager.email"
+            :color="ROLE_COLORS[manager.role].color"
+            :text-color="ROLE_COLORS[manager.role].textColor"
+            :icon="section.key === 'invitations' ? 'mail_outline' : undefined"
+            :self-label="userEmail === manager.email ? t('you') : undefined"
+          >
+            <template #meta>
+              <q-chip
+                v-if="isExpired(manager)"
+                dense
+                square
+                icon="schedule"
+                color="warning-container"
+                text-color="on-warning-container"
+                class="q-ma-none"
+                :label="t('expiry.expired')"
+              />
+              <span
+                v-else-if="manager.expiresAt"
+                class="member-expiry text-caption text-on-surface-variant"
+              >
+                <q-icon
+                  name="schedule"
+                  size="14px"
+                />
+                {{
+                  t('expiry.until', {
+                    date: d(manager.expiresAt, 'dateTime'),
+                  })
+                }}
+              </span>
+              <q-chip
+                dense
+                square
+                class="q-ma-none"
+                :color="ROLE_COLORS[manager.role].color"
+                :text-color="ROLE_COLORS[manager.role].textColor"
+                :label="t('role.' + manager.role.toLowerCase())"
+              />
+            </template>
+
+            <template
+              v-if="canManage(manager) || canLeave(manager)"
+              #actions
             >
-              <q-item-section avatar>
-                <q-avatar
-                  size="44px"
-                  font-size="15px"
-                  class="member-avatar"
-                  :class="roleClass(manager.role)"
-                >
-                  <q-icon
-                    v-if="section.key === 'invitations'"
-                    name="mail_outline"
-                    size="20px"
-                  />
-                  <template v-else>
-                    {{ initials(manager) }}
-                  </template>
-                </q-avatar>
-              </q-item-section>
-
-              <q-item-section>
-                <q-item-label class="member-name">
-                  <span class="ellipsis">
-                    {{ manager.name ?? manager.email }}
-                  </span>
-                  <q-chip
-                    v-if="userEmail === manager.email"
-                    :label="t('you')"
-                    class="md3-chip you-chip"
-                  />
-                </q-item-label>
-                <q-item-label
-                  v-if="manager.name"
-                  class="member-email ellipsis"
-                >
-                  {{ manager.email }}
-                </q-item-label>
-              </q-item-section>
-
-              <q-item-section
-                side
-                class="member-meta"
+              <m-btn
+                :aria-label="t('action.menu')"
+                icon="more_vert"
+                text
+                round
+                size="sm"
+                color="on-surface-variant"
+                allow-color
               >
-                <q-chip
-                  v-if="isExpired(manager)"
-                  class="md3-chip expired-chip"
-                  icon="schedule"
-                  :label="t('expiry.expired')"
-                />
-                <span
-                  v-else-if="manager.expiresAt"
-                  class="member-expiry"
-                >
-                  <q-icon
-                    name="schedule"
-                    size="14px"
-                  />
-                  {{
-                    t('expiry.until', {
-                      date: d(manager.expiresAt, 'dateTime'),
-                    })
-                  }}
-                </span>
-                <q-chip
-                  class="md3-chip role-chip"
-                  :class="roleClass(manager.role)"
-                  :label="t('role.' + manager.role.toLowerCase())"
-                />
-              </q-item-section>
-
-              <q-item-section
-                v-if="canManage(manager) || canLeave(manager)"
-                side
-                class="member-actions"
-              >
-                <q-btn
-                  :aria-label="t('action.menu')"
-                  icon="more_vert"
-                  flat
-                  round
-                  size="sm"
-                >
-                  <q-menu>
-                    <q-list style="min-width: 180px">
-                      <q-item
-                        v-if="canManage(manager) && can('event.managers.edit')"
-                        clickable
-                        v-close-popup
-                        @click="showEditDialog(manager)"
-                      >
-                        <q-item-section avatar>
-                          <q-icon
-                            name="edit"
-                            size="sm"
-                          />
-                        </q-item-section>
-                        <q-item-section>
-                          {{ t('action.edit') }}
-                        </q-item-section>
-                      </q-item>
-                      <q-item
-                        v-if="
-                          canManage(manager) && can('event.managers.delete')
-                        "
-                        clickable
-                        v-close-popup
-                        class="text-negative"
-                        @click="showDeleteDialog(manager)"
-                      >
-                        <q-item-section avatar>
-                          <q-icon
-                            name="delete"
-                            size="sm"
-                          />
-                        </q-item-section>
-                        <q-item-section>
-                          {{ t('action.delete') }}
-                        </q-item-section>
-                      </q-item>
-                      <q-item
-                        v-if="canLeave(manager)"
-                        clickable
-                        v-close-popup
-                        class="text-negative"
-                        @click="showLeaveDialog(manager)"
-                      >
-                        <q-item-section avatar>
-                          <q-icon
-                            name="logout"
-                            size="sm"
-                          />
-                        </q-item-section>
-                        <q-item-section>
-                          {{ t('action.leave') }}
-                        </q-item-section>
-                      </q-item>
-                    </q-list>
-                  </q-menu>
-                </q-btn>
-              </q-item-section>
-            </q-item>
-          </q-list>
-        </q-card-section>
-      </q-card>
+                <q-menu>
+                  <q-list style="min-width: 180px">
+                    <q-item
+                      v-if="canManage(manager) && can('event.managers.edit')"
+                      clickable
+                      v-close-popup
+                      @click="showEditDialog(manager)"
+                    >
+                      <q-item-section avatar>
+                        <q-icon
+                          name="edit"
+                          size="sm"
+                        />
+                      </q-item-section>
+                      <q-item-section>
+                        {{ t('action.edit') }}
+                      </q-item-section>
+                    </q-item>
+                    <q-item
+                      v-if="canManage(manager) && can('event.managers.delete')"
+                      clickable
+                      v-close-popup
+                      class="text-error"
+                      @click="showDeleteDialog(manager)"
+                    >
+                      <q-item-section avatar>
+                        <q-icon
+                          name="delete"
+                          size="sm"
+                        />
+                      </q-item-section>
+                      <q-item-section>
+                        {{ t('action.delete') }}
+                      </q-item-section>
+                    </q-item>
+                    <q-item
+                      v-if="canLeave(manager)"
+                      clickable
+                      v-close-popup
+                      class="text-error"
+                      @click="showLeaveDialog(manager)"
+                    >
+                      <q-item-section avatar>
+                        <q-icon
+                          name="logout"
+                          size="sm"
+                        />
+                      </q-item-section>
+                      <q-item-section>
+                        {{ t('action.leave') }}
+                      </q-item-section>
+                    </q-item>
+                  </q-list>
+                </q-menu>
+              </m-btn>
+            </template>
+          </member-row>
+        </q-list>
+      </settings-section>
 
       <!-- Empty state -->
       <q-card
         v-if="rows.length === 0"
         flat
-        bordered
-        class="section-card"
+        class="bg-surface-container rounded-xl"
       >
         <q-card-section class="column items-center text-center q-pa-xl">
-          <q-icon
-            name="group_add"
+          <q-avatar
             size="56px"
-            class="empty-icon"
+            color="secondary-container"
+            text-color="on-secondary-container"
+            icon="group_add"
           />
           <div class="text-subtitle1 text-weight-medium q-mt-md">
             {{ t('empty.title') }}
           </div>
-          <div class="text-body2 text-grey-6 q-mt-xs">
+          <div class="text-body2 text-on-surface-variant q-mt-xs">
             {{ t('empty.message') }}
           </div>
           <m-btn
             v-if="can('event.managers.create')"
             :label="t('action.add')"
-            color="primary"
             icon="person_add"
+            primary
+            no-caps
             class="q-mt-md"
             @click="showAddDialog"
           />
@@ -240,54 +203,41 @@
       </q-card>
 
       <!-- Access held outside this list, so it is not read as exhaustive. -->
-      <q-card
+      <settings-section
         v-if="organizationName"
-        flat
-        bordered
-        class="section-card org-card"
+        icon="apartment"
+        :title="t('organization.title', { organization: organizationName })"
+        :summary="t('organization.message')"
       >
-        <q-card-section class="row items-start no-wrap q-gutter-sm">
-          <q-icon
-            name="apartment"
-            color="primary"
-            size="20px"
-            class="org-icon"
+        <template #actions>
+          <m-btn
+            :label="t('action.roles')"
+            icon="info_outline"
+            text
+            primary
+            no-caps
+            @click="showPermissionsDialog"
           />
-          <div class="col">
-            <div class="text-subtitle2 text-weight-bold">
-              {{ t('organization.title', { organization: organizationName }) }}
-            </div>
-            <div class="text-body2 text-grey-6 q-mt-xs">
-              {{ t('organization.message') }}
-            </div>
-            <q-btn
-              :label="t('action.roles')"
-              icon="info_outline"
-              flat
-              no-caps
-              dense
-              color="primary"
-              class="q-mt-sm"
-              @click="showPermissionsDialog"
-            />
-          </div>
-        </q-card-section>
-      </q-card>
+        </template>
+      </settings-section>
     </div>
   </page-state-handler>
 </template>
 
 <script lang="ts" setup>
 import PageHeader from '@/components/common/PageHeader.vue';
+import SettingsSection from '@/components/common/SettingsSection.vue';
+import MemberRow from '@/components/common/MemberRow.vue';
 import { useI18n } from 'vue-i18n';
 import { useEventManagerStore } from '@/stores/event-manager-store';
-import { computed, onMounted } from 'vue';
-import type {
-  EventManager,
-  EventManagerCreateData,
-  EventManagerRole,
-  EventManagerUpdateData,
-} from '@camp-registration/common/entities';
+import { computed } from 'vue';
+import {
+  EVENT_MANAGER_ROLES,
+  type EventManager,
+  type EventManagerCreateData,
+  type EventManagerRole,
+  type EventManagerUpdateData,
+} from '@inscriva/common/entities';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import { type QSelectOption, useQuasar } from 'quasar';
 import SafeDeleteDialog from '@/components/common/dialogs/SafeDeleteDialog.vue';
@@ -297,12 +247,13 @@ import { useEventDetailsStore } from '@/stores/event-details-store';
 import EventManagerUpdateDialog from '@/components/event/settings/access/EventManagerUpdateDialog.vue';
 import RolePermissionsDialog from '@/components/event/settings/access/RolePermissionsDialog.vue';
 import { usePermissions } from '@/composables/permissions';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useRouter } from 'vue-router';
 import { useProfileStore } from '@/stores/profile-store';
+import { useObjectTranslation } from '@/composables/objectTranslation';
 
 const quasar = useQuasar();
 const { t, d } = useI18n();
+const { to } = useObjectTranslation();
 const eventManagerStore = useEventManagerStore();
 const assignedEventsStore = useAssignedEventsStore();
 const eventDetailsStore = useEventDetailsStore();
@@ -310,12 +261,10 @@ const profileStore = useProfileStore();
 const { can } = usePermissions();
 const router = useRouter();
 
-onMounted(async () => {
-  await Promise.allSettled([
-    eventManagerStore.fetchData(),
-    eventDetailsStore.fetchData(),
-  ]);
-});
+void Promise.allSettled([
+  eventManagerStore.fetchData(),
+  eventDetailsStore.fetchData(),
+]);
 
 const error = computed<string | null>(() => {
   return eventManagerStore.error ?? eventDetailsStore.error;
@@ -361,7 +310,13 @@ const sections = computed<AccessSection[]>(() => {
   ].filter((section) => section.managers.length > 0);
 });
 
-const roleOrder = ['director', 'coordinator', 'counselor', 'viewer'];
+const roleOrder = [
+  'director',
+  'coordinator',
+  'treasurer',
+  'counselor',
+  'viewer',
+];
 
 function sortManagers(managers: EventManager[]): EventManager[] {
   const rank = (manager: EventManager): number => {
@@ -376,19 +331,29 @@ function sortManagers(managers: EventManager[]): EventManager[] {
   });
 }
 
-function roleClass(role: string): string {
-  const normalized = role.toLowerCase();
-  return `role--${roleOrder.includes(normalized) ? normalized : 'viewer'}`;
-}
-
-function initials(manager: EventManager): string {
-  const parts = (manager.name ?? manager.email).trim().split(/\s+/);
-  const first = parts[0]?.charAt(0) ?? '';
-  const last =
-    parts.length > 1 ? (parts[parts.length - 1]?.charAt(0) ?? '') : '';
-
-  return (first + last).toUpperCase();
-}
+// Avatar and role chip share the role's MD3 container colour.
+const ROLE_COLORS: Record<
+  EventManagerRole,
+  { color: string; textColor: string }
+> = {
+  DIRECTOR: { color: 'primary-container', textColor: 'on-primary-container' },
+  COORDINATOR: {
+    color: 'secondary-container',
+    textColor: 'on-secondary-container',
+  },
+  TREASURER: {
+    color: 'secondary-container',
+    textColor: 'on-secondary-container',
+  },
+  COUNSELOR: {
+    color: 'tertiary-container',
+    textColor: 'on-tertiary-container',
+  },
+  VIEWER: {
+    color: 'surface-container-highest',
+    textColor: 'on-surface-variant',
+  },
+};
 
 function isExpired(manager: EventManager): boolean {
   return manager.expiresAt != null && new Date(manager.expiresAt) < new Date();
@@ -416,11 +381,12 @@ function canLeave(manager: EventManager): boolean {
   return userEmail.value === manager.email && !isSoleDirector(manager);
 }
 
+// The caption says what each role sees of registrations, health data included
+// (architecture/privacy.md, 6); the permissions dialog has the full matrix.
 function getRoleOptions(): QSelectOption<EventManagerRole>[] {
-  const roles = ['DIRECTOR', 'COORDINATOR', 'COUNSELOR', 'VIEWER'] as const;
-
-  return roles.map((role) => ({
+  return EVENT_MANAGER_ROLES.map((role) => ({
     label: t('role.' + role.toLocaleLowerCase()),
+    caption: t('roleCaption.' + role.toLocaleLowerCase()),
     value: role,
   }));
 }
@@ -475,14 +441,17 @@ function showDeleteDialog(manager: EventManager) {
 }
 
 function showLeaveDialog(manager: EventManager) {
+  // Leaving is confirmed with the event's name, so it's clear which one.
+  const eventName = to(eventDetailsStore.data?.name);
+
   quasar
     .dialog({
       component: SafeDeleteDialog,
       componentProps: {
         title: t('dialog.leave.title'),
-        message: t('dialog.leave.message'),
+        message: t('dialog.leave.message', { event: eventName }),
         label: t('dialog.leave.label'),
-        value: manager.email,
+        value: eventName,
       },
     })
     .onOk(() => {
@@ -498,165 +467,21 @@ async function leaveEvent(manager: EventManager) {
 </script>
 
 <style scoped>
-.access-content {
+.access-shell {
   max-width: 960px;
-  padding-bottom: 24px;
 }
 
-/* The default page padding feels cramped under the app bar on phones. */
-@media (max-width: 599px) {
-  .access-page {
-    padding-top: 24px;
-  }
-}
-
-.section-card {
-  border-radius: 16px;
-}
-
-.org-card {
-  background: var(--md3-surface-container-low);
-}
-
-.org-icon {
-  margin-top: 2px;
-}
-
-.count-badge {
-  min-width: 20px;
-  padding: 2px 8px;
-  justify-content: center;
-
-  background: var(--md3-surface-container-high);
-  color: var(--md3-on-surface-variant);
-
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.member-row {
-  padding: 12px 16px;
-}
-
-.member-row + .member-row {
-  border-top: 1px solid var(--md3-outline-variant);
-}
-
-.member-row .q-item__section--avatar {
-  min-width: 0;
-  padding-right: 12px;
-}
-
-.member-row .q-item__section--side {
-  padding-left: 12px;
-}
-
-.member-avatar {
-  font-weight: 600;
-  letter-spacing: 0.5px;
-}
-
-.member-name {
+.member-list {
   display: flex;
-  align-items: center;
-  gap: 8px;
-
-  min-width: 0;
-  font-weight: 500;
-}
-
-.member-email {
-  color: var(--md3-on-surface-variant);
-  font-size: 12px;
-}
-
-.member-meta {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.member-actions {
-  color: var(--md3-on-surface-variant);
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .member-expiry {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-
-  color: var(--md3-on-surface-variant);
-  font-size: 12px;
+  gap: 0.25rem;
   white-space: nowrap;
-}
-
-.md3-chip {
-  height: 24px;
-  margin: 0;
-  padding: 0 10px;
-  border-radius: 8px;
-
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.md3-chip :deep(.q-icon) {
-  font-size: 14px;
-}
-
-.you-chip {
-  flex: none;
-  background: var(--md3-surface-container-highest);
-  color: var(--md3-on-surface-variant);
-}
-
-.expired-chip {
-  background: var(--md3-warning-container);
-  color: var(--md3-on-warning-container);
-}
-
-.role--director {
-  background: var(--md3-primary-container);
-  color: var(--md3-on-primary-container);
-}
-
-.role--coordinator {
-  background: var(--md3-secondary-container);
-  color: var(--md3-on-secondary-container);
-}
-
-.role--counselor {
-  background: var(--md3-tertiary-container);
-  color: var(--md3-on-tertiary-container);
-}
-
-.role--viewer {
-  background: var(--md3-surface-container-highest);
-  color: var(--md3-on-surface-variant);
-}
-
-.empty-icon {
-  color: var(--md3-on-surface-variant);
-  opacity: 0.6;
-}
-
-/* On phones the chips drop to a full-width second line, aligned with the
-   text column next to the avatar. */
-@media (max-width: 599px) {
-  .member-row {
-    flex-wrap: wrap;
-  }
-
-  .member-meta {
-    padding-top: 10px;
-    order: 5;
-    flex: 0 0 100%;
-    justify-content: flex-end;
-    padding-left: 56px;
-    flex-direction: row-reverse;
-  }
 }
 </style>
 
@@ -687,8 +512,8 @@ dialog:
     label: 'Email'
   leave:
     title: 'Leave event'
-    message: 'Do you really want to leave this event? You will lose access.'
-    label: 'Email'
+    message: 'Do you really want to leave {event}? You will lose access.'
+    label: 'Name'
 
 expiry:
   until: 'Until {date}'
@@ -702,9 +527,16 @@ you: 'You'
 
 role:
   coordinator: 'Coordinator'
+  treasurer: 'Treasurer'
   counselor: 'Counselor'
   director: 'Director'
   viewer: 'Viewer'
+roleCaption:
+  director: 'Full access, including all registration data and health details'
+  coordinator: 'Manages participants, rooms and program; can edit all registration data, health details included'
+  counselor: 'Sees all registration data, health details included, and can add registrations'
+  viewer: 'Read-only, but sees all registration data, health details included'
+  treasurer: 'Finances only; no access to registrations'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -734,8 +566,8 @@ dialog:
     label: 'E-Mail'
   leave:
     title: 'Veranstaltung verlassen'
-    message: 'Möchtest du diese Veranstaltung wirklich verlassen? Du verlierst dadurch den Zugriff.'
-    label: 'E-Mail'
+    message: 'Möchtest du {event} wirklich verlassen? Du verlierst dadurch den Zugriff.'
+    label: 'Name'
 
 expiry:
   until: 'Bis {date}'
@@ -749,9 +581,16 @@ you: 'Du'
 
 role:
   coordinator: 'Koordination'
+  treasurer: 'Kasse'
   counselor: 'Betreuung'
   director: 'Leitung'
   viewer: 'Lesezugriff'
+roleCaption:
+  director: 'Voller Zugriff, auch auf alle Anmeldedaten und Gesundheitsangaben'
+  coordinator: 'Verwaltet Teilnehmende, Zimmer und Programm; kann alle Anmeldedaten bearbeiten, auch Gesundheitsangaben'
+  counselor: 'Sieht alle Anmeldedaten, auch Gesundheitsangaben, und kann Anmeldungen hinzufügen'
+  viewer: 'Nur lesen, sieht aber alle Anmeldedaten, auch Gesundheitsangaben'
+  treasurer: 'Nur Finanzen; kein Zugriff auf Anmeldungen'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -782,9 +621,8 @@ dialog:
     label: 'E-mail'
   leave:
     title: "Quitter l'événement"
-
-    message: "Voulez-vous vraiment quitter cet événement ? Vous perdrez l'accès."
-    label: 'E-mail'
+    message: "Voulez-vous vraiment quitter {event} ? Vous perdrez l'accès."
+    label: 'Nom'
 
 expiry:
   until: "Jusqu'au {date}"
@@ -798,9 +636,16 @@ you: 'Vous'
 
 role:
   coordinator: 'Coordination'
+  treasurer: 'Trésorerie'
   counselor: 'Encadrement'
   director: 'Direction'
   viewer: 'Lecture seule'
+roleCaption:
+  director: 'Accès complet, y compris à toutes les données d’inscription et aux informations de santé'
+  coordinator: 'Gère les participants, les chambres et le programme ; peut modifier toutes les données d’inscription, y compris de santé'
+  counselor: 'Voit toutes les données d’inscription, y compris de santé, et peut ajouter des inscriptions'
+  viewer: 'Lecture seule, mais voit toutes les données d’inscription, y compris de santé'
+  treasurer: 'Finances uniquement ; aucun accès aux inscriptions'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -830,8 +675,8 @@ dialog:
     label: 'E-mail'
   leave:
     title: 'Opuść wydarzenie'
-    message: 'Czy na pewno chcesz opuścić to wydarzenie? Stracisz do niego dostęp.'
-    label: 'E-mail'
+    message: 'Czy na pewno chcesz opuścić wydarzenie {event}? Stracisz do niego dostęp.'
+    label: 'Nazwa'
 
 expiry:
   until: 'Do {date}'
@@ -845,9 +690,16 @@ you: 'Ty'
 
 role:
   coordinator: 'Koordynacja'
+  treasurer: 'Skarbnik'
   counselor: 'Opieka'
   director: 'Kierownictwo'
   viewer: 'Podgląd'
+roleCaption:
+  director: 'Pełny dostęp, także do wszystkich danych zgłoszeń i informacji o zdrowiu'
+  coordinator: 'Zarządza uczestnikami, pokojami i programem; może edytować wszystkie dane zgłoszeń, także o zdrowiu'
+  counselor: 'Widzi wszystkie dane zgłoszeń, także o zdrowiu, i może dodawać zgłoszenia'
+  viewer: 'Tylko odczyt, ale widzi wszystkie dane zgłoszeń, także o zdrowiu'
+  treasurer: 'Tylko finanse; brak dostępu do zgłoszeń'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -877,8 +729,8 @@ dialog:
     label: 'E-mail'
   leave:
     title: 'Opustit akci'
-    message: 'Opravdu chcete opustit tuto akci? Ztratíte k ní přístup.'
-    label: 'E-mail'
+    message: 'Opravdu chcete opustit akci {event}? Ztratíte k ní přístup.'
+    label: 'Název'
 
 expiry:
   until: 'Do {date}'
@@ -892,7 +744,14 @@ you: 'Vy'
 
 role:
   coordinator: 'Koordinace'
+  treasurer: 'Pokladna'
   counselor: 'Dozor'
   director: 'Vedení'
   viewer: 'Jen čtení'
+roleCaption:
+  director: 'Plný přístup, včetně všech registračních údajů a zdravotních informací'
+  coordinator: 'Spravuje účastníky, pokoje a program; může upravovat všechny registrační údaje, i zdravotní'
+  counselor: 'Vidí všechny registrační údaje, i zdravotní, a může přidávat registrace'
+  viewer: 'Jen čtení, ale vidí všechny registrační údaje, i zdravotní'
+  treasurer: 'Jen finance; bez přístupu k registracím'
 </i18n>

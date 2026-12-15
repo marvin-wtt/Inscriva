@@ -1,6 +1,6 @@
 import { fakerEN as faker } from '@faker-js/faker';
 import { Prisma } from '#generated/prisma/client.js';
-import type { PrivacyNoticeContent } from '@camp-registration/common/privacy';
+import type { PrivacyNoticeContent } from '@inscriva/common/privacy';
 import {
   PrivacyNoticeFactory,
   completePrivacyNoticeContent,
@@ -32,6 +32,8 @@ export const OrganizationFactory = {
       addressZipCode: faker.location.zipCode(),
       addressCity: faker.location.city(),
       registrationNumber: faker.string.alphanumeric(10).toUpperCase(),
+      // Every status but a draft has been submitted.
+      submittedAt: data.verificationStatus === 'DRAFT' ? null : new Date(),
       ...data,
     };
   },

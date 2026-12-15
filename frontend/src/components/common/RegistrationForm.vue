@@ -22,9 +22,9 @@
           <q-avatar
             size="88px"
             font-size="44px"
-            :color="badgeColor"
-            :text-color="badgeTextColor"
-            :icon="submitState !== 'saving' ? badgeIcon : undefined"
+            :color="`${statusView.color}-container`"
+            :text-color="`on-${statusView.color}-container`"
+            :icon="statusView.icon"
             class="registration-submit-status__badge"
           >
             <q-spinner
@@ -34,11 +34,32 @@
             />
           </q-avatar>
 
-          <div class="text-h5 text-weight-medium">{{ statusTitle }}</div>
+          <div class="text-h5 text-weight-medium">
+            {{ t(`${statusView.key}.title`) }}
+          </div>
           <p class="text-body1 text-on-surface-variant q-mb-none">
-            {{ statusText }}
+            {{ t(`${statusView.key}.text`) }}
           </p>
         </q-card-section>
+
+        <!-- The form's own completed page, below the status it would hide,
+             marked as the organizers' words since it may not fit the status. -->
+        <q-card-section v-if="submitState === 'success' && completedHtml">
+          <div class="bg-surface-container rounded-lg q-pa-md">
+            <div class="text-overline text-on-surface-variant">
+              {{ t('complete.organizerMessage') }}
+            </div>
+            <!-- eslint-disable-next-line vue/no-v-html -- sanitized when set -->
+            <div
+              class="registration-completed-html"
+              data-test="registration-completed-html"
+              v-html="completedHtml"
+            />
+          </div>
+        </q-card-section>
+
+        <!-- Rendered in the card for every submit state, e.g. a bot check. -->
+        <slot name="submit-status" />
 
         <q-card-section
           v-if="submitState === 'error' && submitError"
@@ -85,37 +106,18 @@
         </q-card-actions>
 
         <q-card-actions
-          v-else-if="submitState === 'error'"
+          v-else-if="statusView.action"
           align="center"
           class="q-pb-md"
         >
           <m-btn
             primary
-            icon="refresh"
-            :label="t('submit.error.retry')"
-            data-test="registration-submit-retry"
-            @click="retrySubmit"
+            :icon="statusView.action.icon"
+            :label="t(statusView.action.label)"
+            :data-test="statusView.action.test"
+            @click="runAction(statusView.action.kind)"
           />
         </q-card-actions>
-      </q-card>
-    </div>
-
-    <!-- A form-defined completed page replaces the panel above, so the copy
-         offer is rendered alongside it rather than inside it. -->
-    <div
-      v-if="submitState === null && submitted && submittedRegistration"
-      class="row justify-center q-pa-md"
-    >
-      <q-card
-        flat
-        class="registration-copy-card rounded-xl elevation-1"
-      >
-        <q-card-section>
-          <registration-copy-download
-            :event-details="props.eventDetails"
-            :registration="submittedRegistration"
-          />
-        </q-card-section>
       </q-card>
     </div>
   </div>
@@ -125,27 +127,41 @@
 import 'survey-core/survey-core.min.css';
 
 import { useI18n } from 'vue-i18n';
+import DOMPurify from 'dompurify';
+import { lockPurgedQuestions } from '@/composables/purgedData';
 import { computed, onBeforeMount, ref, toRef, watch, watchEffect } from 'vue';
-import { SurveyModel } from 'survey-core';
+import { CustomError, SurveyModel } from 'survey-core';
 import { SurveyComponent } from 'survey-vue3-ui';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import RegistrationCopyDownload from '@/components/common/RegistrationCopyDownload.vue';
+import { startAutoThemeUpdate } from '@/composables/survey';
+import { addMarkdownRenderer } from '@/lib/surveyJs/textProcessing';
 import {
-  startAutoDataUpdate,
-  startAutoThemeUpdate,
-} from '@/composables/survey';
+  attachFileStorage,
+  showStoredFiles,
+  toStoredFiles,
+} from '@/lib/surveyJs/fileStorage';
 import {
-  addFileSlotResolver,
-  addMarkdownRenderer,
-} from '@/lib/surveyJs/textProcessing';
-import { readAsDataURL } from '@/utils/readAsDataURL';
+  submitStatusView,
+  type SubmitAction,
+  type SubmitState,
+} from '@/components/common/registrationSubmitStatus';
 import { emphasizeForwardNavigation } from '@/lib/surveyJs/navigation';
+import { addAmountSummary, trackAmountDue } from '@/lib/surveyJs/amountDue';
 import type {
   EventDetails,
   Registration,
-} from '@camp-registration/common/entities';
+  RegistrationDisplayed,
+} from '@inscriva/common/entities';
 import { useAPIService } from '@/services/APIService';
-import { useErrorExtractor } from '@/composables/serviceHandler';
+import { registrationRefusal } from '@/services/RegistrationService';
+import {
+  prepareEventSurvey,
+  proofRecords,
+  readsWaitingList,
+  unconsentedQuestions,
+} from '@inscriva/common/form';
+import { proofWordings } from '@inscriva/common/domain/registration';
+import { useErrorExtractor } from '@/composables/errorText';
 
 const { locale, t } = useI18n();
 const api = useAPIService();
@@ -160,15 +176,19 @@ interface Props {
     id: string,
     formData: Record<string, unknown>,
     locale: string,
+    // What the form showed, for the server to compare — never an amount.
+    displayed?: RegistrationDisplayed,
   ) => Promise<Registration | void>;
   uploadFileFn?: (file: File) => Promise<string>;
-  moderation?: boolean;
-  readonly?: boolean;
+  // `moderate`: a manager edits the answers; `view`: they are only shown.
+  mode?: 'register' | 'moderate' | 'view';
+  // The categories the notice rests on consent (`consentBasedCategories`);
+  // without them every category a consent question covers counts.
+  consentCategories?: ReadonlySet<string> | undefined;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  moderation: false,
-  readonly: false,
+  mode: 'register',
 });
 
 const emit = defineEmits<{
@@ -180,12 +200,12 @@ const emit = defineEmits<{
 }>();
 
 // Submit lifecycle shown by the custom overlay. While it is non-null the
-// survey (including its own completed page) is hidden and this UI takes over.
-const submitState = ref<'saving' | 'success' | 'error' | null>(null);
+// survey is hidden and this UI takes over; survey-core's own completed page is
+// never shown.
+const submitState = ref<SubmitState | null>(null);
 const submitError = ref<string>();
-// Stays true once the submission succeeded, including when survey-core takes
-// the screen back over to show the form's own completed page.
-const submitted = ref<boolean>(false);
+// The form's own completed page, sanitized, shown in the success card.
+const completedHtml = ref<string>();
 // What the server echoed back for the submission, used to render the
 // registrant's copy. Kept separate from the live model, which `retrySubmit`
 // may clear.
@@ -193,132 +213,82 @@ const submittedRegistration = ref<Registration>();
 
 // Lets the page hide anything that only applies while the form is being
 // filled in — the privacy disclosure above all.
-watch([submitState, submitted], ([state, done]) =>
-  emit('activeChange', state === null && !done),
+watch(submitState, (state) => emit('activeChange', state === null));
+
+// Only read while a state is shown; `saving` stands in otherwise.
+const statusView = computed(() =>
+  submitStatusView(
+    submitState.value ?? 'saving',
+    submittedRegistration.value?.status,
+  ),
 );
 
-const statusTitle = computed(() => {
-  switch (submitState.value) {
-    case 'saving':
-      return t('submit.saving.title');
-    case 'success':
-      switch (submittedRegistration.value?.status) {
-        case 'PENDING':
-          return t('complete.pending.title');
-        case 'WAITLISTED':
-          return t('complete.waitlisted.title');
-        default:
-          return t('complete.title');
-      }
-    case 'error':
-      return t('submit.error.title');
-    default:
-      return '';
-  }
-});
+const actions: Record<SubmitAction, () => void> = {
+  reload: () => window.location.reload(),
+  edit: editAnswers,
+  retry: retrySubmit,
+};
 
-const statusText = computed(() => {
-  switch (submitState.value) {
-    case 'saving':
-      return t('submit.saving.text');
-    case 'success':
-      switch (submittedRegistration.value?.status) {
-        case 'PENDING':
-          return t('complete.pending.text');
-        case 'WAITLISTED':
-          return t('complete.waitlisted.text');
-        default:
-          return t('complete.text');
-      }
-    case 'error':
-      return t('submit.error.text');
-    default:
-      return '';
-  }
-});
+function runAction(kind: SubmitAction) {
+  actions[kind]();
+}
 
-const badgeColor = computed(() => {
-  switch (submitState.value) {
-    case 'success':
-      switch (submittedRegistration.value?.status) {
-        case 'PENDING':
-          return 'info-container';
-        case 'WAITLISTED':
-          return 'warning-container';
-        default:
-          return 'positive-container';
-      }
-    case 'error':
-      return 'error-container';
-    default:
-      return 'primary-container';
-  }
-});
-
-const badgeTextColor = computed(() => {
-  switch (submitState.value) {
-    case 'success':
-      switch (submittedRegistration.value?.status) {
-        case 'PENDING':
-          return 'on-info-container';
-        case 'WAITLISTED':
-          return 'on-warning-container';
-        default:
-          return 'on-positive-container';
-      }
-    case 'error':
-      return 'on-error-container';
-    default:
-      return 'on-primary-container';
-  }
-});
-
-const badgeIcon = computed(() => {
-  if (submitState.value !== 'success') {
-    return 'error';
-  }
-
-  switch (submittedRegistration.value?.status) {
-    case 'PENDING':
-      return 'schedule';
-    case 'WAITLISTED':
-      return 'hourglass_top';
-    default:
-      return 'check_circle';
-  }
-});
-
-// A readonly form reuses the moderation layout (TOC, no validation) and puts
-// survey-core into display mode.
-const moderationLayout = props.moderation || props.readonly;
+// A manager's form: a table of contents, no validation, no Complete button,
+// nothing checked or redirected on completion. Viewing shows the answers as
+// text (survey-core's view mode) instead of disabled inputs.
+const forManager = props.mode !== 'register';
 
 const model = createModel(
-  props.eventDetails.id,
-  moderationLayout
+  forManager
     ? createModerationForm(props.eventDetails.form)
     : props.eventDetails.form,
 );
-model.validationEnabled = !moderationLayout;
-model.readOnly = props.readonly;
+model.validationEnabled = !forManager;
+if (props.mode === 'view') {
+  model.readOnly = true;
+  model.readOnlyMode = 'view';
+}
+// After `validationEnabled`, which the form reads as a variable; before the
+// data and the locks, written in the locale. This also puts the event's logo
+// on the model before the first render, so the header renders once.
+const eventSurvey = prepareEventSurvey(model, props.eventDetails, {
+  group: props.group,
+  locale: locale.value,
+});
 if (props.data) {
   model.data = props.data;
-  mapFileIdToFileContent(model);
+  showStoredFiles(model, (name) => api.getFileUrl(name));
+}
+lockPurgedQuestions(model, props.eventDetails, t('purgedNote'));
+
+// After loading data: assigning `model.data` fires no change event. Managers
+// never see the Complete button, so neither needs the total.
+const amountDue = forManager ? null : trackAmountDue(model, props.eventDetails);
+if (amountDue) {
+  addAmountSummary(model, amountDue);
 }
 
 const bgColor = ref<string>();
 
-const eventData = toRef(props.eventDetails);
+const eventData = toRef(props, 'eventDetails');
+// The version this form was built from: a refetched event updates its
+// variables, never its questions.
+const formVersion = props.eventDetails.formVersion;
+const showsWaitingList = readsWaitingList(props.eventDetails.form);
+
+watch(locale, (value) => {
+  model.locale = value;
+});
+watch(eventData, (event) => {
+  eventSurvey.setEvent(event);
+});
 
 watchEffect(() => {
   emit('bgColorUpdate', bgColor.value);
 });
 
-// Before the first render, not `onMounted`: this is also what puts the event's
-// logo on the model, and applying it afterwards renders the header twice — once
-// without a logo, once with.
+// Before the first render, not `onMounted`, so the theme never flashes.
 onBeforeMount(() => {
-  // Auto variables update on locale change
-  startAutoDataUpdate(model, eventData, props.group);
   startAutoThemeUpdate(model, eventData, bgColor);
 });
 
@@ -330,11 +300,15 @@ function createModerationForm(form: object) {
   };
 }
 
-function createModel(eventId: string, form: object): SurveyModel {
-  const survey = new SurveyModel(form);
-  survey.locale = locale.value;
+function shownWaitingList(survey: SurveyModel): boolean | null {
+  const value: unknown = survey.getVariable('event.waitingList');
+  return typeof value === 'boolean' ? value : null;
+}
 
-  if (moderationLayout) {
+function createModel(form: object): SurveyModel {
+  const survey = new SurveyModel(form);
+
+  if (forManager) {
     const hideComplete = () => {
       survey.navigationBar.getActionById('sv-nav-complete')?.setVisible(false);
     };
@@ -342,43 +316,12 @@ function createModel(eventId: string, form: object): SurveyModel {
     survey.onCurrentPageChanged.add(hideComplete);
   }
 
-  // Handle file uploads
-  survey.onUploadFiles.add(async (_, options) => {
-    const uploadFileFn = props.uploadFileFn;
-    if (!uploadFileFn) {
-      options.callback([], [t('upload.unavailable')]);
-      return;
-    }
-
-    try {
-      // The stored value is the server's file name; the local copy is only
-      // read back so the question can preview it.
-      const files = await Promise.all(
-        options.files.map(async (file) => ({
-          file: {
-            name: await uploadFileFn(file),
-            type: file.type,
-            size: file.size,
-          },
-          content: await readAsDataURL(file),
-        })),
-      );
-
-      options.callback(files);
-    } catch (e: unknown) {
-      options.callback([], [extractErrorText(e)]);
-    }
-  });
-  // Remove file from storage
-  survey.onClearFiles.add((_, options) => {
-    // Files cannot be deleted as the user has no permissions to do so.
-    // Files will be deleted eventually by a cleanup job
-    options.callback('success');
+  attachFileStorage(survey, {
+    upload: props.uploadFileFn,
+    errorText: extractErrorText,
+    unavailableText: t('upload.unavailable'),
   });
   addMarkdownRenderer(survey);
-  addFileSlotResolver(survey, (slot, locale, group) =>
-    api.getEventFileSlotUrl(eventId, slot, locale, group),
-  );
 
   emphasizeForwardNavigation(survey);
 
@@ -387,13 +330,35 @@ function createModel(eventId: string, form: object): SurveyModel {
   // manager editing a registration is never sent away.
   let pendingRedirect: string | undefined;
   survey.onNavigateToUrl.add((_, options) => {
-    pendingRedirect = props.moderation ? undefined : options.url;
+    pendingRedirect = forManager ? undefined : options.url;
     options.allow = false;
   });
 
   // Send data to server. The saving/error UI is rendered by the Vue overlay
   // (see submitState), so the survey's own completed page stays hidden until
   // the submission actually succeeds.
+  // Answers that need a consent nobody gave are never dropped silently: the
+  // person agrees or removes them (architecture/privacy.md, 5). Normally the consent
+  // question itself is required; this catches one the form hides. A manager's
+  // edit is not checked: the consent behind it is theirs to hold.
+  survey.onCompleting.add((sender, options) => {
+    if (forManager) {
+      return;
+    }
+    // Hidden answers are dropped on completion, so they never reach the server.
+    const missing = unconsentedQuestions(sender, props.consentCategories, {
+      visibleOnly: true,
+    });
+    if (missing.length === 0) {
+      return;
+    }
+    options.allow = false;
+    for (const question of missing) {
+      question.addError(new CustomError(t('consentMissing.question')));
+    }
+    missing[0]?.focus(true);
+  });
+
   survey.onComplete.add(async (sender) => {
     const submitFn = props.submitFn;
     if (!submitFn) {
@@ -404,34 +369,50 @@ function createModel(eventId: string, form: object): SurveyModel {
     submitError.value = undefined;
     submitState.value = 'saving';
 
-    mapFileQuestionValues(sender);
+    toStoredFiles(sender);
 
     try {
       const registration = await submitFn(
-        eventId,
+        props.eventDetails.id,
         sender.data ?? {},
         sender.locale,
+        {
+          formVersion,
+          proof: proofWordings(proofRecords(sender)),
+          // Compared only: the server charges its own amount.
+          total: amountDue?.amount,
+          waitingList: showsWaitingList ? shownWaitingList(sender) : undefined,
+        },
       );
       submittedRegistration.value = registration ?? undefined;
-      submitted.value = true;
-      if (sender.showCompletePage && hasCustomCompletedHtml(sender)) {
-        // Reveal the form-defined completed page (survey-core shows it by
-        // default; the survey element is unhidden as submitState clears).
-        submitState.value = null;
-        sender.render();
-      } else {
-        submitState.value = 'success';
-      }
+      completedHtml.value =
+        sender.showCompletePage && hasCustomCompletedHtml(sender)
+          ? DOMPurify.sanitize(sender.processedCompletedHtml)
+          : undefined;
+      submitState.value = 'success';
       if (pendingRedirect) {
         redirect(pendingRedirect);
       }
     } catch (e: unknown) {
+      // Its cause is unknown (a changed price or form, a passed deadline, an
+      // outdated page), so the person starts over on a freshly loaded page.
+      const refusal = registrationRefusal(e);
+      if (refusal) {
+        submitState.value = refusal;
+        return;
+      }
       submitError.value = extractErrorText(e);
       submitState.value = 'error';
     }
   });
 
   return survey;
+}
+
+/** Back to the filled-in form, e.g. to remove answers that need consent. */
+function editAnswers() {
+  model.clear(false, false);
+  submitState.value = null;
 }
 
 function retrySubmit() {
@@ -456,67 +437,14 @@ function redirect(url: string) {
   }
 }
 
-// When the form defines its own completed page — plain or matched by a
-// condition — survey-core renders it; otherwise the Vue panel (see
-// submitState) replaces survey-core's built-in "Thank you" text. Both getters
-// fall back to that default text, hence the comparisons.
+// Whether the form defines its own completed page — plain or matched by a
+// condition — rather than survey-core's built-in "Thank you" text, which both
+// getters fall back to, hence the comparisons.
 function hasCustomCompletedHtml(survey: SurveyModel): boolean {
   return (
     !survey.locCompletedHtml.isEmpty ||
     survey.renderedCompletedHtml !== survey.completedHtml
   );
-}
-
-function mapFileIdToFileContent(survey: SurveyModel) {
-  const questions = survey.getAllQuestions(false, undefined, true);
-  questions.forEach((question) => {
-    if (question.getType() !== 'file') {
-      return;
-    }
-
-    const mapToContent = (file: unknown) => {
-      if (typeof file !== 'string') {
-        return file;
-      }
-
-      const url = file.match(/^https?:\/\//) ? file : api.getFileUrl(file);
-
-      return {
-        name: file,
-        type: '',
-        content: url,
-      };
-    };
-
-    if (Array.isArray(question.value)) {
-      question.value = question.value.map(mapToContent);
-    } else {
-      question.value = mapToContent(question.value);
-    }
-  });
-}
-
-function mapFileQuestionValues(survey: SurveyModel) {
-  const questions = survey.getAllQuestions(false, undefined, true);
-  questions.forEach((question) => {
-    if (question.getType() !== 'file') {
-      return;
-    }
-
-    if (Array.isArray(question.value)) {
-      question.value = question.value.map((value) => {
-        return isFile(value) ? value.name : value;
-      });
-    } else {
-      question.value = isFile(question.value)
-        ? question.value.name
-        : question.value;
-    }
-  });
-}
-
-function isFile(file: unknown): file is Pick<File, 'name'> {
-  return file != null && typeof file === 'object' && 'name' in file;
 }
 
 defineExpose({
@@ -531,6 +459,14 @@ submit:
   saving:
     title: 'Submitting registration'
     text: 'Please wait while your registration is being saved.'
+  formChanged:
+    title: 'This form was updated'
+    text: 'The form changed while you were filling it in. Please reload the page and fill it in again.'
+    reload: 'Reload page'
+  consentMissing:
+    title: 'Some answers cannot be saved'
+    text: 'The form asks for health or other sensitive details but not for the consent they need. Remove those answers to register anyway, or contact the organizer.'
+    edit: 'Edit answers'
   error:
     title: 'Registration failed'
     text: 'Your registration could not be saved. Please try again.'
@@ -544,8 +480,12 @@ complete:
   waitlisted:
     title: "You're on the waitlist"
     text: 'This event is currently full, so your registration has been placed on the waiting list. We will notify you if a spot opens up.'
+  organizerMessage: 'Message from the organizers'
   registerAnother: 'Register another person'
   exploreEvents: 'Explore other events'
+consentMissing:
+  question: 'This answer can only be saved with your consent. Please agree to the consent question, or remove the answer.'
+purgedNote: "Sensitive data was deleted for data protection reasons and can't be added again."
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -555,6 +495,14 @@ submit:
   saving:
     title: 'Anmeldung wird gesendet'
     text: 'Bitte warte, während deine Anmeldung gespeichert wird.'
+  formChanged:
+    title: 'Das Formular wurde geändert'
+    text: 'Das Formular hat sich geändert, während du es ausgefüllt hast. Bitte lade die Seite neu und fülle es noch einmal aus.'
+    reload: 'Seite neu laden'
+  consentMissing:
+    title: 'Einige Angaben können nicht gespeichert werden'
+    text: 'Das Formular fragt nach Gesundheits- oder anderen sensiblen Angaben, holt aber die dafür nötige Einwilligung nicht ein. Entferne diese Angaben, um dich trotzdem anzumelden, oder wende dich an die Veranstalter.'
+    edit: 'Angaben bearbeiten'
   error:
     title: 'Anmeldung fehlgeschlagen'
     text: 'Deine Anmeldung konnte nicht gespeichert werden. Bitte versuche es erneut.'
@@ -568,8 +516,12 @@ complete:
   waitlisted:
     title: 'Du stehst auf der Warteliste'
     text: 'Diese Veranstaltung ist derzeit ausgebucht, daher wurde deine Anmeldung auf die Warteliste gesetzt. Wir benachrichtigen dich, sobald ein Platz frei wird.'
+  organizerMessage: 'Nachricht des Veranstalters'
   registerAnother: 'Weitere Person anmelden'
   exploreEvents: 'Weitere Veranstaltungen entdecken'
+consentMissing:
+  question: 'Diese Angabe kann nur mit deiner Einwilligung gespeichert werden. Bitte stimme der Einwilligung zu oder entferne die Angabe.'
+purgedNote: 'Sensible Daten wurden aus Datenschutzgründen gelöscht und können nicht erneut erfasst werden.'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -579,6 +531,14 @@ submit:
   saving:
     title: "Envoi de l'inscription"
     text: "Veuillez patienter pendant l'enregistrement de votre inscription."
+  formChanged:
+    title: 'Le formulaire a été modifié'
+    text: 'Le formulaire a changé pendant que tu le remplissais. Recharge la page et remplis-le à nouveau.'
+    reload: 'Recharger la page'
+  consentMissing:
+    title: 'Certaines réponses ne peuvent pas être enregistrées'
+    text: 'Le formulaire demande des données de santé ou d’autres données sensibles, mais pas le consentement nécessaire. Supprime ces réponses pour t’inscrire quand même, ou contacte l’organisateur.'
+    edit: 'Modifier les réponses'
   error:
     title: "Échec de l'inscription"
     text: "Votre inscription n'a pas pu être enregistrée. Veuillez réessayer."
@@ -592,8 +552,12 @@ complete:
   waitlisted:
     title: "Tu es sur liste d'attente"
     text: "Cet événement est actuellement complet, ton inscription a donc été placée sur liste d'attente. Nous te préviendrons si une place se libère."
+  organizerMessage: 'Message des organisateurs'
   registerAnother: 'Inscrire une autre personne'
   exploreEvents: "Découvrir d'autres événements"
+consentMissing:
+  question: 'Cette réponse ne peut être enregistrée qu’avec ton consentement. Donne ton consentement ou supprime la réponse.'
+purgedNote: 'Les données sensibles ont été supprimées pour des raisons de protection des données et ne peuvent plus être saisies.'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -603,6 +567,14 @@ submit:
   saving:
     title: 'Wysyłanie rejestracji'
     text: 'Poczekaj, trwa zapisywanie rejestracji.'
+  formChanged:
+    title: 'Formularz został zmieniony'
+    text: 'Formularz zmienił się podczas wypełniania. Odśwież stronę i wypełnij go ponownie.'
+    reload: 'Odśwież stronę'
+  consentMissing:
+    title: 'Niektórych odpowiedzi nie można zapisać'
+    text: 'Formularz pyta o dane o zdrowiu lub inne dane wrażliwe, ale nie prosi o wymaganą zgodę. Usuń te odpowiedzi, aby mimo to się zarejestrować, albo skontaktuj się z organizatorem.'
+    edit: 'Edytuj odpowiedzi'
   error:
     title: 'Rejestracja nie powiodła się'
     text: 'Nie udało się zapisać rejestracji. Spróbuj ponownie.'
@@ -616,8 +588,12 @@ complete:
   waitlisted:
     title: 'Jesteś na liście oczekujących'
     text: 'To wydarzenie jest obecnie pełne, więc Twoje zgłoszenie zostało umieszczone na liście oczekujących. Powiadomimy Cię, gdy zwolni się miejsce.'
+  organizerMessage: 'Wiadomość od organizatorów'
   registerAnother: 'Zarejestruj kolejną osobę'
   exploreEvents: 'Odkryj inne wydarzenia'
+consentMissing:
+  question: 'Tę odpowiedź można zapisać tylko za Twoją zgodą. Wyraź zgodę albo usuń odpowiedź.'
+purgedNote: 'Dane wrażliwe zostały usunięte ze względu na ochronę danych i nie można ich ponownie wprowadzić.'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -627,6 +603,14 @@ submit:
   saving:
     title: 'Odesílání registrace'
     text: 'Počkej prosím, než bude registrace uložena.'
+  formChanged:
+    title: 'Formulář byl změněn'
+    text: 'Formulář se během vyplňování změnil. Načti stránku znovu a vyplň ho ještě jednou.'
+    reload: 'Načíst stránku znovu'
+  consentMissing:
+    title: 'Některé odpovědi nelze uložit'
+    text: 'Formulář se ptá na zdravotní nebo jiné citlivé údaje, ale nežádá o potřebný souhlas. Odstraň tyto odpovědi, aby ses mohl(a) přesto přihlásit, nebo kontaktuj pořadatele.'
+    edit: 'Upravit odpovědi'
   error:
     title: 'Registrace se nezdařila'
     text: 'Registraci se nepodařilo uložit. Zkus to prosím znovu.'
@@ -640,8 +624,12 @@ complete:
   waitlisted:
     title: 'Jsi na čekací listině'
     text: 'Tato akce je momentálně plně obsazená, proto byla tvoje registrace zařazena na čekací listinu. Jakmile se uvolní místo, dáme ti vědět.'
+  organizerMessage: 'Zpráva od organizátorů'
   registerAnother: 'Registrovat další osobu'
-  exploreEvents: 'Prozkoumat další akcey'
+  exploreEvents: 'Prozkoumat další akce'
+consentMissing:
+  question: 'Tuto odpověď lze uložit jen s tvým souhlasem. Udělej souhlas, nebo odpověď odstraň.'
+purgedNote: 'Citlivé údaje byly smazány z důvodu ochrany osobních údajů a nelze je znovu zadat.'
 </i18n>
 
 <style lang="scss">
@@ -650,14 +638,6 @@ complete:
     color: inherit;
     font-weight: bold;
     font-style: oblique;
-  }
-
-  .sd-completedpage {
-    // survey-core already applies generous top/bottom padding by default
-    // (and that's what visually centers the complete page); only the
-    // horizontal padding was missing.
-    padding-left: 24px;
-    padding-right: 24px;
   }
 }
 
@@ -676,14 +656,33 @@ complete:
   animation: registration-submit-rise 0.35s cubic-bezier(0.2, 0, 0, 1) both;
 }
 
-// The form's own completed page already fills the screen, so the copy panel
-// shown alongside it takes the card's shape without the full-height centering.
-.registration-copy-card {
-  width: 100%;
-  max-width: 600px;
+.registration-completed-html {
+  // The author's headings stay below the status title in weight.
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0.5em 0;
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: normal;
+  }
 
-  background-color: var(--md3-surface-container-low);
-  color: var(--md3-on-surface);
+  > :first-child {
+    margin-top: 0;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
 }
 
 .registration-submit-status__badge {

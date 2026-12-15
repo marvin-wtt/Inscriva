@@ -1,14 +1,25 @@
 {
-  "name": "@camp-registration/e2e",
-  "version": "0.0.1",
-  "description": "End to end testing",
-  "productName": "Camp Registration E2E",
+  "name": "@inscriva/e2e",
+  "version": "1.9.0",
+  "productName": "Inscriva E2E",
+  "description": "End-to-end tests for the Inscriva event registration platform",
+  "keywords": [
+    "inscriva",
+    "e2e",
+    "playwright",
+    "testing"
+  ],
   "type": "module",
-  "author": "marvin-wtt <31454580+marvin-wtt@users.noreply.github.com>",
   "private": true,
+  "author": "marvin-wtt <31454580+marvin-wtt@users.noreply.github.com>",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/marvin-wtt/Inscriva#readme",
+  "bugs": {
+    "url": "https://github.com/marvin-wtt/Inscriva/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/marvin-wtt/CampRegistration",
+    "url": "https://github.com/marvin-wtt/Inscriva",
     "directory": "e2e"
   },
   "scripts": {
@@ -19,11 +30,10 @@
     "update-snapshots": "docker compose --profile snapshots run --rm snapshots"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
-    "@types/node": "^25.9.3",
-    "dotenv": "^17.4.2",
+    "@playwright/test": "1.65.0",
+    "@types/node": "^24.13.2",
+    "dotenv": "^18.0.10",
     "otplib": "^13.4.0",
-    "prettier": "^3.8.3",
     "typescript": "^6.0.3"
   }
 }

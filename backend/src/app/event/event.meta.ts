@@ -1,9 +1,9 @@
-import type { Event } from '@camp-registration/common/entities';
+import type { Event } from '@inscriva/common/entities';
 import type { PageMeta } from '#core/seo/pageMeta';
-import { eventGroupFields, translate } from '@camp-registration/common/utils';
-import { generateUrl } from '#utils/url';
-import config from '#config/index';
-import { naiveDateTimeToUtcCarrier } from '@camp-registration/common/utils';
+import { translate } from '@inscriva/common/utils';
+import { eventGroupFields } from '@inscriva/common/domain/event';
+import { generateWebUrl } from '#utils/url';
+import { naiveDateTimeToUtcCarrier } from '@inscriva/common/utils';
 
 /** Translatable fields are JSON columns — not guaranteed to hold a string. */
 const text = (value: unknown): string =>
@@ -65,9 +65,8 @@ export function buildEventPageMeta(event: Event, locale: string): PageMeta {
 
   return {
     title: text(translate(event.name, locale) ?? ''),
-    siteName: config.appName,
     description,
-    url: generateUrl(['events', event.id]),
+    url: generateWebUrl('event', { eventId: event.id }),
     locale: language === locale ? language : locale.replace('-', '_'),
     image: event.logo ?? undefined,
     // Reachable by link, but kept out of search results like the directory.

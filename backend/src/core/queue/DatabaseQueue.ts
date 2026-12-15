@@ -1,9 +1,11 @@
 import prisma from '#core/database/database.client';
 import {
+  DEFAULT_RETENTION,
   type JobOptions,
   Queue,
   type Job,
   type JobStatus,
+  type PrunedJobs,
   type QueueJobCounts,
   type QueueOptions,
   type QueuedJob,
@@ -271,6 +273,25 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
     });
   }
 
+  public async prune(): Promise<PrunedJobs> {
+    return pruneFinished({ queue: this.queue }, this.options.retention);
+  }
+
+  /**
+   * Finished jobs of queue names no running queue owns any more — renamed or
+   * removed queues — by the default retention, so their payloads (which can
+   * hold registration data) do not stay forever.
+   */
+  public static async pruneUnregistered(
+    registered: string[],
+  ): Promise<PrunedJobs> {
+    return pruneFinished({ queue: { notIn: registered } }, DEFAULT_RETENTION);
+  }
+
+  public async ping(): Promise<void> {
+    await prisma.$queryRaw`SELECT 1`;
+  }
+
   public async jobCounts(): Promise<QueueJobCounts> {
     const now = new Date();
     const [active, failed, pending, delayed] = await Promise.all([
@@ -330,6 +351,13 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   }
 
   async complete(id: string): Promise<void> {
+    if (this.options.retention.completed === 0) {
+      await prisma.job.delete({
+        where: { id, status: 'RUNNING', queue: this.queue },
+      });
+      return;
+    }
+
     await prisma.job.update({
       where: {
         id,
@@ -438,7 +466,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
 
         const job = rows[0];
 
-        await tx.job.update({
+        const { runAt } = await tx.job.update({
           where: { id: job.id },
           data: {
             status: 'RUNNING',
@@ -446,6 +474,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
             error: null,
             reservedAt: new Date(),
           },
+          select: { runAt: true },
         });
 
         if (rate) {
@@ -463,6 +492,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
           name: job.name,
           payload: JSON.parse(job.payload) as P,
           attempt: job.attempts + 1,
+          readyAt: runAt ?? undefined,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
@@ -548,4 +578,29 @@ function errorOrNull(error: unknown): string | null {
   } catch {
     return 'Error object could not be serialized';
   }
+}
+
+/** Deletes the finished jobs a filter matches once their retention passed. */
+async function pruneFinished(
+  where: Prisma.JobWhereInput,
+  retention: { completed: number; failed: number },
+): Promise<PrunedJobs> {
+  const deleteOlder = async (
+    status: 'COMPLETED' | 'FAILED',
+    age: number,
+  ): Promise<number> => {
+    const { count } = await prisma.job.deleteMany({
+      where: {
+        ...where,
+        status,
+        finishedAt: { lt: new Date(Date.now() - age) },
+      },
+    });
+    return count;
+  };
+
+  return {
+    completed: await deleteOlder('COMPLETED', retention.completed),
+    failed: await deleteOlder('FAILED', retention.failed),
+  };
 }

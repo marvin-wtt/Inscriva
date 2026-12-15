@@ -3,7 +3,7 @@ import type {
   MessageTemplateCreateData,
   MessageTemplateUpdateData,
   MessageTemplateQuery,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 
 const show = z.object({
   params: z.object({
@@ -44,6 +44,7 @@ const update = z.object({
       body: z.string(),
       priority: z.enum(['low', 'normal', 'high']),
       attachmentIds: z.array(z.ulid()),
+      paused: z.boolean(),
     })
     .partial() satisfies ZodType<MessageTemplateUpdateData>,
 });

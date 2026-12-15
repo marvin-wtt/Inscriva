@@ -4,14 +4,15 @@ import type {
   OrganizationUpdateData,
   OrganizationQuery,
   OrganizationReviewData,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
+import { EEA_COUNTRY_CODES } from '@inscriva/common/utils';
 
 const index = z.object({
   query: z
     .object({
       view: z.enum(['all', 'assigned']),
       name: z.string(),
-      status: z.enum(['PENDING', 'VERIFIED', 'REJECTED']),
+      status: z.enum(['DRAFT', 'PENDING', 'VERIFIED', 'REJECTED']),
       cursor: z.ulid(),
       limit: z.coerce.number().int().positive().max(100),
       sortBy: z.enum([
@@ -46,7 +47,8 @@ const organizationBody = {
     .max(255)
     .nullable()
     .optional(),
-  country: z.string().length(2).toLowerCase(),
+  // Country codes are lowercase throughout; any case is accepted.
+  country: z.string().toLowerCase().pipe(z.enum(EEA_COUNTRY_CODES)),
   addressStreet: z.string().min(1).max(255),
   addressZipCode: z.string().min(1).max(20),
   addressCity: z.string().min(1).max(255),

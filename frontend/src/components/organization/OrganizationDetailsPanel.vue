@@ -118,12 +118,12 @@
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { countryName } from '@/utils/countries';
-import type { Organization } from '@camp-registration/common/entities';
+import type { Organization } from '@inscriva/common/entities';
 import {
   composePrivacyNotice,
-  supervisoryAuthorityFor,
+  noticeSupervisoryAuthority,
   type PublishedPrivacyNotice,
-} from '@camp-registration/common/privacy';
+} from '@inscriva/common/privacy';
 import PrivacyNotice from '@/components/privacy/PrivacyNotice.vue';
 import { usePrivacyNoticeService } from '@/services/PrivacyNoticeService';
 
@@ -181,7 +181,10 @@ async function loadNotice() {
         country: props.organization.country,
         registrationNumber: props.organization.registrationNumber,
       },
-      supervisoryAuthority: supervisoryAuthorityFor(props.organization.country),
+      supervisoryAuthority: noticeSupervisoryAuthority(
+        stored.content,
+        props.organization.country,
+      ),
       notice: composePrivacyNotice(stored.content),
       organizationVersion: stored.publishedVersion,
       eventVersion: null,

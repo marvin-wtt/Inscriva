@@ -1,14 +1,27 @@
-import type { Event, Registration } from '#generated/prisma/client.js';
+import type {
+  Event,
+  Registration,
+  RegistrationStatus,
+} from '#generated/prisma/client.js';
 import { eventContactFor, translateEventContext } from '#app/event/event.util';
 import { MailBase } from '#core/mail/mail.base';
 import type { AddressLike, Content } from '#core/mail/mail.types';
-import { generateUrl } from '#utils/url';
+import { generateWebUrl } from '#utils/url';
 import { uniqueLowerCase } from '#utils/string';
 import { resolveActionCardText } from '#core/mail/actionCardText';
 import type {
   RegistrationManagerNotificationProps,
   LocalContext,
 } from '#views/emails/types';
+
+// One text per status the registration starts in, so the contact sees at a
+// glance whether they have to act: a pending registration waits for them, a
+// flagged one (`displayedProofRecords`) needs a careful review.
+const NOTIFICATION_KEYS = {
+  ACCEPTED: 'accepted',
+  WAITLISTED: 'waitlisted',
+  PENDING: 'pending',
+} as const satisfies Record<RegistrationStatus, string>;
 
 export class RegistrationNotifyMessage extends MailBase<{
   event: Event;
@@ -17,9 +30,13 @@ export class RegistrationNotifyMessage extends MailBase<{
   static readonly type = 'registration:notify';
 
   protected getTranslationOptions() {
+    const notificationKey = this.payload.registration.displayedProofRecords
+      ? 'review'
+      : NOTIFICATION_KEYS[this.payload.registration.status];
+
     return {
       namespace: 'registration',
-      keyPrefix: 'email.managerNotification',
+      keyPrefix: `email.managerNotification.${notificationKey}`,
     };
   }
 
@@ -52,8 +69,9 @@ export class RegistrationNotifyMessage extends MailBase<{
     const registration = this.payload.registration;
     const eventContext = this.createEventContext();
 
-    const url = generateUrl(
-      ['management', 'events', event.id, 'participants'],
+    const url = generateWebUrl(
+      'management.event.participants',
+      { eventId: event.id },
       {
         registrationId: registration.id,
       },

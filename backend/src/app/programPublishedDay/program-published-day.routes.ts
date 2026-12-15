@@ -1,7 +1,8 @@
-import { auth, guard } from '#middlewares/index';
+import { auth } from '#core/auth/auth.middleware';
+import { guard } from '#core/guard';
 import { hasEventPermission } from '#app/event/event.guard';
 import { ModuleRouter } from '#core/router/ModuleRouter';
-import { controller } from '#utils/bindController';
+import { controller } from '#core/router/bindController';
 import { ProgramPublishedDayController } from './program-published-day.controller.js';
 import { inject, injectable } from 'inversify';
 
@@ -29,17 +30,17 @@ export class ProgramPublishedDayRouter extends ModuleRouter {
     );
     this.router.patch(
       '/',
-      guard(hasEventPermission('event.program_items.update')),
+      guard(hasEventPermission('event.program_items.edit')),
       controller(this.programPublishedDayController, 'bulkPublish'),
     );
     this.router.put(
       '/:date',
-      guard(hasEventPermission('event.program_items.update')),
+      guard(hasEventPermission('event.program_items.edit')),
       controller(this.programPublishedDayController, 'update'),
     );
     this.router.delete(
       '/:date',
-      guard(hasEventPermission('event.program_items.update')),
+      guard(hasEventPermission('event.program_items.edit')),
       controller(this.programPublishedDayController, 'destroy'),
     );
   }

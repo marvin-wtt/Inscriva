@@ -5,7 +5,7 @@ import type {
   ModuleOptions,
 } from '#core/base/AppModule';
 import { RegistrationRouter } from '#app/registration/registration.routes';
-import type { ScopedPermissions } from '@camp-registration/common/permissions';
+import type { ScopedPermissions } from '@inscriva/common/permissions';
 import { registerFileGuard } from '#app/file/file.guard';
 import { registrationFileGuard } from '#app/registration/registration.guard';
 import { RegistrationFilesRouter } from '#app/registration/registration-files.routes';
@@ -18,6 +18,7 @@ import { RegistrationConfirmedMessage } from '#app/registration/messages/confirm
 import { RegistrationDeletedMessage } from '#app/registration/messages/deleted.mail';
 import { RegistrationUpdatedMessage } from '#app/registration/messages/updated.mail';
 import { RegistrationWaitlistedMessage } from '#app/registration/messages/waitlisted.mail';
+import { PaymentReceivedMessage } from '#app/registration/messages/payment-received.mail';
 import { MailableRegistry } from '#core/mail/mail.registry';
 import { resolve } from '#core/ioc/container';
 import { registerAuditNameResolver } from '#app/audit/audit.names';
@@ -40,6 +41,7 @@ export class RegistrationModule implements AppModule {
     mailRegistry.register(RegistrationUpdatedMessage);
     mailRegistry.register(RegistrationDeletedMessage);
     mailRegistry.register(RegistrationAcceptedMessage);
+    mailRegistry.register(PaymentReceivedMessage);
   }
 
   registerApiRoutes(router: AppRouter): void {
@@ -71,12 +73,14 @@ export class RegistrationModule implements AppModule {
           'event.registrations.create',
           'event.registrations.edit',
           'event.registrations.delete',
+          'event.registrations.export',
         ],
         COORDINATOR: [
           'event.registrations.view',
           'event.registrations.create',
           'event.registrations.edit',
           'event.registrations.delete',
+          'event.registrations.export',
         ],
         COUNSELOR: ['event.registrations.view', 'event.registrations.create'],
         VIEWER: ['event.registrations.view'],

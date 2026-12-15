@@ -1,21 +1,24 @@
 import { z, type ZodType } from 'zod';
-import { translatedValue } from '#core/validation/helper';
+import { nullableTranslatable } from '#core/validation/helper';
 import {
+  DATA_PROTECTION_FRAMEWORKS,
   LEGAL_BASIS_KEYS,
   PRIVACY_DATA_CATEGORY_KEYS,
   PRIVACY_PURPOSE_KEYS,
   PRIVACY_RECIPIENT_KEYS,
-  RETENTION_ANCHORS,
   SPECIAL_CATEGORY_BASIS_KEYS,
   TRANSFER_SAFEGUARDS,
+  isEventCustomKey,
+  legalBasesFor,
   type EventPrivacyNoticeUpdateData,
   type CustomKey,
   type PrivacyNoticeAddendum,
   type PrivacyNoticeContent,
+  type PrivacyNoticeExclusions,
   type PrivacyNoticeUpdateData,
-} from '@camp-registration/common/privacy';
+} from '@inscriva/common/privacy';
 
-const TranslatableSchema = translatedValue(z.string());
+const TranslatableSchema = nullableTranslatable(z.string());
 
 /**
  * A catalogue key or a `custom:<id>` reference. The id is bounded and kept to
@@ -25,36 +28,52 @@ const customRef = /^custom:[A-Za-z0-9_-]{1,64}$/;
 
 const CustomKeySchema = z.custom<CustomKey>(
   (value) => typeof value === 'string' && customRef.test(value),
-  { message: 'Invalid custom key' },
+  { error: 'Invalid custom key' },
 );
 
 const refSchema = <T extends readonly [string, ...string[]]>(keys: T) =>
   z.union([z.enum(keys), CustomKeySchema]);
 
-const PurposeSchema = z.object({
-  key: refSchema(PRIVACY_PURPOSE_KEYS),
-  legalBasis: z.enum(LEGAL_BASIS_KEYS),
-  legitimateInterest: TranslatableSchema.nullish(),
-  label: TranslatableSchema.nullish(),
-});
+const PurposeSchema = z
+  .object({
+    key: refSchema(PRIVACY_PURPOSE_KEYS),
+    // Null until chosen; the completeness check refuses publishing without it.
+    legalBasis: z.enum(LEGAL_BASIS_KEYS).nullable(),
+    legitimateInterest: TranslatableSchema.optional(),
+    label: TranslatableSchema.optional(),
+    allEvents: z.boolean().nullish(),
+  })
+  .refine(
+    (purpose) =>
+      purpose.legalBasis === null ||
+      legalBasesFor(purpose.key).includes(purpose.legalBasis),
+    {
+      error: 'Legal basis not offered for this purpose',
+      path: ['legalBasis'],
+    },
+  );
 
 const DataCategorySchema = z.object({
   key: refSchema(PRIVACY_DATA_CATEGORY_KEYS),
   specialCategoryBasis: z.enum(SPECIAL_CATEGORY_BASIS_KEYS).nullish(),
-  label: TranslatableSchema.nullish(),
+  legalReference: TranslatableSchema.optional(),
+  label: TranslatableSchema.optional(),
   special: z.boolean().optional(),
+  allEvents: z.boolean().nullish(),
 });
 
 const RecipientSchema = z.object({
-  key: z.enum(PRIVACY_RECIPIENT_KEYS),
+  key: refSchema(PRIVACY_RECIPIENT_KEYS),
+  label: TranslatableSchema.optional(),
   name: z.string().max(255).nullish(),
-  country: z.string().length(2).nullish(),
+  country: z.string().length(2).toLowerCase().nullish(),
+  allEvents: z.boolean().nullish(),
 });
 
 const RetentionExceptionBase = {
   scope: refSchema(PRIVACY_PURPOSE_KEYS),
-  label: TranslatableSchema.nullish(),
-  reason: TranslatableSchema.nullish(),
+  label: TranslatableSchema.optional(),
+  reason: TranslatableSchema.optional(),
 };
 
 const RetentionPeriodExceptionSchema = z.object({
@@ -65,16 +84,13 @@ const RetentionPeriodExceptionSchema = z.object({
   // Statutory retention is what exceptions exist for, and tax law reaches ten
   // years — so the ceiling here is higher than the baseline's.
   months: z.int().min(1).max(600),
-  anchor: z.enum(RETENTION_ANCHORS),
 });
 
-/**
- * No period, by design. `months`/`anchor` are refused rather than ignored: a
- * stored number nothing reads is a number the next author will believe.
- */
-const RetentionConsentExceptionSchema = z.strictObject({
+/** Ends with the withdrawal, and at the latest after `months`. */
+const RetentionConsentExceptionSchema = z.object({
   ...RetentionExceptionBase,
   until: z.literal('consent_withdrawn'),
+  months: z.int().min(1).max(600).optional(),
 });
 
 // Consent first: the period branch accepts a missing `until`, so it would
@@ -84,19 +100,26 @@ const RetentionExceptionSchema = z.union([
   RetentionPeriodExceptionSchema,
 ]);
 
+// Every period counts from the event end. Content from versions that still
+// carry an `anchor` is stripped of it, as of any key nothing reads, so it is
+// never stored again.
 const RetentionSchema = z.object({
   // A event that keeps every registration for a decade has a storage-limitation
   // problem, not a configuration need; anything longer belongs in an exception.
   months: z.int().min(1).max(240),
-  anchor: z.enum(RETENTION_ANCHORS),
   exceptions: z.array(RetentionExceptionSchema).max(25),
+  specialCategories: z
+    .object({
+      weeks: z.int().min(1).max(960),
+    })
+    .nullish(),
 });
 
 const ThirdCountryTransfersSchema = z.object({
   enabled: z.boolean(),
-  countries: z.array(z.string().length(2)).max(50),
+  countries: z.array(z.string().length(2).toLowerCase()).max(50),
   safeguard: z.enum(TRANSFER_SAFEGUARDS).nullish(),
-  note: TranslatableSchema.nullish(),
+  note: TranslatableSchema.optional(),
 });
 
 const DpoSchema = z.object({
@@ -108,23 +131,79 @@ const DpoSchema = z.object({
 // count: the arrays now carry `custom:` refs the catalogue knows nothing about.
 const MAX_CUSTOM_ENTRIES = 25;
 
-const ContentSchema = z.object({
-  mode: z.enum(['builder', 'free_text']),
+const ContentSchema = z
+  .object({
+    framework: z.enum(DATA_PROTECTION_FRAMEWORKS).nullish(),
+    // Stamped by the server on publish; whatever the client sends is replaced.
+    frameworkVersion: z.string().max(64).nullish(),
+    supervisoryAuthority: z
+      .object({
+        name: z.string().max(255),
+        // Rendered as a link on the public notice: http(s) only, like
+        // `Organization.website`.
+        website: z
+          .url({ protocol: /^https?$/, hostname: z.regexes.domain })
+          .max(255)
+          .nullish(),
+      })
+      .nullish(),
+    mode: z.enum(['builder', 'free_text']),
+    purposes: z
+      .array(PurposeSchema)
+      .max(PRIVACY_PURPOSE_KEYS.length + MAX_CUSTOM_ENTRIES),
+    dataCategories: z
+      .array(DataCategorySchema)
+      .max(PRIVACY_DATA_CATEGORY_KEYS.length + MAX_CUSTOM_ENTRIES),
+    recipients: z
+      .array(RecipientSchema)
+      .max(PRIVACY_RECIPIENT_KEYS.length + MAX_CUSTOM_ENTRIES),
+    retention: RetentionSchema.nullable(),
+    thirdCountryTransfers: ThirdCountryTransfersSchema,
+    dpo: DpoSchema.nullable(),
+    automatedDecisionMaking: z.boolean(),
+    automatedDecisionMakingDetails: TranslatableSchema,
+    additional: TranslatableSchema,
+    freeText: TranslatableSchema,
+  })
+  // Event entries have a key range of their own so that composition, which
+  // merges by key, can never let one replace an organization entry.
+  .refine((content) => !organizationKeys(content).some(isEventCustomKey), {
+    error: 'Organization entries cannot use an event key',
+  }) satisfies ZodType<PrivacyNoticeContent>;
+
+function organizationKeys(content: {
+  purposes: { key: string }[];
+  dataCategories: { key: string }[];
+  recipients: { key: string }[];
+  retention: { exceptions: { scope: string }[] } | null;
+}): string[] {
+  return [
+    ...content.purposes.map((entry) => entry.key),
+    ...content.dataCategories.map((entry) => entry.key),
+    ...content.recipients.map((entry) => entry.key),
+    ...(content.retention?.exceptions.map((exception) => exception.scope) ??
+      []),
+  ];
+}
+
+const ExclusionsSchema = z.object({
   purposes: z
-    .array(PurposeSchema)
-    .max(PRIVACY_PURPOSE_KEYS.length + MAX_CUSTOM_ENTRIES),
+    .array(refSchema(PRIVACY_PURPOSE_KEYS))
+    .max(PRIVACY_PURPOSE_KEYS.length + MAX_CUSTOM_ENTRIES)
+    .optional(),
   dataCategories: z
-    .array(DataCategorySchema)
-    .max(PRIVACY_DATA_CATEGORY_KEYS.length + MAX_CUSTOM_ENTRIES),
-  recipients: z.array(RecipientSchema).max(PRIVACY_RECIPIENT_KEYS.length),
-  retention: RetentionSchema.nullable(),
-  thirdCountryTransfers: ThirdCountryTransfersSchema,
-  dpo: DpoSchema.nullable(),
-  automatedDecisionMaking: z.boolean(),
-  automatedDecisionMakingDetails: TranslatableSchema.nullable(),
-  additional: TranslatableSchema.nullable(),
-  freeText: TranslatableSchema.nullable(),
-}) satisfies ZodType<PrivacyNoticeContent>;
+    .array(refSchema(PRIVACY_DATA_CATEGORY_KEYS))
+    .max(PRIVACY_DATA_CATEGORY_KEYS.length + MAX_CUSTOM_ENTRIES)
+    .optional(),
+  recipients: z
+    .array(refSchema(PRIVACY_RECIPIENT_KEYS))
+    .max(PRIVACY_RECIPIENT_KEYS.length + MAX_CUSTOM_ENTRIES)
+    .optional(),
+  transferCountries: z
+    .array(z.string().length(2).toLowerCase())
+    .max(50)
+    .optional(),
+}) satisfies ZodType<PrivacyNoticeExclusions>;
 
 /** The event addendum states only what differs, so every field is optional. */
 const AddendumSchema = z.object({
@@ -138,11 +217,12 @@ const AddendumSchema = z.object({
     .optional(),
   recipients: z
     .array(RecipientSchema)
-    .max(PRIVACY_RECIPIENT_KEYS.length)
+    .max(PRIVACY_RECIPIENT_KEYS.length + MAX_CUSTOM_ENTRIES)
     .optional(),
   retention: RetentionSchema.nullish(),
   thirdCountryTransfers: ThirdCountryTransfersSchema.nullish(),
-  additional: TranslatableSchema.nullish(),
+  additional: TranslatableSchema.optional(),
+  excluded: ExclusionsSchema.nullish(),
 }) satisfies ZodType<PrivacyNoticeAddendum>;
 
 const updateOrganization = z.object({

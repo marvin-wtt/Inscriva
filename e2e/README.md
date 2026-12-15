@@ -1,6 +1,6 @@
-# Camp Registration E2E
+# Inscriva E2E
 
-`@camp-registration/e2e` — end-to-end tests for the Camp Registration application,
+`@inscriva/e2e` — end-to-end tests for the Inscriva event registration platform,
 powered by [Playwright](https://playwright.dev/).
 
 ## Technologies
@@ -25,7 +25,7 @@ The tests run against a real backend and frontend build. Before running them:
    separate database on port 3307:
 
    ```bash
-   docker-compose -f backend/docker-compose.yml --profile test up -d
+   docker compose -f backend/docker-compose.yml --profile test up -d
    ```
 
 The backend uses the `.env.e2e` configuration when run for end-to-end testing.
@@ -45,7 +45,7 @@ npx playwright test --project=mobile-chrome --project=mobile-safari
 
 ## Visual Regression Snapshots
 
-`camp-page.visual.spec.ts` compares rendered screenshots against committed baselines. Screenshots are rendering-engine
+`event-page.visual.spec.ts` compares rendered screenshots against committed baselines. Screenshots are rendering-engine
 _and_ platform specific — the baselines are stored with a `-linux` suffix and compared on the `ubuntu-24.04`
 CI runners, so they cannot be captured on Windows or macOS directly.
 
@@ -76,8 +76,10 @@ Review the resulting PNG diffs before committing them.
   (configured to read `data-test` in `playwright.config.ts`).
 - Use `support/maildev.ts` to assert on outgoing emails via MailDev's REST API.
 - Use `otplib` (`support/totp.ts`) to generate TOTP codes when testing 2FA.
-- Tests share a single MySQL database and truncate/reseed it per test
-  (`support/fixtures.ts`), so the suite runs with `workers: 1` — don't
+- Tests share a single MySQL database and reseed it per test through a
+  long-lived seeder process per worker (`support/fixtures.ts`,
+  `backend/prisma/seeders/e2e/server.ts`), so the suite runs with
+  `workers: 1` — don't
   parallelize without giving each worker its own database.
 
 ## License

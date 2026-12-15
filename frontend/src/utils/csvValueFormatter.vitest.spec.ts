@@ -30,12 +30,13 @@ describe('stringifyCsvValue', () => {
 });
 
 describe('isTranslatableCsvValue', () => {
-  it('accepts strings and non-null objects', () => {
-    expect(isTranslatableCsvValue('Room A')).toBe(true);
+  it('accepts locale records', () => {
     expect(isTranslatableCsvValue({ en: 'Room A' })).toBe(true);
+    expect(isTranslatableCsvValue({ default: 'Room A' })).toBe(true);
   });
 
-  it('rejects null, numbers, and other primitives', () => {
+  it('rejects null, strings, numbers, and other primitives', () => {
+    expect(isTranslatableCsvValue('Room A')).toBe(false);
     expect(isTranslatableCsvValue(null)).toBe(false);
     expect(isTranslatableCsvValue(42)).toBe(false);
     expect(isTranslatableCsvValue(undefined)).toBe(false);
@@ -63,6 +64,7 @@ function makeContext(
       typeof value === 'string' ? value : (value?.en ?? ''),
     translateCountry: (country) => country.toUpperCase(),
     getFormSelectOptions: () => undefined,
+    purgedLabel: 'Deleted',
     ...overrides,
   };
 }
@@ -85,6 +87,19 @@ describe('formatFormSelectCsvValue', () => {
     expect(formatFormSelectCsvValue('data.favoriteColor', 'unknown', ctx)).toBe(
       'unknown',
     );
+  });
+
+  it('joins several selections with a semicolon', () => {
+    const ctx = makeContext({
+      getFormSelectOptions: () => ({
+        vegetarian: { en: 'Vegetarian' },
+        no_pork: { en: 'No pork' },
+      }),
+    });
+
+    expect(
+      formatFormSelectCsvValue('data.diet', ['vegetarian', 'no_pork'], ctx),
+    ).toBe('Vegetarian; No pork');
   });
 
   it('falls back to the raw value for non-form fields', () => {

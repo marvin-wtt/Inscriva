@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ProgramItem } from '@camp-registration/common/entities';
+import type { ProgramItem } from '@inscriva/common/entities';
 import {
   COMPACT_EVENT_H_PX,
   fillColor,
@@ -25,8 +25,9 @@ function event(
 ): ProgramItem {
   return {
     id,
-    title: id,
-    details: null,
+    title: { default: id },
+    description: null,
+    notes: null,
     location: null,
     date: '2026-08-23',
     time,

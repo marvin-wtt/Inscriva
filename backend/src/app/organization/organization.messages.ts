@@ -1,6 +1,6 @@
 import type { Organization, User } from '#generated/prisma/client.js';
 import { MailBase } from '#core/mail/mail.base';
-import { generateUrl } from '#utils/url';
+import { generateWebUrl } from '#utils/url';
 import { resolveActionCardText } from '#core/mail/actionCardText';
 import type {
   ActionCardProps,
@@ -53,10 +53,10 @@ export class OrganizationReviewPendingMessage extends OrganizationMessage<Organi
     const vars = { organization: this.payload.organization };
 
     return {
-      template: 'organization-review-pending',
+      template: 'action-card',
       context: {
         ...resolveActionCardText(t, vars),
-        url: generateUrl(['administration', 'organizations']),
+        url: generateWebUrl('administration.organizations', {}),
       } satisfies LocalContext<ActionCardProps>,
     };
   }
@@ -81,14 +81,12 @@ export class OrganizationVerifiedMessage extends OrganizationMessage<Organizatio
     const vars = { organization: this.payload.organization };
 
     return {
-      template: 'organization-verified',
+      template: 'action-card',
       context: {
         ...resolveActionCardText(t, vars),
-        url: generateUrl([
-          'management',
-          'organizations',
-          this.payload.organization.id,
-        ]),
+        url: generateWebUrl('management.organization', {
+          organizationId: this.payload.organization.id,
+        }),
       } satisfies LocalContext<ActionCardProps>,
     };
   }
@@ -119,12 +117,9 @@ export class OrganizationRejectedMessage extends OrganizationMessage<Organizatio
         ...resolveActionCardText(t, vars),
         reasonLabel: t('text.reasonLabel'),
         reviewNote: this.payload.organization.reviewNote ?? undefined,
-        url: generateUrl([
-          'management',
-          'organizations',
-          this.payload.organization.id,
-          'settings',
-        ]),
+        url: generateWebUrl('management.organization.settings', {
+          organizationId: this.payload.organization.id,
+        }),
       } satisfies LocalContext<OrganizationRejectedProps>,
     };
   }

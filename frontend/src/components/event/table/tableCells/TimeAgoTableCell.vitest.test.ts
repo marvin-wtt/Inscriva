@@ -3,10 +3,7 @@ import { mount } from '@vue/test-utils';
 import TimeAgoTableCell from '@/components/event/table/tableCells/TimeAgoTableCell.vue';
 import type { TableCellProps } from '@/components/event/table/tableCells/TableCellProps';
 import { installQuasarPlugin } from '@/../test/vitest/utils/quasar';
-import type {
-  EventDetails,
-  Registration,
-} from '@camp-registration/common/entities';
+import type { Registration } from '@inscriva/common/entities';
 
 installQuasarPlugin();
 
@@ -15,6 +12,7 @@ vi.mock('vue-i18n', () => ({
     t: (key: string) => key,
     d: (val: string) => `${val}`,
     locale: { value: 'en' },
+    fallbackLocale: { value: 'en' },
   }),
 }));
 
@@ -57,7 +55,7 @@ const createEvent = (
   organizationId: crypto.randomUUID(),
   organizationName: 'Test Organization',
   organizationVerificationStatus: 'VERIFIED',
-  name: 'Test Event',
+  name: { default: 'Test Event' },
   confirmationMode: 'AUTOMATIC' as const,
   listed: true,
   registrationOpensAt: null,
@@ -72,15 +70,21 @@ const createEvent = (
   timezone: 'UTC',
   minAge: 18,
   maxAge: 30,
-  price: 50,
-  location: 'Test Location',
+  price: 5000,
+  currency: 'EUR',
+  location: { default: 'Test Location' },
   freePlaces: 10,
   freePlacesTotal: 10,
   registrationStatus: 'closed' as const,
+  sensitiveDataPurgedAt: null,
+  sensitiveDataClearedAt: null,
+  registrationDataPurgedAt: null,
   logo: null,
   banner: null,
-  form: {} as EventDetails['form'],
+  archivedAt: null,
+  form: {},
   themes: {},
+  formVersion: 'v1',
   ...overrides,
 });
 

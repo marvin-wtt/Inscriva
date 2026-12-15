@@ -1,13 +1,16 @@
 import { isoToLocalDate } from '@/utils/date';
+import type { Translatable } from '@inscriva/common/entities';
+import {
+  formSelectLabels,
+  type SelectOptions,
+} from '@/utils/formatters/formSelectLabels';
 
 export interface CsvFormatContext {
-  translate: (
-    value: string | Record<string, string> | null | undefined,
-  ) => string;
+  translate: (value: Translatable | string | null | undefined) => string;
   translateCountry: (country: string) => string;
-  getFormSelectOptions: (
-    fieldName: string,
-  ) => Record<string, string | Record<string, string>> | undefined;
+  getFormSelectOptions: (fieldName: string) => SelectOptions | undefined;
+  /** Exported for a deleted answer, so it never reads as an empty one. */
+  purgedLabel: string;
 }
 
 // Generic fallback used by cell renderers that have no CSV-specific
@@ -31,12 +34,8 @@ export function stringifyCsvValue(value: unknown): string {
   return String(value);
 }
 
-export function isTranslatableCsvValue(
-  value: unknown,
-): value is string | Record<string, string> {
-  return (
-    typeof value === 'string' || (typeof value === 'object' && value !== null)
-  );
+export function isTranslatableCsvValue(value: unknown): value is Translatable {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 // Shared by the `date`, `age`, and `time_ago` cell renderers: CSV output is
@@ -61,10 +60,9 @@ export function formatFormSelectCsvValue(
   }
 
   const options = ctx.getFormSelectOptions(fieldName.substring(5));
-  const key = String(value);
-  if (!options || !(key in options)) {
-    return stringifyCsvValue(value);
-  }
+  const labels = formSelectLabels(value, options);
 
-  return ctx.translate(options[key]);
+  return labels
+    ? labels.map((label) => ctx.translate(label)).join('; ')
+    : stringifyCsvValue(value);
 }

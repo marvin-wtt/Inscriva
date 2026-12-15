@@ -1,42 +1,96 @@
 export default {
   email: {
-    reason:
-      '$t(email:footer.cause) protože jste se zaregistrovali na tuto akci.',
+    reason: '$t(email:footer.cause) jsi přihlášen(a) na tuto akci.',
     privacyLink: 'Informace o ochraně osobních údajů pro tuto akci',
     changes: {
       cleared: 'odstraněno',
       file: 'soubor aktualizován',
+      sensitive: 'změněno',
     },
     managerNotification: {
-      subject: 'Nová registrace | {{ event.name }}',
-      preview: 'Nová registrace na akci: {{ event.name }}',
-      text: {
-        title: 'Dobrý den,',
-        information:
-          '{{ registration.firstName }} {{ registration.lastName }} se přihlásil(a) na akci {{ event.name }}.',
-        button: 'Zobrazit registrace',
-        greeting: 'S pozdravem,',
-        teamName: 'Tým {{ appName }}',
+      accepted: {
+        subject: 'Nová přihláška | {{ event.name }}',
+        preview: 'Nová přihláška na {{ event.name }}',
+        text: {
+          title: 'Nová přihláška',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} se právě přihlásil/a na {{ event.name }}. Přihláška byla přijata.',
+          button: 'Zobrazit přihlášku',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) jsi kontaktní osobou této akce.',
+        },
       },
-      footer: {
-        cause: '$t(email:footer.cause) jste kontaktní osobou pro tuto akci.',
+      waitlisted: {
+        subject: 'Nová přihláška na čekací listině | {{ event.name }}',
+        preview: 'Nová přihláška na čekací listině akce {{ event.name }}',
+        text: {
+          title: 'Nová přihláška na čekací listině',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} se právě přihlásil/a na {{ event.name }}. Volná místa už nejsou, proto je přihláška na čekací listině.',
+          button: 'Zobrazit přihlášku',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) jsi kontaktní osobou této akce.',
+        },
+      },
+      pending: {
+        subject: 'Vyžaduje akci: nová přihláška | {{ event.name }}',
+        preview: 'Nová přihláška na {{ event.name }} čeká na tvou kontrolu',
+        text: {
+          title: 'Je potřeba tvá kontrola',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} se právě přihlásil/a na {{ event.name }}. Přihláška zůstane nevyřízená, dokud ji nepřijmeš nebo nezařadíš na čekací listinu.',
+          button: 'Zkontrolovat přihlášku',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) jsi kontaktní osobou této akce.',
+        },
+      },
+      review: {
+        subject: 'Před přijetím zkontroluj: nová přihláška | {{ event.name }}',
+        preview:
+          'Nová přihláška na {{ event.name }} potřebuje pečlivou kontrolu',
+        text: {
+          title: 'Zkontroluj tuto přihlášku, než ji přijmeš',
+          information:
+            '{{ registration.firstName }} {{ registration.lastName }} se právě přihlásil/a na {{ event.name }}, ale prohlížeč zobrazil jiné znění otázek uložených jako doklad, než jaké je uložené. Přihláška zůstane nevyřízená. Porovnej obě verze a vyjasni je s přihlášenou osobou, než ji přijmeš.',
+          button: 'Zkontrolovat přihlášku',
+        },
+        footer: {
+          cause: '$t(email:footer.cause) jsi kontaktní osobou této akce.',
+        },
       },
     },
     messageBounced: {
       subject: 'Zpráva nedoručena | {{ event.name }}',
       preview:
-        'Zprávu pro {{ recipient }} se nepodařilo doručit pro akci {{ event.name }}',
+        'Zprávu pro {{ recipient }} k akci {{ event.name }} se nepodařilo doručit',
       text: {
-        title: 'Dobrý den,',
+        title: 'Tvoje zpráva nebyla doručena',
         information:
-          'Vaši zprávu „{{ messageSubject }}“ pro {{ recipient }} týkající se akce {{ event.name }} se nepodařilo doručit.',
-        button: 'Zobrazit registrace',
-        greeting: 'S pozdravem,',
-        teamName: 'Tým {{ appName }}',
+          '„{{ messageSubject }}“ pro {{ recipient }} k akci {{ event.name }} se nepodařilo doručit. Zkontroluj e-mailovou adresu této přihlášky.',
+        button: 'Zobrazit přihlášky',
       },
       footer: {
-        cause: '$t(email:footer.cause) jste kontaktní osobou pro tuto akci.',
+        cause: '$t(email:footer.cause) jsi kontaktní osobou této akce.',
       },
+    },
+  },
+  export: {
+    readme: {
+      title: 'Tvoje údaje pro {{eventName}}',
+      intro:
+        'Tento archiv obsahuje vše, co je uloženo o přihlášce {{name}} na {{eventName}}, ke dni {{exportedAt}}.',
+      json: 'všechny údaje ve strojově čitelném formátu',
+      csv: 'tvoje odpovědi ve formuláři, jedna na řádek',
+      files: 'soubory nahrané s přihláškou',
+      emails: 'e-maily, které ti k ní byly odeslány',
+      contact: 'S dotazy k tvým údajům se obracej na pořadatele akce.',
+    },
+    column: {
+      question: 'Otázka',
+      answer: 'Odpověď',
     },
   },
 };

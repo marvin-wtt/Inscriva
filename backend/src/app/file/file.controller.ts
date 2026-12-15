@@ -1,7 +1,7 @@
 import { pipeline } from 'stream/promises';
 import { FileService } from './file.service.js';
 import httpStatus from 'http-status';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
 import logger from '#core/logger';
 import type { Request, Response } from 'express';
 import { FileResource } from './file.resource.js';
@@ -9,7 +9,7 @@ import validator from './file.validation.js';
 import { BaseController } from '#core/base/BaseController';
 import { RealtimeService } from '#core/realtime/RealtimeService';
 import { inject, injectable } from 'inversify';
-import contentDisposition from 'content-disposition';
+import * as contentDisposition from 'content-disposition';
 import { isClientDisconnect } from '#utils/stream';
 
 // Types a browser shows without running anything. Everything else downloads:
@@ -81,7 +81,7 @@ export class FileController extends BaseController {
 
       // Mid-stream failure: the status is already out, so destroying the
       // socket is the only way to signal a truncated response.
-      logger.error(`Failed to stream file "${file.id}"`, error);
+      logger.error({ err: error }, `Failed to stream file "${file.id}"`);
       res.destroy();
     }
   }

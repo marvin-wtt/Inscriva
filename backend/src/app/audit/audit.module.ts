@@ -1,6 +1,6 @@
 import type { AppModule, AppRouter, BindOptions } from '#core/base/AppModule';
 import type { JobScheduler } from '#core/scheduler/JobScheduler';
-import type { ScopedPermissions } from '@camp-registration/common/permissions';
+import type { ScopedPermissions } from '@inscriva/common/permissions';
 import { AuditService } from '#app/audit/audit.service';
 import { AuditController } from '#app/audit/audit.controller';
 import { AuditRouter, EventAuditRouter } from '#app/audit/audit.routes';
@@ -25,8 +25,9 @@ export class AuditModule implements AppModule {
   registerPermissions(): ScopedPermissions {
     return {
       event: {
+        // Not coordinators: the log shows every payout and expense change,
+        // which they see only for their own.
         DIRECTOR: ['event.audit.view'],
-        COORDINATOR: ['event.audit.view'],
       },
     };
   }

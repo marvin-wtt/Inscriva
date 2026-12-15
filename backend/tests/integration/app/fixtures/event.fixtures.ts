@@ -1,8 +1,8 @@
 import moment from 'moment';
 import { Prisma } from '#generated/prisma/client.js';
 import { createForm } from '../utils/form.js';
-import type { EventCreateData } from '@camp-registration/common/entities';
-import { utcCarrierToNaiveDateTime } from '@camp-registration/common/utils';
+import type { EventCreateData } from '@inscriva/common/entities';
+import { utcCarrierToNaiveDateTime } from '@inscriva/common/utils';
 
 export const eventListed = {
   listed: true,
@@ -24,7 +24,7 @@ export const eventCreateNational = {
   listed: false,
   confirmationMode: 'AUTOMATIC' as const,
   countries: ['de'],
-  name: 'Test Event',
+  name: { default: 'Test Event' },
   organizer: 'Test Org',
   contactEmail: 'test@example.com',
   maxParticipants: 10,
@@ -37,8 +37,8 @@ export const eventCreateNational = {
     moment().add(22, 'days').startOf('hour').toDate(),
   ),
   timezone: 'Europe/Berlin',
-  price: 100.0,
-  location: 'Somewhere',
+  price: 10000,
+  location: { default: 'Somewhere' },
 } satisfies EventCreateData;
 
 export const eventInputNational: Partial<Prisma.EventCreateInput> = {
@@ -46,7 +46,7 @@ export const eventInputNational: Partial<Prisma.EventCreateInput> = {
   listed: false,
   confirmationMode: 'AUTOMATIC' as const,
   countries: ['de'],
-  name: 'Test Event',
+  name: { default: 'Test Event' },
   organizer: 'Test Org',
   contactEmail: 'test@example.com',
   maxParticipants: 10,
@@ -54,8 +54,8 @@ export const eventInputNational: Partial<Prisma.EventCreateInput> = {
   maxAge: 15,
   startAt: moment().add(20, 'days').startOf('hour').toDate().toISOString(),
   endAt: moment().add(22, 'days').startOf('hour').toDate().toISOString(),
-  price: 100.0,
-  location: 'Somewhere',
+  price: 10000,
+  location: { default: 'Somewhere' },
 };
 
 export const eventCreateInternational = {
@@ -240,6 +240,31 @@ export const eventCreatedBody: CreateBodyData[] = [
       name: {
         fr: 'Exemple de event',
       },
+    },
+    expected: 400,
+  },
+  {
+    name: 'Name untranslated',
+    data: {
+      ...eventCreateInternational,
+      name: { default: 'Example event' },
+    },
+    expected: 201,
+  },
+  {
+    // Untranslated text next to translations would be text no locale shows.
+    name: 'Name untranslated with some translations',
+    data: {
+      ...eventCreateInternational,
+      name: { default: 'Example event', fr: 'Exemple de event' },
+    },
+    expected: 400,
+  },
+  {
+    name: 'Name untranslated with a country key',
+    data: {
+      ...eventCreateInternational,
+      name: { default: 'Example event', gb: 'Example event' },
     },
     expected: 400,
   },
@@ -591,6 +616,22 @@ export const eventCreatedBody: CreateBodyData[] = [
       price: 123.456,
     },
     expected: 400,
+  },
+  {
+    name: 'Price per group missing a group',
+    data: {
+      ...eventCreateInternational,
+      price: { de: 10000 },
+    },
+    expected: 400,
+  },
+  {
+    name: 'Price per group',
+    data: {
+      ...eventCreateInternational,
+      price: { de: 10000, fr: 8000 },
+    },
+    expected: 201,
   },
   // Location
   {
@@ -1316,7 +1357,7 @@ export const eventUpdateBody: UpdateBodyData[] = [
   {
     name: 'Price',
     data: {
-      price: 100,
+      price: 10000,
     },
     expected: 200,
   },

@@ -4,7 +4,7 @@ import { mock } from 'vitest-mock-extended';
 import * as container from '#core/ioc/container';
 import { EventService } from '#app/event/event.service';
 import { programPublicSubscriber } from '#app/programPublic/program-public.guard';
-import { RESOURCE_VIEW_PERMISSION } from '@camp-registration/common/realtime';
+import { RESOURCE_VIEW_PERMISSION } from '@inscriva/common/realtime';
 
 const eventService = mock<EventService>();
 
@@ -18,7 +18,11 @@ const fakeReq = (eventId = 'event-1'): Request =>
 const fakeAdminReq = (eventId = 'event-1'): Request =>
   ({
     modelOrFail: () => ({ id: eventId }),
-    user: { id: 'admin-1', role: 'ADMIN' },
+    user: {
+      id: 'admin-1',
+      role: 'ADMIN',
+      twoFactor: { confirmedAt: new Date() },
+    },
   }) as unknown as Request;
 
 beforeEach(() => {

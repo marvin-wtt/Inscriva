@@ -19,13 +19,15 @@ import { uploadFile } from './utils/file.js';
 import { expectEmailCount, expectEmailWith } from '../utils/mail.js';
 import { Registration, Message, User } from '#generated/prisma/client';
 import Handlebars from 'handlebars';
+import sanitizeHtml from 'sanitize-html';
+import { formatMoney, fromMinorUnits } from '@inscriva/common/utils';
 
-// The message body is HTML, so Handlebars escapes interpolated values there
-// (e.g. `'` -> `&#x27;`). Faker-generated fields such as the company name can
-// contain those characters, so expected body values are escaped the same way.
-// The subject is plain text and must never be escaped.
+// The message body is HTML: Handlebars escapes interpolated values, then
+// sanitize-html re-encodes the result (`&#x27;` back to `'`, `&` stays `&amp;`).
+// Faker fields such as the company name can contain those characters, so
+// expected body values go through the same two steps. Subjects are never escaped.
 const esc = (value: unknown): string =>
-  Handlebars.escapeExpression(String(value));
+  sanitizeHtml(Handlebars.escapeExpression(String(value)));
 
 const crateEventWithManager = async (
   eventCreateData?: Parameters<(typeof EventFactory)['create']>[0],
@@ -165,8 +167,11 @@ describe('/api/v1/events/:eventId/messages', () => {
         },
         emails: ['test@example.com'],
         group: 'de',
+        quotedAmount: 12345,
+        currency: 'EUR',
       });
 
+      // Registered before quotes: its price stays empty.
       const registrationB = await RegistrationFactory.create({
         event: { connect: { id: event.id } },
         data: {
@@ -181,7 +186,8 @@ describe('/api/v1/events/:eventId/messages', () => {
           'Hi, {{ registration.data.first_name }}, welcome to {{ event.name }}',
         body:
           'Hello {{ registration.data.first_name }}, the min age is {{ event.minAge }}. {{ event.maxAge }} ' +
-          '{{ event.maxParticipants }} {{ event.location }} {{ event.organizer }} {{ event.price }}',
+          '{{ event.maxParticipants }} {{ event.location }} {{ event.organizer }} {{ event.price }} ' +
+          '[{{ registration.priceWithCurrency }}]',
         priority: 'high',
       };
 
@@ -202,21 +208,25 @@ describe('/api/v1/events/:eventId/messages', () => {
       });
       expect(stored?.sentByUserId).toBe(user.id);
 
+      // In major units, as in forms.
+      const price = fromMinorUnits(event.price as number, event.currency);
+
       await assertMessages(body.data.id, [
         {
-          subject: `Hi, ${registrationA.data.first_name}, welcome to ${event.name as string}`,
+          subject: `Hi, ${registrationA.data.first_name}, welcome to ${event.name.default}`,
           body:
             `Hello ${esc(registrationA.data.first_name)}, the min age is ${esc(event.minAge)}. ` +
-            `${esc(event.maxAge)} ${esc(event.maxParticipants as number)} ${esc(event.location as string)} ${esc(event.organizer as string)} ${esc(event.price)}`,
+            `${esc(event.maxAge)} ${esc(event.maxParticipants as number)} ${esc(event.location?.default)} ${esc(event.organizer as string)} ${esc(price)} ` +
+            `[${esc(formatMoney(12345, 'EUR', registrationA.locale))}]`,
           priority: 'high',
           replyTo: event.contactEmail as string,
           emails: registrationA.emails!,
         },
         {
-          subject: `Hi, ${registrationB.data.first_name}, welcome to ${event.name as string}`,
+          subject: `Hi, ${registrationB.data.first_name}, welcome to ${event.name.default}`,
           body:
             `Hello ${esc(registrationB.data.first_name)}, the min age is ${esc(event.minAge)}. ` +
-            `${esc(event.maxAge)} ${esc(event.maxParticipants as number)} ${esc(event.location as string)} ${esc(event.organizer as string)} ${esc(event.price)}`,
+            `${esc(event.maxAge)} ${esc(event.maxParticipants as number)} ${esc(event.location?.default)} ${esc(event.organizer as string)} ${esc(price)} []`,
           priority: 'high',
           replyTo: event.contactEmail as string,
           emails: registrationB.emails!,
@@ -312,9 +322,101 @@ describe('/api/v1/events/:eventId/messages', () => {
       ]);
     });
 
+    it('should leave special-category answers out of the mail', async () => {
+      const { event, accessToken } = await crateEventWithManager({
+        form: {
+          elements: [
+            { type: 'text', name: 'first_name' },
+            {
+              type: 'comment',
+              name: 'allergies',
+              privacyCategory: 'allergies',
+            },
+          ],
+        },
+      });
+      const registration = await RegistrationFactory.create({
+        event: { connect: { id: event.id } },
+        data: { first_name: 'Max', allergies: 'nuts' },
+        emails: ['test@example.com'],
+      });
+
+      // Neither by name nor by walking every answer, shown or stored.
+      const template =
+        '{{ registration.data.first_name }}|{{ registration.data.allergies }}|' +
+        '{{#each registration.data}}{{this}};{{/each}}|' +
+        '{{#each registration.values.data}}{{this}};{{/each}}|' +
+        '{{#if (eq registration.values.data.allergies "nuts")}}leak{{/if}}';
+      const { body } = await request()
+        .post(`/api/v1/events/${event.id}/messages`)
+        .send({
+          registrationIds: [registration.id],
+          subject: 'Hello',
+          body: template,
+          priority: 'normal',
+        })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(201);
+
+      await assertMessages(body.data.id, [
+        {
+          subject: 'Hello',
+          body: 'Max||Max;|Max;|',
+          priority: 'normal',
+          replyTo: event.contactEmail as string,
+          emails: ['test@example.com'],
+        },
+      ]);
+    });
+
+    it('should compare stored answers, whatever language the labels are in', async () => {
+      const { event, accessToken } = await crateEventWithManager({
+        form: {
+          elements: [
+            {
+              type: 'radiogroup',
+              name: 'diet',
+              choices: [
+                {
+                  value: 'veg',
+                  text: { default: 'Veggie', de: 'Vegetarisch' },
+                },
+              ],
+            },
+          ],
+        },
+      });
+      const registration = await RegistrationFactory.create({
+        event: { connect: { id: event.id } },
+        data: { diet: 'veg' },
+        emails: ['test@example.com'],
+      });
+
+      const { body } = await request()
+        .post(`/api/v1/events/${event.id}/messages`)
+        .send({
+          registrationIds: [registration.id],
+          subject: 'Hello',
+          body: '{{#if (eq registration.values.data.diet "veg")}}yes{{else}}no{{/if}}',
+          priority: 'normal',
+        })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(201);
+
+      await assertMessages(body.data.id, [
+        {
+          subject: 'Hello',
+          body: 'yes',
+          priority: 'normal',
+          replyTo: event.contactEmail as string,
+          emails: ['test@example.com'],
+        },
+      ]);
+    });
+
     it('should send the subject as plain text without HTML entities', async () => {
       const { event, accessToken } = await crateEventWithManager({
-        name: "Camp d'enfants & <co>",
+        name: { default: "Camp d'enfants & <co>" },
       });
       const registration = await RegistrationFactory.create({
         event: { connect: { id: event.id } },
@@ -341,7 +443,7 @@ describe('/api/v1/events/:eventId/messages', () => {
 
     it('should flatten a subject saved as rich-text HTML', async () => {
       const { event, accessToken } = await crateEventWithManager({
-        name: "Camp d'enfants",
+        name: { default: "Camp d'enfants" },
       });
       const registration = await RegistrationFactory.create({
         event: { connect: { id: event.id } },
@@ -578,7 +680,7 @@ describe('/api/v1/events/:eventId/messages', () => {
   describe('POST /api/v1/events/:eventId/messages/preview', () => {
     it('should render the placeholders for the registration without sending', async () => {
       const { event, accessToken } = await crateEventWithManager({
-        name: "Camp d'enfants",
+        name: { default: "Camp d'enfants" },
       });
       const registration = await RegistrationFactory.create({
         event: { connect: { id: event.id } },
@@ -603,6 +705,38 @@ describe('/api/v1/events/:eventId/messages', () => {
       expectEmailCount(0);
       expect(await prisma.messageDelivery.count()).toBe(0);
       expect(await prisma.message.count()).toBe(0);
+    });
+
+    it('should leave special-category answers out of the preview', async () => {
+      const { event, accessToken } = await crateEventWithManager({
+        form: {
+          elements: [
+            { type: 'text', name: 'first_name' },
+            {
+              type: 'comment',
+              name: 'allergies',
+              privacyCategory: 'allergies',
+            },
+          ],
+        },
+      });
+      const registration = await RegistrationFactory.create({
+        event: { connect: { id: event.id } },
+        data: { first_name: 'Max', allergies: 'nuts' },
+        emails: ['test@example.com'],
+      });
+
+      const { body } = await request()
+        .post(`/api/v1/events/${event.id}/messages/preview`)
+        .send({
+          registrationId: registration.id,
+          subject: 'Hello',
+          body: '<p>{{ registration.data.first_name }}|{{ registration.data.allergies }}</p>',
+        })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
+      expect(body.data.body).toBe('<p>Max|</p>');
     });
 
     it("should fill in the event's texts in the language of the registration's country", async () => {

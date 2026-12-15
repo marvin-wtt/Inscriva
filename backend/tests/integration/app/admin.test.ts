@@ -39,6 +39,20 @@ describe('/api/v1/admin/overview', () => {
         .expect(403);
     });
 
+    it('should respond with `403` and ADMIN_2FA_REQUIRED for an admin without 2FA', async () => {
+      const user = await UserFactory.create({
+        role: 'ADMIN',
+        twoFactor: undefined,
+      });
+
+      const { body } = await request()
+        .get('/api/v1/admin/overview')
+        .auth(generateAccessToken(user), { type: 'bearer' })
+        .expect(403);
+
+      expect(body.errorCode).toBe('ADMIN_2FA_REQUIRED');
+    });
+
     it('should respond with `200` status code and the overview shape for admin', async () => {
       const { accessToken } = await createAdminWithToken();
 
@@ -51,10 +65,10 @@ describe('/api/v1/admin/overview', () => {
         users: {
           total: expect.any(Number),
           unverified: expect.any(Number),
-          locked: expect.any(Number),
         },
         organizations: {
           total: expect.any(Number),
+          draft: expect.any(Number),
           pending: expect.any(Number),
           verified: expect.any(Number),
           rejected: expect.any(Number),
@@ -81,31 +95,36 @@ describe('/api/v1/admin/overview', () => {
       });
     });
 
-    it('should count users by verification and lock status', async () => {
+    it('should count users by verification status', async () => {
       const { accessToken } = await createAdminWithToken();
       await UserFactory.create({ emailVerified: false });
-      await UserFactory.create({ locked: true });
-      await UserFactory.create({ emailVerified: true, locked: false });
+      await UserFactory.create({ emailVerified: true });
 
       const { body } = await request()
         .get('/api/v1/admin/overview')
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      // The admin created for auth, plus the 3 users above.
-      expect(body.data.users.total).toBe(4);
+      // The admin created for auth, plus the 2 users above.
+      expect(body.data.users.total).toBe(3);
       expect(body.data.users.unverified).toBe(1);
-      expect(body.data.users.locked).toBe(1);
     });
 
     it('should count events by registration status', async () => {
       const { accessToken } = await createAdminWithToken();
       const now = new Date();
 
-      // No registration window at all: counts as closed.
+      // No registration window: upcoming until the event starts, then closed.
       await EventFactory.create({
         registrationOpensAt: null,
         registrationClosesAt: null,
+        startAt: moment(now).subtract(1, 'day').toDate(),
+      });
+      await EventFactory.create({
+        registrationOpensAt: null,
+        registrationClosesAt: null,
+        startAt: moment(now).add(1, 'day').toDate(),
+        endAt: moment(now).add(2, 'days').toDate(),
       });
       // Window currently spans `now`: open.
       await EventFactory.create({
@@ -130,9 +149,9 @@ describe('/api/v1/admin/overview', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      expect(body.data.events.total).toBe(4);
+      expect(body.data.events.total).toBe(5);
       expect(body.data.events.open).toBe(1);
-      expect(body.data.events.upcoming).toBe(1);
+      expect(body.data.events.upcoming).toBe(2);
       expect(body.data.events.closed).toBe(2);
       expect(body.data.files.total).toBe(1);
     });
@@ -170,7 +189,7 @@ describe('/api/v1/admin/overview', () => {
     it('should report how many legal documents are configured', async () => {
       const { accessToken } = await createAdminWithToken();
       await prisma.legalDocument.create({
-        data: { type: 'IMPRINT', content: 'Imprint content' },
+        data: { type: 'IMPRINT', content: { default: 'Imprint content' } },
       });
 
       const { body } = await request()

@@ -7,10 +7,7 @@ import PrintTablesPage from '@/pages/print/PrintTablesPage.vue';
 import TableComponentRegistry from '@/components/event/table/ComponentRegistry';
 import type { TableCellProps } from '@/components/event/table/tableCells/TableCellProps';
 import type { PrintTablesPayload } from '@/components/event/table/PrintTablesPayload';
-import type {
-  EventDetails,
-  Registration,
-} from '@camp-registration/common/entities';
+import type { EventDetails, Registration } from '@inscriva/common/entities';
 
 installQuasarPlugin();
 
@@ -31,6 +28,7 @@ vi.mock('vue-i18n', async () => {
         values ? `${key}:${Object.values(values).join()}` : key,
       d: (value: Date) => value.toISOString(),
       locale: ref('en'),
+      fallbackLocale: ref('en'),
     }),
   };
 });
@@ -86,21 +84,21 @@ function payload(): PrintTablesPayload {
     registrations: [registration('Alice'), registration('Bob')],
     event: {
       id: 'event',
-      name: 'Summer Event',
+      name: { default: 'Summer Event' },
       countries: [],
       form: {},
     } as unknown as EventDetails,
     templates: [
       {
         id: 'template',
-        title: 'Participants',
+        title: { default: 'Participants' },
         order: 0,
         actions: false,
         columns: [
           {
             name: 'first_name',
             field: 'computedData.firstName',
-            label: 'First name',
+            label: { default: 'First name' },
             renderAs: CELL_TYPE,
           },
         ],

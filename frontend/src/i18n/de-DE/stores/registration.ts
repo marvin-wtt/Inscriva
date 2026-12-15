@@ -20,6 +20,11 @@ export default {
     error: 'Fehler beim Löschen der Anmeldung',
     invalid: 'Ungültige Anmeldungs-ID oder Veranstaltungs-ID',
   },
+  export: {
+    progress: 'Datenexport wird vorbereitet...',
+    success: 'Datenexport heruntergeladen',
+    error: 'Die Daten konnten nicht exportiert werden',
+  },
   realtimeCreate: {
     message: 'Neue Anmeldung eingegangen',
     caption: '{name} hat sich angemeldet.',

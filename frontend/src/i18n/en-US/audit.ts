@@ -18,6 +18,7 @@ export default {
         registrationOpensAt: 'Registration opens at',
         registrationClosesAt: 'Registration closes at',
         confirmationMode: 'Confirmation mode',
+        archivedAt: 'Archived',
         countries: 'Countries',
         name: 'Name',
         organizer: 'Organizer',
@@ -31,10 +32,31 @@ export default {
         location: 'Location',
         timezone: 'Time zone',
         form: 'Registration form',
+        payoutNumberPrefix: 'Payout number prefix',
+        incomeNumberPrefix: 'Income number prefix',
+        transferNumberPrefix: 'Transfer number prefix',
+        locked: 'Finances',
+      },
+      values: {
+        locked: {
+          true: 'Locked',
+          false: 'Unlocked',
+        },
       },
     },
     registration: {
       label: 'Registration',
+      actions: {
+        payment_recorded: 'Payment recorded',
+        payment_updated: 'Payment changed',
+        payment_deleted: 'Payment deleted',
+        payment_refunded: 'Fee refunded',
+        payment_refund_deleted: 'Fee refund deleted',
+        payment_settled: 'Payments settled on deletion',
+        amount_due_adjusted: 'Amount due set',
+        amount_due_reset: 'Amount due reset to the quote',
+        exported: 'Data exported',
+      },
       fields: {
         data: 'Form answer',
         customData: 'Custom field',
@@ -42,12 +64,31 @@ export default {
         status: 'Status',
         country: 'Country',
         group: 'Group',
+        amount: 'Amount',
+        method: 'Method',
+        paidOn: 'Paid on',
+        refundedOn: 'Refunded on',
+        amountDueReduction: 'Taken off the amount due',
+        refunded: 'Refunded',
+        held: 'Held',
+        settlement: 'Settlement',
+        quotedAmount: 'Quote',
+        from: 'From',
+        to: 'To',
       },
       values: {
         status: {
           ACCEPTED: 'Accepted',
           PENDING: 'Pending',
           WAITLISTED: 'Waitlisted',
+        },
+        method: {
+          BANK_TRANSFER: 'Bank transfer',
+          CASH: 'Cash',
+          OTHER: 'Other',
+        },
+        settlement: {
+          RETAINED: 'Kept',
         },
       },
       reasons: {
@@ -74,6 +115,7 @@ export default {
         role: {
           DIRECTOR: 'Director',
           COORDINATOR: 'Coordinator',
+          TREASURER: 'Treasurer',
           COUNSELOR: 'Counselor',
           VIEWER: 'Viewer',
         },
@@ -90,6 +132,119 @@ export default {
       view: 'View message',
       gone: 'This message no longer exists',
     },
+    expense: {
+      label: 'Expense',
+      fields: {
+        fundId: 'Fund',
+        type: 'Type',
+        amount: 'Amount',
+        originalAmount: 'Original amount',
+        originalCurrency: 'Original currency',
+        date: 'Receipt date',
+        paidOn: 'Paid on',
+        description: 'Description',
+        categoryId: 'Category',
+        paidByUserId: 'Paid by',
+        paidByName: 'Paid by (name)',
+        files: 'Receipt files',
+        receiptNumber: 'Receipt number',
+      },
+      values: {
+        type: {
+          EXPENSE: 'Expense',
+          REFUND: 'Refund',
+        },
+      },
+    },
+    financeCategory: {
+      label: 'Finance category',
+      fields: {
+        name: 'Name',
+        parentId: 'Group',
+        position: 'Position',
+        archivedAt: 'Archived',
+      },
+    },
+    financeFund: {
+      label: 'Fund',
+      fields: {
+        name: 'Name',
+        kind: 'Type',
+        bankAccountHolder: 'Account holder',
+        bankIban: 'IBAN',
+        bankBic: 'BIC',
+        openingBalance: 'Opening balance',
+        position: 'Position',
+        archivedAt: 'Archived',
+      },
+    },
+    fundTransfer: {
+      label: 'Transfer between funds',
+      fields: {
+        fromFundId: 'From',
+        toFundId: 'To',
+        amount: 'Amount',
+        transferredOn: 'Transferred on',
+        note: 'Note',
+        locale: 'Document language',
+        files: 'Documents',
+      },
+    },
+    retention: {
+      label: 'Data retention',
+      actions: {
+        postponed: 'Deadline postponed',
+        sensitive_purged: 'Sensitive data deleted',
+        registrations_purged: 'All registrations deleted',
+      },
+      fields: {
+        count: 'Registrations affected',
+        postponedUntil: 'Postponed until',
+      },
+      kinds: {
+        sensitive: 'Sensitive data',
+        registrations: 'All registration data',
+      },
+    },
+    income: {
+      label: 'Income',
+      fields: {
+        fundId: 'Fund',
+        amount: 'Amount',
+        originalAmount: 'Original amount',
+        originalCurrency: 'Original currency',
+        receivedOn: 'Received on',
+        description: 'Description',
+        payerName: 'From',
+        categoryId: 'Category',
+        files: 'Documents',
+      },
+    },
+    payout: {
+      label: 'Payout',
+      actions: {
+        signed: 'Signed',
+        unsigned: 'Signature removed',
+      },
+      fields: {
+        fundId: 'Fund',
+        scans: 'Scans',
+        recipientUserId: 'Recipient',
+        recipientName: 'Recipient (name)',
+        direction: 'Direction',
+        amount: 'Amount',
+        note: 'Note',
+        number: 'Number',
+        paidOn: 'Paid on',
+        signedAt: 'Signed',
+      },
+      values: {
+        direction: {
+          OUT: 'Paid out',
+          IN: 'Paid back',
+        },
+      },
+    },
     messageTemplate: {
       label: 'Automated email',
       fields: {
@@ -100,6 +255,7 @@ export default {
         priority: 'Priority',
         replyTo: 'Reply-to',
         attachments: 'Attachments',
+        paused: 'Paused',
       },
       values: {
         trigger: {
@@ -109,7 +265,15 @@ export default {
           registration_waitlist_accepted: 'Waitlist registration accepted',
           registration_updated: 'Registration updated',
           registration_canceled: 'Registration canceled',
+          payment_received: 'Payment received',
         },
+      },
+    },
+    adminAccessGrant: {
+      label: 'Administrator access',
+      actions: {
+        granted: 'Granted',
+        ended: 'Ended early',
       },
     },
   },

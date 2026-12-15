@@ -37,11 +37,17 @@ import {
   eventWithMultipleFilesRequired,
   eventWithAddressEventDataTypes,
   eventWithEmailAndCountry,
+  eventWithPrice,
+  eventWithGroupPrices,
 } from './fixtures/registration.fixtures.js';
 import { request } from '../utils/request.js';
 import { NoOpMailer } from '#core/mail/drivers/noop.mailer.js';
 import { uploadFile } from './utils/file.js';
-import { expectEmailCount, expectEmailWith } from '../utils/mail.js';
+import {
+  expectEmailCount,
+  expectEmailWith,
+  expectNoEmailWith,
+} from '../utils/mail.js';
 import moment from 'moment';
 
 const mailer = NoOpMailer.prototype;
@@ -496,6 +502,141 @@ describe('/api/v1/events/:eventId/registrations', () => {
       });
     });
 
+    describe('price', () => {
+      const register = (
+        event: Event,
+        data: Record<string, unknown>,
+        extra: Record<string, unknown> = {},
+      ) =>
+        request()
+          .post(`/api/v1/events/${event.id}/registrations`)
+          .send({ data: { first_name: 'Jhon', ...data }, ...extra });
+
+      const quoteOf = async (id: string) =>
+        prisma.registration.findUniqueOrThrow({
+          where: { id },
+          select: { quotedAmount: true, currency: true },
+        });
+
+      it('should store the event price as the quote', async () => {
+        const event = await EventFactory.create(eventWithPrice);
+
+        const { body } = await register(event, { role: 'participant' }).expect(
+          201,
+        );
+
+        await expect(quoteOf(body.data.id)).resolves.toEqual({
+          quotedAmount: 12000,
+          currency: 'EUR',
+        });
+      });
+
+      it('should add the price of a selected option', async () => {
+        const event = await EventFactory.create(eventWithPrice);
+
+        const { body } = await register(event, {
+          role: 'participant',
+          bus: true,
+        }).expect(201);
+
+        await expect(quoteOf(body.data.id)).resolves.toHaveProperty(
+          'quotedAmount',
+          15000,
+        );
+      });
+
+      it('should apply the hidden team discount', async () => {
+        const event = await EventFactory.create(eventWithPrice);
+
+        const { body } = await register(event, { role: 'counselor' }).expect(
+          201,
+        );
+
+        await expect(quoteOf(body.data.id)).resolves.toHaveProperty(
+          'quotedAmount',
+          0,
+        );
+      });
+
+      it('should charge an empty role as a participant', async () => {
+        const event = await EventFactory.create(eventWithPrice);
+
+        const { body } = await register(event, {}).expect(201);
+
+        await expect(quoteOf(body.data.id)).resolves.toHaveProperty(
+          'quotedAmount',
+          12000,
+        );
+      });
+
+      it("should quote the registration's group price", async () => {
+        const event = await EventFactory.create(eventWithGroupPrices);
+
+        const { body } = await register(
+          event,
+          { role: 'participant', country: 'pl' },
+          { group: 'pl' },
+        ).expect(201);
+
+        await expect(quoteOf(body.data.id)).resolves.toHaveProperty(
+          'quotedAmount',
+          9000,
+        );
+      });
+
+      // What the registration page was opened with.
+      const formVersionOf = async (event: Event) =>
+        (await request().get(`/api/v1/events/${event.id}`).expect(200)).body
+          .data.formVersion as string;
+
+      it('should accept the price the form showed', async () => {
+        const event = await EventFactory.create(eventWithPrice);
+
+        await register(
+          event,
+          { role: 'counselor' },
+          {
+            displayed: { formVersion: await formVersionOf(event), total: 0 },
+          },
+        ).expect(201);
+      });
+
+      it('should refuse a form whose price changed since it was opened', async () => {
+        const event = await EventFactory.create(eventWithPrice);
+        const formVersion = await formVersionOf(event);
+        await prisma.event.update({
+          where: { id: event.id },
+          data: { price: 15000 },
+        });
+
+        const { body } = await register(
+          event,
+          { role: 'participant' },
+          { displayed: { formVersion, total: 12000 } },
+        ).expect(409);
+
+        expect(body).toHaveProperty('errorCode', 'REGISTRATION_FORM_CHANGED');
+        await expect(countRegistrations(event)).resolves.toBe(0);
+      });
+
+      it('should refuse another total on the same form', async () => {
+        const event = await EventFactory.create(eventWithPrice);
+
+        await register(
+          event,
+          { role: 'participant', bus: true },
+          {
+            displayed: {
+              formVersion: await formVersionOf(event),
+              total: 12000,
+            },
+          },
+        ).expect(409);
+
+        await expect(countRegistrations(event)).resolves.toBe(0);
+      });
+    });
+
     describe('locale', () => {
       it('should set the users preferred locale', async () => {
         const event = await EventFactory.create(eventListed);
@@ -732,6 +873,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
           city: 'Somecity',
           zipCode: '12356',
           country: 'de',
+          languageSkills: { de: 'native', fr: 'basic' },
         };
 
         const { body } = await request()
@@ -754,6 +896,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
             zipCode: '12356',
             country: 'de',
           },
+          languageSkills: { de: 'native', fr: 'basic' },
         });
       });
 
@@ -1204,6 +1347,35 @@ describe('/api/v1/events/:eventId/registrations', () => {
           .expect(201);
       });
 
+      it('should not send a message when message template is paused', async () => {
+        const event = await EventFactory.create({
+          ...eventWithEmailAndCountry,
+          messageTemplates: {
+            create: MessageTemplateFactory.build({
+              trigger: 'registration_confirmed',
+              subject: 'Registration confirmed',
+              group: 'fr',
+              paused: true,
+            }),
+          },
+        });
+
+        const data = {
+          email: 'test@example.com',
+          first_name: 'Jhon',
+          last_name: 'Doe',
+          country: 'fr',
+        };
+
+        await request()
+          .post(`/api/v1/events/${event.id}/registrations`)
+          .send({ data, group: 'fr' })
+          .expect(201);
+
+        // The event contact is still notified; only the registrant's mail pauses.
+        expectNoEmailWith({ to: data.email });
+      });
+
       it('should send a confirmation email to the user with country', async () => {
         const event = await createEventWithTemplates(eventWithEmailAndCountry);
 
@@ -1535,6 +1707,33 @@ describe('/api/v1/events/:eventId/registrations', () => {
         expect(files[0].id).toBe(file.id);
       });
 
+      it('should keep an upload whose question is no longer in the form', async () => {
+        const { event, accessToken } = await createEventWithManagerAndToken(
+          eventWithFileOptional,
+        );
+        // Answered under a question removed from the form since.
+        const file = await FileFactory.create({
+          field: crypto.randomUUID(),
+          accessLevel: 'private',
+        });
+        const registration = await createRegistration(event, {
+          data: { some_field: 'Test', removed_file: file.id },
+          files: { connect: { id: file.id } },
+        });
+
+        const { body } = await request()
+          .patch(`/api/v1/events/${event.id}/registrations/${registration.id}`)
+          .send({ data: { some_field: 'Changed', removed_file: file.id } })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(200);
+
+        expect(body.data.data).toHaveProperty('removed_file', file.id);
+        const files = await prisma.file.findMany({
+          where: { registrationId: registration.id },
+        });
+        expect(files.map((f) => f.id)).toEqual([file.id]);
+      });
+
       it('should respond with `400` status code when file does not exist', async () => {
         const sessionId = crypto.randomUUID();
         const { event, accessToken } = await createEventWithManagerAndToken(
@@ -1717,6 +1916,13 @@ describe('/api/v1/events/:eventId/registrations', () => {
         expectEmailWith({
           html: expect.stringContaining('Jhon') as string,
         });
+        // Inserted after sanitizing, so its own inline styles survive.
+        expectEmailWith({
+          html: expect.stringContaining('padding-left:1.5em') as string,
+        });
+        expectEmailWith({
+          html: expect.not.stringMatching(/changes-[0-9A-Z]{26}/) as string,
+        });
 
         // The durable copy names what moved without repeating what it now says.
         const delivery = await prisma.messageDelivery.findFirst({
@@ -1823,6 +2029,58 @@ describe('/api/v1/events/:eventId/registrations', () => {
           subject: 'Registration accepted',
         });
       });
+
+      it('should send the waiting list message when a pending registration is waitlisted', async () => {
+        const { event, accessToken } = await createEventWithManagerAndToken({
+          ...eventWithEmailAndCountry,
+          messageTemplates: {
+            create: MessageTemplateFactory.build({
+              trigger: 'registration_waitlisted',
+              group: 'fr',
+              subject: 'Registration on waiting list',
+            }),
+          },
+        });
+        const registration = await createRegistration(event, {
+          status: 'PENDING',
+          group: 'fr',
+          emails: ['test@example.com'],
+        });
+
+        await request()
+          .patch(`/api/v1/events/${event.id}/registrations/${registration.id}`)
+          .send({ status: 'WAITLISTED' })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(200);
+
+        expectEmailCount(1);
+        expectEmailWith({ subject: 'Registration on waiting list' });
+      });
+
+      it('should accept a registration flagged for review only once confirmed', async () => {
+        const { event, accessToken } = await createEventWithManagerAndToken(
+          eventWithEmailAndCountry,
+        );
+        const registration = await createRegistration(event, {
+          status: 'PENDING',
+          displayedProofRecords: { swim: { context: [], title: 'Other' } },
+        });
+        const accept = (body: object) =>
+          request()
+            .patch(
+              `/api/v1/events/${event.id}/registrations/${registration.id}`,
+            )
+            .send({ status: 'ACCEPTED', ...body })
+            .auth(accessToken, { type: 'bearer' });
+
+        const { body } = await accept({}).expect(409);
+        expect(body).toHaveProperty(
+          'errorCode',
+          'REGISTRATION_REVIEW_REQUIRED',
+        );
+
+        await accept({ confirmProofMismatch: true }).expect(200);
+      });
     });
 
     describe('computed data', () => {
@@ -1845,6 +2103,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
           city: 'Somecity',
           zipCode: '12356',
           country: 'de',
+          languageSkills: { de: 'native', fr: 'basic' },
         };
 
         const { body } = await request()
@@ -1868,6 +2127,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
             zipCode: '12356',
             country: 'de',
           },
+          languageSkills: { de: 'native', fr: 'basic' },
         });
       });
 

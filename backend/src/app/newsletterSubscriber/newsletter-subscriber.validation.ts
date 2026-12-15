@@ -1,8 +1,10 @@
 import { z, type ZodType } from 'zod';
 import type {
+  NewsletterSignupData,
   NewsletterSubscriberCreateData,
   NewsletterSubscriberImportData,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
+import { LocaleSchema } from '#core/validation/helper';
 
 const index = z.object({
   params: z.object({
@@ -18,36 +20,72 @@ const store = z.object({
     email: z.email(),
     name: z.string().max(255).nullable().optional(),
     consentConfirmed: z.boolean().refine((value) => value, {
-      message: 'The subscriber must have agreed to receive this newsletter.',
+      error: 'The subscriber must have agreed to receive this newsletter.',
     }),
+    consentedAt: z
+      .union([z.iso.date(), z.iso.datetime({ offset: true })])
+      // A day of slack: a plain date is UTC midnight, ahead of zones east of UTC.
+      .refine((value) => new Date(value).getTime() <= Date.now() + 86_400_000, {
+        error: 'The consent date cannot be in the future.',
+      })
+      .optional(),
   }) satisfies ZodType<NewsletterSubscriberCreateData>,
 });
 
 const importFromEventBody = z.object({
   eventId: z.ulid(),
   group: z.string().max(5).nullable().optional(),
-  requireConsent: z.boolean().optional(),
-  consentConfirmed: z.boolean().optional(),
 }) satisfies ZodType<NewsletterSubscriberImportData>;
 
 const importFromEvent = z.object({
   params: z.object({
     newsletterId: z.ulid(),
   }),
-  body: importFromEventBody.refine(
-    (body) => body.requireConsent === true || body.consentConfirmed === true,
-    {
-      path: ['consentConfirmed'],
-      message:
-        'Importing registrations without explicit newsletter consent requires confirming that they agreed to be added.',
-    },
-  ),
+  body: importFromEventBody,
 });
 
 const destroy = z.object({
   params: z.object({
     newsletterId: z.ulid(),
     newsletterSubscriberId: z.ulid(),
+  }),
+});
+
+const resendConfirmation = z.object({
+  params: z.object({
+    newsletterId: z.ulid(),
+    newsletterSubscriberId: z.ulid(),
+  }),
+});
+
+const showSignup = z.object({
+  params: z.object({
+    newsletterId: z.ulid(),
+  }),
+});
+
+const signup = z.object({
+  params: z.object({
+    newsletterId: z.ulid(),
+  }),
+  body: z.object({
+    email: z.email().max(255),
+    name: z
+      .string()
+      .trim()
+      .max(255)
+      .transform((value) => (value === '' ? null : value))
+      .nullable()
+      .optional(),
+    // Only an explicit agreement on the form is a basis for the confirmation mail.
+    consent: z.literal(true),
+    locale: LocaleSchema.optional(),
+  }) satisfies ZodType<NewsletterSignupData>,
+});
+
+const confirmation = z.object({
+  params: z.object({
+    token: z.string().length(64),
   }),
 });
 
@@ -61,6 +99,10 @@ export default {
   index,
   store,
   importFromEvent,
+  resendConfirmation,
   destroy,
+  showSignup,
+  signup,
+  confirmation,
   unsubscribe,
 };

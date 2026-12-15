@@ -89,6 +89,7 @@
               <q-icon name="info" />
             </template>
             {{ t('unverified_notice') }}
+            {{ t('unverified_privacy') }}
           </q-banner>
         </event-edit-step>
 
@@ -141,6 +142,19 @@
                 {{ scope.opt.label }}
               </span>
             </template>
+            <template #option="scope">
+              <q-item v-bind="scope.itemProps">
+                <q-item-section>
+                  <q-item-label>{{ scope.opt.label }}</q-item-label>
+                  <q-item-label
+                    v-if="scope.opt.disable"
+                    caption
+                  >
+                    {{ t('field.template_missing_permissions') }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
           </q-select>
         </event-edit-step>
 
@@ -181,7 +195,7 @@
             v-model="data.name"
             :disable="loading"
             :label="t('field.name')"
-            :locales="eventTextLocales(data.countries)"
+            :locales="nameLocales"
             :rules="[
               (val?: string) => !!val || t('validation.name.empty'),
               (val: string) => val.length <= 255 || t('validation.name.length'),
@@ -215,7 +229,7 @@
                 val.length <= 255 || t('validation.organizer.length'),
             ]"
             hide-bottom-space
-            no-translation
+            per-group
             outlined
             rounded
           >
@@ -235,7 +249,7 @@
             ]"
             type="email"
             hide-bottom-space
-            no-translation
+            per-group
             outlined
             rounded
           >
@@ -335,7 +349,7 @@
                 val >= 0 || t('validation.maxParticipants.positive'),
             ]"
             hide-bottom-space
-            no-translation
+            per-group
             outlined
             rounded
             type="number"
@@ -352,7 +366,8 @@
             :disable="loading"
             :label="t('field.minAge')"
             :rules="[
-              (val?: number) => val != null || t('validation.minAge.empty'),
+              (val?: number | '') =>
+                (val != null && val !== '') || t('validation.minAge.empty'),
               (val: number) => val >= 0 || t('validation.minAge.nonNegative'),
               (val: number) => val < 100 || t('validation.minAge.max'),
             ]"
@@ -372,7 +387,8 @@
             :disable="loading"
             :label="t('field.maxAge')"
             :rules="[
-              (val: number) => val != null || t('validation.maxAge.empty'),
+              (val?: number | '') =>
+                (val != null && val !== '') || t('validation.maxAge.empty'),
               (val: number) =>
                 (data.minAge != null && val >= data.minAge) ||
                 t('validation.maxAge.min'),
@@ -432,25 +448,29 @@
           </translated-input>
 
           <!-- price -->
-          <q-input
+          <translated-input
             v-model.number="data.price"
+            :countries="data.countries"
             :disable="loading"
             :label="t('field.price')"
             :rules="[
-              (val?: number) => val != null || t('validation.price.empty'),
+              // An untouched or cleared field holds '' rather than undefined.
+              (val?: number | '') =>
+                (val != null && val !== '') || t('validation.price.empty'),
               (val: number) => val >= 0 || t('validation.price.nonNegative'),
             ]"
             hide-bottom-space
             input-class="text-right"
+            per-group
             outlined
             rounded
-            suffix="€"
+            :suffix="currencySymbol(data.currency ?? 'EUR', locale)"
             type="number"
           >
             <template #before>
               <q-icon name="euro" />
             </template>
-          </q-input>
+          </translated-input>
         </event-edit-step>
 
         <!-- Visibility -->
@@ -466,13 +486,13 @@
           <q-toggle
             v-model="data.listed"
             :label="t('field.listed')"
-            :disable="selectedOrganizationUnverified"
           />
           <div
-            v-if="selectedOrganizationUnverified"
-            class="text-caption text-grey-7"
+            v-if="data.listed && selectedOrganizationUnverified"
+            class="text-caption text-on-surface-variant"
+            data-test="event-listed-unverified"
           >
-            {{ t('unverified_notice') }}
+            {{ t('listed_unverified') }}
           </div>
         </event-edit-step>
       </q-stepper>
@@ -481,6 +501,12 @@
 </template>
 
 <script setup lang="ts">
+import {
+  currencySymbol,
+  fromMinorUnits,
+  mapPerGroup,
+  toMinorUnits,
+} from '@inscriva/common/utils';
 import {
   date as dateUtil,
   type QSelectOption,
@@ -492,14 +518,14 @@ import CountrySelect from '@/components/common/CountrySelect.vue';
 import TranslatedInput from '@/components/common/inputs/TranslatedInput.vue';
 import { EVENT_COUNTRIES, eventTextLocales } from '@/i18n/locales';
 import DateRangeInput from '@/components/common/inputs/DateRangeInput.vue';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   EVENT_PRESET_NAMES,
   type Event,
   type EventCreateData,
   type EventDetails,
   type Organization,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { useI18n } from 'vue-i18n';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { useAssignedEventsStore } from '@/stores/assigned-events-store';
@@ -510,8 +536,17 @@ import OrganizationCreateDialog from '@/components/organization/OrganizationCrea
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
 import { browserTimezone } from '@/utils/timezones';
+import { useProfileStore } from '@/stores/profile-store';
+import { EVENT_COPY_REQUIRED_PERMISSIONS } from '@inscriva/common/permissions';
+
+const props = defineProps<{
+  organizationId?: string | undefined;
+}>();
+
+defineEmits([...useDialogPluginComponent.emits]);
 
 const assignedEventsStore = useAssignedEventsStore();
+const profileStore = useProfileStore();
 const eventStore = useEventsStore();
 const quasar = useQuasar();
 const { dialogRef, onDialogHide, onDialogOK } = useDialogPluginComponent();
@@ -530,8 +565,9 @@ const step = ref<number>(0);
 const loading = ref<boolean>(false);
 const data = ref<EventCreateData>({
   ...DEFAULT_DATA,
+  organizationId: props.organizationId ?? DEFAULT_DATA.organizationId,
 });
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { to } = useObjectTranslation();
 
 const organizationsStore = useOrganizationsStore();
@@ -549,16 +585,20 @@ const organizationOptions = computed<QSelectOption<string>[]>(() => {
     }));
 });
 
+// Untranslated until countries are picked: before that, the fallback would
+// offer every app language for a name that may only ever need one.
+const nameLocales = computed<string[]>(() =>
+  data.value.countries?.length ? eventTextLocales(data.value.countries) : [],
+);
+
 const selectedOrganization = computed<Organization | undefined>(() =>
   (organizations.value ?? []).find(
     (organization) => organization.id === data.value.organizationId,
   ),
 );
 
-/**
- * An unverified organization may still prepare a event, but the API refuses to
- * publish it — mirror that here so the toggle cannot promise what it can't do.
- */
+// An unverified organization's events stay out of the public listing, however
+// they are set, so choosing to list one gets a note rather than a lock.
 const selectedOrganizationUnverified = computed<boolean>(() => {
   const selected = selectedOrganization.value;
 
@@ -581,21 +621,17 @@ watch(selectedOrganization, (organization, previous) => {
   data.value.organizer = organization.name;
 });
 
-watch(selectedOrganizationUnverified, (unverified) => {
-  if (unverified) {
-    data.value.listed = false;
-  }
-});
+void loadOrganizations();
 
-onMounted(async () => {
+async function loadOrganizations() {
   await organizationsStore.fetchData();
 
   // Skip a pointless choice when there is only one.
   const eligible = organizationOptions.value;
-  if (eligible.length === 1) {
+  if (eligible.length === 1 && !data.value.organizationId) {
     data.value.organizationId = eligible[0]!.value;
   }
-});
+}
 
 const referenceEvent = computed<Event | undefined>(() => {
   return assignedEventsStore.data?.find(
@@ -615,12 +651,28 @@ function toTime(iso?: string): string | undefined {
   return iso ? dateUtil.formatDate(new Date(iso), 'HH:mm') : undefined;
 }
 
-type ReferenceEventOptions = QSelectOption<string | undefined>[];
+type ReferenceEventOption = QSelectOption<string | undefined> & {
+  disable: boolean;
+};
+type ReferenceEventOptions = ReferenceEventOption[];
+// Own grants only, as on the backend: an admin access grant doesn't let a copy
+// carry the event's content elsewhere.
+function canCopy(eventId: string): boolean {
+  const granted =
+    profileStore.user?.eventAccess.find((access) => access.eventId === eventId)
+      ?.permissions ?? [];
+
+  return EVENT_COPY_REQUIRED_PERMISSIONS.every((permission) =>
+    granted.includes(permission),
+  );
+}
+
 const referenceEventOptions = computed<ReferenceEventOptions>(() => {
   return (assignedEventsStore.data ?? [])
-    .map((event): QSelectOption => ({
+    .map((event): ReferenceEventOption => ({
       value: event.id,
       label: to(event.name),
+      disable: !canCopy(event.id),
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
 });
@@ -678,7 +730,6 @@ watch(
       'minAge',
       'maxAge',
       'location',
-      'price',
       'listed',
       'confirmationMode',
     ] as const satisfies ReadonlyArray<
@@ -690,6 +741,10 @@ watch(
         data.value[key] = refEvent[key] as never;
       }
     }
+    // Entered in major units, like a price typed in here.
+    data.value.price ??= mapPerGroup(refEvent.price, (minor) =>
+      fromMinorUnits(minor, refEvent.currency),
+    );
   },
 );
 
@@ -697,9 +752,16 @@ async function onComplete() {
   loading.value = true;
   // Create event
   try {
-    await eventStore.createEntry(data.value);
+    // The price is entered in major units; the API takes minor units.
+    const currency = data.value.currency ?? 'EUR';
+    const event = await eventStore.createEntry({
+      ...data.value,
+      price: mapPerGroup(data.value.price, (major) =>
+        toMinorUnits(major, currency),
+      ),
+    });
 
-    onDialogOK();
+    onDialogOK(event);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
   } catch (ignored) {
     loading.value = false;
@@ -770,6 +832,8 @@ organization_note:
   create_action: 'New organization'
 
 unverified_notice: 'This organization is not verified. You can set the event up now, but until it is verified the event stays hidden from the public listing and cannot accept registrations.'
+unverified_privacy: 'Verification requires a published privacy notice, which you can set up on the organization page.'
+listed_unverified: 'The event will only appear on the main page once the organization is verified.'
 rule:
   organization_required: 'Please choose an organization'
 field:
@@ -780,6 +844,7 @@ field:
   name: 'Event name'
   use_template: 'Preset'
   template: 'Event'
+  template_missing_permissions: 'Copying needs access to all of its content'
   organizer: 'Organizer'
   contactEmail: 'Contact email'
   maxParticipants: 'Maximum number of participants'
@@ -861,6 +926,8 @@ organization_note:
   create_action: 'Neue Organisation'
 
 unverified_notice: 'Diese Organisation ist nicht verifiziert. Du kannst die Veranstaltung jetzt einrichten, aber bis zur Verifizierung ist es nicht öffentlich sichtbar und nimmt keine Anmeldungen an.'
+unverified_privacy: 'Für die Verifizierung muss ein Datenschutzhinweis veröffentlicht sein. Du richtest ihn auf der Seite der Organisation ein.'
+listed_unverified: 'Die Veranstaltung erscheint erst auf der Startseite, wenn die Organisation verifiziert ist.'
 rule:
   organization_required: 'Bitte wähle eine Organisation'
 field:
@@ -871,6 +938,7 @@ field:
   name: 'Veranstaltungsname'
   use_template: 'Vorlage'
   template: 'Veranstaltung'
+  template_missing_permissions: 'Zum Kopieren brauchst du Zugriff auf alle Inhalte'
   organizer: 'Veranstalter'
   contactEmail: 'Kontakt-Email'
   maxParticipants: 'Maximale Teilnehmeranzahl'
@@ -952,6 +1020,8 @@ organization_note:
   create_action: 'Nouvelle organisation'
 
 unverified_notice: "Cette organisation n'est pas vérifiée. Vous pouvez configurer l'événement dès maintenant, mais tant qu'elle ne l'est pas, il reste masqué de la liste publique et ne peut pas accepter d'inscriptions."
+unverified_privacy: "La vérification nécessite une politique de confidentialité publiée, que vous pouvez configurer sur la page de l'organisation."
+listed_unverified: "L'événement n'apparaîtra sur la page d'accueil qu'une fois l'organisation vérifiée."
 rule:
   organization_required: 'Choisis une organisation'
 field:
@@ -962,6 +1032,7 @@ field:
   name: "Nom de l'événement"
   use_template: 'Modèle'
   template: 'Événement'
+  template_missing_permissions: "La copie nécessite l'accès à tout son contenu"
   organizer: 'Organisateur'
   contactEmail: 'Email de contact'
   maxParticipants: 'Nombre maximum de participants'
@@ -1043,6 +1114,8 @@ organization_note:
   create_action: 'Nowa organizacja'
 
 unverified_notice: 'Ta organizacja nie jest zweryfikowana. Wydarzenie możesz przygotować już teraz, ale do czasu weryfikacji pozostaje ukryty na liście publicznej i nie przyjmuje zapisów.'
+unverified_privacy: 'Weryfikacja wymaga opublikowanej informacji o ochronie danych, którą przygotujesz na stronie organizacji.'
+listed_unverified: 'Wydarzenie pojawi się na stronie głównej dopiero po weryfikacji organizacji.'
 rule:
   organization_required: 'Wybierz organizację'
 field:
@@ -1053,6 +1126,7 @@ field:
   name: 'Nazwa wydarzenia'
   use_template: 'Szablon'
   template: 'Wydarzenie'
+  template_missing_permissions: 'Kopiowanie wymaga dostępu do całej zawartości'
   organizer: 'Organizator'
   contactEmail: 'E-mail kontaktowy'
   maxParticipants: 'Maksymalna liczba uczestników'
@@ -1134,6 +1208,8 @@ organization_note:
   create_action: 'Nová organizace'
 
 unverified_notice: 'Tato organizace není ověřená. Akci můžete připravit už teď, ale do ověření zůstane skrytá ve veřejném seznamu a nebude přijímat registrace.'
+unverified_privacy: 'Ověření vyžaduje zveřejněné informace o ochraně osobních údajů, které nastavíte na stránce organizace.'
+listed_unverified: 'Akce se na úvodní stránce zobrazí až po ověření organizace.'
 rule:
   organization_required: 'Vyber organizaci'
 field:
@@ -1144,6 +1220,7 @@ field:
   name: 'Název akce'
   use_template: 'Šablona'
   template: 'Akce'
+  template_missing_permissions: 'Kopírování vyžaduje přístup ke všemu obsahu'
   organizer: 'Organizátor'
   contactEmail: 'Kontaktní e-mail'
   maxParticipants: 'Maximální počet účastníků'

@@ -1,6 +1,7 @@
 import {
   defaultPropertyGridDefinition,
   type ICreatorPresetData,
+  type IPropertyTabInfo,
   type ISurveyPropertyGridDefinition,
   type SurveyCreatorModel,
   SurveyLogic,
@@ -17,6 +18,8 @@ import {
   SvgRegistry,
 } from 'survey-core';
 
+import { REGISTRATION_PROPERTY_CATEGORY } from '@inscriva/common/form';
+
 export const EDITOR_MODES = ['simple', 'standard', 'expert'] as const;
 export type EditorMode = (typeof EDITOR_MODES)[number];
 
@@ -31,7 +34,7 @@ export interface EditorModeContext {
 const SIMPLE_TOOLBOX_CATEGORIES = [
   {
     category: 'registration',
-    items: ['address', 'country', 'date_of_birth', 'role'],
+    items: ['address', 'country', 'date_of_birth', 'role', 'language_skills'],
   },
   {
     category: 'choice',
@@ -48,7 +51,15 @@ const SIMPLE_QUESTION_TYPES = new Set(
 const SIMPLE_PROPERTY_GRID: ISurveyPropertyGridDefinition = {
   generateOtherTab: false,
   classes: {
-    survey: { properties: ['title', 'description', 'completedHtml'] },
+    survey: {
+      properties: [
+        'title',
+        'description',
+        'completeText',
+        'showPaymentTotal',
+        'completedHtml',
+      ],
+    },
     page: { properties: ['title', 'description'] },
     panel: { properties: ['title', 'description'] },
     question: {
@@ -64,6 +75,7 @@ const SIMPLE_PROPERTY_GRID: ISurveyPropertyGridDefinition = {
     html: { properties: ['html'] },
     country: { properties: ['groupCountryMatch'] },
     address: { properties: ['groupCountryMatch'] },
+    language_skills: { properties: ['languages', 'eachRowRequired'] },
   },
 };
 
@@ -110,7 +122,7 @@ export function addConditionBadge(
   });
 }
 
-export function buildEditorModePreset(
+function buildEditorModePreset(
   mode: EditorMode,
   context: EditorModeContext,
   activeTab?: string,
@@ -145,7 +157,7 @@ export function buildEditorModePreset(
 }
 
 // English stays available as the survey's default locale, as before presets.
-export function surveyLocales(eventLocales: string[]): string[] {
+function surveyLocales(eventLocales: string[]): string[] {
   return [...new Set(['en', ...eventLocales])];
 }
 
@@ -206,10 +218,67 @@ function modePropertyGrid(mode: EditorMode): ISurveyPropertyGridDefinition {
     case 'simple':
       return SIMPLE_PROPERTY_GRID;
     case 'standard':
-      return STANDARD_PROPERTY_GRID;
+      return withRegistrationTab(STANDARD_PROPERTY_GRID);
     case 'expert':
-      return defaultPropertyGridDefinition;
+      return withRegistrationTab(defaultPropertyGridDefinition);
   }
+}
+
+// Our "Anmeldung" category. Its properties are listed here rather than left
+// to the creator: properties no definition lists get their tab built first,
+// without an icon, and a later tab entry would not set it.
+const REGISTRATION_TAB: IPropertyTabInfo = {
+  name: REGISTRATION_PROPERTY_CATEGORY,
+  iconName: `icon-pg-${REGISTRATION_PROPERTY_CATEGORY}-24x24`,
+};
+
+// In the order they appear. A question type without one simply skips it.
+const REGISTRATION_PROPERTIES = [
+  'eventDataType',
+  'groupCountryMatch',
+  'languages',
+  'price',
+  'privacyCategory',
+  // A consent is a kind of proof, offered once the question is kept.
+  'keepAsProof',
+  'privacyConsent',
+  'privacyConsentPurpose',
+  'privacyConsentFor',
+];
+
+function withRegistrationTab(
+  definition: ISurveyPropertyGridDefinition,
+): ISurveyPropertyGridDefinition {
+  const question = definition.classes.question ?? {};
+
+  return {
+    ...definition,
+    classes: {
+      ...definition.classes,
+      question: {
+        ...question,
+        tabs: [
+          ...(question.tabs ?? []).filter(
+            (tab) => tab.name !== REGISTRATION_TAB.name,
+          ),
+          REGISTRATION_TAB,
+        ],
+        properties: [
+          ...(question.properties ?? []).filter(
+            (property) =>
+              !REGISTRATION_PROPERTIES.includes(
+                typeof property === 'string' ? property : property.name,
+              ),
+          ),
+          ...REGISTRATION_PROPERTIES.map((name, index) => ({
+            name,
+            index,
+            tab: REGISTRATION_TAB.name,
+          })),
+        ],
+      },
+    },
+  };
 }
 
 // Logic tab actions counterpart to the excluded properties: ending the form

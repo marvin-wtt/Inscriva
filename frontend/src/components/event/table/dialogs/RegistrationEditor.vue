@@ -40,7 +40,7 @@
           :group
           :submit-fn="onSubmit"
           :upload-file-fn="uploadFileFn"
-          moderation
+          mode="moderate"
         />
       </q-scroll-area>
 
@@ -78,10 +78,7 @@
 
 <script lang="ts" setup>
 import { useDialogPluginComponent, useQuasar } from 'quasar';
-import type {
-  EventDetails,
-  Registration,
-} from '@camp-registration/common/entities';
+import type { EventDetails, Registration } from '@inscriva/common/entities';
 import RegistrationForm from '@/components/common/RegistrationForm.vue';
 import { useI18n } from 'vue-i18n';
 import { ref } from 'vue';

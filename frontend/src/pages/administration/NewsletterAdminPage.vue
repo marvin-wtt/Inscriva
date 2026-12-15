@@ -46,10 +46,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useQuasar } from 'quasar';
 import type { QTableColumn } from 'quasar';
-import type {
-  Newsletter,
-  NewsletterQuery,
-} from '@camp-registration/common/entities';
+import type { Newsletter, NewsletterQuery } from '@inscriva/common/entities';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import AdminListToolbar from '@/components/administration/AdminListToolbar.vue';
 import RowActions, {
@@ -60,11 +57,13 @@ import MoveOrganizationDialog from '@/components/organization/MoveOrganizationDi
 import { useAPIService } from '@/services/APIService';
 import { useServerTable } from '@/composables/serverTable';
 import { useRouter } from 'vue-router';
+import { useAdminAccessRequest } from '@/composables/adminAccess';
 
 const { t, d } = useI18n();
 const quasar = useQuasar();
 const router = useRouter();
 const api = useAPIService();
+const { ensureAdminAccess } = useAdminAccessRequest();
 
 const {
   tableRef,
@@ -77,7 +76,7 @@ const {
   onVirtualScroll,
   identitySort,
   reload,
-  withProgressNotification,
+  run,
 } = useServerTable<Newsletter, NewsletterQuery>({
   storeName: 'newsletter',
   sortBy: 'createdAt',
@@ -185,8 +184,10 @@ function showMoveDialog(newsletter: Newsletter) {
       },
     })
     .onOk((organizationId: string) => {
-      void withProgressNotification('move', () =>
-        api.moveNewsletterToOrganization(newsletter.id, organizationId),
+      void run(
+        'move',
+        () => api.moveNewsletterToOrganization(newsletter.id, organizationId),
+        { feedback: 'progress' },
       ).then(() => reload());
     });
 }
@@ -203,10 +204,18 @@ function showDeleteDialog(newsletter: Newsletter) {
       },
     })
     .onOk(() => {
-      void withProgressNotification('delete', () =>
-        api.deleteNewsletter(newsletter.id),
-      ).then(() => reload());
+      void deleteNewsletter(newsletter.id);
     });
+}
+
+async function deleteNewsletter(id: string) {
+  if (!(await ensureAdminAccess({ scope: 'newsletter', id }))) {
+    return;
+  }
+  await run('delete', () => api.deleteNewsletter(id), {
+    feedback: 'progress',
+  });
+  reload();
 }
 </script>
 

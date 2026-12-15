@@ -1,89 +1,80 @@
 import { defineStore } from 'pinia';
-import { useAPIService } from '@/services/APIService';
-import { useServiceHandler } from '@/composables/serviceHandler';
-import { useAuthBus } from '@/composables/bus';
+import { isNotFoundError, useAPIService } from '@/services/APIService';
+import { useCollection } from '@/composables/resource';
+import { removeById, replaceById, upsertById } from '@/utils/collection';
 import type {
   Newsletter,
   NewsletterCreateData,
   NewsletterUpdateData,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 
+/** The newsletters the signed-in user manages. */
 export const useNewsletterStore = defineStore('newsletter', () => {
   const api = useAPIService();
-  const authBus = useAuthBus();
-  const {
-    data,
-    isLoading,
-    error,
-    reset,
-    invalidate,
-    withProgressNotification,
-    lazyFetch,
-    checkNotNullWithError,
-    checkNotNullWithNotification,
-  } = useServiceHandler<Newsletter[]>('newsletter');
-
-  authBus.on('logout', () => {
-    reset();
+  const newsletters = useCollection<Newsletter>({
+    name: 'newsletter',
+    fetch: () => api.fetchNewsletters(),
   });
 
-  async function fetchData() {
-    await lazyFetch(async () => {
-      return await api.fetchNewsletters();
-    });
+  function fetchData() {
+    return newsletters.load();
   }
 
-  async function createData(newData: NewsletterCreateData) {
-    await withProgressNotification('create', async () => {
-      const newsletter = await api.createNewsletter(newData);
-      // The list is undefined for a user who had no newsletter to fetch, so
-      // the new one has to create it rather than be pushed into nothing.
-      data.value = [...(data.value ?? []), newsletter];
-    });
-  }
-
-  async function updateData(id: string, updateData: NewsletterUpdateData) {
-    checkNotNullWithError(id);
-    await withProgressNotification('update', async () => {
-      const newsletter = await api.updateNewsletter(id, updateData);
-      data.value = data.value?.map((n) =>
-        n.id === newsletter.id ? newsletter : n,
-      );
-    });
-  }
-
-  async function deleteData(id: string) {
-    checkNotNullWithNotification(id);
-    await withProgressNotification('delete', async () => {
-      await api.deleteNewsletter(id);
-      data.value = data.value?.filter((n) => n.id !== id);
-    });
-  }
-
-  async function fetchById(id: string): Promise<void> {
-    if (data.value?.find((n) => n.id === id)) {
-      return;
+  // Adds a newsletter the list doesn't hold (e.g. opened by link). Resolves
+  // `false` only when none has this id; its page reports other failures
+  // through the manager/subscriber/message stores.
+  async function fetchById(id: string): Promise<boolean> {
+    await newsletters.load();
+    if (newsletters.data.value?.some((n) => n.id === id)) {
+      return true;
     }
+    let newsletter: Newsletter;
     try {
-      const newsletter = await api.fetchNewsletter(id);
-      if (data.value) {
-        if (!data.value.find((n) => n.id === newsletter.id)) {
-          data.value = [...data.value, newsletter];
-        }
-      } else {
-        data.value = [newsletter];
-      }
-    } catch {
-      // Errors surface through manager/subscriber/message store fetches
+      newsletter = await api.fetchNewsletter(id);
+    } catch (err: unknown) {
+      return !isNotFoundError(err);
     }
+    if (newsletters.data.value) {
+      newsletters.update((list) => upsertById(list, newsletter));
+    } else {
+      // The list failed to load: show this one and fetch the list next time.
+      newsletters.seed([newsletter]);
+      newsletters.invalidate();
+    }
+    return true;
+  }
+
+  async function createData(createData: NewsletterCreateData): Promise<void> {
+    await newsletters.mutate('create', () => api.createNewsletter(createData), {
+      feedback: 'progress',
+      apply: upsertById,
+    });
+  }
+
+  async function updateData(
+    id: string,
+    updateData: NewsletterUpdateData,
+  ): Promise<void> {
+    await newsletters.mutate(
+      'update',
+      () => api.updateNewsletter(id, updateData),
+      { feedback: 'progress', apply: replaceById },
+    );
+  }
+
+  async function deleteData(id: string): Promise<void> {
+    await newsletters.mutate('delete', () => api.deleteNewsletter(id), {
+      feedback: 'progress',
+      apply: (list) => removeById(list, id),
+    });
   }
 
   return {
-    reset,
-    invalidate,
-    data,
-    isLoading,
-    error,
+    data: newsletters.data,
+    isLoading: newsletters.isLoading,
+    error: newsletters.error,
+    reset: newsletters.reset,
+    invalidate: newsletters.invalidate,
     fetchData,
     fetchById,
     createData,

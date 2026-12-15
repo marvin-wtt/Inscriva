@@ -93,8 +93,8 @@ import type { TableCellProps } from '@/components/event/table/tableCells/TableCe
 import FileTableCell from '@/components/event/table/tableCells/FileTableCell.vue';
 import { useAPIService } from '@/services/APIService';
 import { useRegistrationsStore } from '@/stores/registration-store';
-import { usePermissions } from '@/composables/permissions';
 import { useObjectTranslation } from '@/composables/objectTranslation';
+import { usePermissions } from '@/composables/permissions';
 import { formatPersonName } from '@/utils/formatters';
 
 const {
@@ -107,7 +107,6 @@ const {
 const api = useAPIService();
 const quasar = useQuasar();
 const { t } = useI18n();
-const { to } = useObjectTranslation();
 const { can } = usePermissions();
 const registrationsStore = useRegistrationsStore();
 
@@ -131,6 +130,9 @@ const slotName = computed<string | undefined>(() => {
     : fieldName;
 });
 
+const { to } = useObjectTranslation();
+
+// The template's label: q-table passes the column through untranslated.
 const label = computed<string>(() => to(cellProps.col.label));
 
 // Shown in the confirm dialogs so a busy table doesn't lead to mixing up rows.

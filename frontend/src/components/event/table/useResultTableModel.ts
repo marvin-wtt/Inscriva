@@ -1,39 +1,31 @@
-import TableComponentRegistry from '@/components/event/table/ComponentRegistry';
 import { computed, type Ref, ref, watch } from 'vue';
-import { ExpressionEvaluator } from '@/lib/surveyJs/ExpressionEvaluator';
-import { objectValueByPath } from '@/utils/objectValueByPath';
+import { valueAtPath } from '@inscriva/common/form';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
-import { TableCellRenderer } from '@/components/event/table/TableCellRenderer';
+import {
+  templateColumns,
+  templateFilter,
+  templateRenderers,
+} from '@/components/event/table/tableTemplateView';
+import {
+  PLAIN_TEMPLATE_ID,
+  useTableTemplateList,
+  type TableTemplateListInput,
+} from '@/components/event/table/useTableTemplateList';
 
 import type { QTable } from 'quasar';
+import type { EventDetails, Registration } from '@inscriva/common/entities';
 import type {
-  EventDetails,
-  EventPhase,
-  Registration,
-  TableTemplate,
-  TableColumnTemplate,
-} from '@camp-registration/common/entities';
-import type {
-  CTableTemplate,
   CTableColumnTemplate,
+  CTableTemplate,
 } from '@/types/CTableTemplate';
-import {
-  buildLocalTableTemplates,
-  type LocalTableTemplate,
-} from '@/components/event/table/localTableTemplates';
 
 export type Pagination = Exclude<QTable['pagination'], undefined>;
 
-/** The generated template showing every form answer as stored. */
-export const PLAIN_TEMPLATE_ID = '-1';
+export { PLAIN_TEMPLATE_ID };
 
-export interface ResultTableModelInput {
-  questions: Ref<TableColumnTemplate[]>;
-  registrations: Ref<Registration[]>;
-  templates: Ref<TableTemplate[]>;
+export interface ResultTableModelInput extends TableTemplateListInput {
   event: Ref<EventDetails>;
-  /** The event's phase; without one, every template counts as in phase. */
-  phase?: Ref<EventPhase | undefined>;
+  registrations: Ref<Registration[]>;
 }
 
 export interface ResultTableModelOptions {
@@ -101,7 +93,7 @@ function compareSortValues(a: unknown, b: unknown): number {
 function fieldValue(column: CTableColumnTemplate, row: unknown): unknown {
   return typeof column.field === 'function'
     ? column.field(row)
-    : objectValueByPath(column.field, row);
+    : valueAtPath(column.field, row);
 }
 
 // Exported (only) for direct unit testing — sortRows has no Vue/Pinia
@@ -115,7 +107,7 @@ export function sortRows(
     ? columns.find((c) => c.name === pagination.sortBy)
     : undefined;
 
-  if (!column) {
+  if (!column || column.purged) {
     return rows;
   }
 
@@ -132,6 +124,8 @@ export function useResultTableModel(
   options: ResultTableModelOptions = {},
 ) {
   const registrationAccessor = useRegistrationHelper();
+  const { visibleTemplates, findTemplate, defaultTemplate } =
+    useTableTemplateList(input);
 
   const pagination = ref<Pagination>({
     rowsPerPage: 0,
@@ -145,92 +139,9 @@ export function useResultTableModel(
   // An event's groups are its countries.
   const groups = computed(() => input.event.value.countries);
 
-  function isForOtherPhases(template: TableTemplate): boolean {
-    const phase = input.phase?.value;
-    const phases = template.phases ?? [];
-
-    return phase !== undefined && phases.length > 0 && !phases.includes(phase);
-  }
-
-  function mapTemplate(
-    template: TableTemplate | LocalTableTemplate,
-  ): CTableTemplate {
-    return {
-      ...template,
-      forOtherPhases: isForOtherPhases(template),
-      columns: template.columns.map((column) => ({
-        ...column,
-        field: (row: unknown) => objectValueByPath(column.field, row),
-        fieldName: column.field,
-      })),
-    };
-  }
-
-  // Includes hidden, local templates so they stay resolvable by id (e.g. as a
-  // dashboard route target) even though they are kept out of the picker below.
-  const allTemplates = computed<CTableTemplate[]>(() => {
-    const mapped: CTableTemplate[] = input.templates.value.map(mapTemplate);
-
-    // Hidden, frontend-only templates used as deep-link targets.
-    for (const local of buildLocalTableTemplates(
-      registrationAccessor,
-      input.event.value,
-    )) {
-      mapped.push(mapTemplate(local));
-    }
-
-    // Default template to show all information
-    mapped.push({
-      id: PLAIN_TEMPLATE_ID,
-      title: 'Original (Plain)',
-      columns: input.questions.value.map((column) => ({
-        ...column,
-        field: (row: unknown) => objectValueByPath('data.' + column.field, row),
-        fieldName: 'data.' + column.field,
-      })),
-      order: 99,
-      generated: true,
-    });
-
-    return mapped.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
-  });
-
-  // Templates for another phase follow all others, the plain one included.
-  const visibleTemplates = computed<CTableTemplate[]>(() => {
-    const visible = allTemplates.value.filter((template) => !template.hidden);
-
-    return [
-      ...visible.filter((template) => !template.forOtherPhases),
-      ...visible.filter((template) => template.forOtherPhases),
-    ];
-  });
-
   function applyTemplateSort(template: CTableTemplate) {
     pagination.value.sortBy = template.sortBy ?? null;
     pagination.value.descending = template.sortDirection === 'desc';
-  }
-
-  // The first template for the current phase. The plain one is only a last
-  // resort, so when all are for other phases the first by order stands in.
-  function defaultTemplate(): CTableTemplate {
-    const visible = allTemplates.value.filter((template) => !template.hidden);
-    const fallback = visible[0];
-    if (!fallback) {
-      throw new Error('No templates available');
-    }
-
-    return (
-      visible.find(
-        (template) =>
-          !template.forOtherPhases && template.id !== PLAIN_TEMPLATE_ID,
-      ) ?? fallback
-    );
-  }
-
-  // Resolved against all templates so hidden, local targets (e.g. dashboard
-  // deep links) can be selected.
-  function findTemplate(id: string | null | undefined) {
-    return id ? allTemplates.value.find((t) => t.id === id) : undefined;
   }
 
   // The selection is an id, fixed here from the inputs as they are at creation
@@ -278,37 +189,7 @@ export function useResultTableModel(
   );
 
   const rows = computed<Registration[]>(() => {
-    let r = [...input.registrations.value];
-
-    // Preset filter
-    if (template.value.filter != null) {
-      const ex = new ExpressionEvaluator(template.value.filter);
-      r = r.filter((row) => ex.evaluate(row));
-    }
-
-    // Waiting list
-    if (
-      template.value.filterStatus !== undefined &&
-      template.value.filterStatus.length > 0
-    ) {
-      r = r.filter((row) => template.value.filterStatus?.includes(row.status));
-    }
-
-    // Local (frontend-only) predicate, e.g. "missing contact details"
-    if (template.value.localFilter) {
-      const predicate = template.value.localFilter;
-      r = r.filter((row) => predicate(row));
-    }
-
-    // Role
-    if (template.value.filterRoles) {
-      r = r.filter((row) => {
-        // If no role is set for a given registration, it is assumed that it is a participant registration
-        const role = row.computedData.role ?? 'participant';
-
-        return !template.value.filterRoles!.includes(role);
-      });
-    }
+    let r = input.registrations.value.filter(templateFilter(template.value));
 
     // Group filter (interactive-only typically)
     if (Array.isArray(groupFilter.value) && groupFilter.value.length > 0) {
@@ -321,13 +202,13 @@ export function useResultTableModel(
     // Free-text search across the values of the visible template columns
     const search = searchFilter.value?.trim().toLowerCase() ?? '';
     if (search.length > 0) {
-      const fields = template.value.columns.map((column) => column.field);
+      const fields = template.value.columns
+        .filter((column) => !column.purged)
+        .map((column) => column.field);
       r = r.filter((row) =>
         fields.some((field) => {
           const value =
-            typeof field === 'function'
-              ? field(row)
-              : objectValueByPath(field, row);
+            typeof field === 'function' ? field(row) : valueAtPath(field, row);
           return matchesSearch(value, search);
         }),
       );
@@ -336,65 +217,11 @@ export function useResultTableModel(
     return sortRows(r, template.value.columns, pagination.value);
   });
 
-  const columns = computed<CTableColumnTemplate[]>(() => {
-    // A single-group event's column would always say the same.
-    const cols = template.value.columns.filter(
-      (column) =>
-        groups.value.length > 1 ||
-        column.source !== 'meta' ||
-        column.fieldName !== 'group',
-    );
+  const columns = computed<CTableColumnTemplate[]>(() =>
+    templateColumns(template.value, groups.value.length > 1),
+  );
 
-    // Add index column as first column
-    if (template.value.indexed) {
-      cols.unshift({
-        name: '_index',
-        field: '',
-        fieldName: '',
-        label: '',
-        align: 'center',
-        renderAs: 'index',
-        shrink: true,
-      });
-    }
-
-    // Add actions column at the end
-    if (template.value.actions !== false) {
-      cols.push({
-        name: '_action',
-        align: 'center',
-        label: '',
-        field: '',
-        fieldName: '',
-        renderAs: 'action',
-        shrink: true,
-      });
-    }
-
-    return cols;
-  });
-
-  const renderers = computed(() => {
-    const rendererMap = new Map<string, TableCellRenderer>();
-
-    columns.value.forEach((column) => {
-      // Custom (staff-entered) fields are meant to be editable text by
-      // default, even if a column was ever persisted without an explicit
-      // renderAs (e.g. via direct API use) — fall back to the editor rather
-      // than the generic read-only default cell.
-      column.renderAs ??= column.source === 'custom' ? 'editor' : 'default';
-      const componentEntry = TableComponentRegistry.load(column.renderAs);
-
-      if (componentEntry.component) {
-        rendererMap.set(
-          column.name,
-          new TableCellRenderer(componentEntry, column),
-        );
-      }
-    });
-
-    return rendererMap;
-  });
+  const renderers = computed(() => templateRenderers(columns.value));
 
   return {
     pagination,

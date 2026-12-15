@@ -9,7 +9,7 @@
 export interface RoomPlannerSettings {
   skipGenderFilter: boolean;
   skipRoleFilter: boolean;
-  sortBy: 'age' | 'name';
+  sortBy: 'age' | 'name' | 'preferences';
 }
 
 /** Stored under `SETTING_KEYS.PROGRAM_PLANNER`. */
@@ -53,7 +53,12 @@ export interface ProgramPlannerSettings {
 
 /** Nav-rail items an event can hide via `SETTING_KEYS.NAVIGATION`. */
 export type HideableNavigationItem =
-  'contact' | 'program_planner' | 'room_planner' | 'tasks' | 'chore_planner';
+  | 'contact'
+  | 'program_planner'
+  | 'room_planner'
+  | 'tasks'
+  | 'chore_planner'
+  | 'finances';
 
 /**
  * Stored under `SETTING_KEYS.NAVIGATION`. Names are {@link HideableNavigationItem}s
@@ -91,4 +96,35 @@ export interface ProgramPublicSettings {
    * @default true
    */
   allowPastDates: boolean;
+}
+
+/** Stored under `SETTING_KEYS.FINANCES`. */
+export interface FinanceDisplaySettings {
+  /**
+   * Mark expenses without a category; off for events that don't sort them.
+   *
+   * @default true
+   */
+  flagMissingCategories: boolean;
+}
+
+/**
+ * Stored under `SETTING_KEYS.ONBOARDING`, shared by the event's team. Item
+ * names are opaque strings, so renamed or removed items are tolerated.
+ */
+export interface OnboardingSettings {
+  completed: string[];
+  skipped: string[];
+  hidden: boolean;
+}
+
+/** Stored under `SETTING_KEYS.TABLES`, shared by the event's team. */
+export interface TableSettings {
+  /**
+   * Offer the generated "Original (Plain)" template, every form answer as
+   * stored, in the table picker and a registration's details.
+   *
+   * @default false
+   */
+  showPlainTemplate: boolean;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Event } from '@camp-registration/common/entities';
+import type { Event } from '@inscriva/common/entities';
 import { eventPhaseOf } from '@/composables/eventPhase';
 
 // Arrival at 14:00 on 10.08., departure at 11:00 on 15.08., Berlin summer
@@ -10,6 +10,9 @@ function event(overrides: Partial<Event> = {}): Event {
     endAt: '2026-08-15T11:00:00',
     timezone: 'Europe/Berlin',
     registrationStatus: 'closed',
+    sensitiveDataPurgedAt: null,
+    sensitiveDataClearedAt: null,
+    registrationDataPurgedAt: null,
     registrationOpensAt: '2026-03-01T00:00:00',
     registrationClosesAt: '2026-07-01T00:00:00',
     ...overrides,
@@ -45,5 +48,14 @@ describe('eventPhaseOf', () => {
 
     expect(eventPhaseOf(open, at('2026-08-10T06:00:00Z'))).toBe('running');
     expect(eventPhaseOf(open, at('2026-08-09T06:00:00Z'))).toBe('registration');
+  });
+
+  it('is in setup before registration opens, preparation after it closes', () => {
+    const before = at('2026-08-01T00:00:00Z');
+
+    expect(
+      eventPhaseOf(event({ registrationStatus: 'upcoming' }), before),
+    ).toBe('setup');
+    expect(eventPhaseOf(event(), before)).toBe('preparation');
   });
 });

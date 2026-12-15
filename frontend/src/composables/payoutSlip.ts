@@ -1,0 +1,47 @@
+import { useQuasar } from 'quasar';
+import { useI18n } from 'vue-i18n';
+import type { Payout } from '@inscriva/common/entities';
+import { formatIban } from '@inscriva/common/utils';
+import { parseLocalDate } from '@/utils/date';
+import { printPayoutSlip } from '@/components/event/finances/printPayoutSlip';
+import { useFundStore } from '@/stores/fund-store';
+import { useFinanceFormat } from '@/composables/financeFormat';
+
+/**
+ * Prints a payout's frozen statement. Only what may change after it was made
+ * is added here, in the slip's own language.
+ */
+export function usePayoutSlip() {
+  const quasar = useQuasar();
+  const { d } = useI18n({ useScope: 'global' });
+  const fundStore = useFundStore();
+  const { fundName } = useFinanceFormat();
+
+  return (payout: Payout) => {
+    const { locale } = payout.statement;
+
+    printPayoutSlip(
+      {
+        ...payout.statement,
+        label: payout.label,
+        direction: payout.direction,
+        paidOn: payout.paidOn
+          ? d(parseLocalDate(payout.paidOn), 'date', locale)
+          : null,
+        createdByName: payout.createdByName,
+        recipientName: payout.recipientName,
+        note: payout.note,
+        fundName: fundStore.hasChoice ? fundName(payout.fundId, locale) : null,
+        bankAccount: payout.bankAccount && {
+          ...payout.bankAccount,
+          iban: formatIban(payout.bankAccount.iban),
+        },
+        signature: payout.signature,
+        signedAt: payout.signedAt
+          ? d(new Date(payout.signedAt), 'date', locale)
+          : null,
+      },
+      (message) => quasar.notify({ type: 'negative', message }),
+    );
+  };
+}

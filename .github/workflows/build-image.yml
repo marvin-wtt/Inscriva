@@ -5,7 +5,7 @@ on:
     branches:
       - main
     tags:
-      - "v*.*.*"
+      - 'v*.*.*'
 
 permissions:
   contents: read
@@ -18,7 +18,8 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  # Fixed, not github.repository: a repo rename would silently move the image.
+  IMAGE_NAME: marvin-wtt/inscriva
 
 jobs:
   build:
@@ -58,9 +59,33 @@ jobs:
         with:
           context: .
           push: true
-          build-args: |
-            SURVEYJS_LICENSE_KEY=${{ secrets.SURVEYJS_LICENSE_KEY }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Release tags only: once the image is pushed, have Coolify pull it and
+  # redeploy production. main pushes stop at the :edge image.
+  deploy:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+
+    steps:
+      - name: Trigger Coolify deployment
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        # --fail ignores 3xx, so a login redirect would pass; require a 2xx.
+        run: |
+          status=$(curl --silent --show-error \
+            --output response.txt --write-out '%{http_code}' \
+            --request POST "$COOLIFY_WEBHOOK" \
+            --header "Authorization: Bearer $COOLIFY_TOKEN")
+          cat response.txt
+          if [[ "$status" != 2* ]]; then
+            echo "::error::Coolify returned HTTP $status"
+            exit 1
+          fi

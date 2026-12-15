@@ -7,7 +7,7 @@ import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
 import { ulid } from 'ulidx';
-import type { NewsletterManagerRole } from '@camp-registration/common/permissions';
+import type { NewsletterManagerRole } from '@inscriva/common/permissions';
 
 const BASE = '/api/v1/newsletters';
 
@@ -93,7 +93,7 @@ describe(`${BASE}/:newsletterId/managers`, () => {
 
     it.each([
       ['OWNER', 200],
-      ['EDITOR', 200],
+      ['EDITOR', 403],
       ['VIEWER', 403],
     ] as const)('role %s → %i', async (role, status) => {
       const { accessToken, newsletter } = await createNewsletterWithRole(role);

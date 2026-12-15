@@ -3,7 +3,7 @@
     @submit="onSave"
     @reset="onReset"
   >
-    <q-card-section>
+    <div>
       <div class="row q-col-gutter-md">
         <q-input
           v-model="data.name"
@@ -45,9 +45,9 @@
           </template>
         </locale-input>
       </div>
-    </q-card-section>
+    </div>
 
-    <q-card-actions>
+    <div class="row items-center q-gutter-x-sm q-mt-md">
       <m-btn
         :label="t('action.save')"
         type="submit"
@@ -60,19 +60,15 @@
         flat
         color="primary"
       />
-    </q-card-actions>
+    </div>
   </q-form>
 </template>
 
 <script lang="ts" setup>
 import LocaleInput from '@/components/common/inputs/LocaleInput.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useI18n } from 'vue-i18n';
-import type {
-  Profile,
-  ProfileUpdateData,
-} from '@camp-registration/common/entities';
-import { computed, ref } from 'vue';
+import type { Profile, ProfileUpdateData } from '@inscriva/common/entities';
+import { useDraft } from '@/composables/draft';
 
 const { t } = useI18n();
 
@@ -84,26 +80,20 @@ const emit = defineEmits<{
   (e: 'save', data: ProfileUpdateData): void;
 }>();
 
-const data = ref<Pick<ProfileUpdateData, 'name' | 'locale'>>({
-  name: profile.name,
-  locale: profile.locale,
-});
-
-const isModified = computed<boolean>(() => {
-  return (
-    data.value.name !== profile.name || data.value.locale !== profile.locale
-  );
+const {
+  draft: data,
+  isModified,
+  reset: onReset,
+} = useDraft(() => profile, {
+  toDraft: ({ name, locale }): Pick<ProfileUpdateData, 'name' | 'locale'> => ({
+    name,
+    locale,
+  }),
+  initial: { name: profile.name, locale: profile.locale },
 });
 
 function onSave() {
   emit('save', data.value);
-}
-
-function onReset() {
-  data.value = {
-    name: profile.name,
-    locale: profile.locale,
-  };
 }
 </script>
 

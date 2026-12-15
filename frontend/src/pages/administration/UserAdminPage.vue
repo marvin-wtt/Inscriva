@@ -161,7 +161,7 @@ import type {
   UserCreateData,
   UserQuery,
   UserStatus,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { useI18n } from 'vue-i18n';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import AdminListToolbar from '@/components/administration/AdminListToolbar.vue';
@@ -170,7 +170,6 @@ import RowActions, {
 } from '@/components/administration/RowActions.vue';
 import { computed, ref } from 'vue';
 import { useQuasar } from 'quasar';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import SafeDeleteDialog from '@/components/common/dialogs/SafeDeleteDialog.vue';
 import UserCreateDialog from '@/components/administration/users/UserCreateDialog.vue';
 import UserUpdateDialog from '@/components/administration/users/UserUpdateDialog.vue';
@@ -205,7 +204,7 @@ const {
   onVirtualScroll,
   identitySort,
   reload,
-  withProgressNotification,
+  run,
 } = useServerTable<User, UserQuery>({
   storeName: 'user',
   sortBy: 'lastSeen',
@@ -478,22 +477,24 @@ function onResetTwoFactor(user: User) {
 }
 
 async function resetTwoFactor(id: string) {
-  await withProgressNotification('update', () => api.resetUserTwoFactor(id));
+  await run('resetTwoFactor', () => api.resetUserTwoFactor(id), {
+    feedback: 'progress',
+  });
   reload();
 }
 
 async function createUser(data: UserCreateData) {
-  await withProgressNotification('update', () => api.createUser(data));
+  await run('create', () => api.createUser(data), { feedback: 'progress' });
   reload();
 }
 
 async function updateUser(id: string, data: UserUpdateData) {
-  await withProgressNotification('update', () => api.updateUser(id, data));
+  await run('update', () => api.updateUser(id, data), { feedback: 'progress' });
   reload();
 }
 
 async function deleteUser(id: string) {
-  await withProgressNotification('delete', () => api.deleteUser(id));
+  await run('delete', () => api.deleteUser(id), { feedback: 'progress' });
   reload();
 }
 </script>

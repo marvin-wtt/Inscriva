@@ -1,5 +1,11 @@
 import type { Event, Registration } from '#generated/prisma/client.js';
-import { translate } from '@camp-registration/common/utils';
+import type { RegistrationMessageContext } from '@inscriva/common/entities';
+import {
+  countryName,
+  formatMoney,
+  fromMinorUnits,
+  translate,
+} from '@inscriva/common/utils';
 import { eventContactFor, translateEventContext } from '#app/event/event.util';
 import type {
   Address,
@@ -9,7 +15,7 @@ import type {
   MailAttachment,
   MailPriority,
 } from '#core/mail/mail.types';
-import { generateUrl } from '#utils/url';
+import { generateWebUrl } from '#utils/url';
 import { ulid } from '#utils/ulid';
 import { describeError } from '#utils/errors';
 import logger from '#core/logger';
@@ -19,52 +25,65 @@ import type { SendMailResult } from '#core/mail/mailer.types';
 import { FileService } from '#app/file/file.service';
 import { addressLikeToString } from '#core/mail/mail.utils';
 import { resolve } from '#core/ioc/container';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import type { RegistrationChange } from '../registration.changes.js';
-import { redactChangeValues, unwrapChangesBlock } from './changes.markup.js';
-import {
-  renderTemplate,
-  type SafeHtml,
-  TemplateError,
-} from '#core/mail/templating';
+import { insertChangesBlock, redactChangeValues } from './changes.markup.js';
+import { renderTemplate, TemplateError } from '#core/mail/templating';
+import { renderEmailLinks } from '#core/mail/links';
 import { RegistrationMessage } from './base.mail.js';
+import { RegistrationForm } from '../registration.form.js';
 import type { RenderableMessage } from './renderable-message.js';
 import type {
   RegistrationMessageProps,
   LocalContext,
 } from '#views/emails/types';
-import { htmlToPreviewText } from '#utils/emailPreview';
+import { htmlToPreviewText } from '#core/mail/emailPreview';
 import { htmlToText } from 'html-to-text';
 
-function dateToString(date: Date | string | null): string | null {
-  if (date === null) {
-    return date;
-  }
-  return typeof date === 'string' ? date : date.toISOString();
-}
+const NUMERIC_DATE: Intl.DateTimeFormatOptions = {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+};
+
+const NUMERIC_DATE_TIME: Intl.DateTimeFormatOptions = {
+  ...NUMERIC_DATE,
+  hour: '2-digit',
+  minute: '2-digit',
+};
 
 /**
- * Only ever called with `event.startAt`/`endAt` — a UTC-carrier `Date`
- * (see `@camp-registration/common/utils`), never a real instant. Rendered
- * server-side with no viewer to cancel out a conversion, so `timeZone: 'UTC'`
- * is required to reproduce the organizer's literal digits regardless of the
- * server's own configured timezone.
+ * Event dates and birth dates are UTC carriers of the digits the organizer or
+ * participant entered (see `@inscriva/common/utils`), so they format
+ * in UTC. A real instant, like `createdAt`, formats in the event's timezone.
+ * Queued payloads went through JSON, so their dates arrive as ISO strings.
  */
-function formatEventDate(
-  date: Date | string | null,
+function formatDate(
+  date: Date | string,
   locale: string,
-): string | null {
-  if (date === null) {
-    return null;
-  }
-  const d = typeof date === 'string' ? new Date(date) : date;
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'long',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(d);
+  options: Intl.DateTimeFormatOptions,
+  timeZone = 'UTC',
+): string {
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(
+    new Date(date),
+  );
 }
+
+/** A recorded payment, with what was still open right after it. */
+export interface PaymentMessageData {
+  /** Minor units, like `outstanding`. */
+  amount: number;
+  currency: string;
+  paidOn: string;
+  outstanding: number;
+}
+
+/** What only some triggers render: the "updated" and "payment" tokens. */
+export type RegistrationMessageExtras = Pick<
+  RegistrationTemplatePayload,
+  'changes' | 'payment'
+>;
 
 export interface RegistrationTemplatePayload {
   registration: Registration;
@@ -72,8 +91,15 @@ export interface RegistrationTemplatePayload {
   message: RenderableMessage;
   email: string;
   changes?: RegistrationChange[];
+  payment?: PaymentMessageData;
   // Groups this send's per-address deliveries; absent on jobs queued before it.
   batchId?: string;
+}
+
+interface MailAnswers {
+  data: Record<string, unknown>;
+  role: unknown;
+  stored: Record<string, unknown>;
 }
 
 export class RegistrationTemplateMessage extends RegistrationMessage<RegistrationTemplatePayload> {
@@ -121,7 +147,11 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
     }
 
     // A subject is plain text, so values must not be HTML-escaped.
-    const subject = renderTemplate(template, this.context('text'), 'text');
+    const subject = renderTemplate(
+      template,
+      this.context(this.renderChanges('text')),
+      'text',
+    );
 
     // A header can't span lines
     return subject.replace(/\s+/g, ' ').trim();
@@ -148,52 +178,178 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
    * previous version to diff, so elsewhere the token renders to nothing
    * rather than breaking the mail.
    */
-  protected renderChanges(_format: 'html' | 'text'): SafeHtml | string {
+  protected renderChanges(_format: 'html' | 'text'): string {
     return '';
   }
 
-  private context(format: 'html' | 'text'): object {
-    const event = this.payload.event;
+  /**
+   * What the registration costs, as quoted at submission — like the event's
+   * price: a number in major units and the text with its currency. Empty on
+   * registrations from before quotes.
+   */
+  private quotedPrice(event: Event) {
+    const { quotedAmount, currency } = this.payload.registration;
+    if (quotedAmount === null) {
+      return { price: null, priceWithCurrency: null };
+    }
+    const code = currency ?? event.currency;
+
+    return {
+      price: fromMinorUnits(quotedAmount, code),
+      priceWithCurrency: formatMoney(quotedAmount, code, this.locale()),
+    };
+  }
+
+  /** Empty outside the "payment received" trigger. */
+  private paymentContext(): RegistrationMessageContext['payment'] {
+    const { payment } = this.payload;
+    if (!payment) {
+      return {
+        amount: null,
+        amountWithCurrency: null,
+        paidOn: null,
+        outstanding: null,
+        outstandingWithCurrency: null,
+      };
+    }
+    const locale = this.locale();
+
+    return {
+      amount: fromMinorUnits(payment.amount, payment.currency),
+      amountWithCurrency: formatMoney(payment.amount, payment.currency, locale),
+      paidOn: formatDate(payment.paidOn, locale, NUMERIC_DATE),
+      outstanding: fromMinorUnits(payment.outstanding, payment.currency),
+      outstandingWithCurrency: formatMoney(
+        payment.outstanding,
+        payment.currency,
+        locale,
+      ),
+    };
+  }
+
+  private mailAnswers?: MailAnswers;
+
+  /**
+   * The answers a template may print, as shown in the template's language:
+   * special-category ones cleared through the form (architecture/privacy.md, 6). Done
+   * here, at render time, so the mail shows the snapshot it was queued with. A
+   * form that can't be read yields none — never all of them.
+   */
+  private answers(): MailAnswers {
+    if (this.mailAnswers) {
+      return this.mailAnswers;
+    }
+
+    const { event, registration } = this.payload;
+    try {
+      // `freePlaces` only feeds `visibleIf`, which moves no stored answer.
+      const form = new RegistrationForm(
+        { ...event, freePlaces: 0 },
+        registration.group,
+        this.contact().locale,
+      ).load(registration.data);
+      const stored = { ...form.withoutSensitiveAnswers() };
+      // A tag no question carries is missing.
+      const tagged: Partial<Record<string, unknown[]>> =
+        form.extractEventData('displayValue');
+
+      this.mailAnswers = {
+        // Dates like the other dates: in the registration's full locale.
+        data: form.displayData(this.locale()),
+        role: tagged.role?.[0],
+        stored,
+      };
+    } catch (error) {
+      logger.warn(
+        `Registration ${registration.id}: answers left out of the mail, form unreadable: ${describeError(error)}`,
+      );
+      this.mailAnswers = { data: {}, role: undefined, stored: {} };
+    }
+
+    return this.mailAnswers;
+  }
+
+  /**
+   * Listed field by field, so a new column never becomes printable by
+   * accident. Event texts follow the template's language (the group's), dates
+   * the registration's full locale.
+   */
+  private context(changes: string): RegistrationMessageContext {
+    const { event, registration } = this.payload;
+    const contact = this.contact();
+    const eventContext = translateEventContext(event, contact);
+    const locale = this.locale();
+    const country = (code: string | null) =>
+      code ? countryName(code, contact.locale) : null;
+    const answers = this.answers();
+    const displayedRole =
+      typeof answers.role === 'string' && answers.role ? answers.role : null;
 
     return {
       event: {
-        // In the template's language: it was picked by the same group.
-        ...translateEventContext(event, this.contact()),
-        // Format dates using the registration's full locale
-        startAt: formatEventDate(event.startAt, this.locale()),
-        endAt: formatEventDate(event.endAt, this.locale()),
+        name: eventContext.name,
+        organizer: eventContext.organizer,
+        contactEmail: eventContext.contactEmail,
+        countries: event.countries
+          .map((code) => countryName(code, contact.locale))
+          .join(', '),
+        startAt: formatDate(event.startAt, locale, NUMERIC_DATE_TIME),
+        endAt: formatDate(event.endAt, locale, NUMERIC_DATE_TIME),
+        minAge: event.minAge,
+        maxAge: event.maxAge,
+        maxParticipants: eventContext.maxParticipants,
+        location: eventContext.location,
+        price: eventContext.price,
+        priceWithCurrency: eventContext.priceWithCurrency,
       },
       registration: {
-        id: this.payload.registration.id,
-        status: this.payload.registration.status,
-        data: this.payload.registration.data,
+        id: registration.id,
+        data: answers.data,
         computedData: {
-          firstName: this.payload.registration.firstName,
-          lastName: this.payload.registration.lastName,
-          dateOfBirth: dateToString(
-            this.payload.registration.dateOfBirth,
-          )?.split('T')[0],
-          gender: this.payload.registration.gender,
+          firstName: registration.firstName,
+          lastName: registration.lastName,
+          dateOfBirth: registration.dateOfBirth
+            ? formatDate(registration.dateOfBirth, locale, NUMERIC_DATE)
+            : null,
+          gender: registration.gender,
           address: {
-            street: this.payload.registration.street,
-            city: this.payload.registration.city,
-            zipCode: this.payload.registration.zipCode,
-            country: this.payload.registration.country,
+            street: registration.street,
+            city: registration.city,
+            zipCode: registration.zipCode,
+            country: country(registration.country),
           },
-          role: this.payload.registration.role,
-          emails: this.payload.registration.emails,
-          phoneNumbers: this.payload.registration.phoneNumbers,
+          // By the choice's label; the stored value without a role question.
+          role: displayedRole ?? registration.role,
+          emails: registration.emails ?? [],
+          phoneNumbers: registration.phoneNumbers ?? [],
         },
-        customData: this.payload.registration.customData ?? {},
-        changes: this.renderChanges(format),
-        locale: this.payload.registration.locale,
-        // The group's country code; the address's own is `address.country`.
-        group: this.payload.registration.group,
-        room: null,
-        // Use snake case because form keys should be snake case too
-        updatedAt: dateToString(this.payload.registration.updatedAt),
-        createdAt: dateToString(this.payload.registration.createdAt),
+        customData: registration.customData ?? {},
+        changes,
+        status: registration.status,
+        ...this.quotedPrice(event),
+        // For the transfer description; organizers add their bank details.
+        reference: registration.paymentReference,
+        locale: registration.locale,
+        group: country(registration.group),
+        values: {
+          role: registration.role,
+          group: registration.group,
+          data: answers.stored,
+        },
+        createdAt: formatDate(
+          registration.createdAt,
+          locale,
+          NUMERIC_DATE_TIME,
+          event.timezone,
+        ),
+        updatedAt: formatDate(
+          registration.updatedAt ?? registration.createdAt,
+          locale,
+          NUMERIC_DATE_TIME,
+          event.timezone,
+        ),
       },
+      payment: this.paymentContext(),
     };
   }
 
@@ -267,9 +423,15 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
   private renderBody(): string {
     const template = this.payload.message.body;
 
-    return unwrapChangesBlock(
-      renderTemplate(template, this.context('html'), 'html'),
-    );
+    // The list is our markup, so like buttons it goes in after sanitizing. The
+    // placeholder is random, so an answer can't fake one. No list, no
+    // placeholder: `{{#if registration.changes}}` must stay false.
+    const list = this.renderChanges('html');
+    const placeholder = list ? `changes-${ulid()}` : '';
+    const html = renderTemplate(template, this.context(placeholder), 'html');
+    const body = renderEmailLinks(html);
+
+    return placeholder ? insertChangesBlock(body, placeholder, list) : body;
   }
 
   /** Subject and body as this recipient would get them, without sending. */
@@ -306,7 +468,9 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
         // Art. 13 information has to stay reachable after submission, and the
         // message body is manager-authored — so the link belongs in the footer
         // we control, not in a template they may delete.
-        privacyUrl: generateUrl(['events', this.payload.event.id, 'privacy']),
+        privacyUrl: generateWebUrl('event.privacy', {
+          eventId: this.payload.event.id,
+        }),
         privacyLabel: this.getTg()('registration:email.privacyLink'),
       } satisfies LocalContext<RegistrationMessageProps>,
     };
@@ -316,7 +480,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
     event: Event,
     registration: Registration,
     message: RenderableMessage,
-    changes?: RegistrationChange[],
+    extras: RegistrationMessageExtras = {},
   ): RegistrationTemplatePayload[] | null {
     const emails = Array.from(new Set(registration.emails));
     if (emails.length === 0) {
@@ -331,7 +495,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
       registration,
       message,
       email,
-      changes,
+      ...extras,
       batchId,
     }));
   }

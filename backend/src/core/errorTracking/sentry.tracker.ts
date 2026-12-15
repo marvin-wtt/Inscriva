@@ -3,7 +3,7 @@ import type {
   ErrorContext,
   ErrorTracker,
 } from '#core/errorTracking/errorTracker.types';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
 import config from '#config/index';
 
 export class SentryTracker implements ErrorTracker {
@@ -11,7 +11,18 @@ export class SentryTracker implements ErrorTracker {
     Sentry.init({
       dsn: config.errorTracking.sentry.dsn,
       environment: config.env,
-      sendDefaultPii: false,
+      release: `inscriva@${config.version}`,
+      // v11 collects everything by default; keep registrant data out of Sentry.
+      dataCollection: {
+        userInfo: false,
+        cookies: false,
+        httpHeaders: { request: { allow: ['user-agent', 'accept-language'] } },
+        httpBodies: [],
+        urlQueryParams: false,
+        databaseQueryData: false,
+        queues: false,
+        stackFrameVariables: false,
+      },
       beforeSend(event, hint) {
         const err = hint.originalException;
         if (err instanceof ApiError && !err.isFault) {
@@ -28,19 +39,23 @@ export class SentryTracker implements ErrorTracker {
 
   captureException(error: unknown, context?: ErrorContext): void {
     const job = context?.job;
-    if (!job) {
-      Sentry.captureException(error);
-      return;
-    }
+    const requestId = context?.requestId;
 
     Sentry.captureException(error, {
       tags: {
-        'job.source': job.source,
-        'job.queue': job.queue,
-        'job.name': job.name,
+        ...(requestId && { request_id: requestId }),
+        ...(job && {
+          'job.source': job.source,
+          'job.queue': job.queue,
+          'job.name': job.name,
+        }),
       },
-      contexts: { job: { ...job } },
+      ...(job && { contexts: { job: { ...job } } }),
     });
+  }
+
+  async flush(timeoutMs: number): Promise<void> {
+    await Sentry.flush(timeoutMs);
   }
 
   // Sentry has no ping endpoint, so this only confirms the ingest host is

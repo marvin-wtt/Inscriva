@@ -1,6 +1,6 @@
 import type { AppModule, AppRouter, BindOptions } from '#core/base/AppModule';
 import { MessageTemplateRouter } from '#app/messageTemplate/message-template.routes';
-import type { ScopedPermissions } from '@camp-registration/common/permissions';
+import type { ScopedPermissions } from '@inscriva/common/permissions';
 import { registerFileGuard } from '#app/file/file.guard';
 import { messageTemplateFileGuard } from '#app/messageTemplate/message-template.guard';
 import { resolve } from '#core/ioc/container';
@@ -40,8 +40,6 @@ export class MessageTemplateModule implements AppModule {
           'event.message_templates.edit',
           'event.message_templates.delete',
         ],
-        COUNSELOR: ['event.message_templates.view'],
-        VIEWER: [],
       },
     };
   }

@@ -1,16 +1,17 @@
 <template>
   <q-field
     :model-value="model"
-    dense
+    :dense
     class="email-editor"
     :class="singleLine ? '' : 'email-editor__multiline'"
-    @focus="onFieldClick"
+    @focus="onFieldFocus"
+    @blur="onFieldBlur"
   >
-    <template #control="{ focused }">
+    <template #control>
       <transition name="fade">
         <!-- Only show editor when focused or with content to prevent the label to float -->
         <div
-          v-if="editor && (focused || model.length > 0)"
+          v-if="editor && (active || model.length > 0)"
           class="email-editor__layout column fit q-gutter-sm no-wrap"
         >
           <bubble-menu
@@ -206,7 +207,7 @@
 
           <!-- Action buttons -->
           <div
-            v-if="focused"
+            v-if="active"
             class="col-shrink row q-gutter-xs"
           >
             <template v-if="tokens.length > 0">
@@ -221,6 +222,53 @@
               >
                 <q-tooltip :delay="200">
                   {{ t('tooltip.addToken') }}
+                </q-tooltip>
+              </q-btn>
+
+              <q-btn
+                :label="t('condition.label')"
+                icon="alt_route"
+                size="xs"
+                unelevated
+                outline
+                rounded
+                @click="onAddCondition"
+              >
+                <q-tooltip :delay="200">
+                  {{ t('tooltip.addCondition') }}
+                </q-tooltip>
+              </q-btn>
+
+              <q-btn
+                v-if="canAddElse(editor)"
+                :label="t('condition.else')"
+                icon="call_split"
+                size="xs"
+                unelevated
+                outline
+                rounded
+                @click="editor.chain().focus().insertConditionElse().run()"
+              >
+                <q-tooltip :delay="200">
+                  {{ t('tooltip.addElse') }}
+                </q-tooltip>
+              </q-btn>
+
+              <q-separator vertical />
+            </template>
+
+            <template v-if="!plainText && !singleLine">
+              <q-btn
+                :label="t('button.label')"
+                icon="smart_button"
+                size="xs"
+                unelevated
+                outline
+                rounded
+                @click="onAddButton"
+              >
+                <q-tooltip :delay="200">
+                  {{ t('tooltip.addButton') }}
                 </q-tooltip>
               </q-btn>
 
@@ -255,7 +303,7 @@
           </div>
 
           <div
-            v-if="focused"
+            v-if="active"
             class="col-shrink"
           >
             <q-separator inset />
@@ -280,14 +328,17 @@ import {
   computed,
   nextTick,
   onBeforeUnmount,
+  onMounted,
   reactive,
+  ref,
   useAttrs,
   watch,
 } from 'vue';
 import type {
   Token,
-  TokenRegistry,
+  TokenItem,
 } from '@/components/event/contact/TokenRegistry';
+import { flattenTokens } from '@/components/event/contact/TokenRegistry';
 import TokenSelectionDialog from '@/components/event/contact/TokenSelectionDialog.vue';
 import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
@@ -302,9 +353,20 @@ import Typography from '@tiptap/extension-typography';
 import Document from '@tiptap/extension-document';
 import HardBreak from '@tiptap/extension-hard-break';
 import Variable, {
+  unwrapTemplateVariables,
+  wrapTemplateVariables,
+  type VariableAttributes,
   type VariableDefinition,
   type VariableList,
 } from './VariableNode';
+import VariableFallbackDialog from './VariableFallbackDialog.vue';
+import EmailButton, { type EmailButtonAttributes } from './ButtonNode';
+import ButtonEditDialog from './ButtonEditDialog.vue';
+import Condition, { conditionWithoutElseAt } from './ConditionNode';
+import ConditionBlock, {
+  liftConditionBlocks,
+  lowerConditionBlocks,
+} from './ConditionBlock';
 
 const quasar = useQuasar();
 const { t } = useI18n();
@@ -319,38 +381,34 @@ const {
   singleLine = false,
   plainText = false,
   placeholder,
+  dense = true,
 } = defineProps<{
-  tokens?: TokenRegistry[];
+  tokens?: TokenItem[];
   plainText?: boolean | undefined;
   singleLine?: boolean | undefined;
   placeholder?: string | undefined;
+  /** Off where the editor stands among full-size fields, as in a dialog. */
+  dense?: boolean | undefined;
 }>();
 
-const variables = computed<VariableList>(() => {
-  return tokens.flatMap(tokenRegistryToVariableList);
-});
+// Conditions and buttons are blocks of their own; a subject has none.
+const blocks = !singleLine && !plainText;
 
-function tokenRegistryToVariableList(
-  registry: TokenRegistry | Token,
-): VariableList {
-  if ('items' in registry) {
-    return registry.items.flatMap((item) =>
-      tokenRegistryToVariableList({
-        ...item,
-        value: `${registry.value}.${item.value}`,
-        category: registry.category ?? registry.label,
-      }),
-    );
-  }
+const variables = computed<VariableList>(() =>
+  flattenTokens(tokens).map(tokenToVariable),
+);
 
-  return [tokenToVariable(registry)];
-}
+const urlTokens = computed<VariableList>(() =>
+  variables.value.filter(({ type }) => type === 'url'),
+);
 
 function tokenToVariable(token: Token): VariableDefinition {
   return {
     value: token.value,
     label: token.label,
     category: token.category,
+    type: token.type,
+    condition: token.condition,
   };
 }
 
@@ -398,7 +456,27 @@ const editor = useEditor({
     ...(singleLine ? [] : [HardBreak]),
     Variable.configure({
       variables: variables.value,
+      edit: openFallbackDialog,
     }),
+    Condition.configure({
+      variables: variables.value,
+      labels: {
+        if: t('condition.if'),
+        unless: t('condition.unless'),
+        else: t('condition.else'),
+        end: t('condition.end'),
+      },
+      edit: pickCondition,
+    }),
+    ...(blocks
+      ? [
+          EmailButton.configure({ edit: openButtonDialog }),
+          ConditionBlock.configure({
+            variables: variables.value,
+            pick: pickCondition,
+          }),
+        ]
+      : []),
     Typography,
   ],
   editorProps: {
@@ -419,9 +497,9 @@ const editor = useEditor({
       return true;
     },
   },
-  content: wrapTemplateVariables(model.value),
+  content: toEditor(model.value),
   onUpdate: ({ editor }) => {
-    model.value = unwrapTemplateVariables(getEditorValue(editor));
+    model.value = toTemplate(getEditorValue(editor));
   },
 });
 
@@ -431,34 +509,27 @@ onBeforeUnmount(() => {
 
 watch(model, (value) => {
   const text = editor.value ? getEditorValue(editor.value) : undefined;
-  const isSame =
-    text === value || (text && unwrapTemplateVariables(text) === value);
+  const isSame = text === value || (text && toTemplate(text) === value);
   if (isSame) {
     return;
   }
 
-  editor.value?.commands.setContent(wrapTemplateVariables(value), {
+  editor.value?.commands.setContent(toEditor(value), {
     emitUpdate: false,
   });
 });
 
+function toEditor(template: string): string {
+  const html = wrapTemplateVariables(template);
+  return blocks ? liftConditionBlocks(html) : html;
+}
+
+function toTemplate(html: string): string {
+  return unwrapTemplateVariables(blocks ? lowerConditionBlocks(html) : html);
+}
+
 function getEditorValue(editor: Editor) {
   return plainText ? editor.getText() : editor.getHTML();
-}
-
-function wrapTemplateVariables(html: string): string {
-  // This regex matches patterns like {{ some.variable }}
-  const regex = /(\{\{\s*[a-zA-Z0-9_.[\]]+\s*}})/g;
-
-  return html.replace(regex, '<span data-variable>$1</span>');
-}
-
-function unwrapTemplateVariables(html: string): string {
-  // This regex matches the <span data-variable> wrapper around the template pattern.
-  const regex =
-    /<span\b(?=[^>]*\bdata-variable\b)[^>]*>(\{\{\s*[a-zA-Z0-9_.[\]]+\s*}})<\/span>/g;
-
-  return html.replace(regex, '$1');
 }
 
 watch(
@@ -471,8 +542,53 @@ watch(
   (disabled) => editor.value?.setEditable(!disabled, false),
 );
 
-async function onFieldClick() {
+// The toolbars stay until the press that took focus away is released:
+// collapsing them earlier moves the button under the pointer, losing its click.
+const active = ref(false);
+let pressed = false;
+let collapsePending = false;
+
+function onPress() {
+  pressed = true;
+}
+
+function onRelease() {
+  pressed = false;
+  if (collapsePending) {
+    // After the click the release belongs to.
+    setTimeout(() => {
+      if (collapsePending) {
+        collapsePending = false;
+        active.value = false;
+      }
+    });
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onPress, true);
+  document.addEventListener('pointerup', onRelease, true);
+  document.addEventListener('pointercancel', onRelease, true);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onPress, true);
+  document.removeEventListener('pointerup', onRelease, true);
+  document.removeEventListener('pointercancel', onRelease, true);
+});
+
+async function onFieldFocus() {
+  active.value = true;
+  collapsePending = false;
   await nextTick(() => editor.value?.commands.focus());
+}
+
+function onFieldBlur() {
+  if (pressed) {
+    collapsePending = true;
+  } else {
+    active.value = false;
+  }
 }
 
 function onAddToken() {
@@ -483,13 +599,82 @@ function onAddToken() {
         tokens,
       },
     })
-    .onOk(({ token }) => {
-      editor.value
-        ?.chain()
-        .focus()
-        .insertVariable(tokenToVariable(token))
-        .run();
+    .onOk(({ token }: { token: Token }) => {
+      editor.value?.chain().focus().insertVariable(token).run();
     });
+}
+
+function pickCondition(): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    quasar
+      .dialog({
+        component: TokenSelectionDialog,
+        componentProps: { tokens, condition: true },
+      })
+      .onOk(({ token }: { token: Token }) =>
+        resolve(token.condition?.path ?? token.value),
+      )
+      .onCancel(() => resolve(undefined));
+  });
+}
+
+async function onAddCondition() {
+  const value = await pickCondition();
+  if (value) {
+    const chain = editor.value?.chain().focus();
+    if (blocks) {
+      chain?.setConditionBlock({ value }).run();
+    } else {
+      chain?.insertCondition({ value }).run();
+    }
+  }
+}
+
+function canAddElse(editor: Editor): boolean {
+  const { doc, selection } = editor.state;
+  return conditionWithoutElseAt(doc, selection.from) !== undefined;
+}
+
+function openFallbackDialog(
+  attrs: VariableAttributes,
+): Promise<string | null | undefined> {
+  const label =
+    variables.value.find(({ value }) => value === attrs.value)?.label ??
+    attrs.value;
+
+  return new Promise((resolve) => {
+    quasar
+      .dialog({
+        component: VariableFallbackDialog,
+        componentProps: { label, fallback: attrs.fallback },
+      })
+      .onOk((fallback: string | null) => resolve(fallback))
+      .onCancel(() => resolve(undefined));
+  });
+}
+
+function openButtonDialog(
+  button?: EmailButtonAttributes,
+): Promise<EmailButtonAttributes | null | undefined> {
+  return new Promise((resolve) => {
+    quasar
+      .dialog({
+        component: ButtonEditDialog,
+        componentProps: {
+          button,
+          urlTokens: urlTokens.value,
+        },
+      })
+      .onOk((result: EmailButtonAttributes | null) => resolve(result))
+      .onCancel(() => resolve(undefined));
+  });
+}
+
+async function onAddButton() {
+  const button = await openButtonDialog();
+  if (button) {
+    editor.value?.chain().focus().insertEmailButton(button).run();
+  }
 }
 </script>
 
@@ -500,12 +685,28 @@ function onAddToken() {
   }
 }
 
-/* Form style */
+/* Form style. The control must not clip: the outlined label floats above it.
+   It fills what the error line leaves, so the error stays inside the field. */
 .email-editor__multiline {
+  .q-field__inner {
+    display: flex;
+    flex-direction: column;
+  }
+
   .q-field__control {
     display: flex;
-    height: 100%;
-    overflow: hidden;
+    height: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+}
+
+/* One line never scrolls: a token chip is a few pixels taller than the text,
+   which the field's padding absorbs. */
+.email-editor:not(.email-editor__multiline) {
+  .email-editor__content,
+  .editor {
+    overflow: visible;
   }
 }
 
@@ -554,6 +755,135 @@ function onAddToken() {
     font-style: italic;
     color: var(--md3-primary);
   }
+
+  .variable-fallback {
+    margin-left: 4px;
+    font-style: italic;
+    color: var(--md3-on-surface-variant);
+
+    &::before {
+      content: '· ';
+    }
+  }
+}
+
+.condition {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--md3-tertiary);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 0.85em;
+  color: var(--md3-tertiary);
+  background-color: var(--md3-surface-container-low);
+
+  &.condition--open {
+    cursor: pointer;
+  }
+
+  &.ProseMirror-selectednode {
+    outline: 2px solid var(--md3-tertiary);
+  }
+
+  &.condition--invalid {
+    border-color: var(--md3-error);
+    color: var(--md3-error);
+    text-decoration: line-through;
+  }
+
+  .condition-keyword {
+    font-weight: 600;
+  }
+
+  .variable-category {
+    margin-right: 0;
+    font-style: italic;
+  }
+
+  .condition-label {
+    font-weight: bold;
+    color: var(--md3-on-surface-variant);
+  }
+}
+
+/* What a condition inside a sentence sends: underlined, not shaded. */
+.condition-branch--then,
+.condition-branch--else {
+  text-decoration: underline dotted var(--md3-tertiary);
+  text-underline-offset: 4px;
+}
+
+.condition-branch--else {
+  text-decoration-color: var(--md3-outline);
+}
+
+.condition-block {
+  margin: 0.75em 0;
+  border: 1px solid var(--md3-outline-variant);
+  border-left: 3px solid var(--md3-tertiary);
+  border-radius: 12px;
+  background: var(--md3-surface-container-low);
+  overflow: hidden;
+
+  &.condition-block--selected {
+    outline: 2px solid var(--md3-tertiary);
+    outline-offset: 1px;
+  }
+
+  > .condition-block__header {
+    background: var(--md3-surface-container);
+  }
+}
+
+.condition-block__content {
+  padding: 8px 12px;
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  // The else branch spans the card, flush with its edges.
+  > .condition-else {
+    margin: 8px -12px -8px;
+    border-top: 1px dashed var(--md3-outline-variant);
+  }
+}
+
+.email-button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 8px 0;
+  max-width: 100%;
+  cursor: pointer;
+
+  &.ProseMirror-selectednode .email-button__label {
+    outline: 2px solid var(--md3-outline);
+    outline-offset: 2px;
+  }
+
+  .email-button__label {
+    background-color: var(--md3-primary);
+    color: var(--md3-on-primary);
+    border-radius: 6px;
+    padding: 10px 24px;
+    font-weight: 600;
+  }
+
+  .email-button__target {
+    color: var(--md3-on-surface-variant);
+    font-size: 0.8em;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .ProseMirror:focus {
@@ -567,6 +897,11 @@ function onAddToken() {
 
   :first-child {
     margin-top: 0;
+  }
+
+  // Else the last paragraph's margin overflows the field and shows a scrollbar.
+  > :last-child {
+    margin-bottom: 0;
   }
 
   /* List styles */
@@ -694,6 +1029,16 @@ placeholder: 'Type your message here...'
 token:
   label: 'Variables'
 
+button:
+  label: 'Button'
+
+condition:
+  label: 'Condition'
+  if: 'If'
+  unless: 'Unless'
+  else: 'Otherwise'
+  end: 'End'
+
 tooltip:
   formatBold: 'Bold'
   formatItalic: 'Italic'
@@ -706,9 +1051,12 @@ tooltip:
   formatIndentDecrease: 'Decrease indent'
   formatIndentIncrease: 'Increase indent'
   formatClear: 'Clear formatting'
-  addToken: 'Add token'
+  addToken: 'Add variable'
+  addButton: 'Add button'
   undo: 'Undo'
   redo: 'Redo'
+  addCondition: 'Send text only when a variable has a value'
+  addElse: 'Add the text sent when the condition is not met'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -716,6 +1064,16 @@ placeholder: 'Gib hier deine Nachricht ein...'
 
 token:
   label: 'Variablen'
+
+button:
+  label: 'Button'
+
+condition:
+  label: 'Bedingung'
+  if: 'Wenn'
+  unless: 'Wenn nicht'
+  else: 'Sonst'
+  end: 'Ende'
 
 tooltip:
   formatBold: 'Fett'
@@ -730,8 +1088,11 @@ tooltip:
   formatIndentIncrease: 'Einzug vergrößern'
   formatClear: 'Formatierung löschen'
   addToken: 'Variable hinzufügen'
+  addButton: 'Button hinzufügen'
   undo: 'Rückgängig'
   redo: 'Wiederholen'
+  addCondition: 'Text nur senden, wenn eine Variable einen Wert hat'
+  addElse: 'Text hinzufügen, der gesendet wird, wenn die Bedingung nicht zutrifft'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -739,6 +1100,16 @@ placeholder: 'Tapez votre message ici...'
 
 token:
   label: 'Variables'
+
+button:
+  label: 'Bouton'
+
+condition:
+  label: 'Condition'
+  if: 'Si'
+  unless: 'Si non'
+  else: 'Sinon'
+  end: 'Fin'
 
 tooltip:
   formatBold: 'Gras'
@@ -752,9 +1123,12 @@ tooltip:
   formatIndentDecrease: 'Diminuer le retrait'
   formatIndentIncrease: 'Augmenter le retrait'
   formatClear: 'Effacer la mise en forme'
-  addToken: 'Ajouter un jeton'
+  addToken: 'Ajouter une variable'
+  addButton: 'Ajouter un bouton'
   undo: 'Annuler'
   redo: 'Rétablir'
+  addCondition: "N'envoyer le texte que si une variable a une valeur"
+  addElse: "Ajouter le texte envoyé lorsque la condition n'est pas remplie"
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -762,6 +1136,16 @@ placeholder: 'Wpisz tutaj swoją wiadomość...'
 
 token:
   label: 'Zmienne'
+
+button:
+  label: 'Przycisk'
+
+condition:
+  label: 'Warunek'
+  if: 'Jeśli'
+  unless: 'Jeśli nie'
+  else: 'W przeciwnym razie'
+  end: 'Koniec'
 
 tooltip:
   formatBold: 'Pogrubienie'
@@ -776,8 +1160,11 @@ tooltip:
   formatIndentIncrease: 'Zwiększ wcięcie'
   formatClear: 'Wyczyść formatowanie'
   addToken: 'Dodaj zmienną'
+  addButton: 'Dodaj przycisk'
   undo: 'Cofnij'
   redo: 'Ponów'
+  addCondition: 'Wysyłaj tekst tylko, gdy zmienna ma wartość'
+  addElse: 'Dodaj tekst wysyłany, gdy warunek nie jest spełniony'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -785,6 +1172,16 @@ placeholder: 'Zadejte svou zprávu sem...'
 
 token:
   label: 'Proměnné'
+
+button:
+  label: 'Tlačítko'
+
+condition:
+  label: 'Podmínka'
+  if: 'Když'
+  unless: 'Když ne'
+  else: 'Jinak'
+  end: 'Konec'
 
 tooltip:
   formatBold: 'Tučné'
@@ -799,6 +1196,9 @@ tooltip:
   formatIndentIncrease: 'Zvětšit odsazení'
   formatClear: 'Vymazat formátování'
   addToken: 'Přidat proměnnou'
+  addButton: 'Přidat tlačítko'
   undo: 'Zpět'
   redo: 'Znovu'
+  addCondition: 'Odeslat text jen tehdy, když má proměnná hodnotu'
+  addElse: 'Přidat text, který se odešle, když podmínka neplatí'
 </i18n>

@@ -1,5 +1,5 @@
 import { api } from '@/services/api';
-import type { Authentication } from '@camp-registration/common/entities';
+import type { Authentication } from '@inscriva/common/entities';
 
 /**
  * Setup (first-run admin bootstrap) API.
@@ -19,11 +19,13 @@ export async function isSetupRequired(): Promise<boolean> {
 }
 
 export async function createInitialAdmin(
+  token: string,
   name: string,
   email: string,
   password: string,
 ): Promise<Authentication> {
   const response = await api.post('setup', {
+    token,
     name,
     email,
     password,

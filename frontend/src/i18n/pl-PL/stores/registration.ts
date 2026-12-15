@@ -20,6 +20,11 @@ export default {
     error: 'Błąd podczas usuwania zgłoszenia',
     invalid: 'Nieprawidłowy identyfikator zgłoszenia lub wydarzenia',
   },
+  export: {
+    progress: 'Przygotowywanie eksportu danych...',
+    success: 'Pobrano eksport danych',
+    error: 'Nie udało się wyeksportować danych',
+  },
   realtimeCreate: {
     message: 'Otrzymano nowe zgłoszenie',
     caption: '{name} właśnie się zarejestrował(a).',

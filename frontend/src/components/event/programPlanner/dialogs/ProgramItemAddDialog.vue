@@ -28,79 +28,42 @@
           </template>
         </translated-input>
 
-        <translated-input
-          v-model="data.location"
+        <program-item-text-fields
+          v-model:location="data.location"
+          v-model:description="data.description"
+          v-model:notes="data.notes"
           :locales="props.locales ?? []"
-          :label="t('field.location.label')"
-          default-untranslated
-          outlined
-          rounded
-        >
-          <template #before>
-            <q-icon name="place" />
-          </template>
-        </translated-input>
-
-        <translated-input
-          v-model="data.details"
-          :locales="props.locales ?? []"
-          :label="t('field.details.label')"
-          default-untranslated
-          autogrow
-          outlined
-          rounded
-        >
-          <template #before>
-            <q-icon name="description" />
-          </template>
-        </translated-input>
+        />
 
         <!-- Date -->
-        <q-input
+        <event-date-input
           v-model="data.date"
           :label="t('field.date.label')"
-          outlined
-          rounded
-        >
-          <template #prepend>
-            <q-icon name="calendar_month" />
-          </template>
-          <template #append>
-            <q-icon
-              name="event"
-              class="cursor-pointer"
-            >
-              <q-popup-proxy
-                cover
-                transition-show="scale"
-                transition-hide="scale"
-              >
-                <q-date
-                  v-model="data.date"
-                  mask="YYYY-MM-DD"
-                  :options="dateOptions"
-                  :navigation-min-year-month="monthYearMin"
-                  :navigation-max-year-month="monthYearMax"
-                >
-                  <div class="row items-center justify-end">
-                    <q-btn
-                      v-close-popup
-                      :label="t('action.close')"
-                      color="primary"
-                      flat
-                      rounded
-                    />
-                  </div>
-                </q-date>
-              </q-popup-proxy>
-            </q-icon>
-          </template>
-        </q-input>
+          :min="dateMin"
+          :max="dateMax"
+          clearable
+        />
 
         <q-toggle
           v-if="data.date"
           v-model="fullDay"
           :label="t('field.fullDay.label')"
+        />
+
+        <!-- Without a time, the duration is kept for when it gets one -->
+        <time-of-day-input
+          v-if="!data.date || fullDay"
+          v-model="durationText"
+          :label="t('field.duration.label')"
+          :rules="[
+            (val?: string | null) =>
+              !val ||
+              (parseTimeInput(val) ?? 0) > 0 ||
+              t('field.duration.rule.valid'),
+          ]"
+          hide-bottom-space
+          outlined
+          rounded
         />
 
         <!-- time & duration -->
@@ -179,13 +142,21 @@ import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import TranslatedInput from '@/components/common/inputs/TranslatedInput.vue';
+import ProgramItemTextFields from '@/components/event/programPlanner/dialogs/ProgramItemTextFields.vue';
 import ColorPickerInput from '@/components/common/inputs/ColorPickerInput.vue';
 import TimeOfDayInput from '@/components/common/inputs/TimeOfDayInput.vue';
 import type {
   ProgramItemCreateData,
   Translatable,
-} from '@camp-registration/common/entities';
-import { isoToLocalDate, isValidTimeRange, timeDifference } from '@/utils/date';
+} from '@inscriva/common/entities';
+import {
+  formatMinutesAsTime,
+  isoToLocalDate,
+  isValidTimeRange,
+  parseTimeInput,
+  timeDifference,
+} from '@/utils/date';
+import EventDateInput from '@/components/event/EventDateInput.vue';
 
 const { t } = useI18n();
 const $q = useQuasar();
@@ -201,7 +172,8 @@ const props = defineProps<{
   dateTimeMax?: string;
   title?: Translatable;
   location?: Translatable | null;
-  details?: Translatable | null;
+  description?: Translatable | null;
+  notes?: Translatable | null;
   color?: string | null;
   locales?: string[];
 }>();
@@ -209,17 +181,18 @@ const props = defineProps<{
 defineEmits([...useDialogPluginComponent.emits]);
 
 const data = reactive<Partial<ProgramItemCreateData>>({
-  title: props.title ?? '',
+  title: props.title ?? {},
   date: props.date ?? null,
   time: props.time ?? null,
   duration: props.duration ?? null,
   location: props.location ?? null,
-  details: props.details ?? null,
+  description: props.description ?? null,
+  notes: props.notes ?? null,
   color: props.color ?? '#2196F3',
   plan: props.plan ?? 'both',
 });
 
-const fullDay = ref<boolean>(!data.time || !data.duration);
+const fullDay = ref<boolean>(!data.time);
 
 function computeEndTime(
   time: string | null | undefined,
@@ -245,9 +218,9 @@ const timeEnd = ref<string>(computeEndTime(data.time, data.duration));
 
 watch(fullDay, (value) => {
   data.time = value ? null : (props.time ?? '12:00');
-  data.duration = value ? null : (props.duration ?? 30);
 
   if (!value) {
+    data.duration ??= 30;
     timeEnd.value = computeEndTime(data.time, data.duration);
   }
 });
@@ -261,6 +234,30 @@ watch([() => data.time, timeEnd], ([time, end]) => {
 
   data.duration = timeDifference(time, end);
 });
+
+const durationText = ref<string | null>(
+  data.duration ? formatMinutesAsTime(data.duration) : null,
+);
+
+watch(durationText, (text) => {
+  if (!text) {
+    data.duration = null;
+    return;
+  }
+  const minutes = parseTimeInput(text);
+  if (minutes) {
+    data.duration = minutes;
+  }
+});
+
+watch(
+  () => data.duration,
+  (duration) => {
+    if (duration && duration !== parseTimeInput(durationText.value ?? '')) {
+      durationText.value = formatMinutesAsTime(duration);
+    }
+  },
+);
 
 // Plan A/B are single letters on mobile rather than an icon — that keeps
 // them meaningful for any use of the a/b split, not just a fair/bad-weather
@@ -284,32 +281,20 @@ const planOptions = computed(() => {
   ];
 });
 
-const monthYearMin = computed<string | undefined>(() => {
-  return props.dateTimeMin ? extractYearMonth(props.dateTimeMin) : undefined;
-});
-
-const monthYearMax = computed<string | undefined>(() => {
-  return props.dateTimeMax ? extractYearMonth(props.dateTimeMax) : undefined;
-});
-
-function extractYearMonth(dateTime: string): string {
-  const [year, month] = isoToLocalDate(dateTime).split('-');
-  return `${year}/${month}`;
-}
-
-function dateOptions(date: string): boolean {
-  const dateStr = date.replace(/\//g, '-');
-  const dateMin = props.dateTimeMin ? isoToLocalDate(props.dateTimeMin) : null;
-  const dateMax = props.dateTimeMax ? isoToLocalDate(props.dateTimeMax) : null;
-
-  return (!dateMin || dateStr >= dateMin) && (!dateMax || dateStr <= dateMax);
-}
+// The planner's range, as days.
+const dateMin = computed(() =>
+  props.dateTimeMin ? isoToLocalDate(props.dateTimeMin) : undefined,
+);
+const dateMax = computed(() =>
+  props.dateTimeMax ? isoToLocalDate(props.dateTimeMax) : undefined,
+);
 
 function onOKClick(): void {
+  // Without a date (the backlog) there is no slot, as the fields show.
+  const timed = !!data.date && !fullDay.value;
   onDialogOK({
     ...data,
-    time: fullDay.value ? null : data.time,
-    duration: fullDay.value ? null : data.duration,
+    time: timed ? data.time : null,
   });
 }
 </script>
@@ -324,16 +309,16 @@ field:
     label: 'Color'
   date:
     label: 'Date'
-  details:
-    label: 'Details'
+  duration:
+    label: 'Duration (hh:mm)'
+    rule:
+      valid: 'Enter a duration longer than 0:00'
   end:
     label: 'End time'
     rule:
       later: 'End must be after start time'
   fullDay:
     label: 'Full Day'
-  location:
-    label: 'Location'
   plan:
     a: 'Plan A'
     aShort: 'A'
@@ -349,7 +334,6 @@ field:
 
 action:
   cancel: 'Cancel'
-  close: 'Close'
   ok: 'Create'
 </i18n>
 
@@ -361,16 +345,16 @@ field:
     label: 'Farbe'
   date:
     label: 'Datum'
-  details:
-    label: 'Details'
+  duration:
+    label: 'Dauer (hh:mm)'
+    rule:
+      valid: 'Gib eine Dauer über 0:00 ein'
   end:
     label: 'Endzeit'
     rule:
       later: 'Das Ende muss nach der Startzeit liegen'
   fullDay:
     label: 'Ganztägig'
-  location:
-    label: 'Ort'
   plan:
     a: 'Plan A'
     aShort: 'A'
@@ -386,7 +370,6 @@ field:
 
 action:
   cancel: 'Abbrechen'
-  close: 'Schließen'
   ok: 'Erstellen'
 </i18n>
 
@@ -398,16 +381,16 @@ field:
     label: 'Couleur'
   date:
     label: 'Date'
-  details:
-    label: 'Détails'
+  duration:
+    label: 'Durée (hh:mm)'
+    rule:
+      valid: 'Saisissez une durée supérieure à 0:00'
   end:
     label: 'Heure de fin'
     rule:
       later: "La fin doit être après l'heure de début"
   fullDay:
     label: 'Journée entière'
-  location:
-    label: 'Lieu'
   plan:
     a: 'Plan A'
     aShort: 'A'
@@ -423,7 +406,6 @@ field:
 
 action:
   cancel: 'Annuler'
-  close: 'Fermer'
   ok: 'Créer'
 </i18n>
 
@@ -435,16 +417,16 @@ field:
     label: 'Kolor'
   date:
     label: 'Data'
-  details:
-    label: 'Szczegóły'
+  duration:
+    label: 'Czas trwania (gg:mm)'
+    rule:
+      valid: 'Podaj czas trwania dłuższy niż 0:00'
   end:
     label: 'Czas zakończenia'
     rule:
       later: 'Koniec musi być po czasie rozpoczęcia'
   fullDay:
     label: 'Cały dzień'
-  location:
-    label: 'Lokalizacja'
   plan:
     a: 'Plan A'
     aShort: 'A'
@@ -460,7 +442,6 @@ field:
 
 action:
   cancel: 'Anuluj'
-  close: 'Zamknij'
   ok: 'Utwórz'
 </i18n>
 
@@ -472,16 +453,16 @@ field:
     label: 'Barva'
   date:
     label: 'Datum'
-  details:
-    label: 'Podrobnosti'
+  duration:
+    label: 'Doba trvání (hh:mm)'
+    rule:
+      valid: 'Zadejte dobu trvání delší než 0:00'
   end:
     label: 'Čas ukončení'
     rule:
       later: 'Konec musí být po čase začátku'
   fullDay:
     label: 'Celý den'
-  location:
-    label: 'Místo'
   plan:
     a: 'Plán A'
     aShort: 'A'
@@ -497,7 +478,6 @@ field:
 
 action:
   cancel: 'Zrušit'
-  close: 'Zavřít'
   ok: 'Vytvořit'
 </i18n>
 

@@ -7,7 +7,7 @@ import {
   ProgramPublishedDayFactory,
 } from '../../../prisma/factories/index.js';
 import { request } from '../utils/request.js';
-import { SETTING_KEYS } from '@camp-registration/common/settings';
+import { SETTING_KEYS } from '@inscriva/common/settings';
 import type { Event } from '#generated/prisma/client.js';
 
 describe('/api/v1/events/:eventId/program-public', () => {
@@ -142,6 +142,32 @@ describe('/api/v1/events/:eventId/program-public', () => {
       expect(body.data.items.map((i: { id: string }) => i.id).sort()).toEqual(
         [matchingPlan.id, bothPlan.id].sort(),
       );
+    });
+
+    it('serves the description but never the team notes', async () => {
+      const event = await createEvent();
+      await enablePublicProgram(event);
+      await ProgramPublishedDayFactory.create({
+        event: { connect: { id: event.id } },
+        date: '2026-01-05',
+        plan: 'both',
+      });
+      await ProgramItemFactory.create({
+        event: { connect: { id: event.id } },
+        date: '2026-01-05',
+        description: { default: 'Bring a towel' },
+        notes: { default: 'Booking code 1234' },
+      });
+
+      const { body } = await request()
+        .get(`/api/v1/events/${event.id}/program-public`)
+        .query({ date: '2026-01-05' })
+        .expect(200);
+
+      expect(body.data.items[0]).toHaveProperty('description', {
+        default: 'Bring a towel',
+      });
+      expect(body.data.items[0]).not.toHaveProperty('notes');
     });
 
     it('lets a participant browse to a future day within the event', async () => {

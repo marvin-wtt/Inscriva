@@ -2,9 +2,17 @@ import camp from './camp/index.js';
 import seminar from './seminar/index.js';
 import general from './general/index.js';
 import type { EventPreset } from './types.js';
-import { localeForCountry } from '@camp-registration/common/locales';
-import { SurveyModel } from 'survey-core';
-import type { EventPresetName } from '@camp-registration/common/entities';
+import {
+  localeForCountry,
+  localesForCountries,
+} from '@inscriva/common/locales';
+import { type PageModel, type Question, SurveyModel } from 'survey-core';
+import {
+  LANGUAGE_SKILLS_TYPE,
+  LANGUAGES_PROPERTY,
+} from '@inscriva/common/form';
+import { groupLanguages } from '@inscriva/common/utils';
+import type { EventPresetName } from '@inscriva/common/entities';
 
 export const EVENT_PRESETS: Record<EventPresetName, EventPreset> = {
   camp,
@@ -86,8 +94,16 @@ export function defaultMessageTemplatesForCountries(
   countries: string[],
   presetName?: EventPresetName | null,
 ) {
-  const templates = getEventPreset(presetName).messageTemplates;
+  return messageTemplatesForCountries(
+    getEventPreset(presetName).messageTemplates,
+    countries,
+  );
+}
 
+function messageTemplatesForCountries(
+  templates: EventPreset['messageTemplates'],
+  countries: string[],
+) {
   return countries.flatMap((group) => {
     const code = localeForCountry(group);
 
@@ -105,4 +121,64 @@ export function defaultSettingsForPreset(preset: EventPreset) {
     key,
     data,
   }));
+}
+
+/**
+ * A preset's language skills questions, asking the languages of the event's
+ * groups — or left out when those share one. Filled in once: from then on the
+ * form is its author's, and a group added later changes no question.
+ */
+export function withGroupLanguages(
+  form: Record<string, unknown>,
+  countries: string[],
+): Record<string, unknown> {
+  const model = new SurveyModel(form);
+  const questions = model
+    .getAllQuestions(false, undefined, true)
+    .filter((question) => question.getType() === LANGUAGE_SKILLS_TYPE);
+  if (questions.length === 0) {
+    return form;
+  }
+
+  const languages = groupLanguages(countries);
+  for (const question of questions) {
+    if (languages.length < 2) {
+      remove(model, question);
+    } else {
+      question.setPropertyValue(LANGUAGES_PROPERTY, languages);
+    }
+  }
+
+  return model.toJSON() as Record<string, unknown>;
+}
+
+function remove(model: SurveyModel, question: Question) {
+  // Typed as always set, but null outside a page or panel.
+  const parent = question.parent as Question['parent'] | null;
+  const page = question.page as PageModel | null;
+  parent?.removeElement(question);
+
+  // A page the question had to itself goes with it.
+  if (page?.elements.length === 0) {
+    model.removePage(page);
+  }
+}
+
+/** Everything a preset contributes to a new event, in the event's languages. */
+export function presetSeed(
+  name: EventPresetName | null | undefined,
+  countries: string[],
+) {
+  const preset = getEventPreset(name, localesForCountries(countries));
+
+  return {
+    form: withGroupLanguages(preset.form, countries),
+    themes: preset.themes,
+    tableTemplates: preset.tableTemplates.map((data) => ({ data })),
+    messageTemplates: messageTemplatesForCountries(
+      preset.messageTemplates,
+      countries,
+    ),
+    settings: defaultSettingsForPreset(preset),
+  };
 }

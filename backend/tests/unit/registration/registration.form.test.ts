@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FunctionFactory, SurveyModel } from 'survey-core';
 import type { EventWithFreePlaces } from '#app/event/event.types';
-import { RegistrationForm } from '#app/registration/registration.form';
+import {
+  RegistrationForm,
+  registrationForms,
+} from '#app/registration/registration.form';
+import { registrationColumns } from '#app/registration/registration.columns';
 
 // `setVariables` reads these off the event to expose them as survey variables.
 function eventWith(elements: object[], freePlaces = 10): EventWithFreePlaces {
@@ -27,7 +31,7 @@ const errorsFor = (
   event: EventWithFreePlaces,
   data: unknown,
   locale?: string,
-) => new RegistrationForm(event, { locale }).load(data).dataErrors();
+) => new RegistrationForm(event, null, locale).load(data).dataErrors();
 
 describe('RegistrationForm.dataErrors', async () => {
   it('accepts data that fits the form', async () => {
@@ -90,7 +94,7 @@ describe('RegistrationForm.dataErrors', async () => {
     const groupErrors = (groupCountryMatch: string | undefined, data: object) =>
       new RegistrationForm(
         eventWith([{ type: 'country', name: 'country', groupCountryMatch }]),
-        { group: 'fr' },
+        'fr',
       )
         .load(data)
         .dataErrors();
@@ -219,10 +223,10 @@ describe('RegistrationForm.dataErrors', async () => {
         documents: [{ scan: [{ name: 'a.pdf', content: 'x' }] }],
       }),
     ).resolves.toEqual([
-      { path: 'contacts[1].phone', message: 'Response required.' },
-      { path: 'siblings[0].name', message: 'Response required.' },
+      { path: 'contacts.1.phone', message: 'Response required.' },
+      { path: 'siblings.0.name', message: 'Response required.' },
       { path: 'sizes.shirt.size', message: "The 'value' should be at least 1" },
-      { path: 'documents[0].scan', message: 'Invalid file reference' },
+      { path: 'documents.0.scan', message: 'Invalid file reference' },
     ]);
   });
 
@@ -254,7 +258,7 @@ describe('RegistrationForm.dataErrors', async () => {
 
     expect(errors.map((error) => error.path)).toEqual([
       'emergency',
-      'contacts[1].address',
+      'contacts.1.address',
     ]);
   });
 
@@ -389,13 +393,13 @@ describe('RegistrationForm.dataErrors', async () => {
         {
           type: 'expression',
           name: 'waiting_list',
-          expression: 'isWaitingList({event.freePlaces})',
+          expression: '{event.waitingList} = true',
         },
       ],
       0,
     );
 
-    const form = new RegistrationForm(event).load({
+    const form = new RegistrationForm(event, null).load({
       first_name: 'Jhon',
       waiting_list: false,
     });
@@ -414,7 +418,7 @@ describe('RegistrationForm.extractEventData', () => {
       { type: 'text', name: 'notes' },
     ]);
 
-    const form = new RegistrationForm(event).load({
+    const form = new RegistrationForm(event, null).load({
       first_name: 'Jhon',
       email: 'jhon@example.com',
       notes: 'untagged',
@@ -443,7 +447,7 @@ describe('RegistrationForm.extractEventData', () => {
       },
     ]);
 
-    const form = new RegistrationForm(event).load({
+    const form = new RegistrationForm(event, null).load({
       contacts: [
         { name: 'Mom', phone: '+49 123' },
         { name: 'Dad', phone: '+49 456' },
@@ -466,11 +470,157 @@ describe('RegistrationForm.getFileIds', () => {
       { type: 'file', name: 'empty' },
     ]);
 
-    const form = new RegistrationForm(event).load({
+    const form = new RegistrationForm(event, null).load({
       passport: 'file-1',
       documents: ['file-2', 'file-3'],
     });
 
     expect(form.getFileIds()).toEqual(['file-1', 'file-2', 'file-3']);
+  });
+});
+
+describe('RegistrationForm.answers', () => {
+  const sensitivity = (elements: object[], data: unknown) =>
+    new RegistrationForm(eventWith(elements), null)
+      .load(data)
+      .answers()
+      .filter((answer) => answer.value !== undefined)
+      .map(({ path, isSensitive }) => ({ path, isSensitive }));
+
+  it('marks a tagged question sensitive', () => {
+    expect(
+      sensitivity(
+        [
+          { type: 'text', name: 'allergies', privacyCategory: 'health' },
+          { type: 'text', name: 'first_name' },
+        ],
+        { allergies: 'Nuts', first_name: 'Ada' },
+      ),
+    ).toEqual([
+      { path: 'allergies', isSensitive: true },
+      { path: 'first_name', isSensitive: false },
+    ]);
+  });
+
+  it('marks everything inside a tagged container sensitive', () => {
+    const answers = sensitivity(
+      [
+        {
+          type: 'paneldynamic',
+          name: 'medications',
+          privacyCategory: 'health',
+          templateElements: [
+            { type: 'text', name: 'name' },
+            { type: 'text', name: 'dose' },
+          ],
+        },
+      ],
+      { medications: [{ name: 'Aspirin', dose: '20mg' }] },
+    );
+
+    expect(answers.length).toBeGreaterThan(0);
+    expect(answers.every((answer) => answer.isSensitive)).toBe(true);
+  });
+});
+
+describe('RegistrationForm.consentColumns', () => {
+  const newsletter = {
+    type: 'boolean',
+    name: 'newsletter',
+    privacyConsent: true,
+    privacyConsentPurpose: ['newsletter'],
+  };
+  const columnsFor = (elements: object[], data: unknown) =>
+    new RegistrationForm(eventWith(elements), null).load(data).consentColumns();
+
+  it('records the newsletter consent asked for its purpose', () => {
+    expect(columnsFor([newsletter], { newsletter: true })).toEqual({
+      newsletterConsent: true,
+    });
+    expect(columnsFor([newsletter], { newsletter: false })).toEqual({
+      newsletterConsent: false,
+    });
+    expect(columnsFor([newsletter], {})).toEqual({ newsletterConsent: false });
+  });
+
+  it('is null when the form never asks', () => {
+    expect(
+      columnsFor(
+        [{ ...newsletter, privacyConsentPurpose: ['photo_publication'] }],
+        { newsletter: true },
+      ),
+    ).toEqual({ newsletterConsent: null });
+  });
+
+  it('ignores a purpose on a question that is no consent', () => {
+    expect(
+      columnsFor([{ ...newsletter, privacyConsent: false }], {
+        newsletter: true,
+      }),
+    ).toEqual({ newsletterConsent: null });
+  });
+
+  it('counts any yes of a consent repeated in a dynamic panel', () => {
+    const kids = {
+      type: 'paneldynamic',
+      name: 'kids',
+      templateElements: [newsletter],
+    };
+
+    expect(
+      columnsFor([kids], {
+        kids: [{ newsletter: false }, { newsletter: true }],
+      }),
+    ).toEqual({ newsletterConsent: true });
+  });
+
+  it('is stored with the eventDataType columns', () => {
+    const form = new RegistrationForm(
+      eventWith([
+        { type: 'text', name: 'first_name', eventDataType: 'first_name' },
+        newsletter,
+      ]),
+      null,
+    ).load({ first_name: 'Ann', newsletter: true });
+
+    expect(registrationColumns(form)).toMatchObject({
+      firstName: 'Ann',
+      newsletterConsent: true,
+    });
+  });
+});
+
+describe('registrationForms', () => {
+  const event = eventWith([{ type: 'text', name: 'first_name' }]);
+
+  it('lends each response its own answers in one shared form', () => {
+    const formFor = registrationForms(event);
+    const stored = (first_name: string) => ({
+      group: null,
+      locale: 'en',
+      data: { first_name },
+    });
+
+    let lent: RegistrationForm | undefined;
+    const first = formFor(stored('Ann'), (form) => {
+      lent = form;
+      return form.data;
+    });
+    const second = formFor(stored('Bea'), (form) => {
+      expect(form).toBe(lent);
+      return form.data;
+    });
+
+    expect(first).toEqual({ first_name: 'Ann' });
+    expect(second).toEqual({ first_name: 'Bea' });
+  });
+
+  it('builds a form per locale', () => {
+    const formFor = registrationForms(event);
+    const forms = ['en', 'de'].map((locale) =>
+      formFor({ group: null, locale, data: {} }, (form) => form),
+    );
+
+    expect(forms[0]).not.toBe(forms[1]);
   });
 });

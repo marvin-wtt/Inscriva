@@ -1,7 +1,9 @@
 import express from 'express';
-import { staticLimiter } from '#middlewares/rateLimiter.middleware';
+import { staticLimiter } from '#core/rate-limit/limiters';
+import { defaultShellContext, renderShell } from '#core/seo/shell';
 import { spaIndexPath, spaPath } from '#utils/paths';
 import webRoutes from '#routes/web';
+import { docsRouter } from '#routes/docs';
 
 const router = express.Router();
 
@@ -10,10 +12,19 @@ router.use(staticLimiter);
 // public content
 router.use(express.static('public'));
 
-// Serve frontend content
+// User documentation, ahead of the SPA so its not-found shell never claims a
+// docs URL.
+const docs = docsRouter();
+if (docs) {
+  router.use('/docs', docs);
+}
+
+// Serve frontend content. `index: false`: the shell is a template, never sent
+// as-is — `/` falls through like every other page path and is rendered below.
 router.use(
   express.static(spaPath(), {
     maxAge: 300000,
+    index: false,
   }),
 );
 
@@ -23,9 +34,21 @@ router.use(
 // through to the shell.
 router.use(webRoutes);
 
-// Respond all other get requests with frontend content
-router.get('*splat', (_req, res) => {
-  res.sendFile(spaIndexPath());
+// Respond all other get requests with the shell, rendered with the default
+// head (`#core/seo/shell`).
+router.get('*splat', async (_req, res) => {
+  const html = await renderShell(defaultShellContext());
+  if (html === null) {
+    res.sendFile(spaIndexPath());
+    return;
+  }
+
+  res
+    .type('html')
+    // Revalidate on every visit, as `sendFile` did: the shell names the
+    // current bundle, so a stale copy would load assets a deploy removed.
+    .set('Cache-Control', 'no-cache')
+    .send(html);
 });
 
 export default router;

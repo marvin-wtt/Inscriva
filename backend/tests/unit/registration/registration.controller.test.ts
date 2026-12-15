@@ -5,6 +5,7 @@ import httpStatus from 'http-status';
 import type { Event, Prisma } from '#generated/prisma/client.js';
 import { RegistrationService } from '#app/registration/registration.service';
 import { RealtimeService } from '#core/realtime/RealtimeService';
+import { FileService } from '#app/file/file.service';
 import { RegistrationController } from '#app/registration/registration.controller';
 import { RegistrationResource } from '#app/registration/registration.resource';
 import { RegistrationNotifyMessage } from '#app/registration/messages/notify.mail';
@@ -39,10 +40,12 @@ vi.mock('#app/registration/messages/waitlisted.mail', () => ({
 
 const registrationService = mock<RegistrationService>();
 const realtimeService = mock<RealtimeService>();
+const fileService = mock<FileService>();
 
 const controller = new RegistrationController(
   registrationService,
   realtimeService,
+  fileService,
 );
 
 // A real form and the variables `setVariables` reads, so the update path can
@@ -359,14 +362,17 @@ describe('RegistrationController.update', () => {
     expect(RegistrationUpdatedMessage.enqueueFor).toHaveBeenCalledWith(
       event,
       registration,
-      [
-        {
-          path: 'first_name',
-          label: 'First name',
-          value: 'John',
-          isFile: false,
-        },
-      ],
+      {
+        changes: [
+          {
+            path: 'first_name',
+            label: 'First name',
+            value: 'John',
+            isFile: false,
+            isSensitive: false,
+          },
+        ],
+      },
     );
   });
 
@@ -409,6 +415,7 @@ describe('RegistrationController.destroy', () => {
 
     expect(registrationService.deleteRegistration).toHaveBeenCalledWith(
       registration,
+      undefined,
       undefined,
     );
     expect(RegistrationDeletedMessage.enqueueFor).toHaveBeenCalledWith(

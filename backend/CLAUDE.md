@@ -62,6 +62,13 @@ them throughout its own teardown.
 Request → Router → Controller → Service (business logic) → Prisma → Response
 ```
 
+- Middleware lives with the core mechanism it serves — there is no `src/middlewares/`: request pipeline (model binding,
+  validation, request extensions, errors, maintenance) in `#core/router/`, `auth`/`guest`/session/CSRF in
+  `#core/auth/`, `guard()` beside the `GuardFn` combinators in `#core/guard`, limiters in
+  `#core/rate-limit/limiters`, `multipart` in `#core/storage/`. A feature's own middleware stays in its module.
+  `ApiError`, `controller()` (`bindController`) and `catchMiddlewareAsync` sit in `#core/router/` beside the error
+  middleware. `#utils/` is only for generic helpers with no owning mechanism — a helper tied to one core or app
+  module (cookies, Prisma JSON nulls, email preview text) lives in that module
 - Use `Zod` for complex data shapes (JSON columns, form definitions)
 - Extend `ModuleRouter` for all routers; use model binding for route params (`:eventId` → `Event` entity)
 - In controllers, prefer the bound model's `.id` (e.g. `req.modelOrFail('event').id`) over the raw route param (`req.params.eventId`) for service calls and realtime emits — the binding already fetched and validated the entity, so there's no cost to using it, and it's the only option for guard-derived bindings that have no route param at all
@@ -72,7 +79,10 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
 
 - **Prisma** with MySQL/MariaDB; schema in `backend/prisma/schema.prisma`
 - Primary keys are **ULID strings** (26 chars), never integers
-- Multilingual fields stored as **JSON columns**
+- Multilingual fields stored as **JSON columns**, always a locale record (`Translatable`): either
+  `{ default }` alone (untranslated) or locale keys alone, never both and never empty — validate them with
+  `translatable()` / `nullableTranslatable()` from `#core/validation/helper`. Per-group values (`organizer`,
+  `price`, …) are `PerGroup`, which may be bare
 - After changing `schema.prisma`, run `prisma migrate dev`. Never edit a migration that has already been applied;
   hand-written backfill SQL added with `--create-only` _before_
   the first apply is fine, and is sometimes the only option — **data migrations (`migration.ts`) run only after
@@ -84,7 +94,7 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
 
 - JWT bearer tokens; TOTP 2FA support
 - System roles: `USER`, `ADMIN`
-- Event-scoped roles: `DIRECTOR`, `COORDINATOR`, `COUNSELOR`, `VIEWER`
+- Event-scoped roles: `DIRECTOR`, `COORDINATOR`, `TREASURER`, `COUNSELOR`, `VIEWER`
 - Newsletter-scoped roles: `OWNER`, `EDITOR`, `VIEWER`
 - Organization-scoped roles: `ADMIN`, `MEMBER` (a permission scope of its own, unrelated to the system role)
 
@@ -119,7 +129,9 @@ export interface PermissionScopes {
 - **Resolve once per scope**: `EventManagerService.getManagerAuthorization`,
   `NewsletterManagerService.getManagerPermissions` and
   `OrganizationMemberService.getMemberPermissions` are the only places their scope's permissions are computed; the
-  guard, the profile resource and (for events) the SSE subscriber all go through them.
+  guard, the profile resource and (for events) the SSE subscriber all go through them. A bulk lookup over many
+  records (`EventManagerService.usersWithManagerPermission`) resolves each record with the same helper
+  (`recordPermissions`) instead of a role list of its own.
 - **Type safety**: use `ScopePermission<'event'>` (or `EventScopedPermission`) for event-only APIs. `Permission` is the
   union of all three scopes — passing an organization string to a event API must be a compile error, not a silent
   `false`.
@@ -129,8 +141,20 @@ export interface PermissionScopes {
   `GET /permissions`.
 - **Never hardcode the matrix in the frontend.** `GET /permissions` serves
   `permissionRegistry.toMatrix()`; `usePermissionMatrix(scope)` consumes it.
+- **Own records**: grant `'event.<resource>.edit:own'` to reach only records the user
+  owns. Ownership is declared once per model, where its router binds it:
+  `bindModel('<model>', handler, { ownedBy: ['createdByUserId'] })` — only fields
+  holding a user id are accepted.
+  - A record route opts in by naming the model:
+    `hasEventPermission('event.<resource>.edit', { own: '<model>' })`. Without `own`,
+    a `:own` grant never passes; a model that isn't bound or declares no owners throws.
+  - A list takes `?view=all|own` (default `own`), like `GET /events?view=assigned`:
+    `hasEventView(p)` lets `all` through only on the full grant, and the handler
+    filters `own` with `ownedWhere(model, userId)`.
+  - Resources expose `owned: ownedByRequester(model, data)`; the frontend's
+    `canOn(p, record)` reads it.
 
-State and ownership rules (`registrationOpen`, `eventOrganizationVerified`,
+State rules (`registrationOpen`, `eventOrganizationVerified`,
 `eventManagerSelf`, `organizationMemberSelf`, `buildEventWhere`, `file.guard.ts`)
 are deliberately **not** permissions — they stay plain `GuardFn`s composed with
 `or`/`and`.
@@ -165,15 +189,53 @@ recurring tasks (e.g. token cleanup, pruning old job records).
   `scheduler.schedule('job-name', '0 3 * * *', () => resolve(Service).method())`.
 - Registration is idempotent (duplicate names ignored); the scheduler owns job
   lifecycle logging and is stopped deterministically on shutdown.
+- Every instance schedules every job, but each tick runs on one: the first to
+  insert its `scheduled_job_runs` row (`RunClaims` → `DatabaseRunClaims`). Patterns
+  have minute resolution — a seconds field would break the tick key.
 
 Both run their handlers inside a job context (`core/context/jobContext.ts`,
 AsyncLocalStorage). The logger stamps it on every entry as `job`, including
 entries from shared code the job calls. Don't repeat queue/job ids in log messages.
 
+## Logging
+
+Pino (`#core/logger`), JSON lines to stdout; pretty-printed in development.
+Errors go in the first argument — `logger.error({ err }, 'msg')` — never after
+the message, where pino treats them as format arguments and drops them. An Error
+logged at `error` (as `err` or the sole argument) is reported to the error
+trackers. Every entry inside a request carries `requestId` and `userId` from the
+request context; don't repeat them in messages. One access line per request
+comes from `#core/router/request-log.middleware`.
+
+## Metrics
+
+`#core/metrics`: opt-in (`METRICS_ENABLED`), served by `MetricsModule` on its
+own port, outside Express. Record through the `metrics` singleton
+(`#core/metrics/metrics.registry`) — never import `prom-client` outside
+`prometheus.backend.ts`, so the backend can become OpenTelemetry by swapping
+that one file. Declare instruments at module level beside the code that records
+them, with OpenTelemetry-style names (`inscriva.mail.sent`) and the unit apart
+(`unit: 's'`); the backend derives the Prometheus name. Labels are a small fixed
+set — never ids. Current values (queue depth) are `observableGauge`s read at
+scrape time, not set by hand. Disabled, every instrument is a no-op.
+
+Request metrics come from `#core/metrics/http-metrics.middleware` (OpenTelemetry
+HTTP names). The `http_route` label is built from declared paths only, never
+the request: `mountRouter()` (which `useRouter()` calls) carries the declared
+mount pattern on each request entering the router, labelling it `<mount>/*`
+(so one router may be mounted at several paths), and every
+`get`/`post`/`put`/`patch`/`delete`/`all` route of a `createRouter()` router
+gets a first handler that refines it to the route's own pattern (given back if
+the route passes the request on, as a declining link preview does). Mount API
+routers through those, never a bare `router.use(path, child)`: the labels would
+lose the prefix (a warning is logged once). Health checks are left out and
+counted by `inscriva.health.checks`. A long-lived response (an SSE
+stream) calls `excludeFromRequestMetrics(res)` before writing its headers.
+
 ## Organizations
 
 Events and newsletters are owned by an `Organization`, moderated by system administrators — full design in
-`docs/organizations.md`. Roles are `ADMIN`/`MEMBER`, resolved through the
+`architecture/organizations.md`. Roles are `ADMIN`/`MEMBER`, resolved through the
 `organization` permission scope (see [Permission scopes](#permission-scopes)).
 
 - `organizationId` is **required** on `POST /events` and `POST /newsletters`; there is no server-side default. The id
@@ -185,7 +247,8 @@ Events and newsletters are owned by an `Organization`, moderated by system admin
   `buildEventWhere` (public listing), the event `show` route guard,
   `eventPubliclyVisible` (link previews — see below), `registrationOpen`
   combined with `eventOrganizationVerified` (registrations), and
-  `newsletterOrganizationVerified` (sending newsletter messages). Management UI reads
+  `newsletterOrganizationVerified` (sending newsletter messages, and adding or importing subscribers, since each is
+  mailed a confirmation). Management UI reads
   `Event.organizationVerificationStatus` / `Newsletter.organizationVerificationStatus` to explain why a event isn't
   reaching anyone or why sending is disabled.
 - Organization `ADMIN`s hold exactly `ORGANIZATION_EVENT_PERMISSIONS`
@@ -202,7 +265,7 @@ Events and newsletters are owned by an `Organization`, moderated by system admin
 ## Realtime (SSE live updates)
 
 Permission-filtered, invalidation-only SSE — full design in
-`docs/live-updates-plan.md`. One stream per event
+`architecture/live-updates-plan.md`. One stream per event
 (`GET /events/:eventId/stream`); events carry `{resource, id, operation}` plus a
 `requiredPermission` that the stream handler enforces per subscriber; clients
 refetch via REST (single auth path). Echo suppression: the `X-Client-Id` header
@@ -231,20 +294,49 @@ Driver: `REALTIME_DRIVER` env (`redis`/`memory`); defaults to `redis` only when
 
 ## Link previews (Open Graph)
 
-Crawlers never run the SPA, so `/events/:eventId` (and the legacy `/camps/:eventId`)
-is served with the shell's `<head>` rewritten. Three layers:
+Crawlers never run the SPA, so `/` (`app/seo`), `/events/:eventId` (and the legacy
+`/camps/:eventId`) are served with a `<head>` of their own. Three layers:
 
-- **`#core/seo/metaRoute`** — `metaRoute(resolver)` owns the mechanism: load the
-  built shell (cached per path by mtime), inject, set cache headers. A resolver
-  returns `PageMeta` or `null`, and _every_ way of not producing a page — declined,
-  no build, unrecognised shell, a throw — continues to the next handler, which
-  serves the shell unchanged. A preview is never wrong, only ever absent.
-- **`#core/seo/pageMeta`** — the pure rendering: escape, replace the shell's own
-  `<title>`/`description`/`og:*`, emit Open Graph plus `twitter:card` and a canonical link.
-  `#core/seo/sitemap` is its sitemap.xml counterpart; `app/seo` serves it and `robots.txt`.
+- **The template** — `frontend/index.html`'s head is a Handlebars template over
+  `ShellContext` (`@inscriva/common/shell`); every tag the server owns (title,
+  `application-name`, description, `og:*`, `twitter:card`, canonical, robots) is
+  written there, once. To add a tag, add it to the template and, if it needs a
+  value, a field to `ShellContext`. Two build details keep it a template:
+  `htmlMinifyOptions.removeAttributeQuotes: false` (an unquoted `content={{x}}`
+  would end at the value's first space), and `shellTemplatePlugin` in
+  `quasar.config.ts`, which undoes Quasar's public-path prefix on templated
+  `href`s and renders the template on the dev server.
+- **`#core/seo/shell`** — `renderShell(context)` compiles the built shell (cached
+  per path by mtime, through `compileTemplate` from `#core/mail/templating`) and
+  renders it; `null` for no build or a broken template, whose callers then send
+  the file as is. Every page is rendered — the `#routes/static` fallback with
+  `defaultShellContext()` and each meta route with its page — so `APP_NAME`
+  renames the web UI (the SPA reads `application-name` into `app_name`,
+  `frontend/src/utils/appName.ts`) without rebuilding the frontend. The SPA's
+  `express.static` runs with `index: false`, so `/` is never sent unrendered.
+  Other deployment settings the SPA needs go in `PublicConfig`
+  (`@inscriva/common/shell`): `renderShell` writes it as JSON into
+  `<meta name="app-config">` on every page, `publicConfig()` reads it. Never
+  `defineEnv` — the image is built once. Everything in it is public.
+- **`#core/seo/metaRoute`** — `metaRoute(resolver)` owns the mechanism: resolve,
+  render, set cache headers (`public, no-cache`: shareable, but the entry
+  document must not outlive a deploy). A resolver returns `PageMeta` or `null`,
+  and _every_ way of not producing a page — declined, no build, a template that
+  does not render, a throw — continues to the next handler, which serves the
+  default head. A preview is never wrong, only ever absent.
+  `#core/seo/pageMeta`'s `pageShellContext` fits a page's text to a card
+  (whitespace, length); `#core/seo/sitemap` is the sitemap.xml counterpart, and
+  `app/seo` serves it and `robots.txt`.
 - **the module** — `EventModule.registerWebRoutes()` declares the route beside its
   JSON routes; `buildEventPageMeta` turns the event into values. `#routes/web`
   collects every module's web routes and `#routes/static` mounts them ahead of the shell.
+
+Paths are never written by hand: meta routes are declared with
+`webRoutes[...]` (`@inscriva/common/routes`) and links to frontend pages
+(`og:url`, emails, sitemap) built with `generateWebUrl(name, params, query?)`
+from `#utils/url`. A backend link to a new page needs its frontend route name
+added to `webRoutes`;
+`frontend/src/router/webRoutes.vitest.spec.ts` checks the table against the router.
 
 A resolver **must not depend on who is asking** — rendered pages are publicly
 cacheable and shared between viewers.
@@ -257,6 +349,24 @@ response must stay a pure function of the event (no permission branch, no
 `guard()` wrapper, whose `admin` OR would make it viewer-dependent and unsafe to
 cache), and its data must come from `EventResource`.
 `tests/integration/app/event-meta.test.ts` asserts both properties.
+
+## Bot protection (captcha)
+
+`#core/captcha` holds the `CaptchaProvider` drivers (`CAPTCHA_DRIVER`;
+Turnstile today), the injectable `CaptchaService` and the `captcha(action)`
+middleware. Unset driver → the middleware is a no-op, so tests and dev need no
+keys; integration tests turn it on by spying on `CaptchaService`. The frontend
+reads driver and site key from `GET /captcha` at runtime, so only the backend
+is configured. Protecting another anonymous endpoint takes:
+
+1. the action added to `CaptchaAction` (`common/src/captcha`)
+2. backend route: `captcha('<action>')` after the cheap guards
+3. frontend service: `withCaptcha('<action>')` on the request
+4. frontend page: `<captcha-widget action="<action>" />` near the submit button
+
+A new driver needs a backend `CaptchaProvider` and a frontend challenge
+component (`frontend/src/components/common/captcha/`) implementing
+`CaptchaChallenge`, plus its variant in `CaptchaClientConfig`.
 
 ## Backend Path Alias
 

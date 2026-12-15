@@ -1,8 +1,36 @@
+import type { Translatable } from './Translatable.js';
 import type { Identifiable } from './Identifiable.js';
 import type { EventPhase } from './Event.js';
+import type { Registration } from './Registration.js';
+
+/** Top-level registration fields a `meta` column can read, unprefixed. */
+export const TABLE_META_FIELDS = [
+  'status',
+  'group',
+  'room',
+  'createdAt',
+] as const satisfies readonly (keyof Omit<
+  Registration,
+  'data' | 'computedData' | 'customData' | 'customFiles'
+>)[];
+
+/** Paths a `computed` column can read below `computedData`. */
+export const TABLE_COMPUTED_FIELDS = [
+  'firstName',
+  'lastName',
+  'dateOfBirth',
+  'emails.*',
+  'role',
+  'gender',
+  'address',
+  'address.street',
+  'address.city',
+  'address.zipCode',
+  'address.country',
+] as const;
 
 export interface TableTemplate extends Identifiable {
-  title: string | Record<string, string>;
+  title: Translatable;
   columns: TableColumnTemplate[];
   order: number;
   filter?: string | null | undefined;
@@ -29,7 +57,7 @@ export type TableTemplateUpdateData = Partial<TableTemplateCreateData>;
 
 export interface TableColumnTemplate {
   name: string;
-  label: string | Record<string, string>;
+  label: Translatable;
   source?: 'form' | 'custom' | 'computed' | 'meta' | undefined;
   field: string;
   required?: boolean | undefined;

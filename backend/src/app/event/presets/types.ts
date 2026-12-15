@@ -1,18 +1,19 @@
-import type { AppLocale } from '@camp-registration/common/locales';
+import type { AppLocale } from '@inscriva/common/locales';
 import type {
   HideableNavigationItem,
   SETTING_KEYS,
-} from '@camp-registration/common/settings';
+} from '@inscriva/common/settings';
 
-export type MessageTemplateTrigger =
+type MessageTemplateTrigger =
   | 'registration_submitted'
   | 'registration_confirmed'
   | 'registration_waitlisted'
   | 'registration_waitlist_accepted'
   | 'registration_updated'
-  | 'registration_canceled';
+  | 'registration_canceled'
+  | 'payment_received';
 
-export interface PresetMessageTemplate {
+interface PresetMessageTemplate {
   subject: Record<AppLocale, string>;
   body: Record<AppLocale, string>;
 }

@@ -91,15 +91,15 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { type RouteLocationRaw, useRouter } from 'vue-router';
-import type { AdminOverview } from '@camp-registration/common/entities';
+import type { AdminOverview } from '@inscriva/common/entities';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import AdministrationCard from '@/components/administration/AdministrationCard.vue';
 import AdministrationStatCard from '@/components/administration/AdministrationStatCard.vue';
 import { useAPIService } from '@/services/APIService';
-import { useServiceHandler } from '@/composables/serviceHandler';
+import { useResource } from '@/composables/resource';
 
 interface StatTile {
   key: string;
@@ -126,12 +126,12 @@ const {
   data: overview,
   error,
   isLoading: loading,
-  forceFetch,
-} = useServiceHandler<AdminOverview>();
-
-onMounted(async () => {
-  await forceFetch(() => api.fetchAdminOverview());
+  load,
+} = useResource<AdminOverview>({
+  fetch: () => api.fetchAdminOverview(),
 });
+
+void load();
 
 const platformStats = computed<StatTile[]>(() => {
   const data = overview.value;
@@ -258,16 +258,6 @@ const attention = computed<AttentionItem[]>(() => {
     });
   }
 
-  if (data.users.locked > 0) {
-    items.push({
-      key: 'locked',
-      icon: 'lock',
-      color: 'negative',
-      label: t('attention.locked', { count: data.users.locked }),
-      to: { name: 'administration.users', query: { status: 'locked' } },
-    });
-  }
-
   const legalMissing = data.legal.total - data.legal.configured;
   if (legalMissing > 0) {
     items.push({
@@ -358,7 +348,6 @@ attention:
   title: 'Needs attention'
   failedJobs: '{count} failed jobs'
   unverified: '{count} unverified users'
-  locked: '{count} locked users'
   organizationsPending: '{count} organizations awaiting review'
   legalMissing: '{count} legal documents missing'
 
@@ -406,7 +395,6 @@ attention:
   title: 'Erfordert Aufmerksamkeit'
   failedJobs: '{count} fehlgeschlagene Jobs'
   unverified: '{count} unbestätigte Benutzer'
-  locked: '{count} gesperrte Benutzer'
   organizationsPending: '{count} Organisationen warten auf Prüfung'
   legalMissing: '{count} fehlende rechtliche Inhalte'
 
@@ -454,7 +442,6 @@ attention:
   title: 'Nécessite une attention'
   failedJobs: '{count} tâches échouées'
   unverified: '{count} utilisateurs non vérifiés'
-  locked: '{count} utilisateurs verrouillés'
   organizationsPending: '{count} organisations en attente de contrôle'
   legalMissing: '{count} documents légaux manquants'
 
@@ -502,7 +489,6 @@ attention:
   title: 'Wymaga uwagi'
   failedJobs: '{count} nieudanych zadań'
   unverified: '{count} niezweryfikowanych użytkowników'
-  locked: '{count} zablokowanych użytkowników'
   organizationsPending: '{count} organizacji oczekuje na sprawdzenie'
   legalMissing: '{count} brakujących dokumentów prawnych'
 
@@ -550,7 +536,6 @@ attention:
   title: 'Vyžaduje pozornost'
   failedJobs: '{count} neúspěšných úloh'
   unverified: '{count} neověřených uživatelů'
-  locked: '{count} zamčených uživatelů'
   organizationsPending: '{count} organizací čeká na kontrolu'
   legalMissing: '{count} chybějících právních dokumentů'
 

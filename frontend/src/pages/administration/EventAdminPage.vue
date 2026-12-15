@@ -167,7 +167,7 @@ import type {
   EventUpdateData,
   EventQuery,
   EventRegistrationStatus,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { useI18n } from 'vue-i18n';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import AdminListToolbar from '@/components/administration/AdminListToolbar.vue';
@@ -179,18 +179,28 @@ import { useQuasar } from 'quasar';
 import SafeDeleteDialog from '@/components/common/dialogs/SafeDeleteDialog.vue';
 import RegistrationScheduleDialog, {
   type RegistrationScheduleResult,
-} from '@/components/event/index/RegistrationScheduleDialog.vue';
+} from '@/components/event/RegistrationScheduleDialog.vue';
 import MoveOrganizationDialog from '@/components/organization/MoveOrganizationDialog.vue';
 import { useObjectTranslation } from '@/composables/objectTranslation';
+import { useAdminAccessRequest } from '@/composables/adminAccess';
 import { useRouter } from 'vue-router';
 import { useAPIService } from '@/services/APIService';
 import { useServerTable } from '@/composables/serverTable';
 import TranslationTd from '@/components/administration/events/TranslationTd.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import { useRouteQueryParams } from '@/composables/useRouteQueryParams';
+import { allGroupValues, formatMoney } from '@inscriva/common/utils';
 
 const { t, locale } = useI18n();
+
+// Every distinct group price, so an admin sees what each group pays.
+function formatPrices(event: Event): string {
+  return allGroupValues(event.price)
+    .map((price) => formatMoney(price, event.currency, locale.value))
+    .join(' / ');
+}
 const { to } = useObjectTranslation();
+const { ensureAdminAccess } = useAdminAccessRequest();
 const quasar = useQuasar();
 const router = useRouter();
 const routeQuery = useRouteQueryParams();
@@ -218,7 +228,7 @@ const {
   onVirtualScroll,
   identitySort,
   reload,
-  withProgressNotification,
+  run,
 } = useServerTable<Event, EventQuery>({
   storeName: 'event',
   sortBy: 'startAt',
@@ -312,9 +322,9 @@ const columns = computed<QTableColumn<Event>[]>(() => [
   {
     name: 'price',
     label: t('column.price'),
-    field: 'price',
+    // Per group and in minor units, so neither sortable nor shown raw.
+    field: (row: Event) => formatPrices(row),
     align: 'right',
-    sortable: true,
   },
   {
     name: 'registrationStatus',
@@ -437,10 +447,11 @@ function onMoveEvent(event: Event) {
       },
     })
     .onOk((organizationId: string) => {
-      void withProgressNotification('move', async () => {
-        await api.moveEventToOrganization(event.id, organizationId);
-        reload();
-      });
+      void run(
+        'move',
+        () => api.moveEventToOrganization(event.id, organizationId),
+        { feedback: 'progress' },
+      ).then(() => reload());
     });
 }
 
@@ -496,7 +507,9 @@ function onDeleteEvent(event: Event) {
         title: t('dialog.delete.title'),
         message: t('dialog.delete.message', {
           name: to(event.name),
-          organizer: to(event.organizer),
+          organizer: allGroupValues(event.organizer)
+            .filter(Boolean)
+            .join(' / '),
         }),
         value: to(event.name),
         label: t('dialog.delete.label'),
@@ -603,12 +616,20 @@ function onUnpublishEvent(event: Event) {
 }
 
 async function updateEvent(id: string, data: EventUpdateData) {
-  await withProgressNotification('update', () => api.updateEvent(id, data));
+  if (!(await ensureAdminAccess({ scope: 'event', id }))) {
+    return;
+  }
+  await run('update', () => api.updateEvent(id, data), {
+    feedback: 'progress',
+  });
   reload();
 }
 
 async function deleteEvent(id: string) {
-  await withProgressNotification('delete', () => api.deleteEvent(id));
+  if (!(await ensureAdminAccess({ scope: 'event', id }))) {
+    return;
+  }
+  await run('delete', () => api.deleteEvent(id), { feedback: 'progress' });
   reload();
 }
 </script>

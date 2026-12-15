@@ -4,15 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-CampRegistration is a full-stack web application for managing event registrations — camps, seminars, workshops, and similar events — covering forms, participants, room assignments, email notifications, and multi-language content.
+Inscriva is a full-stack web application for managing event registrations — camps, seminars, workshops, and similar events — covering forms, participants, room assignments, email notifications, and multi-language content.
 
 ## Repository Structure
 
-npm workspaces monorepo with four workspaces:
+npm workspaces monorepo with five workspaces:
 
 - **`common/`** – Shared TypeScript types, entities, form definitions, and permissions (must build first)
 - **`backend/`** – Node.js/Express 5 REST API (TypeScript, Prisma, InversifyJS, driver-based queues, croner scheduler)
 - **`frontend/`** – Vue 3/Quasar SPA (TypeScript, Pinia, SurveyJS, vue-i18n)
+- **`docs/`** – User documentation (VitePress; pages in `docs/src/`), served by the backend at `/docs`; English only,
+  so exempt from the all-locales rule. Internal design documents live in **`architecture/`**, not here
 - **`e2e/`** – Playwright end-to-end tests (desktop + mobile device projects)
 
 ## Commands
@@ -39,9 +41,9 @@ npm run format --workspace backend
 
 # Single test file (unit) — `--` forwards the path to vitest, `run` disables watch mode
 npm run test:unit --workspace backend -- run tests/unit/path/to/test.ts
-# Single test file (integration) — `test:int` doesn't load `.env.test`, so call
-# vitest through dotenv; the suite prints only at the end when not in a terminal
-npm exec --workspace backend -- dotenv -e .env.test -- vitest -c ./vitest.config.integration.ts run tests/integration/path/to/test.ts
+# Single test file (integration) — `test:int` loads `.env.test` (CI's own env
+# wins); the suite prints only at the end when not in a terminal
+npm run test:int --workspace backend -- run tests/integration/path/to/test.ts
 
 # Database
 npm run db:migrate --workspace backend               # Apply Prisma migrations
@@ -64,6 +66,16 @@ npm run format --workspace frontend
 npm run test:unit --workspace frontend -- run src/path/to/test.ts
 ```
 
+### Docs
+
+```bash
+npm run dev --workspace docs                         # VitePress dev server
+npm run build --workspace docs                       # Static build; fails on dead links
+```
+
+The backend serves the build at `/docs` (`backend/src/routes/docs.ts`); without one, `/docs` falls through to the SPA.
+Link to a page from the app with `docsUrl('section/page')` as a plain `href`, never the router.
+
 ### E2E
 
 ```bash
@@ -83,12 +95,13 @@ Before opening a PR, `/verify` runs the same gates CI does.
 ## Local Services (Docker)
 
 ```bash
-docker-compose -f backend/docker-compose.yml --profile dev up -d
+docker compose -f backend/docker-compose.yml --profile dev up -d
 ```
 
 Starts: MariaDB 10.11 (port 3306), Redis 7 (port 6379), MailDev (web: 1080, SMTP: 1025), PhpMyAdmin (port 8080).
 
-Integration tests use a separate DB on port 3307 and run serially (`maxWorkers: 1`).
+Integration tests use a separate DB on port 3307 and run in parallel, one database per worker
+(`<database>_1` … `_N`, created by `tests/integration/global-setup.ts`; `INTEGRATION_WORKERS=1` runs serially).
 
 ## Architecture
 
@@ -98,8 +111,8 @@ is opened. Read the relevant one before changing that workspace:
 - **`backend/CLAUDE.md`** — modules & DI, request flow, database, auth, permission
   scopes, email, queues & scheduler, organizations, realtime (SSE), the `#*` alias
 - **`frontend/CLAUDE.md`** — Pinia/API conventions, i18n, MD3 styling and tokens
-- **`docs/organizations.md`**, **`docs/live-updates-plan.md`** and
-  **`docs/country-groups.md`** — the full designs
+- **`architecture/*.md`** — the full designs (e.g. `organizations`, `live-updates-plan`,
+  `country-groups`, `pricing`, `privacy`, `payments`, `finances`, `admin-access`)
 - **`backend/prisma/data-migrations/README.md`** — the data migration runner
 
 ### Skills
@@ -141,9 +154,10 @@ scripts) before finishing.
 6. **InversifyJS**: every new service needs `@injectable()` and registration in `bindContainers`
 7. **Permissions**: use RBAC guards, not manual role checks (skill: `add-permission`)
 8. **Organizations**: events and newsletters need an `organizationId`; an unverified org's events are hidden and refuse
-   registrations and its newsletters refuse to send, but that is gated at the outward-facing action — don't add
-   write-time publication gates. Org `ADMIN`s hold only
+   registrations and its newsletters refuse to send or take new subscribers (each one is mailed a confirmation), but
+   that is gated at the outward-facing action — don't add write-time publication gates. Org `ADMIN`s hold only
    `ORGANIZATION_EVENT_PERMISSIONS` on their org's events and `ORGANIZATION_NEWSLETTER_PERMISSIONS` on its newsletters —
    never registrations, never subscribers
 9. **MD3 colors**: style with `var(--md3-*)` tokens (never hardcoded hex/light-dark colors); use `<m-btn>`/`<m-toolbar>`
-   and `.rounded-*`/`.elevation-*` utilities. Don't edit the patched `@anoyomoose/q2-fresh-paint-md3e` in `node_modules`
+   and `.rounded-*`/`.elevation-*` utilities. A bug in the `@inscriva/quasar-repaint-md3e` theme itself is fixed in
+   that package, not worked around in app CSS

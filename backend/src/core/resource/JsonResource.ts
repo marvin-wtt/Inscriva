@@ -1,6 +1,6 @@
 export type ResourceMetadata<T = unknown> = Partial<PaginatedMeta> &
   Record<string, T>;
-import type { PaginatedMeta } from '@camp-registration/common/entities';
+import type { PaginatedMeta } from '@inscriva/common/entities';
 
 export abstract class JsonResource<TInput, TOutput> {
   constructor(
@@ -81,14 +81,17 @@ export abstract class JsonResource<TInput, TOutput> {
     // The second argument is a reference to the class that extends JsonResource
     // so that ResourceCollection can instantiate it for each item.
     // Construct one Resource subclass instance per data element.
-    const items = dataArray.map((dataItem) => new this(dataItem));
+    // Built by `new this`, the subclass's own constructor: the rule can't see
+    // through the structural constructor type `this` needs for inference.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
+    const items = dataArray.map((dataItem): TResource => new this(dataItem));
 
     // Return a ResourceCollection initialized with those items.
     return new ResourceCollection<TData, TOutput, TResource>(items, meta);
   }
 }
 
-export class ResourceCollection<
+class ResourceCollection<
   TInput,
   TOutput,
   TResource extends JsonResource<TInput, TOutput>,

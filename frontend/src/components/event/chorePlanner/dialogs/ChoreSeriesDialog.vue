@@ -65,16 +65,15 @@
             {{ t('field.slots') }}
           </div>
           <div class="chip-row row">
-            <q-chip
+            <filter-chip
               v-for="slot in chore.slots"
               :key="slot.id"
               clickable
-              class="filter-chip"
-              :class="{ 'filter-chip--active': slotIds.includes(slot.id) }"
+              :active="slotIds.includes(slot.id)"
               @click="toggleSlot(slot.id)"
             >
               {{ to(slot.name) }}
-            </q-chip>
+            </filter-chip>
           </div>
         </div>
 
@@ -215,6 +214,7 @@
 </template>
 
 <script lang="ts" setup>
+import FilterChip from '@/components/common/FilterChip.vue';
 import {
   type QSelectOption,
   useDialogPluginComponent,
@@ -230,7 +230,7 @@ import type {
   ChoreSeriesPlanData,
   ChoreCreateData,
   ChoreSlot,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { formatLocalDate } from '@/utils/date';
 import { eachDate, requiredCount } from '@/utils/chores';
@@ -433,10 +433,8 @@ const missingHeadcount = computed<boolean>(
 
 async function createChore(payload: ChoreCreateData) {
   const newChore = await choreStore.createData(payload);
-  if (newChore) {
-    choreId.value = newChore.id;
-    onChoreChange();
-  }
+  choreId.value = newChore.id;
+  onChoreChange();
 }
 
 function addChore() {
@@ -471,20 +469,6 @@ function onOKClick() {
 <style scoped>
 .chip-row {
   gap: 8px;
-}
-
-.filter-chip {
-  margin: 0;
-  border: 1px solid var(--md3-outline-variant);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--md3-on-surface-variant);
-}
-
-.filter-chip--active {
-  border-color: transparent;
-  background: var(--md3-secondary-container);
-  color: var(--md3-on-secondary-container);
 }
 
 .replace-warning {

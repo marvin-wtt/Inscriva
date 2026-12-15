@@ -460,7 +460,7 @@ category:
   registration: 'Registration'
   planning: 'Planning'
   communication: 'Communication'
-  trust: 'Team & trust'
+  trust: 'Access & privacy'
 extra:
   realtime: 'Live updates across your team'
   languages: 'Five interface languages'
@@ -582,6 +582,15 @@ feature:
       3: 'Suggestions for who is next — individual people or a whole room'
       4: 'Fairness built in: fewest turns first, then whoever waited longest'
       5: 'A full history of who has already taken a turn'
+  finances:
+    title: 'Expenses and payouts'
+    text: 'Snap the receipt at the till, and see after the event who is still owed what.'
+    detail: 'Every expense gets a receipt number to write on the paper copy, a category of your own, and the person who paid. Advances and payouts settle each person’s balance to zero, each payout comes with a signed statement, and the export hands your treasurer the totals per category plus every receipt.'
+    point:
+      1: 'Record expenses from your phone, with a photo of the receipt'
+      2: 'Your own categories, copied to your next event'
+      3: 'Advances, partial payouts and a signed reimbursement statement'
+      4: 'Export to CSV/XLSX with a ZIP of receipts'
   files:
     title: 'Documents in one place'
     text: 'Upload the forms and information sheets your event needs, share them by link, and see which ones are still missing.'
@@ -615,6 +624,31 @@ feature:
       2: 'One organisation baseline, extended per event rather than replaced'
       3: 'A permanent privacy page registrants can come back to'
       4: 'A separate place to record special-category data and its legal basis'
+  consent:
+    title: 'Consent, with its wording'
+    text: 'Consent questions are part of the form, and the exact wording a person agreed to is kept with their registration.'
+    detail: 'Mark a yes/no question as consent — for photos, a shared carpool list, the newsletter — and the wording shown at that moment is copied into the registration itself. Reword the question next year, and earlier registrations still show what those people actually agreed to. Sensitive details such as health information can be tied to the consent question that covers them.'
+    point:
+      1: 'Any yes/no question can be marked as a consent'
+      2: 'The exact wording is stored with each registration'
+      3: 'Sensitive details tied to the consent that covers them'
+  coverage:
+    title: 'A form that matches its privacy notice'
+    text: 'If the form asks for sensitive details your privacy information does not mention, registration pauses until the two match.'
+    detail: 'Questions carry tags for the kind of data they collect. When a form asks for something the privacy notice does not declare, or for sensitive details no consent question covers, the event stops taking registrations, and its public page says so instead of showing a form that would fail. The form editor marks the question responsible and links to the fix.'
+    point:
+      1: 'Questions tagged with the kind of data they collect'
+      2: 'Registration pauses while the form asks for more than the notice says'
+      3: 'The responsible question flagged in the form editor, with the fix linked'
+  retention:
+    title: 'Deletion deadlines you don’t have to track'
+    text: 'Deadlines follow the retention periods you published. Your team is reminded before they are due, and deleting is always its decision.'
+    detail: 'Every registration remembers the privacy notice it was submitted under, so its deadline follows the period promised at that moment, counted from the end of the event. Sensitive details get an earlier deadline of their own. Whoever may delete registrations is emailed ahead of each deadline, can postpone it with a reason, and deletes sensitive details first and everything else later, each step recorded with its date. Nothing is deleted automatically.'
+    point:
+      1: 'Deadlines from the retention periods you published'
+      2: 'An earlier deadline for sensitive details'
+      3: 'Email reminders 30 days ahead and on the day'
+      4: 'Postpone with a reason or delete, each step recorded'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -629,7 +663,7 @@ category:
   registration: 'Anmeldung'
   planning: 'Planung'
   communication: 'Kommunikation'
-  trust: 'Team & Vertrauen'
+  trust: 'Zugriff & Datenschutz'
 extra:
   realtime: 'Live-Updates im ganzen Team'
   languages: 'Fünf Oberflächensprachen'
@@ -751,6 +785,15 @@ feature:
       3: 'Vorschläge, wer als Nächstes dran ist — einzelne Personen oder ein ganzes Zimmer'
       4: 'Fairness eingebaut: die wenigsten Dienste zuerst, dann wer am längsten wartet'
       5: 'Vollständige Historie, wer schon an der Reihe war'
+  finances:
+    title: 'Ausgaben und Auszahlungen'
+    text: 'Fotografiere den Beleg direkt an der Kasse und sieh nach der Veranstaltung, wem noch wie viel zusteht.'
+    detail: 'Jede Ausgabe bekommt eine Belegnummer für das Papier, eine Kategorie nach deinen Vorstellungen und die Person, die bezahlt hat. Vorschüsse und Auszahlungen bringen jeden Saldo auf null, jede Auszahlung kommt mit einer unterschriebenen Erklärung, und der Export gibt deiner Kasse die Summen je Kategorie samt aller Belege.'
+    point:
+      1: 'Ausgaben vom Handy erfassen, mit Foto vom Beleg'
+      2: 'Eigene Kategorien, übernommen in die nächste Veranstaltung'
+      3: 'Vorschüsse, Teilauszahlungen und unterschriebene Auslagenerstattung'
+      4: 'Export als CSV/XLSX mit ZIP aller Belege'
   files:
     title: 'Dokumente an einem Ort'
     text: 'Lade die Formulare und Infoblätter deiner Veranstaltung hoch, teile sie per Link und sieh, welche noch fehlen.'
@@ -784,6 +827,31 @@ feature:
       2: 'Ein Basistext der Organisation, pro Veranstaltung ergänzt statt ersetzt'
       3: 'Eine dauerhafte Datenschutzseite, zu der Anmeldende zurückkehren können'
       4: 'Ein eigener Platz für besondere Datenkategorien und ihre Rechtsgrundlage'
+  consent:
+    title: 'Einwilligung samt Wortlaut'
+    text: 'Einwilligungsfragen sind Teil des Formulars, und der genaue Wortlaut, dem jemand zugestimmt hat, wird mit der Anmeldung aufbewahrt.'
+    detail: 'Markiere eine Ja/Nein-Frage als Einwilligung — für Fotos, eine gemeinsame Mitfahrliste, den Newsletter — und der Wortlaut, der in diesem Moment angezeigt wurde, wird in die Anmeldung selbst übernommen. Formulierst du die Frage im nächsten Jahr um, zeigen frühere Anmeldungen weiterhin, wozu diese Personen tatsächlich zugestimmt haben. Sensible Angaben wie Gesundheitsdaten lassen sich an die Einwilligungsfrage binden, die sie abdeckt.'
+    point:
+      1: 'Jede Ja/Nein-Frage lässt sich als Einwilligung markieren'
+      2: 'Der genaue Wortlaut wird mit jeder Anmeldung gespeichert'
+      3: 'Sensible Angaben an die Einwilligung gebunden, die sie abdeckt'
+  coverage:
+    title: 'Ein Formular, das zu den Datenschutzhinweisen passt'
+    text: 'Fragt das Formular nach sensiblen Angaben, die deine Datenschutzhinweise nicht nennen, pausieren die Anmeldungen, bis beides zusammenpasst.'
+    detail: 'Fragen tragen Markierungen dafür, welche Art von Daten sie erheben. Fragt ein Formular nach etwas, das die Datenschutzhinweise nicht nennen, oder nach sensiblen Angaben, die keine Einwilligungsfrage abdeckt, nimmt die Veranstaltung keine Anmeldungen an, und ihre öffentliche Seite sagt das, statt ein Formular zu zeigen, das scheitern würde. Der Formulareditor markiert die verantwortliche Frage und verlinkt die Lösung.'
+    point:
+      1: 'Fragen markiert nach der Art von Daten, die sie erheben'
+      2: 'Anmeldungen pausieren, solange das Formular mehr fragt, als die Hinweise sagen'
+      3: 'Die verantwortliche Frage im Formulareditor markiert, mit Link zur Lösung'
+  retention:
+    title: 'Löschfristen, die du nicht selbst verfolgen musst'
+    text: 'Fristen richten sich nach den Speicherdauern, die du veröffentlicht hast. Dein Team wird vorher erinnert, und gelöscht wird immer auf eure Entscheidung.'
+    detail: 'Jede Anmeldung kennt die Datenschutzhinweise, unter denen sie abgeschickt wurde, also folgt ihre Frist der Dauer, die in diesem Moment zugesagt wurde, gezählt ab dem Ende der Veranstaltung. Sensible Angaben haben eine eigene, frühere Frist. Wer Anmeldungen löschen darf, bekommt vor jeder Frist eine E-Mail, kann sie mit Begründung verschieben und löscht erst die sensiblen Angaben, später alles andere, jeder Schritt mit Datum festgehalten. Automatisch gelöscht wird nichts.'
+    point:
+      1: 'Fristen aus den Speicherdauern, die du veröffentlicht hast'
+      2: 'Eine frühere Frist für sensible Angaben'
+      3: 'Erinnerung per E-Mail 30 Tage vorher und am Tag selbst'
+      4: 'Mit Begründung verschieben oder löschen, jeder Schritt festgehalten'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -798,7 +866,7 @@ category:
   registration: 'Inscription'
   planning: 'Planification'
   communication: 'Communication'
-  trust: 'Équipe et confiance'
+  trust: 'Accès et confidentialité'
 extra:
   realtime: 'Mises à jour en direct pour toute l’équipe'
   languages: 'Cinq langues d’interface'
@@ -920,6 +988,15 @@ feature:
       3: 'Des suggestions pour le prochain tour — des personnes ou une chambre entière'
       4: 'Équité intégrée : le moins de tours d’abord, puis celui qui attend depuis le plus longtemps'
       5: 'Un historique complet de qui est déjà passé'
+  finances:
+    title: 'Dépenses et versements'
+    text: 'Photographiez le justificatif en caisse et voyez après l’événement à qui il reste de l’argent dû.'
+    detail: 'Chaque dépense reçoit un numéro à reporter sur le justificatif papier, une catégorie à votre convenance et la personne qui a payé. Avances et versements ramènent chaque solde à zéro, chaque versement s’accompagne d’une déclaration signée, et l’export remet à votre trésorerie les totaux par catégorie et tous les justificatifs.'
+    point:
+      1: 'Saisissez les dépenses depuis votre téléphone, avec une photo du justificatif'
+      2: 'Vos propres catégories, reprises pour le prochain événement'
+      3: 'Avances, versements partiels et note de remboursement signée'
+      4: 'Export CSV/XLSX avec un ZIP des justificatifs'
   files:
     title: 'Les documents au même endroit'
     text: 'Déposez les formulaires et fiches d’information de votre événement, partagez-les par lien, et voyez ceux qui manquent encore.'
@@ -953,6 +1030,31 @@ feature:
       2: 'Un socle d’organisation, complété par événement plutôt que remplacé'
       3: 'Une page de confidentialité permanente, consultable à tout moment'
       4: 'Un emplacement dédié aux données sensibles et à leur base légale'
+  consent:
+    title: 'Le consentement, avec son texte'
+    text: 'Les questions de consentement font partie du formulaire, et le texte exact accepté par chaque personne est conservé avec son inscription.'
+    detail: 'Marquez une question oui/non comme consentement — pour les photos, une liste de covoiturage partagée, la newsletter — et le texte affiché à ce moment est copié dans l’inscription elle-même. Reformulez la question l’an prochain : les inscriptions précédentes montrent toujours ce que ces personnes ont réellement accepté. Les informations sensibles, comme les données de santé, peuvent être liées à la question de consentement qui les couvre.'
+    point:
+      1: 'Toute question oui/non peut être marquée comme consentement'
+      2: 'Le texte exact est conservé avec chaque inscription'
+      3: 'Les informations sensibles liées au consentement qui les couvre'
+  coverage:
+    title: 'Un formulaire conforme à vos informations de confidentialité'
+    text: 'Si le formulaire demande des informations sensibles que vos informations de confidentialité ne mentionnent pas, les inscriptions sont suspendues jusqu’à ce que les deux concordent.'
+    detail: 'Les questions portent des étiquettes indiquant le type de données qu’elles collectent. Lorsqu’un formulaire demande quelque chose que les informations de confidentialité ne déclarent pas, ou des informations sensibles qu’aucune question de consentement ne couvre, l’événement n’accepte plus d’inscriptions, et sa page publique l’indique au lieu d’afficher un formulaire qui échouerait. L’éditeur de formulaire signale la question en cause et renvoie vers la correction.'
+    point:
+      1: 'Des questions étiquetées selon le type de données collectées'
+      2: 'Inscriptions suspendues tant que le formulaire demande plus que ce qui est annoncé'
+      3: 'La question en cause signalée dans l’éditeur, avec un lien vers la correction'
+  retention:
+    title: 'Des échéances de suppression sans les surveiller vous-même'
+    text: 'Les échéances suivent les durées de conservation que vous avez publiées. Votre équipe reçoit un rappel avant leur terme, et la suppression reste toujours sa décision.'
+    detail: 'Chaque inscription garde la trace des informations de confidentialité sous lesquelles elle a été envoyée : son échéance suit donc la durée promise à ce moment, comptée à partir de la fin de l’événement. Les informations sensibles ont leur propre échéance, plus proche. Les personnes autorisées à supprimer les inscriptions reçoivent un e-mail avant chaque échéance, peuvent la reporter en indiquant un motif, et suppriment d’abord les informations sensibles, plus tard tout le reste, chaque étape enregistrée avec sa date. Rien n’est supprimé automatiquement.'
+    point:
+      1: 'Des échéances issues des durées de conservation publiées'
+      2: 'Une échéance plus proche pour les informations sensibles'
+      3: 'Des rappels par e-mail 30 jours avant et le jour même'
+      4: 'Reporter avec un motif ou supprimer, chaque étape enregistrée'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -967,7 +1069,7 @@ category:
   registration: 'Rejestracja'
   planning: 'Planowanie'
   communication: 'Komunikacja'
-  trust: 'Zespół i zaufanie'
+  trust: 'Dostęp i prywatność'
 extra:
   realtime: 'Aktualizacje na żywo w całym zespole'
   languages: 'Pięć języków interfejsu'
@@ -1089,6 +1191,15 @@ feature:
       3: 'Podpowiedzi, kto jest następny — pojedyncze osoby albo cały pokój'
       4: 'Sprawiedliwość wbudowana: najpierw najmniej dyżurów, potem kto czeka najdłużej'
       5: 'Pełna historia tego, kto już miał swoją kolej'
+  finances:
+    title: 'Wydatki i wypłaty'
+    text: 'Zrób zdjęcie paragonu od razu przy kasie i po wydarzeniu sprawdź, komu jeszcze ile się należy.'
+    detail: 'Każdy wydatek dostaje numer, który zapisujesz na papierowym paragonie, własną kategorię i osobę, która zapłaciła. Zaliczki i wypłaty sprowadzają saldo każdej osoby do zera, każda wypłata ma podpisane oświadczenie, a eksport daje skarbnikowi sumy według kategorii razem ze wszystkimi paragonami.'
+    point:
+      1: 'Zapisuj wydatki z telefonu, ze zdjęciem paragonu'
+      2: 'Własne kategorie, przenoszone do kolejnego wydarzenia'
+      3: 'Zaliczki, wypłaty częściowe i podpisane rozliczenie'
+      4: 'Eksport do CSV/XLSX z plikiem ZIP paragonów'
   files:
     title: 'Dokumenty w jednym miejscu'
     text: 'Wgraj formularze i ulotki informacyjne swojego wydarzenia, udostępniaj je linkiem i sprawdzaj, których jeszcze brakuje.'
@@ -1122,6 +1233,31 @@ feature:
       2: 'Jedna baza organizacji, przy wydarzeniu uzupełniana, a nie zastępowana'
       3: 'Trwała strona prywatności, do której można wrócić'
       4: 'Osobne miejsce na dane szczególnych kategorii i ich podstawę prawną'
+  consent:
+    title: 'Zgoda razem z jej treścią'
+    text: 'Pytania o zgodę są częścią formularza, a dokładna treść, na którą ktoś się zgodził, jest przechowywana razem z jego zgłoszeniem.'
+    detail: 'Oznacz pytanie tak/nie jako zgodę — na zdjęcia, wspólną listę przejazdów, newsletter — a treść wyświetlona w tym momencie zostanie skopiowana do samego zgłoszenia. Jeśli w przyszłym roku przeredagujesz pytanie, wcześniejsze zgłoszenia nadal pokażą, na co te osoby faktycznie się zgodziły. Dane wrażliwe, takie jak informacje o zdrowiu, można powiązać z pytaniem o zgodę, które je obejmuje.'
+    point:
+      1: 'Każde pytanie tak/nie można oznaczyć jako zgodę'
+      2: 'Dokładna treść zapisana przy każdym zgłoszeniu'
+      3: 'Dane wrażliwe powiązane ze zgodą, która je obejmuje'
+  coverage:
+    title: 'Formularz zgodny z informacją o prywatności'
+    text: 'Jeśli formularz pyta o dane wrażliwe, których nie wymienia twoja informacja o prywatności, zapisy są wstrzymane, dopóki jedno nie będzie zgodne z drugim.'
+    detail: 'Pytania mają oznaczenia mówiące, jakie dane zbierają. Gdy formularz pyta o coś, czego informacja o prywatności nie deklaruje, albo o dane wrażliwe, których nie obejmuje żadne pytanie o zgodę, wydarzenie przestaje przyjmować zgłoszenia, a jego strona publiczna mówi o tym, zamiast pokazywać formularz, który by się nie powiódł. Edytor formularza oznacza odpowiedzialne pytanie i podaje link do rozwiązania.'
+    point:
+      1: 'Pytania oznaczone rodzajem zbieranych danych'
+      2: 'Zapisy wstrzymane, dopóki formularz pyta o więcej, niż mówi informacja'
+      3: 'Odpowiedzialne pytanie oznaczone w edytorze, z linkiem do rozwiązania'
+  retention:
+    title: 'Terminy usunięcia bez pilnowania ich samemu'
+    text: 'Terminy wynikają z opublikowanych przez ciebie okresów przechowywania. Twój zespół dostaje przypomnienie wcześniej, a o usunięciu zawsze decyduje on sam.'
+    detail: 'Każde zgłoszenie pamięta informację o prywatności, przy której zostało wysłane, więc jego termin wynika z okresu obiecanego w tamtej chwili, liczonego od końca wydarzenia. Dane wrażliwe mają własny, wcześniejszy termin. Osoby uprawnione do usuwania zgłoszeń dostają e-mail przed każdym terminem, mogą go przesunąć, podając powód, i usuwają najpierw dane wrażliwe, później całą resztę, za każdym razem z zapisaną datą. Nic nie jest usuwane automatycznie.'
+    point:
+      1: 'Terminy z opublikowanych okresów przechowywania'
+      2: 'Wcześniejszy termin dla danych wrażliwych'
+      3: 'Przypomnienia e-mailem 30 dni wcześniej i w dniu terminu'
+      4: 'Przesuń z podaniem powodu lub usuń, każdy krok zapisany'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -1136,7 +1272,7 @@ category:
   registration: 'Registrace'
   planning: 'Plánování'
   communication: 'Komunikace'
-  trust: 'Tým a důvěra'
+  trust: 'Přístup a soukromí'
 extra:
   realtime: 'Živé aktualizace pro celý tým'
   languages: 'Pět jazyků rozhraní'
@@ -1258,6 +1394,15 @@ feature:
       3: 'Návrhy, kdo je na řadě — jednotliví lidé, nebo celý pokoj'
       4: 'Spravedlnost je součástí: nejdřív nejméně služeb, pak kdo čeká nejdéle'
       5: 'Úplná historie toho, kdo už byl na řadě'
+  finances:
+    title: 'Výdaje a výplaty'
+    text: 'Vyfoťte doklad hned u pokladny a po akci uvidíte, komu ještě kolik dlužíte.'
+    detail: 'Každý výdaj dostane číslo, které napíšete na papírový doklad, vlastní kategorii a osobu, která platila. Zálohy a výplaty srovnají zůstatek každého na nulu, ke každé výplatě patří podepsané prohlášení a export předá pokladně součty podle kategorií i všechny doklady.'
+    point:
+      1: 'Výdaje zapisujte z mobilu, s fotkou dokladu'
+      2: 'Vlastní kategorie, převzaté do další akce'
+      3: 'Zálohy, částečné výplaty a podepsané vyúčtování'
+      4: 'Export do CSV/XLSX se ZIPem dokladů'
   files:
     title: 'Dokumenty na jednom místě'
     text: 'Nahrajte formuláře a informační listy své akce, sdílejte je odkazem a sledujte, které ještě chybí.'
@@ -1291,4 +1436,29 @@ feature:
       2: 'Jeden základ organizace, u akce doplněný, ne nahrazený'
       3: 'Trvalá stránka o soukromí, na kterou se dá vrátit'
       4: 'Samostatné místo pro zvláštní kategorie údajů a jejich právní základ'
+  consent:
+    title: 'Souhlas i s jeho zněním'
+    text: 'Otázky na souhlas jsou součástí formuláře a přesné znění, se kterým člověk souhlasil, se uchová u jeho přihlášky.'
+    detail: 'Označte otázku ano/ne jako souhlas — s fotkami, se sdíleným seznamem spolujízdy, s newsletterem — a znění zobrazené v tu chvíli se zkopíruje přímo do přihlášky. Když otázku příští rok přeformulujete, dřívější přihlášky stále ukazují, s čím ti lidé skutečně souhlasili. Citlivé údaje, například zdravotní, lze navázat na otázku na souhlas, která je pokrývá.'
+    point:
+      1: 'Každou otázku ano/ne lze označit jako souhlas'
+      2: 'Přesné znění uložené u každé přihlášky'
+      3: 'Citlivé údaje navázané na souhlas, který je pokrývá'
+  coverage:
+    title: 'Formulář, který odpovídá informacím o zpracování'
+    text: 'Pokud se formulář ptá na citlivé údaje, které vaše informace o ochraně osobních údajů neuvádějí, přihlašování se pozastaví, dokud nebude obojí v souladu.'
+    detail: 'Otázky nesou označení, jaký druh údajů sbírají. Když se formulář ptá na něco, co informace o zpracování neuvádějí, nebo na citlivé údaje, které nepokrývá žádná otázka na souhlas, akce přestane přijímat přihlášky a její veřejná stránka to řekne, místo aby ukázala formulář, který by selhal. Editor formuláře označí odpovědnou otázku a odkáže na řešení.'
+    point:
+      1: 'Otázky označené podle druhu sbíraných údajů'
+      2: 'Přihlašování pozastavené, dokud se formulář ptá na víc, než informace uvádějí'
+      3: 'Odpovědná otázka označená v editoru, s odkazem na řešení'
+  retention:
+    title: 'Lhůty pro smazání, které nemusíte hlídat'
+    text: 'Lhůty se řídí dobami uchování, které jste zveřejnili. Váš tým dostane připomenutí předem a o smazání vždy rozhoduje sám.'
+    detail: 'Každá přihláška si pamatuje informace o zpracování, se kterými byla odeslána, takže její lhůta se řídí dobou slíbenou v tu chvíli, počítanou od konce akce. Citlivé údaje mají vlastní, dřívější lhůtu. Kdo smí mazat přihlášky, dostane před každou lhůtou e-mail, může ji s odůvodněním odložit a smaže nejdřív citlivé údaje, později vše ostatní, každý krok se zaznamenaným datem. Nic se nemaže automaticky.'
+    point:
+      1: 'Lhůty podle zveřejněných dob uchování'
+      2: 'Dřívější lhůta pro citlivé údaje'
+      3: 'Připomenutí e-mailem 30 dní předem a v den lhůty'
+      4: 'Odložit s odůvodněním nebo smazat, každý krok zaznamenaný'
 </i18n>

@@ -1,4 +1,5 @@
 import type {
+  AdminAccessGrant,
   EventManager,
   NewsletterManager,
   OrganizationMember,
@@ -6,7 +7,7 @@ import type {
   User,
 } from '#generated/prisma/client.js';
 
-export interface ProfileOrganizationMembership extends OrganizationMember {
+interface ProfileOrganizationMembership extends OrganizationMember {
   organization: {
     id: string;
     verificationStatus: OrganizationVerificationStatus;
@@ -20,4 +21,5 @@ export interface ProfileUser extends Omit<User, 'password'> {
   newsletterManagers: NewsletterManager[];
   organizationMembers: ProfileOrganizationMembership[];
   twoFactor?: { confirmedAt: Date | null } | null;
+  adminAccessGrants: AdminAccessGrant[];
 }

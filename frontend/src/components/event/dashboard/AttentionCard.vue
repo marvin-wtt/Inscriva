@@ -1,7 +1,6 @@
 <template>
   <q-card
     flat
-    bordered
     class="attention-card"
     :class="{
       'attention-card--active': !loading && items.length > 0,
@@ -78,8 +77,14 @@ import DashboardCardHeader from '@/components/event/dashboard/DashboardCardHeade
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useEventFilesStore } from '@/stores/event-files-store';
 import { useEventStatistics } from '@/composables/eventStatistics';
+import { useFinanceStore } from '@/stores/finance-store';
+import { useFeeStore } from '@/stores/fee-store';
+import { isOwing } from '@/utils/registrationFee';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import type { EventPhase } from '@/composables/eventPhase';
+import { usePermissions } from '@/composables/permissions';
+import { SurveyModel } from 'survey-core';
+import { formDataCoverage } from '@inscriva/common/form';
 import {
   LOCAL_TEMPLATE_AGE,
   LOCAL_TEMPLATE_MISSING,
@@ -95,20 +100,39 @@ const {
   registrations = false,
   files = false,
   rooms = false,
+  fees: showFees = false,
+  finances = false,
 } = defineProps<{
   phase: EventPhase;
   loading?: boolean;
   registrations?: boolean;
   files?: boolean;
   rooms?: boolean;
+  /** Sees every expense, and the finance summary. */
+  finances?: boolean;
+  /** Sees registration fees. */
+  fees?: boolean;
 }>();
 
 const { t } = useI18n();
 const router = useRouter();
 const eventDetailsStore = useEventDetailsStore();
 const eventFilesStore = useEventFilesStore();
+const financeStore = useFinanceStore();
+const feeStore = useFeeStore();
 const stats = useEventStatistics();
 const helper = useRegistrationHelper();
+const { can } = usePermissions();
+
+// Names and email addresses no question of the form asks for: hints, as the
+// form editor's check. Only while registrations can still come in.
+const uncollectedContacts = computed<number>(() => {
+  const event = eventDetailsStore.data;
+  if (!event || event.registrationStatus === 'closed') {
+    return 0;
+  }
+  return formDataCoverage(new SurveyModel(event.form)).missing.length;
+});
 
 interface AttentionItem {
   key: string;
@@ -119,6 +143,7 @@ interface AttentionItem {
   template?: string;
   // …or navigates to another management route…
   route?: string;
+  query?: Record<string, string>;
   // …or scrolls to a section of this page.
   anchor?: string;
 }
@@ -127,6 +152,8 @@ const items = computed<AttentionItem[]>(() => {
   const participants = stats.participants.value;
   const event = eventDetailsStore.data;
   const running = phase === 'running';
+  const feesShown = !!showFees;
+  const fees = feeStore.registrations ?? [];
 
   const missingInfo = participants.filter(
     (r) => !helper.email(r) || !helper.fullName(r),
@@ -184,6 +211,14 @@ const items = computed<AttentionItem[]>(() => {
       shown: registrations,
     },
     {
+      key: 'form',
+      label: t('item.form'),
+      count: uncollectedContacts.value,
+      icon: 'fact_check',
+      route: 'management.event.settings.form',
+      shown: can('event.edit'),
+    },
+    {
       key: 'age',
       label: t('item.age'),
       count: ageOutOfRange,
@@ -200,6 +235,46 @@ const items = computed<AttentionItem[]>(() => {
       route: 'management.event.settings.files',
       shown: files && phase !== 'setup',
     },
+    {
+      // Their amounts count already; the bookkeeping needs the paper.
+      key: 'receipts',
+      label: t('item.receipts'),
+      count: financeStore.summary?.receiptsPending.length ?? 0,
+      icon: 'receipt_long',
+      route: 'management.event.finances',
+      query: { tab: 'expenses', pending: 'true' },
+      shown: finances && phase === 'wrapUp',
+    },
+    {
+      // Due whatever the phase: a bill paid late can cost a fee.
+      key: 'unpaidInvoices',
+      label: t('item.unpaidInvoices'),
+      count: financeStore.summary?.receiptsUnpaid.length ?? 0,
+      icon: 'schedule',
+      route: 'management.event.finances',
+      query: { tab: 'expenses', unpaid: 'true' },
+      shown: finances,
+    },
+    {
+      // Paid twice or too much: there is money to give back.
+      key: 'feesOverpaid',
+      label: t('item.feesOverpaid'),
+      count: fees.filter((fee) => fee.balance.overpaid > 0).length,
+      icon: 'currency_exchange',
+      route: 'management.event.finances',
+      query: { tab: 'income', view: 'fees', fees: 'overpaid' },
+      shown: feesShown && phase !== 'setup',
+    },
+    {
+      // Before the event, reminders are the organizer's own mails.
+      key: 'feesOwing',
+      label: t('item.feesOwing'),
+      count: fees.filter(isOwing).length,
+      icon: 'request_quote',
+      route: 'management.event.finances',
+      query: { tab: 'income', view: 'fees', fees: 'owing' },
+      shown: feesShown && (running || phase === 'wrapUp'),
+    },
   ];
 
   return items.filter((item) => item.shown && item.count > 0);
@@ -214,7 +289,10 @@ function goToItem(item: AttentionItem) {
     return;
   }
   if (item.route) {
-    void router.push({ name: item.route });
+    void router.push({
+      name: item.route,
+      ...(item.query ? { query: item.query } : {}),
+    });
     return;
   }
   if (item.anchor) {
@@ -227,11 +305,14 @@ function goToItem(item: AttentionItem) {
 
 <style scoped>
 .attention-card {
-  border-radius: 16px;
+  border-radius: 28px;
+  background: var(--md3-surface-container);
 }
 
+/* Needs attention: a warning outline, like the settings cards' danger one. */
 .attention-card--active {
-  border-color: color-mix(in srgb, var(--md3-warning) 45%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--md3-warning) 45%, transparent);
+  outline-offset: -1px;
 }
 
 .attention-section {
@@ -254,19 +335,20 @@ function goToItem(item: AttentionItem) {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  background: color-mix(in srgb, var(--md3-warning) 6%, var(--md3-surface));
-  border: 1px solid var(--md3-outline-variant);
+  background: color-mix(in srgb, var(--md3-warning) 8%, var(--md3-surface));
+  border: none;
   border-radius: 12px;
-  transition:
-    border-color 0.18s ease,
-    background 0.18s ease;
+  transition: background 0.18s ease;
 }
 
-.attention-item:hover,
+.attention-item:hover {
+  background: var(--md3-surface-container-high);
+}
+
 .attention-item:focus-visible {
   background: var(--md3-surface-container-high);
-  border-color: var(--md3-warning);
-  outline: none;
+  outline: 2px solid var(--md3-warning);
+  outline-offset: -2px;
 }
 
 .attention-item__icon {
@@ -305,8 +387,13 @@ item:
   waitlist: 'Free places for the waiting list'
   rooms: 'Without a room'
   missing: 'Missing contact details'
+  form: 'Contact details the form does not ask for'
   age: 'Age outside event range'
   files: 'Missing files'
+  receipts: 'Missing receipts'
+  unpaidInvoices: 'Invoices to pay'
+  feesOverpaid: 'Fees paid too much'
+  feesOwing: 'Fees still open'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -318,8 +405,13 @@ item:
   waitlist: 'Freie Plätze für die Warteliste'
   rooms: 'Ohne Zimmer'
   missing: 'Fehlende Kontaktdaten'
+  form: 'Kontaktdaten, nach denen das Formular nicht fragt'
   age: 'Alter außerhalb des Bereichs'
   files: 'Fehlende Dateien'
+  receipts: 'Fehlende Belege'
+  unpaidInvoices: 'Offene Rechnungen'
+  feesOverpaid: 'Zu viel gezahlte Beiträge'
+  feesOwing: 'Offene Beiträge'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -331,8 +423,13 @@ item:
   waitlist: 'Places libres pour la liste d’attente'
   rooms: 'Sans chambre'
   missing: 'Coordonnées manquantes'
+  form: 'Coordonnées que le formulaire ne demande pas'
   age: 'Âge hors de la plage'
   files: 'Fichiers manquants'
+  receipts: 'Justificatifs manquants'
+  unpaidInvoices: 'Factures à payer'
+  feesOverpaid: 'Frais trop payés'
+  feesOwing: 'Frais encore dus'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -344,8 +441,13 @@ item:
   waitlist: 'Wolne miejsca dla listy oczekujących'
   rooms: 'Bez pokoju'
   missing: 'Brakujące dane kontaktowe'
+  form: 'Dane kontaktowe, o które formularz nie pyta'
   age: 'Wiek poza zakresem'
   files: 'Brakujące pliki'
+  receipts: 'Brakujące paragony'
+  unpaidInvoices: 'Faktury do zapłaty'
+  feesOverpaid: 'Nadpłacone opłaty'
+  feesOwing: 'Nieopłacone opłaty'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -357,6 +459,11 @@ item:
   waitlist: 'Volná místa pro čekací listinu'
   rooms: 'Bez pokoje'
   missing: 'Chybějící kontaktní údaje'
+  form: 'Kontaktní údaje, na které se formulář neptá'
   age: 'Věk mimo rozsah'
   files: 'Chybějící soubory'
+  receipts: 'Chybějící doklady'
+  unpaidInvoices: 'Faktury k zaplacení'
+  feesOverpaid: 'Přeplacené poplatky'
+  feesOwing: 'Nezaplacené poplatky'
 </i18n>

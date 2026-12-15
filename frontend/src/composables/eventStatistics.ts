@@ -1,6 +1,6 @@
-import type { Registration } from '@camp-registration/common/entities';
-import type { PerGroup } from '@camp-registration/common/entities';
-import { sumGroupValues } from '@camp-registration/common/utils';
+import type { Registration } from '@inscriva/common/entities';
+import type { PerGroup } from '@inscriva/common/entities';
+import { sumGroupValues } from '@inscriva/common/utils';
 import { computed } from 'vue';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useRegistrationsStore } from '@/stores/registration-store';
@@ -109,6 +109,11 @@ export function useEventStatistics() {
    */
   const acceptedParticipants = computed<Registration[]>(() =>
     participants.value.filter((r) => r.status === 'ACCEPTED'),
+  );
+
+  /** Accepted staff: every role but participant, actually attending. */
+  const acceptedStaff = computed<Registration[]>(() =>
+    staff.value.filter((r) => r.status === 'ACCEPTED'),
   );
 
   /** Non-participant registrations grouped by their role string. */
@@ -398,6 +403,7 @@ export function useEventStatistics() {
     registrations,
     participants,
     acceptedParticipants,
+    acceptedStaff,
     staff,
     staffByRole,
     counts,

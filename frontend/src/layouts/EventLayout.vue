@@ -24,11 +24,16 @@
             class="event-brand row items-center no-wrap"
             :aria-label="t('app_name')"
           >
-            <q-avatar class="event-brand__logo">
-              <!-- TODO: replace with the brand logo once available -->
-              <q-icon name="cabin" />
-            </q-avatar>
-            <span class="event-brand__name text-weight-medium q-ml-sm">
+            <img
+              :src="logo"
+              alt=""
+              class="event-brand__logo"
+              data-test="app-brand-logo"
+            />
+            <span
+              class="event-brand__name brand-name q-ml-sm"
+              data-test="app-brand-name"
+            >
               {{ t('app_name') }}
             </span>
           </router-link>
@@ -88,6 +93,16 @@
         >
           {{ t('footer.contact') }}
         </router-link>
+        <!-- A plain href: the docs are a separate site, not a route. Public pages
+             are mostly visited by participants, so it opens their section. -->
+        <a
+          class="event-footer__link"
+          :href="docsUrl()"
+          target="_blank"
+          rel="noopener"
+        >
+          {{ t('footer.help') }}
+        </a>
       </nav>
     </q-footer>
   </q-layout>
@@ -96,15 +111,17 @@
 <script lang="ts" setup>
 import LocaleSwitch from '@/components/common/localization/LocaleSwitch.vue';
 import { useI18n } from 'vue-i18n';
-import { useMeta } from 'quasar';
+import { useMeta, useQuasar } from 'quasar';
+import symbolLight from '@/assets/brand/symbol-light.svg';
+import symbolDark from '@/assets/brand/symbol-dark.svg';
 import ProfileMenu from '@/components/common/ProfileMenu.vue';
+import { docsUrl } from '@/utils/docsUrl';
 import { storeToRefs } from 'pinia';
 import { computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
-import { MToolbar } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eToolbar';
 
 const { t } = useI18n();
 const { to } = useObjectTranslation();
@@ -112,6 +129,13 @@ const route = useRoute();
 const authStore = useAuthStore();
 const eventDetailStore = useEventDetailsStore();
 const { data: event } = storeToRefs(eventDetailStore);
+
+const quasar = useQuasar();
+
+// The symbol is drawn in fixed brand colors, one variant per surface tone.
+const logo = computed<string>(() =>
+  quasar.dark.isActive ? symbolDark : symbolLight,
+);
 
 const year = new Date().getFullYear();
 
@@ -151,10 +175,12 @@ useMeta(() => {
 
 .event-nav {
   gap: 0.5rem;
+  min-width: 0;
   pointer-events: auto;
 }
 
 .event-toolbar {
+  flex-shrink: 0;
   pointer-events: auto;
 }
 
@@ -178,6 +204,7 @@ useMeta(() => {
 }
 
 .event-brand {
+  min-width: 0;
   height: var(--event-pill-size);
   padding: 4px 0.75rem 4px 4px;
   border-radius: 1.5rem;
@@ -200,14 +227,21 @@ useMeta(() => {
 }
 
 .event-brand__logo {
-  font-size: var(--event-control-size);
-  background: var(--md3-primary-container);
-  color: var(--md3-on-primary-container);
+  height: var(--event-control-size);
+  width: auto;
+  flex-shrink: 0;
 }
 
+/*
+ * Smaller than the standalone wordmark: here the event is the subject and the
+ * app only the host. A long APP_NAME truncates instead of crowding the controls.
+ */
 .event-brand__name {
-  font-size: 0.95rem;
-  letter-spacing: 0.01em;
+  font-size: 20px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /*
@@ -270,6 +304,10 @@ useMeta(() => {
   .event-brand {
     height: var(--event-control-size);
     padding: 0 0.5rem 0 0;
+  }
+
+  .event-brand__name {
+    font-size: 18px;
   }
 
   .event-toolbar.q-toolbar--floating {
@@ -338,6 +376,7 @@ footer:
   imprint: 'Imprint'
   privacy_policy: 'Privacy Policy'
   contact: 'Contact'
+  help: 'Help'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -348,6 +387,7 @@ footer:
   imprint: 'Impressum'
   privacy_policy: 'Datenschutzerklärung'
   contact: 'Kontakt'
+  help: 'Hilfe'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -358,6 +398,7 @@ footer:
   imprint: 'Mentions légales'
   privacy_policy: 'Politique de confidentialité'
   contact: 'Contact'
+  help: 'Aide'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -368,6 +409,7 @@ footer:
   imprint: 'Nota prawna'
   privacy_policy: 'Polityka prywatności'
   contact: 'Kontakt'
+  help: 'Pomoc'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -378,4 +420,5 @@ footer:
   imprint: 'Tiráž'
   privacy_policy: 'Zásady ochrany osobních údajů'
   contact: 'Kontakt'
+  help: 'Nápověda'
 </i18n>

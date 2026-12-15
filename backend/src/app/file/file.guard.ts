@@ -1,15 +1,15 @@
 import type { Request } from 'express';
 import type { GuardFn } from '#core/guard';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 
 type File = Exclude<Request['models']['file'], undefined>;
 
 type MaybePromise<T> = T | Promise<T>;
 
-export type FileGuardResolver = (req: Request) => MaybePromise<GuardFn>;
+type FileGuardResolver = (req: Request) => MaybePromise<GuardFn>;
 
-export type FileAccessType = 'view' | 'edit' | 'delete';
+type FileAccessType = 'view' | 'edit' | 'delete';
 
 export type FileGuardResolvers = Partial<
   Record<FileAccessType, FileGuardResolver>
@@ -97,7 +97,7 @@ async function resolveFileAccessGuard(
   return resolver(req);
 }
 
-export function fileAccessGuard(accessType: FileAccessType): GuardFn {
+function fileAccessGuard(accessType: FileAccessType): GuardFn {
   return async (req) => {
     const guard = await resolveFileAccessGuard(req, accessType);
 

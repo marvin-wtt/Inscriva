@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RealtimeEvent } from '@camp-registration/common/realtime';
+import type { RealtimeEvent } from '@inscriva/common/realtime';
 import { RedisRealtimeBus } from '#core/realtime/RedisRealtimeBus';
 import logger from '#core/logger';
 
@@ -147,8 +147,8 @@ describe('RedisRealtimeBus', () => {
 
     expect(listener).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith(
+      { err: expect.any(Error) },
       'Failed to parse realtime message',
-      expect.any(Error),
     );
   });
 
@@ -160,12 +160,12 @@ describe('RedisRealtimeBus', () => {
     subscriber.emit('error', new Error('subscriber down'));
 
     expect(logger.error).toHaveBeenCalledWith(
+      { err: expect.any(Error) },
       'Realtime publisher error',
-      expect.any(Error),
     );
     expect(logger.error).toHaveBeenCalledWith(
+      { err: expect.any(Error) },
       'Realtime subscriber error',
-      expect.any(Error),
     );
   });
 
@@ -180,8 +180,8 @@ describe('RedisRealtimeBus', () => {
     await new Promise((resolve) => setImmediate(resolve));
 
     expect(logger.error).toHaveBeenCalledWith(
+      { err: failure },
       'Failed to subscribe to realtime channel',
-      failure,
     );
   });
 

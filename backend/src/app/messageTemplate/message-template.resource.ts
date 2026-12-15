@@ -1,6 +1,6 @@
 import { JsonResource } from '#core/resource/JsonResource';
 import type { MessageTemplate, File } from '#generated/prisma/client.js';
-import type { MessageTemplate as MessageTemplateData } from '@camp-registration/common/entities';
+import type { MessageTemplate as MessageTemplateData } from '@inscriva/common/entities';
 import { FileResource } from '#app/file/file.resource';
 
 export interface MessageTemplateWithFiles extends MessageTemplate {
@@ -19,6 +19,7 @@ export class MessageTemplateResource extends JsonResource<
       subject: this.data.subject,
       body: this.data.body,
       priority: this.data.priority,
+      paused: this.data.paused,
       replyTo: this.data.replyTo ?? null,
       attachments: FileResource.collection(this.data.attachments).transform(),
       updatedAt: this.data.updatedAt?.toISOString() ?? null,

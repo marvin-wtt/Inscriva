@@ -99,7 +99,7 @@ import type {
   Chore,
   ChoreCreateData,
   ChoreUpdateData,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { useChoreStore } from '@/stores/chore-store';
 import { useChoreAssignmentStore } from '@/stores/chore-assignment-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
@@ -179,8 +179,7 @@ async function performChoreDelete(chore: Chore) {
   await choreStore.deleteData(chore.id);
   // Deleting a chore cascades its assignments server-side; no
   // per-assignment realtime event fires for that, so refetch explicitly.
-  choreAssignmentStore.reset();
-  await choreAssignmentStore.fetchData();
+  await choreAssignmentStore.reload();
 }
 
 function deleteChore(chore: Chore) {

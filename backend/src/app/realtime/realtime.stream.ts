@@ -1,10 +1,11 @@
 import type { Request, RequestHandler, Response } from 'express';
+import { excludeFromRequestMetrics } from '#core/metrics/http-metrics.middleware';
 import httpStatus from 'http-status';
-import type { RealtimeEvent } from '@camp-registration/common/realtime';
-import type { Permission } from '@camp-registration/common/permissions';
+import type { RealtimeEvent } from '@inscriva/common/realtime';
+import type { ScopeGrant } from '@inscriva/common/permissions';
 import { RealtimeService } from '#core/realtime/RealtimeService';
 import { resolve } from '#core/ioc/container';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
 import logger from '#core/logger';
 
 // Proxies (and the compression middleware) may buffer the stream; a periodic
@@ -20,7 +21,7 @@ export interface RealtimeSubscriber {
    * ever affect the permissions of that one manager, never anyone else's.
    */
   managerId: string;
-  permissions: ReadonlySet<Permission>;
+  permissions: ReadonlySet<ScopeGrant<'event'>>;
   /** Event-manager expiry; `null` = never expires. */
   expiresAt: Date | null;
   /**
@@ -55,10 +56,14 @@ export function shouldDeliver(
   event: RealtimeEvent,
   subscriber: RealtimeSubscriber,
 ): boolean {
-  return (
-    event.requiredPermission === undefined ||
-    subscriber.permissions.has(event.requiredPermission)
-  );
+  const required = event.requiredPermission;
+  if (required === undefined) {
+    return true;
+  }
+
+  return typeof required === 'string'
+    ? subscriber.permissions.has(required)
+    : required.some((permission) => subscriber.permissions.has(permission));
 }
 
 const isExpired = (subscriber: RealtimeSubscriber): boolean =>
@@ -151,6 +156,8 @@ export function realtimeStream(
       }
     };
 
+    // Open for minutes: counted by the realtime subscriber gauge instead.
+    excludeFromRequestMetrics(res);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
@@ -201,8 +208,8 @@ export function realtimeStream(
           // client's EventSource reconnects and the connect guard
           // re-validates.
           logger.warn(
+            { err: error },
             'Failed to refresh realtime subscriber permissions — ending stream',
-            error,
           );
           close();
         })

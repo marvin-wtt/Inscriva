@@ -2,11 +2,11 @@ import { BaseService } from '#core/base/BaseService';
 import { inject, injectable } from 'inversify';
 import type {
   NewsletterManagerRole,
-  NewsletterPermission,
-} from '@camp-registration/common/permissions';
+  ScopeGrant,
+} from '@inscriva/common/permissions';
 import { permissionRegistry } from '#core/permission/permission.registry';
 import { OrganizationMemberService } from '#app/organizationMember/organization-member.service';
-import type { AccountDeletionBlocker } from '@camp-registration/common/entities';
+import type { AccountDeletionBlocker } from '@inscriva/common/entities';
 
 @injectable()
 export class NewsletterManagerService extends BaseService {
@@ -40,7 +40,7 @@ export class NewsletterManagerService extends BaseService {
   async getManagerPermissions(
     newsletterId: string,
     userId: string,
-  ): Promise<ReadonlySet<NewsletterPermission> | null> {
+  ): Promise<ReadonlySet<ScopeGrant<'newsletter'>> | null> {
     const [manager, organizationPermissions] = await Promise.all([
       this.getManagerByUserId(newsletterId, userId),
       this.organizationMembers.getOrganizationNewsletterPermissions(

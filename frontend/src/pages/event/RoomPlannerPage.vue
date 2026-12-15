@@ -5,7 +5,15 @@
     padding
     class="room-planner row justify-center"
   >
-    <div class="planner-content col-12 col-md-11 col-lg-10 column no-wrap">
+    <registration-data-purged-state
+      v-if="registrationsPurged"
+      class="col-12"
+    />
+
+    <div
+      v-else
+      class="planner-content col-12 col-md-11 col-lg-10 column no-wrap"
+    >
       <page-header
         :title="t('title')"
         :subtitle="t('subtitle')"
@@ -97,6 +105,31 @@
             </q-menu>
           </m-btn>
           <m-btn
+            v-if="can('event.rooms.beds.edit')"
+            icon="group_add"
+            square
+            round
+            text
+            :disable="loading"
+            :aria-label="t('action.wishes')"
+            @click="editWishes()"
+          >
+            <q-badge
+              v-if="answersToReview > 0"
+              floating
+              rounded
+              color="error"
+              :label="answersToReview"
+            />
+            <q-tooltip>
+              {{
+                answersToReview > 0
+                  ? t('action.wishesToReview', { count: answersToReview })
+                  : t('action.wishes')
+              }}
+            </q-tooltip>
+          </m-btn>
+          <m-btn
             v-if="can('event.rooms.edit')"
             icon="swap_vert"
             square
@@ -165,8 +198,12 @@
           >
             <q-list class="unassigned-list">
               <q-item
-                v-for="person in availablePeople"
+                v-for="{ person, run, caption } in unassignedEntries"
                 :key="person.id"
+                :class="[
+                  run ? `unassigned-item--${run}` : undefined,
+                  highlightClass(wishContext, person.id),
+                ]"
               >
                 <q-item-section
                   v-if="person.group"
@@ -175,15 +212,25 @@
                   <country-icon :country="person.group" />
                 </q-item-section>
                 <q-item-section>
-                  <q-item-label class="ellipsis">
-                    {{ person.name }}
+                  <q-item-label class="row items-center no-wrap">
+                    <roommate-group-chip
+                      :person
+                      class="q-mr-sm"
+                    />
+                    <span class="ellipsis">{{ person.name }}</span>
+                  </q-item-label>
+                  <q-item-label
+                    v-if="caption"
+                    caption
+                    class="ellipsis"
+                  >
+                    {{ caption }}
                   </q-item-label>
                 </q-item-section>
-                <q-item-section
-                  v-if="person.age !== undefined"
-                  side
-                >
-                  {{ person.age }}
+                <q-item-section side>
+                  <span v-if="person.age !== undefined">
+                    {{ person.age }}
+                  </span>
                 </q-item-section>
               </q-item>
             </q-list>
@@ -199,6 +246,31 @@
             size="16px"
           />
           {{ t('stats.allAssigned') }}
+        </div>
+
+        <roommate-wish-summary
+          :largest-room
+          @focus="focusPerson"
+        />
+
+        <div
+          v-if="highlightedPerson"
+          class="stat-chip stat-chip--highlight"
+        >
+          <q-icon
+            name="people"
+            size="16px"
+          />
+          {{ t('stats.highlight', { name: highlightedPerson.name }) }}
+          <q-btn
+            icon="close"
+            size="10px"
+            flat
+            round
+            dense
+            :aria-label="t('action.clearHighlight')"
+            @click="highlighted = null"
+          />
         </div>
       </div>
 
@@ -249,10 +321,12 @@
       >
         <room-list
           v-for="room in rooms"
+          :id="`room-${room.id}`"
           :key="room.id"
           :room
           :name="room.name"
           :people="availablePeople"
+          :placed
           :editable="can('event.rooms.edit')"
           :deletable="can('event.rooms.delete')"
           :assignable="can('event.rooms.beds.edit')"
@@ -261,6 +335,7 @@
           @edit="editRoom(room)"
           @delete="deleteRoom(room.id)"
           @update="(position, val) => onBedUpdate(room, position, val)"
+          @swap="(position, option) => swapBeds(room, position, option)"
         />
 
         <!-- Room adder skeleton -->
@@ -278,9 +353,11 @@
 import PageHeader from '@/components/common/PageHeader.vue';
 import { computed, ref } from 'vue';
 import { useQuasar } from 'quasar';
+import { storeToRefs } from 'pinia';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useRegistrationsStore } from '@/stores/registration-store';
-import type { Roommate, RoomWithRoommates } from '@/types/Room';
+import { useRoomStore } from '@/stores/room-store';
+import type { PlacedRoommate, Roommate, RoomWithRoommates } from '@/types/Room';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import RoomList from '@/components/event/roomPlanner/RoomList.vue';
@@ -288,31 +365,38 @@ import RoomListSkeleton from '@/components/event/roomPlanner/RoomListSkeleton.vu
 import RoomOrderDialog from '@/components/event/roomPlanner/dialogs/RoomOrderDialog.vue';
 import RoomCreateDialog from '@/components/event/roomPlanner/dialogs/RoomCreateDialog.vue';
 import RoomEditDialog from '@/components/event/roomPlanner/dialogs/RoomEditDialog.vue';
+import RoommateWishesDialog from '@/components/event/roomPlanner/dialogs/RoommateWishesDialog.vue';
+import RoommateGroupChip from '@/components/event/roomPlanner/RoommateGroupChip.vue';
+import RoommateWishSummary from '@/components/event/roomPlanner/RoommateWishSummary.vue';
+import { highlightClass } from '@/components/event/roomPlanner/roommateWishes';
+import { useRoommateWishes } from '@/components/event/roomPlanner/useRoommateWishes';
+import { useRoommatePreferenceStore } from '@/stores/roommate-preference-store';
+import { useObjectTranslation } from '@/composables/objectTranslation';
 import type {
   Room,
   RoomCreateData,
   RoomUpdateData,
   Registration,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { useI18n } from 'vue-i18n';
 import { usePermissions } from '@/composables/permissions';
-import { useServiceHandler } from '@/composables/serviceHandler';
-import { useRealtimeCollection } from '@/composables/realtimeCollection';
+import RegistrationDataPurgedState from '@/components/privacy/RegistrationDataPurgedState.vue';
 import { formatPersonName } from '@/utils/formatters';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import { useEventSettings } from '@/composables/eventSettings';
-import { SETTING_KEYS } from '@camp-registration/common/settings';
-import type { RoomPlannerSettings } from '@camp-registration/common/settings';
-import { useAPIService } from '@/services/APIService';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
+import { SETTING_KEYS } from '@inscriva/common/settings';
+import type { RoomPlannerSettings } from '@inscriva/common/settings';
 
 const quasar = useQuasar();
 const { t } = useI18n();
-const apiService = useAPIService();
 const eventDetailsStore = useEventDetailsStore();
 const registrationsStore = useRegistrationsStore();
+const roomStore = useRoomStore();
+const preferenceStore = useRoommatePreferenceStore();
+const { to } = useObjectTranslation();
 const registrationHelper = useRegistrationHelper();
 const { can } = usePermissions();
+const { registrationsPurged } = storeToRefs(eventDetailsStore);
 
 const addLoading = ref(false);
 
@@ -332,48 +416,34 @@ const sortByOptions = computed<
 >(() => [
   { label: t('settings.sortBy.option.age'), value: 'age' },
   { label: t('settings.sortBy.option.name'), value: 'name' },
+  { label: t('settings.sortBy.option.preferences'), value: 'preferences' },
 ]);
-
-const {
-  data,
-  isLoading,
-  error: roomError,
-  invalidate,
-  withProgressNotification,
-  withErrorNotification,
-  lazyFetch,
-  backgroundFetch,
-  queryParam,
-  asyncUpdate,
-  requestPending,
-  checkNotNullWithError,
-} = useServiceHandler<Room[]>();
-
-// React to live room/bed changes pushed from other clients while the planner
-// is open (bed changes arrive as 'room updated' events for the parent room;
-// bulk reorders arrive as one collection-level invalidation).
-useRealtimeCollection<Room>('room', {
-  data,
-  invalidate,
-  reload: () => fetchRooms({ background: true }),
-  fetchOne: (eventId, id) => apiService.fetchRoom(eventId, id),
-});
 
 // Started during setup, not awaited: the stores flag themselves loading before
 // the first render, so the page renders its skeletons instead of an idle frame.
 void registrationsStore.fetchData();
-void fetchRooms();
+void roomStore.fetchData();
+void preferenceStore.fetchData();
 
 const loading = computed<boolean>(() => {
-  return registrationsStore.isLoading || isLoading.value;
+  return (
+    registrationsStore.isLoading ||
+    roomStore.isLoading ||
+    preferenceStore.isLoading
+  );
 });
 
 const error = computed<string | null>(() => {
-  return eventDetailsStore.error ?? registrationsStore.error ?? roomError.value;
+  return (
+    eventDetailsStore.error ??
+    registrationsStore.error ??
+    roomStore.error ??
+    preferenceStore.error
+  );
 });
 
 const updateInProgress = computed<boolean>(() => {
-  return requestPending.value;
+  return roomStore.requestPending;
 });
 
 const locales = computed<string[] | undefined>(() => {
@@ -381,11 +451,11 @@ const locales = computed<string[] | undefined>(() => {
 });
 
 const rooms = computed<RoomWithRoommates[]>(() => {
-  if (!data.value) {
+  if (!roomStore.data) {
     return [];
   }
 
-  return data.value
+  return roomStore.data
     .map(mapResponseRoom)
     .sort((a, b) => a.sortOrder - b.sortOrder);
 });
@@ -407,42 +477,128 @@ const missingBeds = computed<number>(() => {
   return Math.max(0, required - totalBeds.value);
 });
 
-const availablePeople = computed<Roommate[]>(() => {
-  const localRooms = rooms.value;
-  const registrations: Registration[] | undefined = registrationsStore.data;
-
-  if (localRooms === undefined || registrations === undefined) {
-    return [];
-  }
-
-  const filterStatusAccepted = (registration: Registration): boolean => {
-    return registration.status === 'ACCEPTED';
-  };
-
-  // Filter out people who are already in a group
-  const filterUnassigned = (registration: Registration): boolean => {
-    return !localRooms.some((room) => {
-      return room.beds.some((value) => value?.person?.id === registration.id);
-    });
-  };
-
-  const sortByAge = (a: Roommate, b: Roommate) =>
-    (a.age ?? 999) - (b.age ?? 999);
-  const sortByName = (a: Roommate, b: Roommate) => a.name.localeCompare(b.name);
-
-  return registrations
-    .filter(filterStatusAccepted)
-    .filter(filterUnassigned)
-    .map(mapRegistrationRoommate)
-    .sort(settings.sortBy === 'name' ? sortByName : sortByAge);
+const acceptedPeople = computed<Roommate[]>(() => {
+  return (registrationsStore.data ?? [])
+    .filter((registration) => registration.status === 'ACCEPTED')
+    .map(mapRegistrationRoommate);
 });
 
-async function fetchRooms(opts?: { background?: boolean }) {
-  const eventId = queryParam('eventId');
+const {
+  context: wishContext,
+  wishes,
+  roomByPerson,
+  largestRoom,
+  highlighted,
+  highlightedPerson,
+  focusPerson,
+} = useRoommateWishes({
+  rooms,
+  people: acceptedPeople,
+  preferences: () => preferenceStore.data,
+  filters: () => settings,
+  editWishes,
+});
 
-  const cid = checkNotNullWithError(eventId);
-  const fetcher = () => apiService.fetchRooms(cid);
-  await (opts?.background ? backgroundFetch(fetcher) : lazyFetch(fetcher));
+// Form answers about roommates that no one has looked at yet, or that changed.
+const answersToReview = computed<number>(() => {
+  const accepted = new Set(acceptedPeople.value.map((person) => person.id));
+  return preferenceStore.toReview.filter((id) => accepted.has(id)).length;
+});
+
+const sortByAge = (a: Roommate, b: Roommate) => (a.age ?? 999) - (b.age ?? 999);
+const sortByName = (a: Roommate, b: Roommate) => a.name.localeCompare(b.name);
+
+// The planner's sort setting, shared by the waiting list and the swap list.
+function orderPeople(people: Roommate[]): Roommate[] {
+  const sorted = [...people].sort(
+    settings.sortBy === 'name' ? sortByName : sortByAge,
+  );
+  if (settings.sortBy !== 'preferences') {
+    return sorted;
+  }
+
+  // Linked people stay together, groups ordered by their youngest member.
+  const groups = new Map<string, Roommate[]>();
+  for (const person of sorted) {
+    const key = wishes.value.groupOf(person.id).sort()[0]!;
+    groups.set(key, [...(groups.get(key) ?? []), person]);
+  }
+  return [...groups.values()].flat();
+}
+
+const placed = computed<PlacedRoommate[]>(() => {
+  const all = rooms.value.flatMap((room) =>
+    room.beds.flatMap((bed) =>
+      bed.person
+        ? [
+            {
+              person: bed.person,
+              roomId: room.id,
+              roomName: to(room.name),
+              bedId: bed.id,
+            },
+          ]
+        : [],
+    ),
+  );
+  const rank = new Map(
+    orderPeople(all.map((p) => p.person)).map((person, i) => [person.id, i]),
+  );
+  return all.sort((a, b) => rank.get(a.person.id)! - rank.get(b.person.id)!);
+});
+
+const availablePeople = computed<Roommate[]>(() =>
+  orderPeople(
+    acceptedPeople.value.filter((person) => !roomByPerson.value.has(person.id)),
+  ),
+);
+
+type Run = 'start' | 'middle' | 'end';
+
+const unassignedEntries = computed(() => {
+  const people = availablePeople.value;
+  const grouped = settings.sortBy === 'preferences';
+  const sameGroup = (a?: Roommate, b?: Roommate) =>
+    !!a && !!b && wishes.value.groupOf(a.id).includes(b.id);
+
+  return people.map((person, index) => {
+    let run: Run | undefined;
+    if (grouped) {
+      const prev = sameGroup(people[index - 1], person);
+      const next = sameGroup(person, people[index + 1]);
+      run = prev && next ? 'middle' : next ? 'start' : prev ? 'end' : undefined;
+    }
+    return { person, run, caption: wishTarget(person) };
+  });
+});
+
+// Where the first wished person who already has a bed sleeps.
+function wishTarget(person: Roommate): string | undefined {
+  for (const wish of wishes.value.wishesOf(person.id)) {
+    const room = roomByPerson.value.get(wish.to.id);
+    if (!room || wish.state === 'impossible') {
+      continue;
+    }
+    const free = room.beds.filter((bed) => !bed.person).length;
+    return t('wishTarget', {
+      name: wish.to.name,
+      room: to(room.name),
+      free,
+    });
+  }
+  return undefined;
+}
+
+function editWishes(personId?: string) {
+  quasar.dialog({
+    component: RoommateWishesDialog,
+    componentProps: {
+      people: [...acceptedPeople.value].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      ),
+      initialPersonId: personId ?? highlighted.value,
+    },
+  });
 }
 
 function addRoom() {
@@ -476,8 +632,10 @@ function editRoom(room: RoomWithRoommates): void {
         locales: locales.value,
       },
     })
-    .onOk((payload: RoomUpdateData & { capacity: number }) => {
-      void updateRoom(room, payload);
+    .onOk(({ capacity, ...payload }: RoomUpdateData) => {
+      // An unchanged count is stale if beds changed elsewhere meanwhile.
+      const resized = capacity !== undefined && capacity !== room.beds.length;
+      void updateRoom(room, resized ? { ...payload, capacity } : payload);
     });
 }
 
@@ -503,83 +661,20 @@ function onBedUpdate(
   void updateBed(room, position, roommate);
 }
 
-async function createRoom(
-  createData: RoomCreateData,
-): Promise<Room | undefined> {
-  const eventId = queryParam('eventId');
-
-  return withProgressNotification('create', async () => {
-    const room = await apiService.createRoom(eventId, createData);
-
-    data.value?.push(room);
-
-    return room;
-  });
+function createRoom(createData: RoomCreateData) {
+  return roomStore.createData(createData);
 }
 
-async function updateRoom(
-  room: RoomWithRoommates,
-  { capacity, ...updateData }: RoomUpdateData & { capacity: number },
-): Promise<Room | undefined> {
-  const eventId = queryParam('eventId');
-
-  return withProgressNotification('update', async () => {
-    let updatedRoom = await apiService.updateRoom(eventId, room.id, updateData);
-
-    const diff = capacity - room.beds.length;
-    if (diff > 0) {
-      for (let i = 0; i < diff; i++) {
-        await apiService.createBed(eventId, room.id);
-      }
-    } else if (diff < 0) {
-      // Remove empty beds only, starting from the last one
-      const removableBeds = room.beds.filter((bed) => !bed.person).slice(diff);
-      for (const bed of removableBeds) {
-        await apiService.deleteBed(eventId, room.id, bed.id);
-      }
-    }
-
-    if (diff !== 0) {
-      updatedRoom = await apiService.fetchRoom(eventId, room.id);
-    }
-
-    const index = data.value?.findIndex((value) => value.id === room.id);
-    if (index !== undefined && index != -1) {
-      data.value?.splice(index, 1, updatedRoom);
-    }
-
-    return updatedRoom;
-  });
+function updateRoom(room: RoomWithRoommates, updateData: RoomUpdateData) {
+  return roomStore.updateData(room.id, updateData);
 }
 
-async function bulkUpdateRooms(
-  rooms: RoomWithRoommates[],
-): Promise<Room[] | undefined> {
-  const eventId = queryParam('eventId');
-
-  return withProgressNotification('update', async () => {
-    const updatedRooms = await apiService.bulkUpdateRooms(eventId, rooms);
-
-    data.value = data.value?.map((room) => {
-      return updatedRooms.find((r) => r.id === room.id) ?? room;
-    });
-
-    return updatedRooms;
-  });
+function bulkUpdateRooms(rooms: RoomWithRoommates[]) {
+  return roomStore.reorder(rooms);
 }
 
-async function deleteRoom(roomId: string) {
-  const eventId = queryParam('eventId');
-
-  await withProgressNotification('delete', async () => {
-    await apiService.deleteRoom(eventId, roomId);
-
-    // Remove the room from the list
-    const index = data.value?.findIndex((value) => value.id === roomId);
-    if (index !== undefined && index != -1) {
-      data.value?.splice(index, 1);
-    }
-  });
+function deleteRoom(roomId: string) {
+  return roomStore.deleteData(roomId);
 }
 
 async function updateBed(
@@ -587,51 +682,35 @@ async function updateBed(
   position: number,
   person: Roommate | null,
 ) {
-  const eventId = queryParam('eventId');
-  const roomId = room.id;
   const bedId = room.beds[position]?.id;
-  const registrationId = person?.id ?? null;
-
   if (bedId === undefined) {
     return;
   }
 
-  let succeeded = false;
-  await asyncUpdate(() => {
-    return withErrorNotification('update-bed', async () => {
-      const updatedBed = await apiService.updateBed(
-        eventId,
-        roomId,
-        bedId,
-        registrationId,
-      );
+  try {
+    await roomStore.updateBed(room.id, bedId, person?.id ?? null);
+  } finally {
+    // The registration store holds each person's room as well — invalidated
+    // even on failure, as the server may have applied it.
+    registrationsStore.invalidate();
+  }
+}
 
-      // Invalidate the registration store to ensure the data is fresh
-      // The registration store will contains the room as well
-      registrationsStore.invalidate();
-
-      succeeded = true;
-      return updatedBed;
-    });
-  });
-
-  // withErrorNotification swallows request failures, so only update the local
-  // state once the request actually succeeded — otherwise a rejected request
-  // would leave a phantom assignment in the UI that was never persisted.
-  if (!succeeded) {
+async function swapBeds(
+  room: RoomWithRoommates,
+  position: number,
+  option: PlacedRoommate,
+) {
+  const bedId = room.beds[position]?.id;
+  if (bedId === undefined) {
     return;
   }
 
-  data.value = data.value!.map((r) => {
-    if (r.id !== roomId) {
-      return r;
-    }
-
-    const updatedRoom = { ...r };
-    updatedRoom.beds[position] = { id: bedId, registrationId };
-
-    return updatedRoom;
-  });
+  try {
+    await roomStore.swapBeds(room.id, bedId, option.bedId);
+  } finally {
+    registrationsStore.invalidate();
+  }
 }
 
 function mapRegistrationRoommate(registration: Registration): Roommate {
@@ -780,6 +859,35 @@ function findRegistrationById(registrationId: string | null) {
   margin-top: 1px;
 }
 
+.stat-chip--highlight {
+  padding-right: 4px;
+  border-color: var(--md3-primary);
+
+  color: var(--md3-primary);
+}
+
+.unassigned-item--start,
+.unassigned-item--middle,
+.unassigned-item--end {
+  border-left: 3px solid var(--md3-primary);
+}
+
+.unassigned-item--start {
+  border-top-left-radius: 8px;
+}
+
+.unassigned-item--end {
+  border-bottom-left-radius: 8px;
+}
+
+.wish-focus {
+  background: rgba(var(--md3-primary-rgb), 0.08);
+}
+
+.wish-dim {
+  opacity: 0.4;
+}
+
 .unassigned-list {
   min-width: 220px;
   max-height: 320px;
@@ -827,6 +935,9 @@ subtitle: 'Assign participants and staff to rooms and beds.'
 action:
   add: 'Add room'
   reorder: 'Reorder rooms'
+  wishes: 'Roommate wishes'
+  wishesToReview: 'Roommate wishes: {count} answers to review'
+  clearHighlight: 'Show everyone'
   settings: 'Planner settings'
 
 stats:
@@ -834,6 +945,7 @@ stats:
   missingBeds: '{count} beds missing'
   unassigned: '{count} waiting for a bed'
   allAssigned: 'Everyone has a bed'
+  highlight: 'Wishes of {name}'
 
 settings:
   sortBy:
@@ -841,6 +953,7 @@ settings:
     option:
       age: 'Age'
       name: 'Name'
+      preferences: 'Wishes'
   title: 'Assignment filters'
   skipGenderFilter:
     label: 'Skip gender filter'
@@ -854,27 +967,7 @@ empty:
   title: 'No rooms yet'
   message: 'Create rooms to start assigning people to beds.'
 
-request:
-  fetch:
-    error: 'Failed to fetch rooms'
-  create:
-    progress: 'Creating room...'
-    success: 'Room created successfully'
-    error: 'Failed to create room'
-    invalid: 'Invalid event id'
-  update:
-    progress: 'Updating room...'
-    success: 'Room updated successfully'
-    error: 'Failed to update room'
-    invalid: 'Invalid room id or event id'
-  update-bed:
-    error: 'Failed to update bed'
-    invalid: 'Invalid bed id or event id'
-  delete:
-    progress: 'Deleting room...'
-    success: 'Room deleted successfully'
-    error: 'Failed to delete room'
-    invalid: 'Invalid room id or event id'
+wishTarget: '{name} is in {room} ({free} free)'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -884,6 +977,9 @@ subtitle: 'Teilnehmende und Betreuende auf Zimmer und Betten verteilen.'
 action:
   add: 'Zimmer hinzufügen'
   reorder: 'Zimmer sortieren'
+  wishes: 'Zimmerwünsche'
+  wishesToReview: 'Zimmerwünsche: {count} Antworten zu prüfen'
+  clearHighlight: 'Alle anzeigen'
   settings: 'Planer-Einstellungen'
 
 stats:
@@ -891,6 +987,7 @@ stats:
   missingBeds: '{count} Betten fehlen'
   unassigned: '{count} ohne Bett'
   allAssigned: 'Alle haben ein Bett'
+  highlight: 'Wünsche von {name}'
 
 settings:
   sortBy:
@@ -898,6 +995,7 @@ settings:
     option:
       age: 'Alter'
       name: 'Name'
+      preferences: 'Wünsche'
   title: 'Zuweisungsfilter'
   skipGenderFilter:
     label: 'Geschlechterfilter überspringen'
@@ -911,27 +1009,7 @@ empty:
   title: 'Noch keine Zimmer'
   message: 'Erstelle Zimmer, um Personen Betten zuzuweisen.'
 
-request:
-  fetch:
-    error: 'Fehler beim Abrufen der Zimmer'
-  create:
-    progress: 'Zimmer wird erstellt...'
-    success: 'Zimmer erfolgreich erstellt'
-    error: 'Fehler beim Erstellen des Zimmers'
-    invalid: 'Ungültige Veranstaltungs-ID'
-  update:
-    progress: 'Zimmer wird aktualisiert...'
-    success: 'Zimmer erfolgreich aktualisiert'
-    error: 'Fehler beim Aktualisieren des Zimmers'
-    invalid: 'Ungültige Zimmer-ID oder Veranstaltungs-ID'
-  update-bed:
-    error: 'Fehler beim Aktualisieren des Betts'
-    invalid: 'Ungültige Bett-ID oder Veranstaltungs-ID'
-  delete:
-    progress: 'Zimmer wird gelöscht...'
-    success: 'Zimmer erfolgreich gelöscht'
-    error: 'Fehler beim Löschen des Zimmers'
-    invalid: 'Ungültige Zimmer-ID oder Veranstaltungs-ID'
+wishTarget: '{name} ist in {room} ({free} frei)'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -941,6 +1019,9 @@ subtitle: 'Répartissez les participants et les encadrants dans les chambres.'
 action:
   add: 'Ajouter une chambre'
   reorder: 'Réorganiser les chambres'
+  wishes: 'Souhaits de chambre'
+  wishesToReview: 'Souhaits de chambre : {count} réponses à vérifier'
+  clearHighlight: 'Afficher tout le monde'
   settings: 'Paramètres du planificateur'
 
 stats:
@@ -948,6 +1029,7 @@ stats:
   missingBeds: '{count} lits manquants'
   unassigned: '{count} sans lit'
   allAssigned: 'Tout le monde a un lit'
+  highlight: 'Souhaits de {name}'
 
 settings:
   sortBy:
@@ -955,6 +1037,7 @@ settings:
     option:
       age: 'Âge'
       name: 'Nom'
+      preferences: 'Souhaits'
   title: "Filtres d'attribution"
   skipGenderFilter:
     label: 'Ignorer le filtre de genre'
@@ -968,30 +1051,7 @@ empty:
   title: 'Pas encore de chambres'
   message: 'Créez des chambres pour commencer à attribuer des lits.'
 
-request:
-  fetch:
-    error: 'Échec de la récupération des chambres'
-  create:
-    progress: 'Création de la chambre en cours...'
-    success: 'Chambre créée avec succès'
-    error: 'Impossible de créer la chambre'
-    invalid: "ID de l'événement invalide"
-
-  update:
-    progress: 'Mise à jour de la chambre en cours...'
-    success: 'Chambre mise à jour avec succès'
-    error: 'Impossible de mettre à jour la chambre'
-    invalid: "ID de la chambre ou de l'événement invalide"
-
-  update-bed:
-    error: 'Impossible de mettre à jour le lit'
-    invalid: "ID du lit ou de l'événement invalide"
-
-  delete:
-    progress: 'Suppression de la chambre en cours...'
-    success: 'Chambre supprimée avec succès'
-    error: 'Impossible de supprimer la chambre'
-    invalid: "ID de la chambre ou de l'événement invalide"
+wishTarget: '{name} est dans {room} ({free} libre(s))'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -1001,6 +1061,9 @@ subtitle: 'Przydziel uczestników i kadrę do pokoi i łóżek.'
 action:
   add: 'Dodaj pokój'
   reorder: 'Zmień kolejność pokoi'
+  wishes: 'Życzenia dotyczące pokoi'
+  wishesToReview: 'Życzenia dotyczące pokoi: odpowiedzi do sprawdzenia: {count}'
+  clearHighlight: 'Pokaż wszystkich'
   settings: 'Ustawienia planera'
 
 stats:
@@ -1008,6 +1071,7 @@ stats:
   missingBeds: 'Brakuje łóżek: {count}'
   unassigned: '{count} bez łóżka'
   allAssigned: 'Wszyscy mają łóżko'
+  highlight: 'Życzenia: {name}'
 
 settings:
   sortBy:
@@ -1015,6 +1079,7 @@ settings:
     option:
       age: 'Wiek'
       name: 'Imię'
+      preferences: 'Życzenia'
   title: 'Filtry przydzielania'
   skipGenderFilter:
     label: 'Pomiń filtr płci'
@@ -1028,27 +1093,7 @@ empty:
   title: 'Brak pokoi'
   message: 'Utwórz pokoje, aby zacząć przydzielać łóżka.'
 
-request:
-  fetch:
-    error: 'Nie udało się pobrać pokoi'
-  create:
-    progress: 'Tworzenie pokoju...'
-    success: 'Pokój został utworzony'
-    error: 'Nie udało się utworzyć pokoju'
-    invalid: 'Nieprawidłowy identyfikator wydarzenia'
-  update:
-    progress: 'Aktualizowanie pokoju...'
-    success: 'Pokój został zaktualizowany'
-    error: 'Nie udało się zaktualizować pokoju'
-    invalid: 'Nieprawidłowy identyfikator pokoju lub wydarzenia'
-  update-bed:
-    error: 'Nie udało się zaktualizować łóżka'
-    invalid: 'Nieprawidłowy identyfikator łóżka lub wydarzenia'
-  delete:
-    progress: 'Usuwanie pokoju...'
-    success: 'Pokój został usunięty'
-    error: 'Nie udało się usunąć pokoju'
-    invalid: 'Nieprawidłowy identyfikator pokoju lub wydarzenia'
+wishTarget: '{name} jest w {room} (wolne: {free})'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -1058,6 +1103,9 @@ subtitle: 'Rozdělte účastníky a vedoucí do pokojů a lůžek.'
 action:
   add: 'Přidat pokoj'
   reorder: 'Změnit pořadí pokojů'
+  wishes: 'Přání spolubydlících'
+  wishesToReview: 'Přání spolubydlících: odpovědi ke kontrole: {count}'
+  clearHighlight: 'Zobrazit všechny'
   settings: 'Nastavení plánovače'
 
 stats:
@@ -1065,6 +1113,7 @@ stats:
   missingBeds: 'Chybí lůžka: {count}'
   unassigned: '{count} bez lůžka'
   allAssigned: 'Všichni mají lůžko'
+  highlight: 'Přání: {name}'
 
 settings:
   sortBy:
@@ -1072,6 +1121,7 @@ settings:
     option:
       age: 'Věk'
       name: 'Jméno'
+      preferences: 'Přání'
   title: 'Filtry přiřazování'
   skipGenderFilter:
     label: 'Přeskočit filtr pohlaví'
@@ -1085,25 +1135,5 @@ empty:
   title: 'Zatím žádné pokoje'
   message: 'Vytvořte pokoje a začněte přiřazovat lůžka.'
 
-request:
-  fetch:
-    error: 'Nepodařilo se načíst pokoje'
-  create:
-    progress: 'Vytváření pokoje...'
-    success: 'Pokoj byl úspěšně vytvořen'
-    error: 'Nepodařilo se vytvořit pokoj'
-    invalid: 'Neplatné ID akce'
-  update:
-    progress: 'Aktualizace pokoje...'
-    success: 'Pokoj byl úspěšně aktualizován'
-    error: 'Nepodařilo se aktualizovat pokoj'
-    invalid: 'Neplatné ID pokoje nebo akce'
-  update-bed:
-    error: 'Nepodařilo se aktualizovat lůžko'
-    invalid: 'Neplatné ID lůžka nebo akce'
-  delete:
-    progress: 'Odstraňování pokoje...'
-    success: 'Pokoj byl úspěšně odstraněn'
-    error: 'Nepodařilo se odstranit pokoj'
-    invalid: 'Neplatné ID pokoje nebo akce'
+wishTarget: '{name} je v pokoji {room} (volno: {free})'
 </i18n>

@@ -73,6 +73,11 @@
           rounded
         />
 
+        <captcha-widget
+          action="feedback"
+          align="end"
+        />
+
         <div
           v-if="error"
           class="text-negative"
@@ -103,9 +108,9 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMeta } from 'quasar';
 import { useRouter } from 'vue-router';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useAPIService } from '@/services/APIService';
-import { useErrorExtractor } from '@/composables/serviceHandler';
+import { useErrorExtractor } from '@/composables/errorText';
+import CaptchaWidget from '@/components/common/CaptchaWidget.vue';
 
 const { t } = useI18n();
 const router = useRouter();

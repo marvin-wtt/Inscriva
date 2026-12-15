@@ -16,8 +16,20 @@ import { RegistrationWaitlistedMessage } from '#app/registration/messages/waitli
 import { changesForRegistration } from '#app/registration/registration.changes';
 import { BaseController } from '#core/base/BaseController';
 import { RealtimeService } from '#core/realtime/RealtimeService';
+import ApiError from '#core/router/ApiError';
+import { hasEventPermission } from '#app/event/event.guard';
 import { inject } from 'inversify';
 import { isDeepStrictEqual } from 'node:util';
+import * as contentDisposition from 'content-disposition';
+import { FileService } from '#app/file/file.service';
+import { RegistrationForm } from '#app/registration/registration.form';
+import {
+  buildRegistrationExport,
+  registrationExportFileName,
+} from '#app/registration/registration.export';
+import { streamZip } from '#utils/zip';
+import { isClientDisconnect } from '#utils/stream';
+import logger from '#core/logger';
 
 export class RegistrationController extends BaseController {
   constructor(
@@ -25,6 +37,7 @@ export class RegistrationController extends BaseController {
     private readonly registrationService: RegistrationService,
     @inject(RealtimeService)
     private readonly realtimeService: RealtimeService,
+    @inject(FileService) private readonly fileService: FileService,
   ) {
     super();
   }
@@ -33,6 +46,59 @@ export class RegistrationController extends BaseController {
     const registration = req.modelOrFail('registration');
 
     res.resource(new RegistrationResource(registration));
+  }
+
+  /**
+   * Everything stored about one registration as a ZIP, for an access or
+   * portability request (Art. 15, 20). Recorded before it is sent: what counts
+   * is that the data was handed out.
+   */
+  async export(req: Request, res: Response) {
+    await req.validate(validator.export);
+    const event = req.modelOrFail('event');
+    const registration = req.modelOrFail('registration');
+
+    const data = await this.registrationService.getExportData(
+      event.id,
+      registration.id,
+    );
+    if (!data) {
+      throw new ApiError(httpStatus.NOT_FOUND, 'Registration not found');
+    }
+    const answers = new RegistrationForm(
+      event,
+      registration.group,
+      registration.locale,
+    )
+      .load(registration.data)
+      .answers();
+    const entries = buildRegistrationExport(event, data, answers).map(
+      (entry) => ({
+        name: entry.name,
+        open: () =>
+          'file' in entry
+            ? this.fileService.getFileStream(entry.file)
+            : Promise.resolve(entry.content),
+      }),
+    );
+
+    await this.registrationService.recordExport(registration);
+
+    res.type('application/zip');
+    res.setHeader(
+      'Content-Disposition',
+      contentDisposition.create(registrationExportFileName(registration)),
+    );
+    try {
+      await streamZip(res, entries);
+    } catch (error) {
+      if (isClientDisconnect(error)) {
+        return;
+      }
+      // Headers are out: only a cut-off connection can signal the failure.
+      logger.error({ err: error }, 'Failed to stream the registration export');
+      res.destroy();
+    }
   }
 
   async index(req: Request, res: Response) {
@@ -48,17 +114,18 @@ export class RegistrationController extends BaseController {
   async store(req: Request, res: Response) {
     const event = req.modelOrFail('event');
     const {
-      body: { data, locale, group },
+      body: { form, locale, group, displayed },
     } = await req.validate(validator.store(event, req.preferredLocale()));
 
     const registration = await this.registrationService.createRegistration(
       event,
       {
-        data,
+        form,
         locale,
         group,
+        uploadSessionId: req.sessionId,
+        displayed,
       },
-      req.sessionId,
     );
 
     // Notify participant
@@ -80,6 +147,15 @@ export class RegistrationController extends BaseController {
       'created',
     );
 
+    // The fees view lists every registration by its own resource.
+
+    void this.realtimeService.emit(
+      event.id,
+      'registration_fee',
+      registration.id,
+      'created',
+    );
+
     res
       .status(httpStatus.CREATED)
       .resource(new RegistrationResource(registration));
@@ -88,7 +164,14 @@ export class RegistrationController extends BaseController {
   async update(req: Request, res: Response) {
     const event = req.modelOrFail('event');
     const {
-      body: { data, customData, customFiles, status, group },
+      body: {
+        data,
+        customData,
+        customFiles,
+        status,
+        group,
+        confirmProofMismatch,
+      },
       query: { suppressMessage },
     } = await req.validate(validator.update(event));
     const previousRegistration = req.modelOrFail('registration');
@@ -99,6 +182,7 @@ export class RegistrationController extends BaseController {
       customFiles,
       status,
       group,
+      confirmProofMismatch,
     };
 
     const registration = await this.registrationService.updateRegistrationById(
@@ -113,11 +197,13 @@ export class RegistrationController extends BaseController {
         data !== undefined &&
         !isDeepStrictEqual(previousRegistration.data, registration.data)
       ) {
-        await RegistrationUpdatedMessage.enqueueFor(
-          event,
-          registration,
-          changesForRegistration(event, previousRegistration, registration),
-        );
+        await RegistrationUpdatedMessage.enqueueFor(event, registration, {
+          changes: changesForRegistration(
+            event,
+            previousRegistration,
+            registration,
+          ),
+        });
       }
 
       if (
@@ -133,6 +219,13 @@ export class RegistrationController extends BaseController {
       ) {
         await RegistrationAcceptedMessage.enqueueFor(event, registration);
       }
+
+      if (
+        previousRegistration.status === 'PENDING' &&
+        registration.status === 'WAITLISTED'
+      ) {
+        await RegistrationWaitlistedMessage.enqueueFor(event, registration);
+      }
     }
 
     void this.realtimeService.emit(
@@ -142,17 +235,44 @@ export class RegistrationController extends BaseController {
       'updated',
     );
 
+    // The fees view lists every registration by its own resource.
+
+    void this.realtimeService.emit(
+      event.id,
+
+      'registration_fee',
+
+      registration.id,
+
+      'updated',
+    );
+
     res.resource(new RegistrationResource(registration));
   }
 
   async destroy(req: Request, res: Response) {
     const {
-      query: { suppressMessage, reason },
+      query: { suppressMessage, reason, settlement },
     } = await req.validate(validator.destroy);
     const event = req.modelOrFail('event');
     const registration = req.modelOrFail('registration');
 
-    await this.registrationService.deleteRegistration(registration, reason);
+    // Keeping or writing off money is a refund decision.
+    if (
+      settlement &&
+      !(await hasEventPermission('event.payments.refund')(req))
+    ) {
+      throw new ApiError(
+        httpStatus.FORBIDDEN,
+        'Settling payments needs the refund permission.',
+      );
+    }
+
+    await this.registrationService.deleteRegistration(
+      registration,
+      reason,
+      settlement,
+    );
 
     if (!suppressMessage) {
       await RegistrationDeletedMessage.enqueueFor(event, registration);
@@ -162,6 +282,18 @@ export class RegistrationController extends BaseController {
       event.id,
       'registration',
       registration.id,
+      'deleted',
+    );
+
+    // The fees view lists every registration by its own resource.
+
+    void this.realtimeService.emit(
+      event.id,
+
+      'registration_fee',
+
+      registration.id,
+
       'deleted',
     );
 

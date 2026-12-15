@@ -1,37 +1,64 @@
 {
-  "name": "camp-registration",
-  "version": "0.0.1",
+  "name": "inscriva",
+  "version": "1.9.0",
+  "description": "Inscriva — an open-source platform for national and international event registrations: camps, seminars, workshops and youth exchanges, from the registration form to rooms, program, finances and newsletters.",
+  "keywords": [
+    "inscriva",
+    "event-management",
+    "event-registration",
+    "registration",
+    "camp",
+    "seminar",
+    "youth-exchange",
+    "international-events",
+    "multilingual",
+    "form-builder",
+    "participant-management",
+    "room-planner",
+    "program-planner",
+    "newsletter",
+    "gdpr",
+    "vue",
+    "quasar",
+    "express",
+    "prisma",
+    "typescript"
+  ],
+  "private": true,
+  "author": "marvin-wtt <31454580+marvin-wtt@users.noreply.github.com>",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/marvin-wtt/Inscriva#readme",
+  "bugs": {
+    "url": "https://github.com/marvin-wtt/Inscriva/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/marvin-wtt/Inscriva"
+  },
   "scripts": {
-    "prepare": "patch-package && husky",
+    "prepare": "husky",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "format": "npm run format --workspaces --if-present",
     "migrate": "npm run migrate --workspaces --if-present",
-    "build-and-migrate": "run-s build migrate",
-    "production": "cross-env NODE_ENV=production node backend/build/entry.cjs"
-  },
-  "keywords": [],
-  "author": "marvin-wtt <31454580+marvin-wtt@users.noreply.github.com>",
-  "private": true,
-  "license": "AGPL-3.0-only",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/marvin-wtt/CampRegistration"
+    "build-and-migrate": "npm run build && npm run migrate",
+    "production": "npm run production --workspace backend",
+    "knip": "knip"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "workspaces": [
     "common",
     "backend",
     "frontend",
-    "e2e"
+    "e2e",
+    "docs"
   ],
   "devDependencies": {
-    "cross-env": "^7.0.3",
     "husky": "^9.1.7",
+    "knip": "^6.47.0",
     "lint-staged": "^17.6.0",
-    "patch-package": "^8.0.1",
     "prettier": "^3.9.10",
     "rimraf": "^6.0.1"
   },
@@ -42,14 +69,15 @@
     }
   },
   "allowScripts": {
-    "argon2@0.44.0": true,
-    "msgpackr-extract@3.0.4": true,
     "@parcel/watcher@2.6.0": true,
-    "@prisma/engines@7.9.1": true,
-    "core-js@3.50.0": true,
     "esbuild@0.28.2": true,
-    "prisma@7.9.1": true,
-    "esbuild@0.25.12": true
+    "esbuild@0.25.12": true,
+    "@prisma/engines@7.10.1": true,
+    "argon2@0.45.2": true,
+    "core-js@3.51.0": true,
+    "msgpackr-extract@3.0.7": true,
+    "prisma@7.10.1": true,
+    "esbuild@0.21.5": true
   },
   "lint-staged": {
     "*.{js,cjs,mjs,ts,vue,scss,html,md,json}": "prettier --write --ignore-unknown"

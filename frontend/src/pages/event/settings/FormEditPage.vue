@@ -7,6 +7,7 @@
       v-if="showEditor && eventData"
       :event="eventData"
       :restricted-access="restrictedAccess"
+      :has-registrations="hasRegistrations"
       :save-form-func="saveForm"
       :save-theme-func="saveTheme"
       :save-file-func="saveFile"
@@ -16,14 +17,14 @@
 
 <script lang="ts" setup>
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useEventFilesStore } from '@/stores/event-files-store';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
 import { useRegistrationsStore } from '@/stores/registration-store';
 import FormEditor from '@/components/event/settings/form/FormEditor.vue';
-import type { SurveyJSEventData } from '@camp-registration/common/entities';
+import type { FormJson } from '@inscriva/common/entities';
 import type { ITheme } from 'survey-core';
 import EditorRestrictedAccessDialog from '@/components/event/settings/form/EditorRestrictedAccessDialog.vue';
 import { createUuid } from '@/utils/uuid';
@@ -37,6 +38,10 @@ const { data: eventData } = storeToRefs(eventDetailsStore);
 const showEditor = ref<boolean>(false);
 const restrictedAccess = ref<boolean>(false);
 
+const hasRegistrations = computed<boolean>(
+  () => (registrationStore.data?.length ?? 0) > 0,
+);
+
 const loading = computed<boolean>(() => {
   return eventDetailsStore.isLoading || registrationStore.isLoading;
 });
@@ -45,7 +50,9 @@ const error = computed(() => {
   return eventDetailsStore.error || registrationStore.error;
 });
 
-onMounted(async () => {
+void loadPage();
+
+async function loadPage() {
   await Promise.allSettled([
     eventDetailsStore.fetchData(),
     registrationStore.fetchData(),
@@ -73,14 +80,14 @@ onMounted(async () => {
   } else {
     showEditor.value = true;
   }
-});
+}
 
-async function saveForm(form: SurveyJSEventData): Promise<void> {
+async function saveForm(form: FormJson): Promise<void> {
   const data = {
     form,
   };
 
-  await eventDetailsStore.updateData(data, 'none');
+  await eventDetailsStore.updateData(data, 'error');
 }
 
 async function saveTheme(theme: ITheme): Promise<void> {
@@ -93,7 +100,7 @@ async function saveTheme(theme: ITheme): Promise<void> {
     },
   };
 
-  await eventDetailsStore.updateData(data, 'none');
+  await eventDetailsStore.updateData(data, 'error');
 }
 
 async function saveFile(file: File): Promise<string> {

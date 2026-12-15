@@ -5,7 +5,7 @@ import {
 } from '#app/audit/audit.diff';
 import type { AuditChangePolicy } from '#app/audit/audit.policy';
 import type { EventManager, EventInvitation } from '#generated/prisma/client';
-import type { AuditDetails } from '@camp-registration/common/entities';
+import type { AuditDetails } from '@inscriva/common/entities';
 import { maskEmail } from '#utils/maskEmail';
 
 const FIELD_ALLOWLIST = ['role', 'expiresAt'] as const;
@@ -40,7 +40,7 @@ export const eventManagerAuditPolicy: AuditChangePolicy<
  * subject is the user id (resolved to a name at read time) or, for a pending
  * invitation, a masked email.
  */
-export function managerIdentity(
+function managerIdentity(
   manager: AuditedManager | null | undefined,
 ): AuditDetails {
   if (!manager) {

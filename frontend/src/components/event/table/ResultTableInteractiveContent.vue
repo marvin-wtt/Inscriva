@@ -57,6 +57,14 @@
             flat
             round
           >
+            <q-badge
+              v-if="brokenTemplateCount > 0"
+              color="warning"
+              rounded
+              floating
+              :label="brokenTemplateCount"
+              data-test="template-issues-badge"
+            />
             <q-menu>
               <q-list style="min-width: 180px">
                 <q-item
@@ -102,7 +110,25 @@
                     />
                   </q-item-section>
                   <q-item-section>
-                    {{ t('action.edit_templates') }}
+                    <q-item-label>{{
+                      t('action.edit_templates')
+                    }}</q-item-label>
+                    <q-item-label
+                      v-if="brokenTemplateCount > 0"
+                      caption
+                    >
+                      {{ t('template_issues', brokenTemplateCount) }}
+                    </q-item-label>
+                  </q-item-section>
+                  <q-item-section
+                    v-if="brokenTemplateCount > 0"
+                    side
+                  >
+                    <q-icon
+                      name="warning"
+                      color="warning"
+                      size="sm"
+                    />
                   </q-item-section>
                 </q-item>
               </q-list>
@@ -120,16 +146,34 @@
             round
             @click="editTemplates"
           >
-            <q-tooltip>{{ t('action.edit_templates') }}</q-tooltip>
+            <q-badge
+              v-if="brokenTemplateCount > 0"
+              color="warning"
+              rounded
+              floating
+              :label="brokenTemplateCount"
+              data-test="template-issues-badge"
+            />
+            <q-tooltip>
+              <div>{{ t('action.edit_templates') }}</div>
+              <div v-if="brokenTemplateCount > 0">
+                {{ t('template_issues', brokenTemplateCount) }}
+              </div>
+            </q-tooltip>
           </q-btn>
 
           <m-btn
-            :label="t('action.export_csv')"
+            :label="quasar.screen.lt.md ? undefined : t('action.export_csv')"
+            :aria-label="t('action.export_csv')"
             color="primary"
             icon="download"
             text
             @click="onExportCsv"
-          />
+          >
+            <q-tooltip v-if="quasar.screen.lt.md">
+              {{ t('action.export_csv') }}
+            </q-tooltip>
+          </m-btn>
 
           <m-btn
             :label="t('action.print')"
@@ -192,7 +236,7 @@
 
       <div
         v-if="!quasar.screen.xs || mobileSearchOpen"
-        class="col-12 col-sm"
+        class="col-12 col-sm search-col"
       >
         <q-input
           ref="searchInputRef"
@@ -219,12 +263,11 @@
         class="col-12 col-sm-auto"
       >
         <div class="row items-center filter-row">
-          <q-chip
+          <filter-chip
             v-for="group in groups"
             :key="group"
             clickable
-            class="filter-chip"
-            :class="{ 'filter-chip--active': isGroupActive(group) }"
+            :active="isGroupActive(group)"
             @click="toggleGroup(group)"
           >
             <country-icon
@@ -238,7 +281,7 @@
               size="16px"
               class="q-ml-xs"
             />
-          </q-chip>
+          </filter-chip>
         </div>
       </div>
     </div>
@@ -273,6 +316,7 @@
             :props="columnProps"
             :class="{
               'sticky-action': column.name === '_action' && !quasar.screen.xs,
+              'purged-column': column.purged,
             }"
             style="vertical-align: bottom"
           >
@@ -285,6 +329,7 @@
             >
               {{ to(columnProps.col.label) }}
             </a>
+            <purged-column-icon v-if="column.purged" />
           </q-th>
         </template>
 
@@ -302,6 +347,7 @@
               :props="bodyProps"
               :class="{
                 'sticky-action': col.name === '_action' && !quasar.screen.xs,
+                'purged-column': col.purged,
               }"
             >
               <table-cell-wrapper
@@ -411,6 +457,7 @@
 </template>
 
 <script lang="ts" setup>
+import FilterChip from '@/components/common/FilterChip.vue';
 import { type QInput, type QMenu, type QTableColumn, useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -419,12 +466,16 @@ import type {
   TableTemplate,
   TableColumnTemplate,
   Registration,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { usePermissions } from '@/composables/permissions';
+import { TableTemplateReferenceChecker } from '@inscriva/common/form';
 import { useTemplateStore } from '@/stores/template-store';
 import TableTemplateIndexDialog from '@/components/event/table/dialogs/TableTemplateIndexDialog.vue';
+import type { TableTemplateIndexResult } from '@/components/event/table/TableTemplateIndexResult';
+import { useTableSettings } from '@/composables/tableSettings';
 import TableCellWrapper from '@/components/event/table/TableCellWrapper.vue';
+import PurgedColumnIcon from '@/components/event/table/PurgedColumnIcon.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import BottomSheet from '@/components/BottomSheet.vue';
 import type { QTableBodyCellProps } from '@/types/quasar/QTableBodyCellProps';
@@ -435,9 +486,8 @@ import { useCsvExport } from './useCsvExport';
 import PrintTableDialog from '@/components/event/table/dialogs/PrintTableDialog.vue';
 import type { PrintTablesSelection } from '@/components/event/table/PrintTablesPayload';
 import RegistrationActionList from '@/components/event/table/RegistrationActionList.vue';
-import RegistrationRowCardDialog from '@/components/event/table/dialogs/RegistrationRowCardDialog.vue';
+import RegistrationDetailsDialog from '@/components/event/table/dialogs/RegistrationDetailsDialog.vue';
 import { computed, nextTick, ref, toRef } from 'vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 
 // Only mounted by `ResultTableInteractive` once everything has loaded: the
 // table model resolves its initial state (selected template, sort) from these
@@ -461,6 +511,8 @@ const { to } = useObjectTranslation();
 const { can } = usePermissions();
 
 const templateStore = useTemplateStore();
+// The one writer of the table settings in this tab (see `useTableSettings`).
+const { settings: tableSettings } = useTableSettings();
 const { exportRegistrationsToCsv } = useCsvExport();
 
 const {
@@ -480,6 +532,7 @@ const {
     templates: toRef(() => templates),
     event: toRef(() => event),
     phase: computed(() => eventPhaseOf(event)),
+    showPlainTemplate: toRef(() => tableSettings.showPlainTemplate),
   },
   {
     // A `?template=` query param (used by dashboard deep links, including the
@@ -531,6 +584,25 @@ const canEditTemplates = computed<boolean>(() => {
     can('event.table_templates.edit') ||
     can('event.table_templates.delete')
   );
+});
+
+// Without registrations: the count only needs whether a template has issues,
+// and live registration updates shouldn't re-check every template.
+const referenceChecker = computed(
+  () => new TableTemplateReferenceChecker(event.form),
+);
+
+// Templates with broken references (fields, values or the sort column).
+const brokenTemplateCount = computed<number>(() => {
+  if (!canEditTemplates.value) {
+    return 0;
+  }
+
+  return templates.filter(
+    (template) =>
+      template.generated !== true &&
+      referenceChecker.value.check(template).length > 0,
+  ).length;
 });
 
 const countLabel = computed<string>(() => {
@@ -626,10 +698,13 @@ function editTemplates() {
       componentProps: {
         templates,
         event,
+        registrations,
+        showPlainTemplate: tableSettings.showPlainTemplate,
       },
     })
-    .onOk((payload: TableTemplate[]) => {
-      void templateStore.updateCollection(payload);
+    .onOk((result: TableTemplateIndexResult) => {
+      void templateStore.updateCollection(result.templates);
+      tableSettings.showPlainTemplate = result.showPlainTemplate;
     });
 }
 
@@ -714,20 +789,18 @@ function onRowClick(evt: MouseEvent, row: Registration): void {
     return;
   }
 
-  // The full row card is a phone affordance; on larger screens every column is
+  // The row as a card is a phone affordance; on larger screens every column is
   // already visible and actions live in the action column / context menu, so a
-  // left click does nothing.
+  // left click does nothing. It opens on this table, the others a tap away.
   if (!quasar.screen.xs) {
     return;
   }
 
   quasar.dialog({
-    component: RegistrationRowCardDialog,
+    component: RegistrationDetailsDialog,
     componentProps: {
       registrationId: row.id,
-      columns: columns.value,
-      renderers: renderers.value,
-      event,
+      templateId: template.value.id,
     },
   });
 }
@@ -790,28 +863,13 @@ function onRowClick(evt: MouseEvent, row: Registration): void {
   max-width: 360px;
 }
 
+// Without a floor the flex column collapses instead of wrapping the chips
+.search-col {
+  min-width: 200px;
+}
+
 .filter-row {
   gap: 8px;
-}
-
-.filter-chip {
-  height: 32px;
-  margin: 0;
-  padding: 0 12px;
-  border: 1px solid var(--md3-outline-variant);
-  border-radius: 8px;
-
-  background: transparent;
-  color: var(--md3-on-surface-variant);
-
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.filter-chip--active {
-  border-color: transparent;
-  background: var(--md3-secondary-container);
-  color: var(--md3-on-secondary-container);
 }
 
 .chip-flag {
@@ -839,7 +897,7 @@ function onRowClick(evt: MouseEvent, row: Registration): void {
     top: 0;
     z-index: 1;
 
-    background: var(--md3-surface);
+    background-color: var(--md3-surface);
     color: var(--md3-on-surface-variant);
     font-weight: 600;
   }
@@ -851,7 +909,17 @@ function onRowClick(evt: MouseEvent, row: Registration): void {
   }
 
   :deep(tbody tr:hover td) {
-    background: var(--md3-surface-container);
+    background-color: var(--md3-surface-container);
+  }
+
+  // Deleted answers (architecture/privacy.md, 8): hatched so the column never reads
+  // as data. Over the background colours above, hover included.
+  .purged-column {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      transparent 0 6px,
+      color-mix(in srgb, var(--md3-outline-variant) 45%, transparent) 6px 8px
+    );
   }
 
   // Keep the actions column reachable without scrolling on wide tables
@@ -914,6 +982,8 @@ other_phases: 'For other phases'
 title: 'Participants'
 subtitle: 'Browse, filter, and print the registrations of this event.'
 
+template_issues: 'One template has broken references | {n} templates have broken references'
+
 action:
   print: 'Print'
   export_csv: 'Export CSV'
@@ -936,6 +1006,7 @@ no_match:
 
 error:
   no_rows: 'There is nothing to export for the current filters.'
+purgedValue: 'Deleted'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -943,6 +1014,8 @@ template: 'Vorlage'
 other_phases: 'Für andere Phasen'
 title: 'Teilnehmende'
 subtitle: 'Durchsuche, filtere und drucke die Anmeldungen dieser Veranstaltung.'
+
+template_issues: 'Eine Vorlage hat fehlerhafte Verweise | {n} Vorlagen haben fehlerhafte Verweise'
 
 action:
   print: 'Drucken'
@@ -966,6 +1039,7 @@ no_match:
 
 error:
   no_rows: 'Für die aktuellen Filter gibt es nichts zu exportieren.'
+purgedValue: 'Gelöscht'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -973,6 +1047,8 @@ template: 'Modèle'
 other_phases: 'Pour d’autres phases'
 title: 'Participants'
 subtitle: 'Parcourez, filtrez et imprimez les inscriptions de cet événement.'
+
+template_issues: 'Un modèle contient des références invalides | {n} modèles contiennent des références invalides'
 
 action:
   print: 'Imprimer'
@@ -996,6 +1072,7 @@ no_match:
 
 error:
   no_rows: 'Il n’y a rien à exporter pour les filtres actuels.'
+purgedValue: 'Supprimé'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -1003,6 +1080,8 @@ template: 'Szablon'
 other_phases: 'Dla innych faz'
 title: 'Uczestnicy'
 subtitle: 'Przeglądaj, filtruj i drukuj zgłoszenia tego wydarzenia.'
+
+template_issues: 'Jeden szablon ma błędne odwołania | Szablony z błędnymi odwołaniami: {n}'
 
 action:
   print: 'Drukuj'
@@ -1026,6 +1105,7 @@ no_match:
 
 error:
   no_rows: 'Brak danych do wyeksportowania dla bieżących filtrów.'
+purgedValue: 'Usunięto'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -1033,6 +1113,8 @@ template: 'Šablona'
 other_phases: 'Pro jiné fáze'
 title: 'Účastníci'
 subtitle: 'Procházejte, filtrujte a tiskněte přihlášky této akce.'
+
+template_issues: 'Jedna šablona má chybné odkazy | Šablony s chybnými odkazy: {n}'
 
 action:
   print: 'Tisk'
@@ -1056,4 +1138,5 @@ no_match:
 
 error:
   no_rows: 'Pro aktuální filtry není nic k exportu.'
+purgedValue: 'Smazáno'
 </i18n>

@@ -1,9 +1,10 @@
-import { auth, guard } from '#middlewares/index';
+import { auth } from '#core/auth/auth.middleware';
+import { guard } from '#core/guard';
 import { hasEventPermission } from '#app/event/event.guard';
 import { TaskService } from './task.service.js';
 import { TaskController } from './task.controller.js';
 import { ModuleRouter } from '#core/router/ModuleRouter';
-import { controller } from '#utils/bindController';
+import { controller } from '#core/router/bindController';
 import { inject, injectable } from 'inversify';
 
 @injectable()
@@ -44,7 +45,7 @@ export class TaskRouter extends ModuleRouter {
     );
     this.router.patch(
       '/:taskId',
-      guard(hasEventPermission('event.tasks.update')),
+      guard(hasEventPermission('event.tasks.edit')),
       controller(this.taskController, 'update'),
     );
     this.router.delete(

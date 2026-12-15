@@ -1,19 +1,17 @@
 import type {
   Profile as ProfileResourceData,
   OrganizationRole,
-} from '@camp-registration/common/entities';
-import type {
-  EventScopedPermission,
-  NewsletterPermission,
-} from '@camp-registration/common/permissions';
+} from '@inscriva/common/entities';
+import type { ScopeGrant } from '@inscriva/common/permissions';
 import {
   ORGANIZATION_EVENT_ACCESS_ROLES,
   ORGANIZATION_EVENT_PERMISSIONS,
   ORGANIZATION_NEWSLETTER_PERMISSIONS,
-} from '@camp-registration/common/permissions';
+} from '@inscriva/common/permissions';
 import type { ProfileUser } from './profile.types.js';
 import { JsonResource } from '#core/resource/JsonResource';
 import { permissionRegistry } from '#core/permission/permission.registry';
+import { AdminAccessGrantResource } from '#app/adminAccess/admin-access.resource';
 
 /** Marks event access that comes from administering the owning organization. */
 const ORGANIZATION_DERIVED_ROLE = 'ORGANIZATION';
@@ -39,6 +37,9 @@ export class ProfileResource extends JsonResource<
           .getPermissions(membership.role),
         verificationStatus: membership.organization.verificationStatus,
       })),
+      adminAccess: this.data.adminAccessGrants.map((grant) =>
+        new AdminAccessGrantResource(grant).transform(),
+      ),
     };
   }
 
@@ -56,7 +57,7 @@ export class ProfileResource extends JsonResource<
       string,
       {
         role: string;
-        permissions: EventScopedPermission[];
+        permissions: ScopeGrant<'event'>[];
         managerId: string | null;
       }
     >();
@@ -109,7 +110,7 @@ export class ProfileResource extends JsonResource<
   private buildNewsletterAccess(): ProfileResourceData['newsletterAccess'] {
     const access = new Map<
       string,
-      { role: string; permissions: NewsletterPermission[] }
+      { role: string; permissions: ScopeGrant<'newsletter'>[] }
     >();
 
     for (const manager of this.data.newsletterManagers) {

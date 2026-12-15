@@ -1,7 +1,7 @@
 <template>
   <q-card
     flat
-    bordered
+    class="rounded-xl bg-surface-container-low"
   >
     <!-- A passed slot is not the same as a rendered one: both pages pass a
          default slot whose contents are conditional, and an empty section with
@@ -39,6 +39,13 @@
       <slot name="note" />
     </q-card-section>
 
+    <q-card-section
+      v-if="canEdit"
+      class="q-pb-none"
+    >
+      <privacy-responsibility-notice />
+    </q-card-section>
+
     <q-card-actions v-if="canEdit">
       <m-btn
         :label="t('privacy.editor.action.publish')"
@@ -61,7 +68,7 @@
 <script lang="ts" setup>
 import { Comment, Fragment, Text, computed, useSlots, type VNode } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
+import PrivacyResponsibilityNotice from '@/components/privacy/PrivacyResponsibilityNotice.vue';
 
 const props = defineProps<{
   publishedVersion: number | null;

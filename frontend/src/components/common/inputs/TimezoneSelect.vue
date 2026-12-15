@@ -15,9 +15,14 @@
     hide-bottom-space
     rounded
     outlined
-    options-selected-class=""
     @filter="onFilter"
   >
+    <template
+      v-if="$slots.before"
+      #before
+    >
+      <slot name="before" />
+    </template>
     <template #no-option>
       <q-item>
         <q-item-section class="text-grey">

@@ -1,7 +1,6 @@
 <template>
   <q-card
     flat
-    bordered
     class="tasks-card"
   >
     <q-card-section>
@@ -65,11 +64,11 @@
           v-for="task in upcomingTasks"
           :key="task.id"
           clickable
-          :to="{ name: 'management.event.tasks' }"
           class="task-item"
           :class="{ 'task-item--mine': isMine(task) }"
+          @click="showDetails(task)"
         >
-          <!-- The row links to the tasks page; ticking must not follow it. -->
+          <!-- The row opens the task; ticking must not. -->
           <q-item-section
             v-if="canUpdate"
             avatar
@@ -130,9 +129,10 @@ import DashboardCardHeader from '@/components/event/dashboard/DashboardCardHeade
 import { useTaskStore } from '@/stores/task-store';
 import { useCurrentManager } from '@/composables/currentManager';
 import { usePermissions } from '@/composables/permissions';
-import type { Task } from '@camp-registration/common/entities';
+import type { Task } from '@inscriva/common/entities';
 import { taskPhaseOf } from '@/utils/taskPhase';
 import { parseLocalDate } from '@/utils/date';
+import { useTaskDialogs } from '@/composables/taskDialogs';
 
 // Open tasks the team created, unassigned or the manager's own first.
 const { loading = false } = defineProps<{
@@ -143,8 +143,9 @@ const { t, d } = useI18n();
 const taskStore = useTaskStore();
 const { currentManagerId } = useCurrentManager();
 const { can } = usePermissions();
+const { showDetails } = useTaskDialogs();
 
-const canUpdate = computed<boolean>(() => can('event.tasks.update'));
+const canUpdate = computed<boolean>(() => can('event.tasks.edit'));
 
 const openTasks = computed<Task[]>(() =>
   (taskStore.data ?? []).filter((task) => !task.completed),
@@ -203,7 +204,8 @@ function isMine(task: Task): boolean {
 
 <style scoped>
 .tasks-card {
-  border-radius: 16px;
+  border-radius: 28px;
+  background: var(--md3-surface-container);
 }
 
 .tasks-section {
@@ -229,11 +231,10 @@ function isMine(task: Task): boolean {
   margin-top: 2px;
 }
 
+/* As on the tasks page: an inset edge that follows the rounded corners. */
 .task-item--mine {
-  padding-left: 5px;
-  background: color-mix(in srgb, var(--md3-primary) 5%, transparent);
-  border-left: 3px solid var(--md3-primary);
-  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--md3-primary) 8%, transparent);
+  box-shadow: inset 3px 0 0 var(--md3-primary);
 }
 
 .due-marker-section {

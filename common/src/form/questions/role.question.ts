@@ -5,6 +5,7 @@ import type {
 } from 'survey-core';
 import { Serializer } from 'survey-core';
 import type { Localized } from '../../locales.js';
+import { PARTICIPANT_ROLE } from '../../entities/index.js';
 
 type RoleQuestionConfiguration = ICustomQuestionTypeConfiguration & {
   initialChoices: ItemValue[];
@@ -13,25 +14,24 @@ type RoleQuestionConfiguration = ICustomQuestionTypeConfiguration & {
 
 const roleQuestion: RoleQuestionConfiguration = {
   name: 'role',
-  title: 'Role',
   questionJSON: {
     type: 'dropdown',
     placeholder: {
       de: 'Rolle auswählen...',
       en: 'Select a role...',
       fr: 'Sélectionner un rôle...',
-      pl: 'Wybierz rolkę...',
+      pl: 'Wybierz rolę...',
       cs: 'Vyberte roli...',
     } satisfies Localized,
     choices: [
       {
-        value: 'participant',
+        value: PARTICIPANT_ROLE,
         text: {
           de: 'Teilnehmer',
           en: 'Participant',
           fr: 'Participant',
-          pl: 'Uczestnicy',
-          cs: 'Účastníci',
+          pl: 'Uczestnik',
+          cs: 'Účastník',
         } satisfies Localized,
       },
       {
@@ -39,9 +39,9 @@ const roleQuestion: RoleQuestionConfiguration = {
         text: {
           de: 'Betreuer',
           en: 'Counselor',
-          fr: 'Conseiller',
+          fr: 'Animateur',
           pl: 'Opiekun',
-          cs: 'Pečovatel',
+          cs: 'Vedoucí',
         } satisfies Localized,
       },
     ],

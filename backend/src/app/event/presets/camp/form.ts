@@ -1,5 +1,4 @@
 export default {
-  locale: 'de',
   title: '{event.name}',
   description: '{event.startAtDate} - {event.endAtDate}',
   logo: '{event.logo}',
@@ -30,6 +29,20 @@ export default {
         },
         {
           type: 'expression',
+          name: 'i_location',
+          startWithNewLine: false,
+          title: {
+            en: 'Location',
+            de: 'Ort',
+            fr: 'Lieu',
+            pl: 'Miejsce',
+            cs: 'Místo',
+            default: 'Location',
+          },
+          description: '{event.location}',
+        },
+        {
+          type: 'expression',
           name: 'i_age',
           title: {
             en: 'Age',
@@ -50,20 +63,8 @@ export default {
         },
         {
           type: 'expression',
-          name: 'i_location',
-          title: {
-            en: 'Location',
-            de: 'Ort',
-            fr: 'Lieu',
-            pl: 'Miejsce',
-            cs: 'Místo',
-            default: 'Location',
-          },
-          description: '{event.location}',
-        },
-        {
-          type: 'expression',
           name: 'i_price',
+          startWithNewLine: false,
           title: {
             en: 'Price',
             de: 'Preis',
@@ -72,8 +73,7 @@ export default {
             cs: 'Cena',
             default: 'Price',
           },
-          description: '{event.price} €',
-          currency: 'EUR',
+          description: '{event.priceWithCurrency}',
         },
         {
           type: 'role',
@@ -125,7 +125,7 @@ export default {
           title: {
             en: 'Last Name',
             de: 'Nachname',
-            fr: 'Nom de Famille',
+            fr: 'Nom de famille',
             pl: 'Nazwisko',
             cs: 'Příjmení',
             default: 'Last Name',
@@ -167,6 +167,17 @@ export default {
                 pl: 'kobieta',
                 cs: 'žena',
                 default: 'female',
+              },
+            },
+            {
+              value: 'd',
+              text: {
+                en: 'diverse',
+                de: 'divers',
+                fr: 'divers',
+                pl: 'inna',
+                cs: 'jiné',
+                default: 'diverse',
               },
             },
           ],
@@ -230,13 +241,13 @@ export default {
     {
       name: 'p_contact',
       description: {
-        en: "This page is for the participant's contact information only. Legal guardians can enter their own contact details and emergency contacts later.",
-        de: 'Diese Seite ist ausschließlich für die Kontaktdaten des Teilnehmenden. Sorgeberechtigte können ihre eigenen Kontaktdaten und Notfallkontakte später eingeben.',
-        fr: "Cette page est exclusivement destinée aux coordonnées du participant. Les responsables légaux peuvent saisir leurs propres coordonnées et les contacts d'urgence plus tard.",
-        pl: 'Ta strona dotyczy wyłącznie danych kontaktowych uczestnika. Opiekunowie prawni mogą podać własne dane kontaktowe i kontakty awaryjne później.',
-        cs: 'Tato stránka je určena pouze pro kontaktní údaje účastníka. Zákonní zástupci mohou své vlastní kontaktní údaje a nouzové kontakty zadat později.',
+        en: "This page is for the participant's own contact details. For minors, the legal guardians' contact details are asked on the next page.",
+        de: 'Diese Seite ist nur für die Kontaktdaten der teilnehmenden Person. Bei Minderjährigen werden die Kontaktdaten der Sorgeberechtigten auf der nächsten Seite abgefragt.',
+        fr: 'Cette page est réservée aux coordonnées de la personne participante. Pour les mineurs, les coordonnées des responsables légaux sont demandées à la page suivante.',
+        pl: 'Ta strona dotyczy wyłącznie danych kontaktowych uczestnika. W przypadku osób niepełnoletnich dane kontaktowe opiekunów prawnych podaje się na następnej stronie.',
+        cs: 'Tato stránka je určena pouze pro kontaktní údaje účastníka. U nezletilých se kontaktní údaje zákonných zástupců zadávají na další stránce.',
         default:
-          "This page is for the participant's contact information only. Legal guardians can enter their own contact details and emergency contacts later.",
+          "This page is for the participant's own contact details. For minors, the legal guardians' contact details are asked on the next page.",
       },
       elements: [
         {
@@ -281,13 +292,13 @@ export default {
             default: 'Phone Number',
           },
           description: {
-            en: 'If you do not have your own telephone number, you can leave this field blank',
-            de: 'Wenn du keine eigene Telefonnummer hast, kannst du dieses Feld leer lassen',
-            fr: "Si tu n'as pas de numéro de téléphone personnel, tu peux laisser ce champ vide",
-            pl: 'Jeśli nie masz własnego numeru telefonu, możesz pozostawić to pole puste',
-            cs: 'Pokud nemáš vlastní telefonní číslo, můžeš toto pole nechat prázdné',
+            en: 'With country code. Minors without a phone number of their own can leave this field blank.',
+            de: 'Mit Ländervorwahl. Minderjährige ohne eigene Telefonnummer können dieses Feld leer lassen.',
+            fr: "Avec l'indicatif du pays. Les mineurs sans numéro de téléphone personnel peuvent laisser ce champ vide.",
+            pl: 'Z kodem kraju. Osoby niepełnoletnie bez własnego numeru telefonu mogą pozostawić to pole puste.',
+            cs: 'S předvolbou země. Nezletilí bez vlastního telefonního čísla mohou toto pole nechat prázdné.',
             default:
-              'If you do not have your own telephone number, you can leave this field blank',
+              'With country code. Minors without a phone number of their own can leave this field blank.',
           },
           requiredIf: '{isadult}',
           eventDataType: 'phone',
@@ -309,7 +320,7 @@ export default {
       visibleIf: '{isminor}',
       title: {
         en: 'Information about legal guardians',
-        de: 'Informationen über Sorgeberechtigten',
+        de: 'Informationen über die Sorgeberechtigten',
         fr: 'Informations sur les tuteurs légaux',
         pl: 'Informacje o opiekunach prawnych',
         cs: 'Informace o zákonných zástupcích',
@@ -335,6 +346,7 @@ export default {
               type: 'text',
               name: 'guardian_first_name',
               valueName: 'first_name',
+              privacyCategory: 'contact_persons',
               title: {
                 en: 'First Name',
                 de: 'Vorname',
@@ -350,11 +362,12 @@ export default {
               type: 'text',
               name: 'guardian_last_name',
               valueName: 'last_name',
+              privacyCategory: 'contact_persons',
               startWithNewLine: false,
               title: {
                 en: 'Last Name',
                 de: 'Nachname',
-                fr: 'Nom',
+                fr: 'Nom de famille',
                 pl: 'Nazwisko',
                 cs: 'Příjmení',
                 default: 'Last Name',
@@ -386,6 +399,7 @@ export default {
         {
           type: 'text',
           name: 'guardian_email',
+          privacyCategory: 'contact_persons',
           title: {
             en: 'E-Mail',
             de: 'E-Mail',
@@ -426,7 +440,6 @@ export default {
           },
           valueName: 'emergency_contacts',
           isRequired: true,
-          requiredIf: '{isminor} = true',
           templateElements: [
             {
               type: 'text',
@@ -448,6 +461,7 @@ export default {
                 default: 'e.g. mother, father, landline, ...',
               },
               valueName: 'description',
+              privacyCategory: 'contact_persons',
               isRequired: true,
             },
             {
@@ -470,6 +484,7 @@ export default {
                 default: 'with country code',
               },
               valueName: 'phone_number',
+              privacyCategory: 'contact_persons',
               isRequired: true,
               inputType: 'tel',
               autocomplete: 'tel',
@@ -512,13 +527,15 @@ export default {
         {
           type: 'boolean',
           name: 'permission_swim',
+          keepAsProof: true,
           title: {
-            en: '{first_name} can and may swim freely',
+            en: '{first_name} can swim without assistance and is allowed to go swimming',
             de: '{first_name} kann und darf frei schwimmen',
-            fr: '{first_name} peut et sait nager librement',
-            pl: '{first_name} może i potrafi swobodnie pływać',
-            cs: '{first_name} může a umí volně plavat',
-            default: '{first_name} can and may swim freely',
+            fr: '{first_name} sait nager sans aide et a le droit de se baigner',
+            pl: '{first_name} potrafi pływać bez pomocy i może się kąpać',
+            cs: '{first_name} umí plavat bez pomoci a smí se koupat',
+            default:
+              '{first_name} can swim without assistance and is allowed to go swimming',
           },
           isRequired: true,
           labelTrue: {
@@ -541,6 +558,7 @@ export default {
         {
           type: 'boolean',
           name: 'permission_written_consent',
+          keepAsProof: true,
           title: {
             en: '{first_name} may participate in leisure activities for which the organizer requires a written declaration of consent from the legal guardian',
             de: '{first_name} darf an Freizeitaktivitäten teilnehmen, bei denen der Veranstalter eine schriftliche Einverständniserklärung der Sorgeberechtigten benötigt',
@@ -579,6 +597,7 @@ export default {
         {
           type: 'dropdown',
           name: 'permission_leave',
+          keepAsProof: true,
           title: {
             en: "{first_name} may leave the event or the event management's supervision area in consultation with the event management",
             de: '{first_name} darf in Absprache mit der Lagerleitung die Veranstaltung bzw. den Aufsichtsbereich der Lagerleitung verlassen',
@@ -658,6 +677,7 @@ export default {
         {
           type: 'comment',
           name: 'medical_restrictions',
+          privacyCategory: 'health',
           title: {
             en: 'Medical Restrictions',
             de: 'Medizinische Einschränkungen',
@@ -667,18 +687,20 @@ export default {
             default: 'Medical Restrictions',
           },
           description: {
-            en: 'Illnesses, allergies or other restrictions that could be relevant for the event',
-            de: 'Krankheiten, Allergien oder sonstige Einschränkungen, die für die Veranstaltung relevant sein könnten',
-            fr: "Maladies, allergies ou autres restrictions qui pourraient être pertinentes pour l'événement",
-            pl: 'Choroby, alergie lub inne ograniczenia, które mogą być istotne na wydarzeniu',
-            cs: 'Nemoci, alergie či jiná omezení, která mohou být pro akci relevantní',
+            en: 'Illnesses, allergies or restrictions relevant to the event, and any medication we should know about',
+            de: 'Krankheiten, Allergien oder Einschränkungen, die für die Veranstaltung wichtig sind, sowie Medikamente, über die wir Bescheid wissen sollten',
+            fr: "Maladies, allergies ou restrictions importantes pour l'événement, ainsi que les médicaments dont nous devrions être informés",
+            pl: 'Choroby, alergie lub ograniczenia istotne dla wydarzenia, a także leki, o których powinniśmy wiedzieć',
+            cs: 'Nemoci, alergie či omezení důležitá pro akci a také léky, o kterých bychom měli vědět',
             default:
-              'Illnesses, allergies or other restrictions that could be relevant for the event',
+              'Illnesses, allergies or restrictions relevant to the event, and any medication we should know about',
           },
         },
         {
           type: 'comment',
           name: 'food_intolerance',
+          // Intolerances are health data, a religious diet a special category.
+          privacyCategory: 'allergies',
           title: {
             en: 'Special nutrition',
             de: 'Besondere Ernährung',
@@ -688,19 +710,80 @@ export default {
             default: 'Special nutrition',
           },
           description: {
-            en: 'e.g. vegetarian, vegan, allergies or intolerances.',
-            de: 'z.B. vegetarisch, vegan, Allergien oder Unverträglichkeiten.',
-            fr: 'p.ex. végétarien, végétalien, allergies ou intolérances.',
-            pl: 'np. wegetariańska, wegańska, alergie lub nietolerancje.',
-            cs: 'např. vegetariánská, veganská, alergie nebo intolerance.',
-            default: 'e.g. vegetarian, vegan, allergies or intolerances.',
+            en: 'e.g. vegetarian or vegan. Please enter allergies and intolerances above.',
+            de: 'z.B. vegetarisch oder vegan. Allergien und Unverträglichkeiten bitte oben angeben.',
+            fr: 'p.ex. végétarien ou végétalien. Indique les allergies et intolérances ci-dessus.',
+            pl: 'np. wegetariańska lub wegańska. Alergie i nietolerancje podaj powyżej.',
+            cs: 'např. vegetariánská nebo veganská. Alergie a intolerance uveď výše.',
+            default:
+              'e.g. vegetarian or vegan. Please enter allergies and intolerances above.',
           },
         },
       ],
     },
     {
+      name: 'p_language_skills',
+      elements: [
+        {
+          // Its languages are the event's groups', filled in when the event
+          // is created; left out when the groups share one language.
+          type: 'language_skills',
+          name: 'language_skills',
+          title: {
+            en: 'Language skills',
+            de: 'Sprachkenntnisse',
+            fr: 'Compétences linguistiques',
+            pl: 'Znajomość języków',
+            cs: 'Jazykové znalosti',
+            default: 'Language skills',
+          },
+          description: {
+            en: "Choose a level for each language. You don't need to speak all of them.",
+            de: 'Wähle für jede Sprache ein Niveau. Du musst nicht alle sprechen.',
+            fr: "Choisis un niveau pour chaque langue. Tu n'as pas besoin de toutes les parler.",
+            pl: 'Wybierz poziom dla każdego języka. Nie musisz znać wszystkich.',
+            cs: 'Vyber úroveň pro každý jazyk. Nemusíš mluvit všemi.',
+            default:
+              "Choose a level for each language. You don't need to speak all of them.",
+          },
+          isRequired: true,
+          eachRowRequired: true,
+        },
+      ],
+      title: {
+        en: 'Language skills',
+        de: 'Sprachkenntnisse',
+        fr: 'Compétences linguistiques',
+        pl: 'Znajomość języków',
+        cs: 'Jazykové znalosti',
+        default: 'Language skills',
+      },
+    },
+    {
       name: 'p_additional_information',
       elements: [
+        {
+          type: 'text',
+          name: 'roommate_wishes',
+          eventDataType: 'roommate_wish',
+          title: {
+            en: 'Do you have a room request?',
+            de: 'Hast du einen Zimmerwunsch?',
+            fr: 'As-tu un souhait pour ta chambre ?',
+            pl: 'Czy masz życzenie dotyczące pokoju?',
+            cs: 'Máš přání ohledně pokoje?',
+            default: 'Do you have a room request?',
+          },
+          description: {
+            en: "For example friends or siblings you're coming with. We'll try to take it into account, but can't guarantee it.",
+            de: 'Zum Beispiel Freunde oder Geschwister, mit denen du anreist. Wir versuchen, es zu berücksichtigen, können es aber nicht garantieren.',
+            fr: "Par exemple des amis ou des frères et sœurs avec qui tu viens. Nous essaierons d'en tenir compte, sans pouvoir le garantir.",
+            pl: 'Na przykład przyjaciele lub rodzeństwo, z którymi przyjeżdżasz. Postaramy się je uwzględnić, ale nie możemy tego zagwarantować.',
+            cs: 'Například kamarádi nebo sourozenci, se kterými přijedeš. Pokusíme se ho zohlednit, ale nemůžeme ho zaručit.',
+            default:
+              "For example friends or siblings you're coming with. We'll try to take it into account, but can't guarantee it.",
+          },
+        },
         {
           type: 'comment',
           name: 'additional_information',
@@ -737,18 +820,18 @@ export default {
         {
           type: 'boolean',
           name: 'consent_rules',
+          keepAsProof: true,
           title: {
             en: 'I have read the [event rules]({_file.rules}) and agree to them.',
             de: 'Ich habe die [Veranstaltungsregeln]({_file.rules}) gelesen und bin damit einverstanden.',
-            fr: "J'ai lu et j'accepte le [règlement]({_file.rules}) de la colonie de vacances.",
+            fr: "J'ai lu et j'accepte le [règlement de l'événement]({_file.rules}).",
             pl: 'Przeczytałem/łam [regulamin wydarzenia]({_file.rules}) i akceptuję go.',
             cs: 'Přečetl/a jsem si [pravidla akce]({_file.rules}) a souhlasím s nimi.',
             default:
               'I have read the [event rules]({_file.rules}) and agree to them.',
           },
-          correctAnswer: true,
-          isRequired: true,
-          requiredErrorText: {
+          requireTrue: true,
+          requireTrueErrorText: {
             en: 'You must agree to the event rules in order to participate in the event',
             de: 'Du musst den Veranstaltungsregeln zustimmen, um an der Veranstaltung teilnehmen zu können',
             fr: "Tu dois accepter le règlement de l'événement pour pouvoir y participer.",
@@ -757,25 +840,11 @@ export default {
             default:
               'You must agree to the event rules in order to participate in the event',
           },
-          validators: [
-            {
-              type: 'expression',
-              text: {
-                en: 'You must agree to the event rules in order to participate in the event',
-                de: 'Du musst den Veranstaltungsregeln zustimmen, um an der Veranstaltung teilnehmen zu können',
-                fr: "Tu dois accepter le règlement de l'événement pour pouvoir y participer.",
-                pl: 'Aby wziąć udział w wydarzeniu, musisz zaakceptować regulamin wydarzenia',
-                cs: 'Pro účast na akci musíš souhlasit s pravidly akce',
-                default:
-                  'You must agree to the event rules in order to participate in the event',
-              },
-              expression: '{consent_rules} = true',
-            },
-          ],
         },
         {
           type: 'boolean',
           name: 'consent_general_terms_and_conditions',
+          keepAsProof: true,
           title: {
             en: 'I have read the [General Terms and Conditions]({_file.toc}) and agree to them.',
             de: 'Ich habe die [allgemeinen Geschäftsbedingungen]({_file.toc}) gelesen und stimme diesen zu.',
@@ -785,9 +854,8 @@ export default {
             default:
               'I have read the [General Terms and Conditions]({_file.toc}) and agree to them.',
           },
-          correctAnswer: true,
-          isRequired: true,
-          requiredErrorText: {
+          requireTrue: true,
+          requireTrueErrorText: {
             en: 'You must agree to our terms and conditions in order to participate!',
             de: 'Du musst unseren AGB zustimmen, um teilnehmen zu können!',
             fr: 'Tu dois accepter nos conditions générales pour pouvoir participer !',
@@ -796,25 +864,12 @@ export default {
             default:
               'You must agree to our terms and conditions in order to participate!',
           },
-          validators: [
-            {
-              type: 'expression',
-              text: {
-                en: 'You must agree to our terms and conditions in order to participate!',
-                de: 'Du musst unseren AGB zustimmen, um teilnehmen zu können!',
-                fr: 'Tu dois accepter nos conditions générales pour pouvoir participer !',
-                pl: 'Aby wziąć udział, musisz zaakceptować nasze warunki!',
-                cs: 'Pro účast musíš souhlasit s našimi podmínkami!',
-                default:
-                  'You must agree to our terms and conditions in order to participate!',
-              },
-              expression: '{consent_general_terms_and_conditions} = true',
-            },
-          ],
         },
         {
           type: 'boolean',
           name: 'consent_forward_list_participants',
+          privacyConsent: true,
+          privacyConsentPurpose: ['transport'],
           title: {
             en: 'I agree that my contact details (address, e-mail, telephone) may only be passed on to other event participants in the form of a list of participants for the purpose of carpooling.',
             de: 'Ich stimme zu, dass meine Kontaktdaten (Anschrift, E-Mail, Telefon) in Form einer Teilnehmerliste zur Bildung von Fahrgemeinschaften ausschließlich an andere Teilnehmer der Veranstaltung weitergeleitet werden dürfen.',
@@ -827,7 +882,49 @@ export default {
         },
         {
           type: 'boolean',
+          name: 'consent_health',
+          privacyConsent: true,
+          privacyConsentPurpose: ['medical_care', 'catering'],
+          privacyConsentFor: ['health', 'allergies'],
+          // Asked last and only once health data was entered — "no known
+          // allergies" counts. Then agreed to, never preselected, or the
+          // data left out (architecture/privacy.md, 5).
+          visibleIf:
+            '{medical_restrictions} notempty or {food_intolerance} notempty',
+          requireTrue: true,
+          requireTrueErrorText: {
+            en: 'Please agree, or leave the health and nutrition fields empty.',
+            de: 'Bitte willige ein oder lass die Felder zu Gesundheit und Ernährung leer.',
+            fr: 'Donne ton accord ou laisse vides les champs santé et alimentation.',
+            pl: 'Wyraź zgodę lub pozostaw pola dotyczące zdrowia i diety puste.',
+            cs: 'Dej souhlas, nebo nech pole o zdraví a stravě prázdná.',
+            default:
+              'Please agree, or leave the health and nutrition fields empty.',
+          },
+          title: {
+            en: "I agree that {first_name}'s health and diet details are used for care during the event and shared with the team and, if needed, medical staff.",
+            de: 'Ich willige ein, dass die Gesundheits- und Ernährungsangaben von {first_name} zur Betreuung während der Veranstaltung genutzt und an das Team sowie bei Bedarf an medizinisches Personal weitergegeben werden.',
+            fr: "J'accepte que les données de santé et d'alimentation de {first_name} servent à sa prise en charge pendant l'événement et soient transmises à l'équipe et, si besoin, au personnel médical.",
+            pl: 'Zgadzam się na wykorzystanie danych o zdrowiu i diecie {first_name} do opieki podczas wydarzenia oraz na ich przekazanie zespołowi, a w razie potrzeby personelowi medycznemu.',
+            cs: 'Souhlasím s využitím údajů o zdraví a stravě {first_name} k péči během akce a s jejich předáním týmu, případně zdravotníkům.',
+            default:
+              "I agree that {first_name}'s health and diet details are used for care during the event and shared with the team and, if needed, medical staff.",
+          },
+          description: {
+            en: 'Voluntary – otherwise leave these fields empty. You can withdraw it at any time via the organizer.',
+            de: 'Freiwillig – sonst lass diese Felder leer. Jederzeit beim Veranstalter widerrufbar.',
+            fr: "Facultatif – sinon laisse ces champs vides. Révocable à tout moment auprès de l'organisateur.",
+            pl: 'Dobrowolne – w przeciwnym razie pozostaw te pola puste. Zgodę można w każdej chwili wycofać u organizatora.',
+            cs: 'Dobrovolné – jinak nech tato pole prázdná. Souhlas lze kdykoli odvolat u pořadatele.',
+            default:
+              'Voluntary – otherwise leave these fields empty. You can withdraw it at any time via the organizer.',
+          },
+        },
+        {
+          type: 'boolean',
           name: 'consent_privacy',
+          privacyConsent: true,
+          privacyConsentPurpose: ['photo_publication'],
           title: {
             en: 'I agree that photographs of the participant, {first_name} {last_name}, may be taken and made available to the organizer for the purpose of media coverage and advertising.',
             de: 'Ich stimme zu, dass von dem Teilnehmenden, {first_name} {last_name} Aufnahmen erstellt werden dürfen und dem Veranstalter zum Zwecke der Berichterstattung in Medien und für Werbezwecke zur Verfügung gestellt werden.',
@@ -839,7 +936,7 @@ export default {
           },
           description: {
             en: 'Consent is voluntary and can be revoked at any time without giving reasons.',
-            de: 'Die Zustimmung ist Freiwillig und kann jederzeit ohne Angabe von Gründen widerrufen werden.',
+            de: 'Die Zustimmung ist freiwillig und kann jederzeit ohne Angabe von Gründen widerrufen werden.',
             fr: 'Le consentement est volontaire et peut être retiré à tout moment sans justification.',
             pl: 'Zgoda jest dobrowolna i może zostać w każdej chwili odwołana bez podania przyczyny.',
             cs: 'Souhlas je dobrovolný a lze jej kdykoli bez udání důvodu odvolat.',
@@ -854,7 +951,7 @@ export default {
           title: {
             en: 'Updates on future events',
             de: 'Infos zu zukünftigen Veranstaltungen',
-            fr: 'Informations sur les futurs events',
+            fr: 'Informations sur les futurs événements',
             pl: 'Informacje o przyszłych wydarzeniach',
             cs: 'Informace o budoucích akcích',
             default: 'Updates on future events',
@@ -862,49 +959,44 @@ export default {
           description: {
             en: 'I would like to receive updates by email about future events and similar offers.',
             de: 'Ich möchte per E-Mail über zukünftige Veranstaltungen und ähnliche Angebote informiert werden.',
-            fr: 'Je souhaite recevoir des informations par e-mail sur les prochains events.',
+            fr: 'Je souhaite recevoir par e-mail des informations sur les futurs événements et des offres similaires.',
             pl: 'Chcę otrzymywać e-mailem informacje o przyszłych wydarzeniach i podobnych ofertach.',
             cs: 'Chci e-mailem dostávat informace o budoucích akcích a podobných nabídkách.',
             default:
               'I would like to receive updates by email about future events and similar offers.',
           },
           isRequired: true,
-          eventDataType: 'newsletter_consent',
+          privacyConsent: true,
+          privacyConsentPurpose: ['newsletter'],
         },
         {
           type: 'boolean',
           name: 'confirmation_guardian',
+          keepAsProof: true,
           visibleIf: '{isminor} = true',
           title: {
             en: 'I confirm that I am the legal guardian of {first_name} {last_name}.',
-            de: 'Ich bestätige, dass ich Sorgeberechtige:r von {first_name} {last_name} bin.',
+            de: 'Ich bestätige, dass ich Sorgeberechtigte:r von {first_name} {last_name} bin.',
             fr: "Je confirme que je suis l'autorité parentale de {first_name} {last_name}.",
             pl: 'Potwierdzam, że jestem opiekunem prawnym {first_name} {last_name}.',
             cs: 'Potvrzuji, že jsem zákonným zástupcem {first_name} {last_name}.',
             default:
               'I confirm that I am the legal guardian of {first_name} {last_name}.',
           },
-          correctAnswer: false,
-          isRequired: true,
-          validators: [
-            {
-              type: 'expression',
-              text: {
-                en: 'You must be a legal guardian',
-                de: 'Du musst Sorgeberechtigte:r sein',
-                fr: "Tu dois être titulaire de l'autorité parentale",
-                pl: 'Musisz być opiekunem prawnym',
-                cs: 'Musíš být zákonným zástupcem',
-                default: 'You must be a legal guardian',
-              },
-              expression: '{confirmation_guardian} = true',
-            },
-          ],
+          requireTrue: true,
+          requireTrueErrorText: {
+            en: 'You must be a legal guardian',
+            de: 'Du musst Sorgeberechtigte:r sein',
+            fr: "Tu dois être titulaire de l'autorité parentale",
+            pl: 'Musisz być opiekunem prawnym',
+            cs: 'Musíš být zákonným zástupcem',
+            default: 'You must be a legal guardian',
+          },
         },
       ],
       title: {
         en: 'Consents',
-        fr: 'Approbations',
+        fr: 'Consentements',
         de: 'Zustimmung',
         pl: 'Zgody',
         cs: 'Souhlasy',
@@ -913,6 +1005,13 @@ export default {
     },
   ],
   calculatedValues: [
+    {
+      name: 'payment_team_discount',
+      // The team takes part free of charge; an empty role counts as a participant.
+      expression:
+        "iif({role} notempty and {role} <> 'participant', 0 - {event.price}, 0)",
+      eventDataType: 'payment_amount',
+    },
     {
       name: 'isadult',
       expression: 'isAdult({date_of_birth}, {event.startAt})',
@@ -924,14 +1023,6 @@ export default {
   ],
   showProgressBar: true,
   progressBarLocation: 'bottom',
-  completeText: {
-    en: 'Register for a fee',
-    de: 'Kostenpflichtig Anmelden',
-    fr: 'Inscription payante',
-    pl: 'Zarejestruj się (płatne)',
-    cs: 'Zaregistrovat se (placeně)',
-    default: 'Register for a fee',
-  },
   showCompletePage: false,
   widthMode: 'static',
 };

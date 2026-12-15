@@ -18,6 +18,7 @@ export default {
         registrationOpensAt: 'Ouverture des inscriptions',
         registrationClosesAt: 'Fermeture des inscriptions',
         confirmationMode: 'Mode de confirmation',
+        archivedAt: 'Archivé',
         countries: 'Pays',
         name: 'Nom',
         organizer: 'Organisateur',
@@ -31,10 +32,31 @@ export default {
         location: 'Lieu',
         timezone: 'Fuseau horaire',
         form: 'Formulaire d’inscription',
+        payoutNumberPrefix: 'Préfixe des numéros de versement',
+        incomeNumberPrefix: 'Préfixe des numéros de recette',
+        transferNumberPrefix: 'Préfixe des numéros de virement interne',
+        locked: 'Finances',
+      },
+      values: {
+        locked: {
+          true: 'Verrouillées',
+          false: 'Déverrouillées',
+        },
       },
     },
     registration: {
       label: 'Inscription',
+      actions: {
+        payment_recorded: 'Paiement enregistré',
+        payment_updated: 'Paiement modifié',
+        payment_deleted: 'Paiement supprimé',
+        payment_refunded: 'Frais remboursés',
+        payment_refund_deleted: 'Remboursement supprimé',
+        payment_settled: 'Paiements réglés à la suppression',
+        amount_due_adjusted: 'Montant dû fixé',
+        amount_due_reset: 'Montant dû remis au devis',
+        exported: 'Données exportées',
+      },
       fields: {
         data: 'Réponse du formulaire',
         customData: 'Champ personnalisé',
@@ -42,12 +64,31 @@ export default {
         status: 'Statut',
         country: 'Pays',
         group: 'Groupe',
+        amount: 'Montant',
+        method: 'Moyen de paiement',
+        paidOn: 'Payé le',
+        refundedOn: 'Remboursé le',
+        amountDueReduction: 'Déduit du montant dû',
+        refunded: 'Remboursé',
+        held: 'Détenu',
+        settlement: 'Règlement',
+        quotedAmount: 'Devis',
+        from: 'De',
+        to: 'À',
       },
       values: {
         status: {
           ACCEPTED: 'Accepté',
           PENDING: 'En attente',
           WAITLISTED: "Liste d'attente",
+        },
+        method: {
+          BANK_TRANSFER: 'Virement',
+          CASH: 'Espèces',
+          OTHER: 'Autre',
+        },
+        settlement: {
+          RETAINED: 'Conservé',
         },
       },
       reasons: {
@@ -74,6 +115,7 @@ export default {
         role: {
           DIRECTOR: 'Direction',
           COORDINATOR: 'Coordination',
+          TREASURER: 'Trésorerie',
           COUNSELOR: 'Encadrement',
           VIEWER: 'Lecture seule',
         },
@@ -90,6 +132,119 @@ export default {
       view: 'Voir le message',
       gone: 'Ce message n’existe plus',
     },
+    expense: {
+      label: 'Dépense',
+      fields: {
+        fundId: 'Caisse',
+        type: 'Type',
+        amount: 'Montant',
+        originalAmount: "Montant d'origine",
+        originalCurrency: "Devise d'origine",
+        date: 'Date du justificatif',
+        paidOn: 'Payé le',
+        description: 'Description',
+        categoryId: 'Catégorie',
+        paidByUserId: 'Payé par',
+        paidByName: 'Payé par (nom)',
+        files: 'Fichiers des justificatifs',
+        receiptNumber: 'Numéro de justificatif',
+      },
+      values: {
+        type: {
+          EXPENSE: 'Dépense',
+          REFUND: 'Remboursement',
+        },
+      },
+    },
+    financeCategory: {
+      label: 'Catégorie financière',
+      fields: {
+        name: 'Nom',
+        parentId: 'Groupe',
+        position: 'Position',
+        archivedAt: 'Archivée',
+      },
+    },
+    financeFund: {
+      label: 'Caisse',
+      fields: {
+        name: 'Nom',
+        kind: 'Type',
+        bankAccountHolder: 'Titulaire du compte',
+        bankIban: 'IBAN',
+        bankBic: 'BIC',
+        openingBalance: 'Solde initial',
+        position: 'Position',
+        archivedAt: 'Archivée',
+      },
+    },
+    fundTransfer: {
+      label: 'Virement interne',
+      fields: {
+        fromFundId: 'De',
+        toFundId: 'Vers',
+        amount: 'Montant',
+        transferredOn: 'Viré le',
+        note: 'Note',
+        locale: 'Langue du document',
+        files: 'Documents',
+      },
+    },
+    retention: {
+      label: 'Conservation des données',
+      actions: {
+        postponed: 'Délai reporté',
+        sensitive_purged: 'Données sensibles supprimées',
+        registrations_purged: 'Toutes les inscriptions supprimées',
+      },
+      fields: {
+        count: 'Inscriptions concernées',
+        postponedUntil: 'Reporté au',
+      },
+      kinds: {
+        sensitive: 'Données sensibles',
+        registrations: 'Toutes les données d’inscription',
+      },
+    },
+    income: {
+      label: 'Recette',
+      fields: {
+        fundId: 'Caisse',
+        amount: 'Montant',
+        originalAmount: 'Montant d’origine',
+        originalCurrency: 'Devise d’origine',
+        receivedOn: 'Reçu le',
+        description: 'Description',
+        payerName: 'De',
+        categoryId: 'Catégorie',
+        files: 'Documents',
+      },
+    },
+    payout: {
+      label: 'Versement',
+      actions: {
+        signed: 'Signé',
+        unsigned: 'Signature retirée',
+      },
+      fields: {
+        fundId: 'Caisse',
+        scans: 'Numérisations',
+        recipientUserId: 'Bénéficiaire',
+        recipientName: 'Bénéficiaire (nom)',
+        direction: 'Sens',
+        amount: 'Montant',
+        note: 'Note',
+        number: 'Numéro',
+        paidOn: 'Payé le',
+        signedAt: 'Signé',
+      },
+      values: {
+        direction: {
+          OUT: 'Versé',
+          IN: 'Rendu',
+        },
+      },
+    },
     messageTemplate: {
       label: 'E-mail automatique',
       fields: {
@@ -100,6 +255,7 @@ export default {
         priority: 'Priorité',
         replyTo: 'Adresse de réponse',
         attachments: 'Pièces jointes',
+        paused: 'En pause',
       },
       values: {
         trigger: {
@@ -110,7 +266,15 @@ export default {
             'Inscription acceptée depuis la liste d’attente',
           registration_updated: 'Inscription mise à jour',
           registration_canceled: 'Inscription annulée',
+          payment_received: 'Paiement reçu',
         },
+      },
+    },
+    adminAccessGrant: {
+      label: 'Accès administrateur',
+      actions: {
+        granted: 'Accordé',
+        ended: 'Terminé plus tôt',
       },
     },
   },

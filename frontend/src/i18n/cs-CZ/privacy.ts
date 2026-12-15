@@ -21,19 +21,23 @@ export default {
     gender: 'Pohlaví',
     nationality: 'Státní příslušnost',
     contact: 'Kontaktní údaje (e-mail, telefon)',
-    guardian_contact: 'Kontaktní údaje zákonného zástupce',
+    contact_persons:
+      'Kontaktní osoby (rodiče, zákonní zástupci, nouzové kontakty)',
     address: 'Poštovní adresa',
-    emergency_contact: 'Nouzový kontakt',
     identity_document: 'Údaje z dokladu totožnosti nebo cestovního dokladu',
-    health: 'Údaje o zdravotním stavu',
+    health: 'Údaje o zdravotním stavu včetně léků',
     disability_support: 'Postižení a potřeba podpory',
     allergies: 'Alergie',
-    medication: 'Léky',
     dietary: 'Stravovací požadavky',
     religion: 'Náboženské vyznání',
     insurance_details: 'Údaje o pojištění',
     payment: 'Platební údaje',
     photos: 'Fotografie',
+    // Retired: merged into contact_persons and health. Kept for notice
+    // versions published before the merge.
+    guardian_contact: 'Kontaktní údaje zákonného zástupce',
+    emergency_contact: 'Nouzový kontakt',
+    medication: 'Léky',
   },
 
   recipient: {
@@ -45,29 +49,30 @@ export default {
     funding_body: 'Poskytovatel dotace',
     medical_provider: 'Lékaři a záchranná služba',
     public_authority: 'Orgány veřejné moci',
+    partner_organization: 'Partnerská nebo spolupořádající organizace',
+    participants: 'Ostatní účastníci',
+    it_service_provider:
+      'Poskytovatelé IT služeb (např. e-mail, cloudové úložiště, účetnictví)',
     payment_provider: 'Poskytovatel platebních služeb',
     platform_operator: 'Provozovatel této přihlašovací platformy',
   },
 
   legalBasis: {
-    contract: 'Plnění smlouvy (čl. 6 odst. 1 písm. b) GDPR)',
-    legal_obligation: 'Splnění právní povinnosti (čl. 6 odst. 1 písm. c) GDPR)',
-    vital_interests:
-      'Ochrana životně důležitých zájmů (čl. 6 odst. 1 písm. d) GDPR)',
-    legitimate_interests: 'Oprávněné zájmy (čl. 6 odst. 1 písm. f) GDPR)',
-    consent: 'Souhlas (čl. 6 odst. 1 písm. a) GDPR)',
-    public_task: 'Plnění úkolu ve veřejném zájmu (čl. 6 odst. 1 písm. e) GDPR)',
+    contract: 'Plnění smlouvy',
+    legal_obligation: 'Splnění právní povinnosti',
+    vital_interests: 'Ochrana životně důležitých zájmů',
+    legitimate_interests: 'Oprávněné zájmy',
+    consent: 'Souhlas',
+    public_task: 'Plnění úkolu ve veřejném zájmu',
   },
 
   specialCategoryBasis: {
-    explicit_consent: 'Výslovný souhlas (čl. 9 odst. 2 písm. a) GDPR)',
-    vital_interests:
-      'Ochrana životně důležitých zájmů (čl. 9 odst. 2 písm. c) GDPR)',
-    health_care: 'Zdravotní nebo sociální péče (čl. 9 odst. 2 písm. h) GDPR)',
-    nonprofit_body:
-      'Oprávněná činnost neziskové organizace (čl. 9 odst. 2 písm. d) GDPR)',
-    legal_claims:
-      'Určení nebo obhajoba právních nároků (čl. 9 odst. 2 písm. f) GDPR)',
+    explicit_consent: 'Výslovný souhlas',
+    vital_interests: 'Ochrana životně důležitých zájmů',
+    health_care: 'Zdravotní nebo sociální péče',
+    nonprofit_body: 'Oprávněná činnost neziskové organizace',
+    legal_claims: 'Určení nebo obhajoba právních nároků',
+    public_interest: 'Významný veřejný zájem na základě zákona',
   },
 
   specialCategoryCondition: {
@@ -81,11 +86,8 @@ export default {
       'Jen pokud údaje zpracovává osoba vázaná povinností mlčenlivosti nebo se tak děje na její odpovědnost, například lékař nebo zdravotní sestra.',
     legal_claims:
       'Jen pro určení, výkon nebo obhajobu právních nároků, například záznam o úrazu uchovaný pro spor s pojišťovnou.',
-  },
-
-  retentionAnchor: {
-    event_end: 'po skončení akce',
-    submission: 'po odeslání přihlášky',
+    public_interest:
+      'Jen pokud zpracování ukládá nebo dovoluje zákon EU nebo tvé země; uveď tento zákon níže. Než se na něj spolehneš, nech si poradit.',
   },
 
   retentionUntil: {
@@ -100,25 +102,23 @@ export default {
     adequacy: 'rozhodnutí Evropské komise o odpovídající ochraně',
     scc: 'standardní smluvní doložky',
     bcr: 'závazná podniková pravidla',
-    derogation: 'výjimku podle čl. 49 GDPR',
+    derogation: 'výjimku',
   },
 
   /** Viz `en-US/privacy.ts`. */
   editor: {
     field: {
       art9Basis: 'Právní základ',
-      art9Other: 'Zvolit jiný právní základ',
+      legalReference: 'Zákonný základ',
+      legalReferenceHint:
+        'Ustanovení, o které se opíráš, např. zákon a paragraf',
       art9Advisory:
         'Samo o sobě není citlivé. Pokud formulář nabízí halal nebo košer, zaškrtni také „Náboženské vyznání“; pokud sbírá alergie, zaškrtni „Alergie“.',
       consentQuestion:
-        'Uvedení zde není souhlas. Přihlašovací formulář si jej musí vyžádat samostatnou otázkou, která může zůstat nezodpovězená – přihlášení musí být možné i bez něj (čl. 7 odst. 4 GDPR).',
+        'Uvedení zde není souhlas. Přihlašovací formulář si jej musí vyžádat samostatnou otázkou, která může zůstat nezodpovězená – přihlášení musí být možné i bez něj ({citation}).',
       recipientName: 'Název (volitelné)',
       recipientNameHint:
         'Uvést konkrétního příjemce je srozumitelnější než jen kategorii.',
-    },
-    origin: {
-      organization: 'Od organizace',
-      event: 'Doplněno zde',
     },
     action: {
       publish: 'Zveřejnit',
@@ -145,19 +145,25 @@ export default {
   },
 
   gap: {
+    purpose_basis: 'Jeden z účelů zatím nemá právní základ',
+    supervisory_authority: 'Není uveden žádný dozorový úřad',
     purposes: 'Nebyl uveden žádný účel zpracování',
     legitimate_interest_explanation:
       'Je uplatněn oprávněný zájem, ale není popsán',
     custom_purpose_label: 'Vlastní přidaný účel nemá název',
     data_categories: 'Nebyly uvedeny žádné kategorie údajů',
-    special_category_basis:
-      'Zvláštní kategorie údajů nemají právní základ podle čl. 9',
+    special_category_basis: 'Zvláštní kategorie údajů nemají právní základ',
+    special_category_legal_reference:
+      'Právní základ opřený o zákon tento zákon neuvádí',
     custom_category_label: 'Vlastní přidaná kategorie nemá název',
+    custom_recipient_label: 'Vámi přidaný příjemce nemá název',
     automated_details:
       'Automatizované rozhodování je uvedeno, ale jeho logika není vysvětlena',
     recipients: 'Nebyli uvedeni žádní příjemci',
     retention: 'Nebyla stanovena doba uchování',
     retention_exception: 'U výjimky chybí doba nebo údaj, čeho se týká',
+    special_category_retention:
+      'Pro zdravotní a další citlivé údaje chybí doba, nebo je delší než obecná',
     retention_exception_consent_basis:
       'Údaje uchovávané do odvolání souhlasu patří k účelu, který na souhlasu nestojí',
     transfer_countries: 'U předávání mimo EHP není uvedena cílová země',

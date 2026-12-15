@@ -34,7 +34,7 @@ const ALLOWED_TAGS = [
 ];
 
 const ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions['allowedAttributes'] = {
-  a: ['href', 'title', 'target', 'rel'],
+  a: ['href', 'title', 'target', 'rel', 'data-button'],
   img: ['src', 'alt', 'width', 'height'],
   '*': ['style', 'class'],
 };
@@ -62,7 +62,7 @@ const ALLOWED_STYLES: sanitizeHtml.IOptions['allowedStyles'] = {
   },
 };
 
-const ALLOWED_SCHEMES = ['http', 'https', 'mailto', 'tel'];
+export const LINK_SCHEMES = ['http', 'https', 'mailto', 'tel'];
 
 /**
  * For fields the client renders as text rather than markup. Tags are discarded
@@ -77,15 +77,18 @@ export function sanitizePlainText(text: string): string {
   });
 }
 
+/** The allowlist for rich content, for callers that extend it. */
+export const HTML_CONTENT_OPTIONS = {
+  allowedTags: ALLOWED_TAGS,
+  allowedAttributes: ALLOWED_ATTRIBUTES,
+  allowedStyles: ALLOWED_STYLES,
+  allowedSchemes: LINK_SCHEMES,
+  allowedSchemesByTag: {
+    a: LINK_SCHEMES,
+    img: ['http', 'https'],
+  },
+} satisfies sanitizeHtml.IOptions;
+
 export function sanitizeHtmlContent(html: string): string {
-  return sanitizeHtml(html, {
-    allowedTags: ALLOWED_TAGS,
-    allowedAttributes: ALLOWED_ATTRIBUTES,
-    allowedStyles: ALLOWED_STYLES,
-    allowedSchemes: ALLOWED_SCHEMES,
-    allowedSchemesByTag: {
-      a: ALLOWED_SCHEMES,
-      img: ['http', 'https'],
-    },
-  });
+  return sanitizeHtml(html, HTML_CONTENT_OPTIONS);
 }

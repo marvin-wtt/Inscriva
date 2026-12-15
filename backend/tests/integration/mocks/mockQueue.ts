@@ -3,6 +3,7 @@ import {
   type JobOptions,
   type Job,
   type JobStatus,
+  type PrunedJobs,
   type QueueJobCounts,
   Queue,
   type QueuedJob,
@@ -93,6 +94,10 @@ class TestQueue<P, R, N extends string> extends Queue<P, R, N> {
     return Promise.resolve([]);
   }
 
+  ping(): Promise<void> {
+    return Promise.resolve();
+  }
+
   jobCounts(): Promise<QueueJobCounts> {
     return Promise.resolve({ active: 0, failed: 0, pending: 0, delayed: 0 });
   }
@@ -103,5 +108,9 @@ class TestQueue<P, R, N extends string> extends Queue<P, R, N> {
 
   deleteFailed(): Promise<void> {
     return Promise.resolve();
+  }
+
+  prune(): Promise<PrunedJobs> {
+    return Promise.resolve({ completed: 0, failed: 0 });
   }
 }

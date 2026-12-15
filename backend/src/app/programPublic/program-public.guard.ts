@@ -1,4 +1,4 @@
-import { RESOURCE_VIEW_PERMISSION } from '@camp-registration/common/realtime';
+import { RESOURCE_VIEW_PERMISSION } from '@inscriva/common/realtime';
 import { admin } from '#core/guard';
 import { resolve } from '#core/ioc/container';
 import { EventService } from '#app/event/event.service';
@@ -9,10 +9,12 @@ export { eventPubliclyVisible as programPublicViewGuard };
 
 // Tied to the shared resource->permission map rather than hand-typed, so a
 // rename there cannot silently desync this subscriber's permission set.
-const PROGRAM_PUBLIC_PERMISSIONS = new Set([
-  RESOURCE_VIEW_PERMISSION.program_item,
-  RESOURCE_VIEW_PERMISSION.setting,
-]);
+const PROGRAM_PUBLIC_PERMISSIONS = new Set(
+  [
+    RESOURCE_VIEW_PERMISSION.program_item,
+    RESOURCE_VIEW_PERMISSION.setting,
+  ].flat(),
+);
 
 /**
  * Realtime-stream subscriber for the anonymous public program stream. Gated

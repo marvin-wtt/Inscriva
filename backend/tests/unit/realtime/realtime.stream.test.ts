@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
-import type { RealtimeEvent } from '@camp-registration/common/realtime';
-import type { Permission } from '@camp-registration/common/permissions';
+import type { RealtimeEvent } from '@inscriva/common/realtime';
+import type { ScopeGrant } from '@inscriva/common/permissions';
 import * as container from '#core/ioc/container';
 import {
   realtimeStream,
@@ -59,7 +59,7 @@ const subscriber = (
   overrides: Partial<RealtimeSubscriber> = {},
 ): RealtimeSubscriber => ({
   managerId: 'manager-1',
-  permissions: new Set<Permission>(['event.view']),
+  permissions: new Set<ScopeGrant<'event'>>(['event.view']),
   expiresAt: null,
   ...overrides,
 });
@@ -189,6 +189,28 @@ describe('realtimeStream — delivery', () => {
 
     // Only the initial retry preamble — the event itself was withheld.
     expect(writes).toHaveLength(1);
+  });
+
+  it('delivers an event with several permissions on any one of them', async () => {
+    const resolveSubscriber = vi
+      .fn()
+      .mockResolvedValue(
+        subscriber({ permissions: new Set(['event.payments.view']) }),
+      );
+    const handler = realtimeStream(resolveSubscriber);
+    const { req } = buildReq('event-1');
+    const { res, writes } = buildRes();
+    await handler(req, res, vi.fn());
+
+    const e = event({
+      resource: 'finance_fund',
+      requiredPermission: ['event.expenses.create', 'event.payments.view'],
+    });
+    bus.publish('event-1', e);
+
+    expect(writes).toContain(`data: ${JSON.stringify(e)}
+
+`);
   });
 
   it('ignores events published for a different event', async () => {
@@ -346,8 +368,8 @@ describe('realtimeStream — permission refresh', () => {
 
     expect(raw.end).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalledWith(
+      { err: failure },
       'Failed to refresh realtime subscriber permissions — ending stream',
-      failure,
     );
   });
 

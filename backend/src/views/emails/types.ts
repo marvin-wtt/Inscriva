@@ -7,10 +7,11 @@
  */
 
 /** Injected centrally by `MailRenderer.renderFile` — never set by a mailable. */
-export interface BaseEmailProps {
+interface BaseEmailProps {
   subject: string;
   appName: string;
   primaryColor: string;
+  primaryTint: string;
   sentTo: string;
 }
 
@@ -25,9 +26,8 @@ export interface DefaultEmailProps extends BaseEmailProps {
 
 /**
  * Fields shared by every "action card" email — a heading, body copy, a
- * single CTA button, and a sign-off. A template with nothing beyond this
- * (manager-invitation, organization-review-pending, organization-verified)
- * uses `ActionCardProps` directly; one that needs more declares its own
+ * single CTA button, and a sign-off. An email with nothing beyond this
+ * renders the shared `action-card` template; one that needs more declares its own
  * interface `extend`ing it (never a `type X = Y` alias of another
  * template's name) so a field added for one template can never silently
  * change another's contract.
@@ -38,9 +38,9 @@ export interface ActionCardProps extends BaseEmailProps {
   title: string;
   information: string;
   button: string;
-  greeting: string;
-  teamName: string;
   url: string;
+  /** Small print under the button, e.g. what to do if the mail was unexpected. */
+  accidental?: string;
 }
 
 export interface MessageBouncedProps extends ActionCardProps {
@@ -71,17 +71,26 @@ export interface OrganizationRejectedProps extends ActionCardProps {
   reviewNote?: string;
 }
 
-export interface EventRetentionDueProps extends ActionCardProps {
-  action: string;
-  hasExceptions: boolean;
-  exceptions: string;
-  hasConsentBoundData: boolean;
-  consentBound: string;
-  noAutomaticDeletion: string;
+/** `reason` is the footer's; the administrator's reason is `accessReason`. */
+export interface AdminAccessGrantedProps extends ActionCardProps {
+  accessReasonLabel: string;
+  accessReason: string;
 }
 
 export interface RegistrationManagerNotificationProps extends ActionCardProps {
   eventName: string;
+}
+
+interface TaskReminderGroup {
+  eventName: string;
+  url: string;
+  tasks: { title: string; when: string }[];
+}
+
+/** One task renders as a plain action card; several as `groups` per event. */
+export interface TaskReminderProps extends ActionCardProps {
+  groups: TaskReminderGroup[];
+  groupLinkLabel: string;
 }
 
 export interface NewsletterProps extends BaseEmailProps {

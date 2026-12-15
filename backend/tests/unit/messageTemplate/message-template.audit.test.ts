@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { messageTemplateAuditPolicy } from '#app/messageTemplate/message-template.audit';
-import type {
-  AuditDetails,
-  AuditEntityType,
-} from '@camp-registration/common/entities';
+import type { AuditDetails, AuditEntityType } from '@inscriva/common/entities';
 
 const policy = messageTemplateAuditPolicy as unknown as {
   entityType: AuditEntityType;
@@ -32,6 +29,15 @@ describe('messageTemplateAuditPolicy.details', () => {
       changedFields: ['subject', 'body', 'priority'],
       context: { trigger: 'registration_confirmation', group: 'de' },
     });
+  });
+
+  it('reports a pause', () => {
+    const base = { trigger: 'registration_confirmation', group: 'de' };
+
+    expect(
+      policy.details({ ...base, paused: false }, { ...base, paused: true })
+        .changedFields,
+    ).toEqual(['paused']);
   });
 
   it('reports a changed attachment set, ignoring order', () => {

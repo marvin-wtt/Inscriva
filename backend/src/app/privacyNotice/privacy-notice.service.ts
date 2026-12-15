@@ -1,16 +1,29 @@
 import { BaseService } from '#core/base/BaseService';
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
+import { perRequest } from '#core/context/requestContext';
+import { localesForCountries } from '@inscriva/common/locales';
 import { sanitizeHtmlContent, sanitizePlainText } from '#utils/sanitize';
 import {
   addendumGaps,
   composePrivacyNotice,
   emptyPrivacyNoticeContent,
+  hasStructuredEntries,
   isEmptyAddendum,
+  normalizeExclusions,
   privacyNoticeCompleteness,
+  publishableAddendum,
+  refusedExclusions,
+  frameworkRecord,
+  frameworksFor,
+  needsEnteredAuthority,
+  needsLegalReference,
+  noticeFramework,
+  noticeSupervisoryAuthority,
   retentionExceptions,
-  supervisoryAuthorityFor,
+  withoutRefused,
+  type ComposedPrivacyNotice,
   type EventPrivacyNotice,
   type OrganizationPrivacyNotice,
   type PrivacyDataCategoryEntry,
@@ -21,8 +34,9 @@ import {
   type PrivacyRetention,
   type PrivacyThirdCountryTransfers,
   type PublishedPrivacyNotice,
-} from '@camp-registration/common/privacy';
-import type { Translatable } from '@camp-registration/common/entities';
+} from '@inscriva/common/privacy';
+import type { Translatable } from '@inscriva/common/entities';
+import { mapTranslatable } from '@inscriva/common/utils';
 import { LegalService } from '#app/legal/legal.service';
 import { Prisma, type PrivacyNoticeVersion } from '#generated/prisma/client.js';
 import type { PrivacyNoticeScope } from '#generated/prisma/enums';
@@ -62,20 +76,25 @@ export class PrivacyNoticeService extends BaseService {
   ): Promise<OrganizationPrivacyNotice> {
     const published = await this.latestVersion('ORGANIZATION', organizationId);
 
-    return this.toOrganizationNotice(published);
+    return this.toOrganizationNotice(
+      published,
+      await this.organizationLocales(organizationId),
+    );
   }
 
   /**
-   * The only write. Publishing deliberately leaves `verificationStatus` alone:
-   * demoting the organization would pull its live events into a pending state
-   * and teach everyone not to touch the notice again.
+   * The only write. Publishing never demotes the organization: that would pull
+   * its live events into a pending state and teach everyone not to touch the
+   * notice again. A draft's first notice submits it — see the controller.
    */
   async publishOrganizationNotice(
     organizationId: string,
     content: PrivacyNoticeContent,
   ): Promise<OrganizationPrivacyNotice> {
     const sanitized = this.sanitizeContent(content);
-    const completeness = privacyNoticeCompleteness(sanitized);
+    await this.assertFrameworkAvailable(organizationId, sanitized);
+    const locales = await this.organizationLocales(organizationId);
+    const completeness = privacyNoticeCompleteness(sanitized, { locales });
 
     if (!completeness.complete) {
       throw new ApiError(
@@ -90,7 +109,41 @@ export class PrivacyNoticeService extends BaseService {
       sanitized,
     );
 
-    return this.toOrganizationNotice(published);
+    return this.toOrganizationNotice(published, locales);
+  }
+
+  /**
+   * A guided notice cites a law offered in the organization's country
+   * (`frameworksFor`). The one already published stays allowed, so an
+   * organization that moves country can still republish until it switches.
+   */
+  private async assertFrameworkAvailable(
+    organizationId: string,
+    content: PrivacyNoticeContent,
+  ): Promise<void> {
+    if (content.mode === 'free_text') {
+      return;
+    }
+    const framework = noticeFramework(content);
+    const organization = await this.prisma.organization.findUniqueOrThrow({
+      where: { id: organizationId },
+      select: { country: true },
+    });
+    if (frameworksFor(organization.country).includes(framework)) {
+      return;
+    }
+    const published = await this.latestVersion('ORGANIZATION', organizationId);
+    const current = published?.content as PrivacyNoticeContent | undefined;
+    if (
+      current?.mode !== 'free_text' &&
+      noticeFramework(current) === framework
+    ) {
+      return;
+    }
+    throw new ApiError(
+      httpStatus.UNPROCESSABLE_ENTITY,
+      `The framework ${framework} is not available in this country`,
+    );
   }
 
   /**
@@ -120,7 +173,11 @@ export class PrivacyNoticeService extends BaseService {
       this.latestVersion('EVENT', eventId),
     ]);
 
-    return this.toEventNotice(organizationVersion, eventVersion);
+    return this.toEventNotice(
+      organizationVersion,
+      eventVersion,
+      await this.eventLocales(eventId),
+    );
   }
 
   /**
@@ -145,12 +202,43 @@ export class PrivacyNoticeService extends BaseService {
     content: PrivacyNoticeAddendum,
   ): Promise<EventPrivacyNotice> {
     const sanitized = this.sanitizeAddendum(content);
+    const locales = await this.eventLocales(eventId);
     const organizationVersion = await this.latestVersion(
       'ORGANIZATION',
       organizationId,
     );
+    const organizationContent =
+      (organizationVersion?.content as PrivacyNoticeContent | undefined) ??
+      null;
 
-    if (isEmptyAddendum(sanitized)) {
+    // Composition drops structured entries under a free-text notice, so
+    // accepting them would publish statements no registrant is shown.
+    if (
+      organizationContent?.mode === 'free_text' &&
+      hasStructuredEntries(sanitized)
+    ) {
+      throw new ApiError(
+        httpStatus.UNPROCESSABLE_ENTITY,
+        'The organization notice is free text; an event can only add text to it.',
+      );
+    }
+
+    // Undeclared and restated keys hide nothing, so they are dropped rather
+    // than stored for a later organization entry to vanish under.
+    const addendum = normalizeExclusions(organizationContent, sanitized);
+
+    // Composition would ignore these; publishing them would mislead the author.
+    const refused = refusedExclusions(organizationContent, addendum);
+    if (refused.length > 0) {
+      throw new ApiError(
+        httpStatus.UNPROCESSABLE_ENTITY,
+        `These entries cannot be excluded: ${refused
+          .map((entry) => `${entry.part}.${entry.key} (${entry.reason})`)
+          .join(', ')}`,
+      );
+    }
+
+    if (isEmptyAddendum(addendum)) {
       if (!(await this.latestVersion('EVENT', eventId))) {
         throw new ApiError(
           httpStatus.UNPROCESSABLE_ENTITY,
@@ -158,11 +246,7 @@ export class PrivacyNoticeService extends BaseService {
         );
       }
     } else {
-      const gaps = addendumGaps(
-        (organizationVersion?.content as PrivacyNoticeContent | undefined) ??
-          null,
-        sanitized,
-      );
+      const gaps = addendumGaps(organizationContent, addendum, { locales });
 
       if (gaps.length > 0) {
         throw new ApiError(
@@ -172,9 +256,9 @@ export class PrivacyNoticeService extends BaseService {
       }
     }
 
-    const eventVersion = await this.appendVersion('EVENT', eventId, sanitized);
+    const eventVersion = await this.appendVersion('EVENT', eventId, addendum);
 
-    return this.toEventNotice(organizationVersion, eventVersion);
+    return this.toEventNotice(organizationVersion, eventVersion, locales);
   }
 
   /**
@@ -207,13 +291,11 @@ export class PrivacyNoticeService extends BaseService {
         country: organization.country,
         registrationNumber: organization.registrationNumber,
       },
-      supervisoryAuthority: supervisoryAuthorityFor(organization.country),
-      notice: organizationVersion
-        ? composePrivacyNotice(
-            organizationVersion.content as PrivacyNoticeContent,
-            eventVersion?.content as PrivacyNoticeAddendum | undefined,
-          )
-        : null,
+      supervisoryAuthority: noticeSupervisoryAuthority(
+        organizationVersion?.content as PrivacyNoticeContent | undefined,
+        organization.country,
+      ),
+      notice: composeVersions(organizationVersion, eventVersion),
       organizationVersion: organizationVersion?.version ?? null,
       eventVersion: eventVersion?.version ?? null,
     };
@@ -234,9 +316,9 @@ export class PrivacyNoticeService extends BaseService {
     toOrganizationId: string,
   ): Promise<void> {
     const eventVersion = await this.latestVersion('EVENT', fromEventId);
-    const content = eventVersion?.content as PrivacyNoticeAddendum | undefined;
+    const source = eventVersion?.content as PrivacyNoticeAddendum | undefined;
 
-    if (!content || isEmptyAddendum(content)) {
+    if (!source) {
       return;
     }
 
@@ -244,11 +326,26 @@ export class PrivacyNoticeService extends BaseService {
       'ORGANIZATION',
       toOrganizationId,
     );
-    const gaps = addendumGaps(
+    const organizationContent =
       (organizationVersion?.content as PrivacyNoticeContent | undefined) ??
-        null,
-      content,
+      null;
+    // Under a free-text target notice only the source's text can be shown.
+    // Exclusions are re-read against the target organization; any it would
+    // ignore are dropped, since cloning must not fail on them.
+    const normalized = normalizeExclusions(
+      organizationContent,
+      publishableAddendum(organizationContent, source),
     );
+    const refused = refusedExclusions(organizationContent, normalized);
+    const content = withoutRefused(normalized, refused);
+
+    if (isEmptyAddendum(content)) {
+      return;
+    }
+
+    // Held to what publishing requires, the new event's locales included.
+    const locales = await this.eventLocales(toEventId);
+    const gaps = addendumGaps(organizationContent, content, { locales });
 
     if (gaps.length > 0) {
       return;
@@ -261,23 +358,49 @@ export class PrivacyNoticeService extends BaseService {
     );
   }
 
-  /** Resolved once per registration, at submission, and then never recomputed. */
-  async getStampForEvent(
+  /** The notice registrants currently read, or null before any is published. */
+  async getComposedNotice(
     eventId: string,
     organizationId: string,
-  ): Promise<PrivacyNoticeStamp> {
-    const [organizationVersion, eventVersion, platformPolicy] =
-      await Promise.all([
-        this.latestVersion('ORGANIZATION', organizationId),
-        this.latestVersion('EVENT', eventId),
-        this.legalService.getDocument('PRIVACY_POLICY'),
-      ]);
+  ): Promise<ComposedPrivacyNotice | null> {
+    const [organizationVersion, eventVersion] = await Promise.all([
+      this.latestVersion('ORGANIZATION', organizationId),
+      this.latestVersion('EVENT', eventId),
+    ]);
 
-    return {
-      organizationPrivacyNoticeVersionId: organizationVersion?.id ?? null,
-      eventPrivacyNoticeVersionId: eventVersion?.id ?? null,
-      platformPrivacyPolicyUpdatedAt: platformPolicy.updatedAt ?? null,
-    };
+    return composeVersions(organizationVersion, eventVersion);
+  }
+
+  /**
+   * What a registrant submitting now is shown, resolved once per registration:
+   * the stamp stored with it, and the composed notice its consents are checked
+   * against — the same versions, so the check and the proof agree. Read once
+   * per request: the route's compliance guard and the create share it.
+   */
+  getNoticeForRegistration(
+    eventId: string,
+    organizationId: string,
+  ): Promise<{
+    stamp: PrivacyNoticeStamp;
+    notice: ComposedPrivacyNotice | null;
+  }> {
+    return perRequest(`registration-notice:${eventId}`, async () => {
+      const [organizationVersion, eventVersion, platformPolicy] =
+        await Promise.all([
+          this.latestVersion('ORGANIZATION', organizationId),
+          this.latestVersion('EVENT', eventId),
+          this.legalService.getDocument('PRIVACY_POLICY'),
+        ]);
+
+      return {
+        stamp: {
+          organizationPrivacyNoticeVersionId: organizationVersion?.id ?? null,
+          eventPrivacyNoticeVersionId: eventVersion?.id ?? null,
+          platformPrivacyPolicyUpdatedAt: platformPolicy.updatedAt ?? null,
+        },
+        notice: composeVersions(organizationVersion, eventVersion),
+      };
+    });
   }
 
   /**
@@ -334,10 +457,35 @@ export class PrivacyNoticeService extends BaseService {
     });
   }
 
+  /** The locales an event is offered in, which its notice must be read in. */
+  private async eventLocales(eventId: string): Promise<string[]> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { countries: true },
+    });
+
+    return event ? localesForCountries(event.countries) : [];
+  }
+
+  /**
+   * Every locale one of the organization's events is offered in: its notice
+   * is shown with each of them (Art. 12). None yet means any locale will do.
+   */
+  private async organizationLocales(organizationId: string): Promise<string[]> {
+    const events = await this.prisma.event.findMany({
+      where: { organizationId },
+      select: { countries: true },
+    });
+
+    return localesForCountries(events.flatMap((event) => event.countries));
+  }
+
   private toOrganizationNotice(
     version: PrivacyNoticeVersion | null,
+    requiredLocales: string[],
   ): OrganizationPrivacyNotice {
     return {
+      requiredLocales,
       content:
         (version?.content as PrivacyNoticeContent | undefined) ??
         emptyPrivacyNoticeContent(),
@@ -349,8 +497,10 @@ export class PrivacyNoticeService extends BaseService {
   private toEventNotice(
     organizationVersion: PrivacyNoticeVersion | null,
     eventVersion: PrivacyNoticeVersion | null,
+    requiredLocales: string[],
   ): EventPrivacyNotice {
     return {
+      requiredLocales,
       content:
         (eventVersion?.content as PrivacyNoticeAddendum | undefined) ?? {},
       organizationContent:
@@ -371,8 +521,28 @@ export class PrivacyNoticeService extends BaseService {
    * the way out.
    */
   private sanitizeContent(content: PrivacyNoticeContent): PrivacyNoticeContent {
+    const authority = content.supervisoryAuthority;
+
+    const guided = content.mode !== 'free_text';
+
     return {
       ...content,
+      // A free-text notice cites no law; null marks it as published after the
+      // setting existed, so nothing is appended to it (`generatesLegalText`).
+      framework: guided ? noticeFramework(content) : null,
+      // The citations this version is shown with (architecture/privacy.md, 4).
+      frameworkVersion: guided
+        ? (frameworkRecord(noticeFramework(content))?.version ?? undefined)
+        : undefined,
+      // Only where the law leaves naming it to the author; undefined leaves no
+      // key, so a GDPR notice keeps no stale authority.
+      supervisoryAuthority:
+        needsEnteredAuthority(content) && authority
+          ? {
+              name: sanitizePlainText(authority.name),
+              website: authority.website ?? null,
+            }
+          : undefined,
       purposes: this.sanitizePurposes(content.purposes),
       dataCategories: this.sanitizeDataCategories(content.dataCategories),
       recipients: this.sanitizeRecipients(content.recipients),
@@ -431,6 +601,11 @@ export class PrivacyNoticeService extends BaseService {
     return categories.map((category) => ({
       ...category,
       label: this.sanitizePlainTranslatable(category.label),
+      // Kept only with the basis that names a law; undefined leaves no key,
+      // so versions without one stay byte-identical.
+      legalReference: needsLegalReference(category.specialCategoryBasis)
+        ? this.sanitizePlainTranslatable(category.legalReference)
+        : undefined,
     }));
   }
 
@@ -439,6 +614,7 @@ export class PrivacyNoticeService extends BaseService {
   ): PrivacyRecipientEntry[] {
     return recipients.map((recipient) => ({
       ...recipient,
+      label: this.sanitizePlainTranslatable(recipient.label),
       name: recipient.name ? sanitizePlainText(recipient.name) : recipient.name,
     }));
   }
@@ -467,30 +643,26 @@ export class PrivacyNoticeService extends BaseService {
   private sanitizeTranslatable(
     value: Translatable | null | undefined,
   ): Translatable | null {
-    return this.mapTranslatable(value, sanitizeHtmlContent);
+    return value ? mapTranslatable(value, sanitizeHtmlContent) : null;
   }
 
   /** The sections written in a plain text field and rendered as text. */
   private sanitizePlainTranslatable(
     value: Translatable | null | undefined,
   ): Translatable | null {
-    return this.mapTranslatable(value, sanitizePlainText);
+    return value ? mapTranslatable(value, sanitizePlainText) : null;
   }
+}
 
-  private mapTranslatable(
-    value: Translatable | null | undefined,
-    sanitize: (text: string) => string,
-  ): Translatable | null {
-    if (value === null || value === undefined) {
-      return null;
-    }
-
-    if (typeof value === 'string') {
-      return sanitize(value);
-    }
-
-    return Object.fromEntries(
-      Object.entries(value).map(([locale, text]) => [locale, sanitize(text)]),
-    );
-  }
+/** The notice registrants read, or null before the organization published. */
+function composeVersions(
+  organizationVersion: PrivacyNoticeVersion | null,
+  eventVersion: PrivacyNoticeVersion | null,
+): ComposedPrivacyNotice | null {
+  return organizationVersion
+    ? composePrivacyNotice(
+        organizationVersion.content as PrivacyNoticeContent,
+        eventVersion?.content as PrivacyNoticeAddendum | undefined,
+      )
+    : null;
 }

@@ -10,6 +10,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * {@link getRequestContext} returns `undefined` there.
  */
 export interface RequestContext {
+  /** Correlates every log line, error report and response of one request. */
+  requestId: string;
   /** Originating client id (X-Client-Id header), for realtime echo suppression. */
   clientId?: string;
   /** Authenticated user, set once authentication has run; absent for anonymous requests. */
@@ -27,6 +29,35 @@ export function runWithRequestContext(
 
 export function getRequestContext(): RequestContext | undefined {
   return storage.getStore();
+}
+
+const memos = new WeakMap<RequestContext, Map<string, unknown>>();
+
+/**
+ * `compute()` once per request and key; outside a request, every call
+ * computes. For values several layers of one request read, so they agree.
+ *
+ * Never invalidated: the value lives as long as the request's async work, so
+ * cache only state the request itself does not write. Where a caller can hand
+ * the value to the next call, pass it explicitly instead; this is for layers
+ * with no call between them, such as a guard and the service behind it.
+ */
+export function perRequest<T>(key: string, compute: () => T): T {
+  const store = storage.getStore();
+  if (!store) {
+    return compute();
+  }
+
+  let memo = memos.get(store);
+  if (!memo) {
+    memo = new Map();
+    memos.set(store, memo);
+  }
+  if (!memo.has(key)) {
+    memo.set(key, compute());
+  }
+
+  return memo.get(key) as T;
 }
 
 /** Adds values that only become known later in the chain, e.g. after authentication. */

@@ -2,7 +2,7 @@ import type {
   Chore,
   ChoreAssignment,
   Translatable,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { openPrintIframe } from '@/utils/printIframe';
 import { addDays } from '@/utils/date';
 import { eachDate } from '@/utils/chores';
@@ -24,7 +24,7 @@ export interface PrintChoreRosterPayload {
 }
 
 // Landscape A4 fits ten day columns next to the chore names.
-export const MAX_DAYS_PER_PAGE = 10;
+const MAX_DAYS_PER_PAGE = 10;
 
 /**
  * Splits the range into as few pages as fit, as evenly as possible — a

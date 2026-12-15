@@ -9,12 +9,20 @@ import {
   composePrivacyNotice,
   customKey,
   emptyPrivacyNoticeContent,
+  frameworkRecord,
+  GDPR_RECORD,
   gapsInSection,
+  generatesLegalText,
   isEmptyAddendum,
+  isEventCustomKey,
+  nextCustomKey,
+  nextEventCustomKey,
   privacyNoticeCompleteness,
+  maxSpecialCategoryWeeks,
   supervisoryAuthorityFor,
   type PrivacyNoticeContent,
 } from '../../src/privacy/index.js';
+import { consentBasedCategories } from '../../src/form/privacyCompliance.js';
 
 function completeContent(): PrivacyNoticeContent {
   return {
@@ -22,7 +30,11 @@ function completeContent(): PrivacyNoticeContent {
     purposes: [{ key: 'registration_administration', legalBasis: 'contract' }],
     dataCategories: [{ key: 'identity' }],
     recipients: [{ key: 'platform_operator' }],
-    retention: { months: 24, anchor: 'event_end', exceptions: [] },
+    retention: {
+      months: 24,
+      exceptions: [],
+      specialCategories: { weeks: 4 },
+    },
   };
 }
 
@@ -124,7 +136,7 @@ describe('privacyNoticeCompleteness', () => {
 
   it('rejects a non-positive retention period', () => {
     const content = completeContent();
-    content.retention = { months: 0, anchor: 'event_end', exceptions: [] };
+    content.retention = { months: 0, exceptions: [] };
 
     expect(privacyNoticeCompleteness(content).gaps).toContain('retention');
   });
@@ -137,7 +149,7 @@ describe('privacyNoticeCompleteness', () => {
   it('accepts an exception scoped to a purpose from the catalogue', () => {
     const content = completeContent();
     content.retention!.exceptions = [
-      { scope: 'payment_and_invoicing', months: 120, anchor: 'event_end' },
+      { scope: 'payment_and_invoicing', months: 120 },
     ];
 
     expect(privacyNoticeCompleteness(content).complete).toBe(true);
@@ -145,9 +157,7 @@ describe('privacyNoticeCompleteness', () => {
 
   it('requires a name for an exception the author invented', () => {
     const content = completeContent();
-    content.retention!.exceptions = [
-      { scope: customKey('1'), months: 36, anchor: 'event_end' },
-    ];
+    content.retention!.exceptions = [{ scope: customKey('1'), months: 36 }];
 
     expect(privacyNoticeCompleteness(content).gaps).toContain(
       'retention_exception',
@@ -159,9 +169,7 @@ describe('privacyNoticeCompleteness', () => {
 
   it('rejects an exception with no period', () => {
     const content = completeContent();
-    content.retention!.exceptions = [
-      { scope: 'insurance', months: 0, anchor: 'event_end' },
-    ];
+    content.retention!.exceptions = [{ scope: 'insurance', months: 0 }];
 
     expect(privacyNoticeCompleteness(content).gaps).toContain(
       'retention_exception',
@@ -172,9 +180,9 @@ describe('privacyNoticeCompleteness', () => {
     const content = completeContent();
     content.retention = {
       months: 24,
-      anchor: 'event_end',
       // @ts-expect-error legacy shape: exceptions used to be free text
       exceptions: { en: 'Tax records' },
+      specialCategories: { weeks: 4 },
     };
 
     expect(privacyNoticeCompleteness(content).complete).toBe(true);
@@ -210,6 +218,21 @@ describe('privacyNoticeCompleteness — custom entries', () => {
     );
 
     content.dataCategories[1]!.label = { en: 'Swimming ability' };
+
+    expect(privacyNoticeCompleteness(content).complete).toBe(true);
+  });
+
+  it('requires a name for a custom recipient', () => {
+    const content = completeContent();
+    content.recipients.push({ key: customKey('abc') });
+
+    expect(privacyNoticeCompleteness(content).gaps).toContain(
+      'custom_recipient_label',
+    );
+
+    content.recipients[content.recipients.length - 1]!.label = {
+      en: 'Local sports club',
+    };
 
     expect(privacyNoticeCompleteness(content).complete).toBe(true);
   });
@@ -312,6 +335,24 @@ describe('the catalogue', () => {
   });
 });
 
+describe('event custom keys', () => {
+  it('never produce a key the organization range can', () => {
+    const key = nextEventCustomKey([]);
+
+    expect(isEventCustomKey(key)).toBe(true);
+    expect(isEventCustomKey(nextCustomKey([]))).toBe(false);
+  });
+
+  it('take the lowest number not in use', () => {
+    expect(
+      nextEventCustomKey([
+        { key: 'custom:event-1' },
+        { key: 'custom:event-3' },
+      ]),
+    ).toBe('custom:event-2');
+  });
+});
+
 describe('isEmptyAddendum', () => {
   it('should treat a missing and an empty-listed addendum alike', () => {
     expect(isEmptyAddendum({})).toBe(true);
@@ -330,13 +371,32 @@ describe('isEmptyAddendum', () => {
     );
     expect(
       isEmptyAddendum({
-        retention: { months: 12, anchor: 'event_end', exceptions: [] },
+        retention: { months: 12, exceptions: [] },
       }),
     ).toBe(false);
   });
 });
 
 describe('composePrivacyNotice', () => {
+  it('keeps an event entry and an organization entry of the same number apart', () => {
+    const organization = completeContent();
+    organization.recipients.push({
+      key: nextCustomKey(organization.recipients),
+      label: { en: 'Sports club' },
+    });
+    const eventKey = nextEventCustomKey([]);
+
+    const composed = composePrivacyNotice(organization, {
+      recipients: [{ key: eventKey, label: { en: 'Host families' } }],
+    });
+
+    expect(
+      composed.recipients.map(({ label }) =>
+        typeof label === 'string' ? label : label?.en,
+      ),
+    ).toEqual([undefined, 'Sports club', 'Host families']);
+  });
+
   it('merges the event addendum into the organization notice', () => {
     const composed = composePrivacyNotice(completeContent(), {
       purposes: [{ key: 'photo_publication', legalBasis: 'consent' }],
@@ -359,7 +419,7 @@ describe('composePrivacyNotice', () => {
       purposes: [
         { key: 'registration_administration', legalBasis: 'legal_obligation' },
       ],
-      retention: { months: 6, anchor: 'submission', exceptions: [] },
+      retention: { months: 6, exceptions: [] },
     });
 
     expect(composed.purposes).toEqual([
@@ -367,8 +427,9 @@ describe('composePrivacyNotice', () => {
     ]);
     expect(composed.retention).toEqual({
       months: 6,
-      anchor: 'submission',
       exceptions: [],
+      // Not restated by the event, so the organization's period applies.
+      specialCategories: { weeks: 4 },
     });
   });
 
@@ -377,12 +438,10 @@ describe('composePrivacyNotice', () => {
       ...completeContent(),
       retention: {
         months: 24,
-        anchor: 'event_end',
         exceptions: [
           {
             scope: 'payment_and_invoicing',
             months: 120,
-            anchor: 'event_end',
           },
         ],
       },
@@ -391,10 +450,7 @@ describe('composePrivacyNotice', () => {
     const composed = composePrivacyNotice(organization, {
       retention: {
         months: 6,
-        anchor: 'submission',
-        exceptions: [
-          { scope: 'photo_publication', months: 36, anchor: 'event_end' },
-        ],
+        exceptions: [{ scope: 'photo_publication', months: 36 }],
       },
     });
 
@@ -412,12 +468,10 @@ describe('composePrivacyNotice', () => {
       ...completeContent(),
       retention: {
         months: 24,
-        anchor: 'event_end',
         exceptions: [
           {
             scope: 'payment_and_invoicing',
             months: 120,
-            anchor: 'event_end',
           },
         ],
       },
@@ -426,15 +480,12 @@ describe('composePrivacyNotice', () => {
     const composed = composePrivacyNotice(organization, {
       retention: {
         months: 24,
-        anchor: 'event_end',
-        exceptions: [
-          { scope: 'payment_and_invoicing', months: 84, anchor: 'event_end' },
-        ],
+        exceptions: [{ scope: 'payment_and_invoicing', months: 84 }],
       },
     });
 
     expect(composed.retention?.exceptions).toEqual([
-      { scope: 'payment_and_invoicing', months: 84, anchor: 'event_end' },
+      { scope: 'payment_and_invoicing', months: 84 },
     ]);
   });
 
@@ -443,18 +494,18 @@ describe('composePrivacyNotice', () => {
       ...completeContent(),
       thirdCountryTransfers: {
         enabled: true,
-        countries: ['US'],
+        countries: ['us'],
         safeguard: 'adequacy',
         note: null,
       },
     };
 
     const composed = composePrivacyNotice(organization, {
-      thirdCountryTransfers: { enabled: true, countries: ['CH'] },
+      thirdCountryTransfers: { enabled: true, countries: ['ch'] },
     });
 
     // A event cannot un-declare a transfer its organization makes.
-    expect(composed.thirdCountryTransfers.countries).toEqual(['US', 'CH']);
+    expect(composed.thirdCountryTransfers.countries).toEqual(['us', 'ch']);
     expect(composed.thirdCountryTransfers.safeguard).toBe('adequacy');
   });
 
@@ -508,18 +559,18 @@ describe('composePrivacyNotice — free text mode', () => {
 });
 
 describe('supervisoryAuthorityFor', () => {
-  it('resolves a country code case-insensitively', () => {
+  it('resolves a lowercase country code, as organizations store it', () => {
     expect(supervisoryAuthorityFor('cz')?.name).toBe(
       'Úřad pro ochranu osobních údajů',
     );
   });
 
   it('flags Germany as regional, since the Land authority is competent', () => {
-    expect(supervisoryAuthorityFor('DE')?.regional).toBe(true);
+    expect(supervisoryAuthorityFor('de')?.regional).toBe(true);
   });
 
   it('returns null outside the covered countries', () => {
-    expect(supervisoryAuthorityFor('US')).toBeNull();
+    expect(supervisoryAuthorityFor('us')).toBeNull();
   });
 });
 
@@ -530,6 +581,7 @@ describe('privacyNoticeCompleteness — consent-bound retention', () => {
     content.retention!.exceptions.push({
       scope: 'photo_publication',
       until: 'consent_withdrawn',
+      months: 60,
     });
 
     expect(privacyNoticeCompleteness(content)).toEqual({
@@ -543,6 +595,7 @@ describe('privacyNoticeCompleteness — consent-bound retention', () => {
     content.retention!.exceptions.push({
       scope: 'registration_administration',
       until: 'consent_withdrawn',
+      months: 60,
     });
 
     expect(privacyNoticeCompleteness(content).gaps).toContain(
@@ -556,11 +609,25 @@ describe('privacyNoticeCompleteness — consent-bound retention', () => {
     content.retention!.exceptions.push({
       scope: customKey('1'),
       until: 'consent_withdrawn',
+      months: 60,
     });
 
     expect(privacyNoticeCompleteness(content).gaps).toContain(
       'retention_exception',
     );
+  });
+
+  it('requires an upper limit for consent that is never withdrawn', () => {
+    const content = completeContent();
+    content.purposes.push({ key: 'photo_publication', legalBasis: 'consent' });
+    content.retention!.exceptions.push({
+      scope: 'photo_publication',
+      until: 'consent_withdrawn',
+    });
+
+    expect(privacyNoticeCompleteness(content).gaps).toEqual([
+      'retention_exception',
+    ]);
   });
 
   it('routes the new gap to the retention step', () => {
@@ -615,15 +682,224 @@ describe('addendumGaps', () => {
       addendumGaps(completeContent(), {
         retention: {
           months: 24,
-          anchor: 'event_end',
           exceptions: [
             {
               scope: 'registration_administration',
               until: 'consent_withdrawn',
+              months: 60,
             },
           ],
         },
       }),
     ).toEqual(['retention_exception_consent_basis']);
+  });
+});
+
+describe('privacyNoticeCompleteness — sensitive data retention', () => {
+  it('requires a period for special categories', () => {
+    const content = completeContent();
+    delete content.retention!.specialCategories;
+
+    expect(privacyNoticeCompleteness(content).gaps).toEqual([
+      'special_category_retention',
+    ]);
+  });
+
+  it('refuses a period longer than the main one', () => {
+    const content = completeContent();
+    content.retention!.specialCategories = {
+      weeks: maxSpecialCategoryWeeks(24) + 1,
+    };
+
+    expect(privacyNoticeCompleteness(content).gaps).toEqual([
+      'special_category_retention',
+    ]);
+  });
+
+  it('lets an event replace the period it inherits', () => {
+    const composed = composePrivacyNotice(completeContent(), {
+      retention: {
+        months: 24,
+        exceptions: [],
+        specialCategories: { weeks: 2 },
+      },
+    });
+
+    expect(composed.retention?.specialCategories).toEqual({
+      weeks: 2,
+    });
+  });
+
+  it('does not blame an event for a period its organization lacks', () => {
+    const organization = completeContent();
+    delete organization.retention!.specialCategories;
+
+    expect(
+      addendumGaps(organization, {
+        dataCategories: [
+          { key: 'health', specialCategoryBasis: 'explicit_consent' },
+        ],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('privacyNoticeCompleteness — translations', () => {
+  const withExplanation = (legitimateInterest: Record<string, string>) => {
+    const content = completeContent();
+    content.purposes = [
+      {
+        key: 'photo_documentation',
+        legalBasis: 'legitimate_interests',
+        legitimateInterest,
+      },
+    ];
+    return content;
+  };
+
+  it('requires a translated text in every locale the notice is read in', () => {
+    const gaps = privacyNoticeCompleteness(
+      withExplanation({ de: 'Erinnerungen', fr: '' }),
+      { locales: ['de', 'fr'] },
+    ).gaps;
+
+    expect(gaps).toEqual(['legitimate_interest_explanation']);
+  });
+
+  it('reads an event text keyed by country in the language it writes', () => {
+    const content = withExplanation({ gb: 'Memories', cz: '' });
+
+    expect(
+      privacyNoticeCompleteness(content, { locales: ['en'] }).complete,
+    ).toBe(true);
+    expect(
+      privacyNoticeCompleteness(content, { locales: ['cs'] }).gaps,
+    ).toEqual(['legitimate_interest_explanation']);
+  });
+
+  it('accepts it once every locale has text', () => {
+    expect(
+      privacyNoticeCompleteness(
+        withExplanation({ de: 'Erinnerungen', fr: 'Souvenirs' }),
+        { locales: ['de', 'fr'] },
+      ).complete,
+    ).toBe(true);
+  });
+
+  it('lets an untranslated text serve every locale', () => {
+    expect(
+      privacyNoticeCompleteness(withExplanation({ default: 'Memories' }), {
+        locales: ['de', 'fr'],
+      }).complete,
+    ).toBe(true);
+  });
+
+  it('accepts any locale when none is required', () => {
+    expect(
+      privacyNoticeCompleteness(withExplanation({ de: 'Erinnerungen' }))
+        .complete,
+    ).toBe(true);
+  });
+});
+
+describe('data protection framework', () => {
+  it('generates legal text for a guided notice', () => {
+    expect(generatesLegalText(emptyPrivacyNoticeContent())).toBe(true);
+    expect(generatesLegalText({ mode: 'builder', framework: 'kdg' })).toBe(
+      true,
+    );
+  });
+
+  it('generates none for a free-text notice, which is the whole notice', () => {
+    expect(generatesLegalText({ mode: 'free_text', framework: null })).toBe(
+      false,
+    );
+    expect(generatesLegalText({ mode: 'free_text', framework: 'gdpr' })).toBe(
+      false,
+    );
+  });
+
+  it('keeps the sections on a free-text version from before the setting', () => {
+    // Its author was told they are added.
+    expect(generatesLegalText({ mode: 'free_text' })).toBe(true);
+  });
+
+  it('reads a version without a framework as GDPR', () => {
+    expect(generatesLegalText({ mode: 'builder' })).toBe(true);
+    expect(generatesLegalText(null)).toBe(true);
+  });
+
+  it('keeps the framework through composition', () => {
+    const notice = composePrivacyNotice({
+      ...emptyPrivacyNoticeContent(),
+      framework: 'dsg_ekd',
+    });
+
+    expect(notice.framework).toBe('dsg_ekd');
+  });
+});
+
+describe('Art. 9(2)(g)', () => {
+  const withBasis = (legalReference?: string | null) => ({
+    ...completeContent(),
+    dataCategories: [
+      {
+        key: 'health' as const,
+        specialCategoryBasis: 'public_interest' as const,
+        legalReference:
+          legalReference == null ? legalReference : { default: legalReference },
+      },
+    ],
+  });
+
+  it('needs the law it rests on', () => {
+    expect(privacyNoticeCompleteness(withBasis()).gaps).toContain(
+      'special_category_legal_reference',
+    );
+    expect(privacyNoticeCompleteness(withBasis('  ')).gaps).toContain(
+      'special_category_legal_reference',
+    );
+  });
+
+  it('is complete once the law is named', () => {
+    expect(
+      privacyNoticeCompleteness(withBasis('§ 1 Example Act')).gaps,
+    ).not.toContain('special_category_legal_reference');
+  });
+
+  it('needs no consent question', () => {
+    const notice = composePrivacyNotice(withBasis('§ 1 Example Act'));
+
+    expect(consentBasedCategories(notice).has('health')).toBe(false);
+  });
+});
+
+describe('framework records', () => {
+  it('cites the GDPR in each locale’s own style', () => {
+    expect(GDPR_RECORD.citations['legalBasis.contract']).toEqual({
+      en: 'Art. 6(1)(b) GDPR',
+      de: 'Art. 6 Abs. 1 lit. b DSGVO',
+      fr: 'art. 6, § 1, b, RGPD',
+      pl: 'art. 6 ust. 1 lit. b RODO',
+      cs: 'čl. 6 odst. 1 písm. b) GDPR',
+    });
+    expect(GDPR_RECORD.citations.withdrawal).toEqual({
+      en: 'Art. 7(3) GDPR',
+      de: 'Art. 7 Abs. 3 DSGVO',
+      fr: 'art. 7, § 3, RGPD',
+      pl: 'art. 7 ust. 3 RODO',
+      cs: 'čl. 7 odst. 3 GDPR',
+    });
+    expect(GDPR_RECORD.citations['right.access']).toEqual({
+      en: 'Art. 15 GDPR',
+      de: 'Art. 15 DSGVO',
+      fr: 'art. 15 RGPD',
+      pl: 'art. 15 RODO',
+      cs: 'čl. 15 GDPR',
+    });
+  });
+
+  it('resolves the GDPR record', () => {
+    expect(frameworkRecord('gdpr')).toBe(GDPR_RECORD);
   });
 });

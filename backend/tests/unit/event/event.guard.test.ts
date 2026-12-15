@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request } from 'express';
 import { mock } from 'vitest-mock-extended';
 import type { Event } from '#generated/prisma/client';
-import type { EventScopedPermission } from '@camp-registration/common/permissions';
+import type { EventScopedPermission } from '@inscriva/common/permissions';
 import * as container from '#core/ioc/container';
 import { EventManagerService } from '#app/eventManager/event-manager.service';
 import {
@@ -91,7 +91,12 @@ describe('registrationOpen', () => {
   const at = (iso: string) => new Date(iso);
 
   it('returns false when neither an opens nor a closes date is set', () => {
-    const event = { registrationOpensAt: null, registrationClosesAt: null };
+    const event = {
+      registrationOpensAt: null,
+      registrationClosesAt: null,
+      startAt: at('2999-01-01'),
+      timezone: 'Europe/Berlin',
+    };
 
     expect(registrationOpen(fakeReq(event))).toBe(false);
   });

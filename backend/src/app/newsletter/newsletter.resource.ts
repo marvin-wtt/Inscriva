@@ -1,4 +1,4 @@
-import type { Newsletter as NewsletterData } from '@camp-registration/common/entities';
+import type { Newsletter as NewsletterData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 import type { NewsletterWithOrganization } from '#app/newsletter/newsletter.types';
 
@@ -15,6 +15,7 @@ export class NewsletterResource extends JsonResource<
       name: this.data.name,
       description: this.data.description ?? null,
       replyTo: this.data.replyTo ?? null,
+      publicSignup: this.data.publicSignup,
       createdAt: this.data.createdAt.toISOString(),
       updatedAt: this.data.updatedAt?.toISOString() ?? null,
     };

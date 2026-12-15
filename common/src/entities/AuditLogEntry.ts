@@ -6,6 +6,14 @@ export const AUDIT_ENTITY_TYPES = [
   'eventManager',
   'message',
   'messageTemplate',
+  'expense',
+  'financeCategory',
+  'payout',
+  'income',
+  'financeFund',
+  'fundTransfer',
+  'retention',
+  'adminAccessGrant',
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];

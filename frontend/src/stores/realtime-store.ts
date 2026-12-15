@@ -4,7 +4,7 @@ import { onScopeDispose, watch } from 'vue';
 import type {
   RealtimeEvent,
   RealtimeResource,
-} from '@camp-registration/common/realtime';
+} from '@inscriva/common/realtime';
 import { useRealtimeService } from '@/services/RealtimeService';
 import { useAuthBus } from '@/composables/bus';
 import { useAuthStore } from '@/stores/auth-store';
@@ -241,9 +241,17 @@ export const useRealtimeStore = defineStore('realtime', () => {
     closeStream();
   });
 
+  /** Reopen the active stream, e.g. after the user's access changed. */
+  function reopen() {
+    if (currentEventId !== undefined) {
+      openStream(currentEventId);
+    }
+  }
+
   return {
     on,
     onReconnect,
     connect,
+    reopen,
   };
 });

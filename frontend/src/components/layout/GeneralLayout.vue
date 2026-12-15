@@ -55,6 +55,10 @@
           </slot>
         </div>
 
+        <admin-access-button
+          v-if="adminAccess"
+          :subject="adminAccess"
+        />
         <profile-menu />
       </m-toolbar>
     </q-header>
@@ -92,7 +96,7 @@
       <!-- Rail header: back to the app (desktop only — mobile uses the top bar) -->
       <div
         v-if="quasar.screen.gt.xs"
-        class="rail-header row justify-center q-py-sm"
+        class="rail-header row justify-center"
       >
         <slot name="navigation">
           <m-btn
@@ -114,12 +118,15 @@
 
       <q-separator
         v-if="quasar.screen.gt.xs"
+        class="col-auto"
         inset
       />
 
+      <!-- Only the destinations scroll, so the switcher and the profile stay
+           put however many items an event shows. -->
       <q-list
         v-if="navigationItems"
-        class="q-list--rail"
+        class="q-list--rail rail-list"
       >
         <template v-if="loading">
           <navigation-item-skeleton
@@ -142,11 +149,17 @@
 
       <q-space />
 
-      <!-- Rail footer: profile (desktop only — mobile uses the top bar) -->
+      <!-- Rail footer: help and profile (desktop only — mobile uses the top
+           bar, where help is an item of the profile menu) -->
       <div
         v-if="quasar.screen.gt.xs"
-        class="rail-footer row justify-center q-py-sm"
+        class="rail-footer column items-center q-gutter-y-sm"
       >
+        <help-button />
+        <admin-access-button
+          v-if="adminAccess"
+          :subject="adminAccess"
+        />
         <profile-menu />
       </div>
     </q-drawer>
@@ -157,6 +170,7 @@
     <layout-floating-controls
       v-if="showFloatingControls"
       :back-to="backRoute"
+      :admin-access="adminAccess"
     >
       <template
         v-if="slots.navigation"
@@ -169,10 +183,38 @@
     <q-page-container
       :class="{ 'q-page-container--floating-controls': showFloatingControls }"
     >
-      <router-view v-slot="{ Component }">
+      <not-found-state
+        v-if="notFound"
+        :scope="notFound"
+      />
+      <!-- Held while the subject is looked up, so a missing one never offers access. -->
+      <q-page
+        v-else-if="adminAccess && accessRequired && subjectLoading"
+        class="flex flex-center"
+      >
+        <q-spinner
+          color="primary"
+          size="48px"
+        />
+      </q-page>
+      <admin-access-required
+        v-else-if="adminAccess && accessRequired"
+        :subject="adminAccess"
+      />
+      <router-view
+        v-else
+        v-slot="{ Component }"
+      >
         <transition name="fade">
-          <slot :component="Component">
-            <component :is="Component" />
+          <!-- Remounts the page when administrator access starts or ends. -->
+          <slot
+            :component="Component"
+            :access-key="accessKey"
+          >
+            <component
+              :is="Component"
+              :key="accessKey"
+            />
           </slot>
         </transition>
       </router-view>
@@ -181,17 +223,24 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, useSlots } from 'vue';
+import { computed, ref, useSlots, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import NavigationItem from '@/components/NavigationItem.vue';
 import ProfileMenu from '@/components/common/ProfileMenu.vue';
+import HelpButton from '@/components/common/HelpButton.vue';
 import { useRoute, type RouteLocationRaw, useRouter } from 'vue-router';
 import { useMeta, useQuasar } from 'quasar';
 import type { NavigationItemProps } from '@/components/NavigationItemProps.ts';
-import { MToolbar } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eToolbar';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import NavigationItemSkeleton from '@/components/NavigationItemSkeleton.vue';
 import LayoutFloatingControls from '@/components/layout/LayoutFloatingControls.vue';
+import AdminAccessButton from '@/components/administration/access/AdminAccessButton.vue';
+import AdminAccessRequired from '@/components/administration/access/AdminAccessRequired.vue';
+import NotFoundState from '@/components/common/NotFoundState.vue';
+import type { PermissionScope } from '@inscriva/common/permissions';
+import {
+  type AdminAccessSubject,
+  useAdminAccess,
+} from '@/composables/adminAccess';
 
 const quasar = useQuasar();
 const route = useRoute();
@@ -204,12 +253,46 @@ const {
   backTo,
   loading = false,
   title = '',
+  adminAccess,
+  notFound,
+  subjectLoading = false,
 } = defineProps<{
   navigationItems?: NavigationItemProps[];
+  /** The event, newsletter or organization an administrator may request access to. */
+  adminAccess?: AdminAccessSubject | undefined;
+  /** Set when the route names an event, newsletter or organization that doesn't exist. */
+  notFound?: PermissionScope | undefined;
+  /** Whether that subject is still being looked up. */
+  subjectLoading?: boolean;
   backTo?: RouteLocationRaw | undefined;
   title?: string | undefined;
   loading?: boolean;
 }>();
+
+const { required: accessRequired, grant: adminGrant } = useAdminAccess(
+  () => adminAccess,
+);
+const accessKey = computed<string>(() => adminGrant.value?.id ?? 'own');
+
+const ADMINISTRATION_ROUTES: Record<AdminAccessSubject['scope'], string> = {
+  event: 'administration.events',
+  newsletter: 'administration.newsletters',
+  organization: 'administration.organizations',
+};
+
+// Without an own role there is nothing left to show once access ends, so go
+// back to where administrators reach the resource from.
+watch(adminGrant, (current, previous) => {
+  const ended =
+    previous !== undefined &&
+    current === undefined &&
+    previous.scope === adminAccess?.scope &&
+    previous.scopeId === adminAccess.id;
+
+  if (ended && accessRequired.value) {
+    void router.replace({ name: ADMINISTRATION_ROUTES[previous.scope] });
+  }
+});
 
 useMeta(() => {
   return {
@@ -340,6 +423,71 @@ back: 'Zpět'
 
 .q-drawer__content .q-separator {
   background: var(--md3-outline-variant);
+}
+
+.drawer-header,
+.rail-header,
+.rail-footer {
+  flex: 0 0 auto;
+}
+
+.rail-header,
+.rail-footer {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+/* A scrollbar would take its width from the fixed 96px rail and squeeze the
+   items, so it stays hidden; a cut-off item already signals there is more. */
+.rail-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.rail-list::-webkit-scrollbar {
+  display: none;
+}
+
+/* Rail items shrink from 56px towards 48px when the destinations would not
+   fit otherwise; past that the list scrolls. The pill, icon and label are
+   placed from the item's center rather than its edges, so they stay aligned
+   at any height: a 28px pill, a 2px gap and a 16px label form a 46px group
+   centered in the item. */
+.q-drawer--mini .q-list.q-list--rail.rail-list .q-item {
+  flex: 0 1 56px;
+  min-height: 48px;
+}
+
+.q-drawer--mini .q-list.q-list--rail.rail-list .q-separator {
+  flex-shrink: 0;
+}
+
+.q-drawer--mini .q-list.q-list--rail.rail-list .q-item--active::before,
+.q-drawer--mini
+  .q-list.q-list--rail.rail-list
+  .q-item.q-router-link--active::before,
+.q-drawer--mini .q-list.q-list--rail.rail-list .q-item > .q-focus-helper,
+.q-drawer--mini .q-list.q-list--rail.rail-list .q-item .q-ripple {
+  top: calc(50% - 23px);
+  height: 28px;
+}
+
+.q-drawer-container:not(.q-drawer--mini-animate)
+  .q-drawer--mini
+  .q-list.q-list--rail.rail-list
+  .q-item:not(:has(.q-btn)):not(:has(.q-fab))
+  .q-item__section--avatar {
+  transform: translateY(-9px);
+}
+
+.q-drawer-container:not(.q-drawer--mini-animate)
+  .q-drawer--mini
+  .q-list.q-list--rail.rail-list
+  .q-item__section--main {
+  bottom: calc(50% - 23px);
 }
 
 .drawer-header__title {

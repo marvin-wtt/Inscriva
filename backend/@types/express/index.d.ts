@@ -24,8 +24,18 @@ import type { JsonResource } from '#core/resource/JsonResource';
 import type { EventWithRelations } from '#app/event/event.types';
 import type { NewsletterWithOrganization } from '#app/newsletter/newsletter.types';
 import type { TaskWithAssignee } from '#app/task/task.types';
-import type { ChoreAssignmentWithRelations } from '#app/chore-assignment/chore-assignment.types';
+import type { ChoreAssignmentWithRelations } from '#app/choreAssignment/chore-assignment.types';
 import type { ChoreWithSlots } from '#app/chore/chore.types';
+import type { FinanceCategoryWithCount } from '#app/financeCategory/finance-category.service';
+import type { ExpenseWithFiles } from '#app/expense/expense.service';
+import type { PayoutWithPrefix } from '#app/payout/payout.service';
+import type { IncomeView } from '#app/income/income.service';
+import type { FundTransferView } from '#app/fundTransfer/fund-transfer.service';
+import type { FinanceFund } from '#generated/prisma/client';
+import type {
+  PaymentWithRefunds,
+  RegistrationFeeData,
+} from '#app/payment/payment.service';
 
 declare global {
   namespace Express {
@@ -59,6 +69,14 @@ declare global {
       task?: TaskWithAssignee;
       chore?: ChoreWithSlots;
       choreAssignment?: ChoreAssignmentWithRelations;
+      financeCategory?: FinanceCategoryWithCount;
+      expense?: ExpenseWithFiles;
+      payout?: PayoutWithPrefix;
+      income?: IncomeView;
+      financeFund?: FinanceFund;
+      fundTransfer?: FundTransferView;
+      payment?: PaymentWithRefunds;
+      registrationFee?: RegistrationFeeData;
     }
 
     interface AuthUser {

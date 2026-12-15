@@ -3,6 +3,7 @@ import registration from './registration';
 import template from './template';
 import eventManager from './event-manager';
 import eventFiles from './event-files';
+import eventRetention from './event-retention';
 import auth from './auth';
 import profile from './profile';
 import programPlanner from './program-planner';
@@ -15,12 +16,16 @@ import newsletterManager from './newsletter-manager';
 import task from './task';
 import chore from './chore';
 import choreAssignment from './chore-assignment';
+import room from './room';
+import roommatePreference from './roommate-preference';
 import organization from './organization';
 import organizationMember from './organization-member';
 import organizationEvents from './organization-events';
 import organizationNewsletters from './organization-newsletters';
 import translation from './translation';
 import setting from './setting';
+import user from './user';
+import finance from './finance';
 
 export default {
   event,
@@ -28,6 +33,7 @@ export default {
   template,
   eventManager,
   eventFiles,
+  eventRetention,
   auth,
   profile,
   programPlanner,
@@ -40,10 +46,14 @@ export default {
   task,
   chore,
   choreAssignment,
+  room,
+  roommatePreference,
   organization,
   organizationMember,
   organizationEvents,
   organizationNewsletters,
   translation,
   setting,
+  user,
+  ...finance,
 };

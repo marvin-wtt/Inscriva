@@ -3,6 +3,9 @@
 import stores from './stores';
 import audit from './audit';
 import privacy from './privacy';
+import tableTemplates from './tableTemplates';
+import tasks from './tasks';
+import finance from './finance';
 
 export default {
   //app_name: '',
@@ -10,9 +13,36 @@ export default {
   stores,
   audit,
   privacy,
+  tableTemplates,
+  tasks,
+  finance,
+  eventArchive: {
+    action: {
+      archive: 'Veranstaltung archivieren',
+      unarchive: 'Aus dem Archiv wiederherstellen',
+    },
+    confirm: {
+      title: 'Veranstaltung archivieren?',
+      message:
+        'Archivieren blendet sie für alle Verwaltenden aus der Veranstaltungsliste aus. Die Veranstaltung und ihre Anmeldung funktionieren weiter.',
+      reason: {
+        ongoing: 'Diese Veranstaltung läuft gerade.',
+        upcoming: 'Diese Veranstaltung hat noch nicht begonnen.',
+        registrationOpen:
+          'Die Anmeldung für diese Veranstaltung ist noch geöffnet.',
+      },
+    },
+    notification: {
+      archived: 'Veranstaltung archiviert',
+      unarchived: 'Veranstaltung aus dem Archiv wiederhergestellt',
+      undo: 'Rückgängig',
+    },
+  },
+
   service: {
     internal: 'Interner Fehler',
     invalidParams: 'Ungültige(r) Parameter.',
+    notLoaded: 'Die Daten sind noch nicht geladen. Bitte versuche es erneut.',
     unavailable:
       'Dienst vorübergehend nicht verfügbar. Bitte versuche es später erneut.',
     unknown: 'Dienst vorübergehend nicht verfügbar.',

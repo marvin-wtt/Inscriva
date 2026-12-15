@@ -4,7 +4,7 @@ import { ref } from 'vue';
 import EventCard from '@/components/listedEvents/EventCard.vue';
 import EventCover from '@/components/listedEvents/EventCover.vue';
 import { installQuasarPlugin } from '@/../test/vitest/utils/quasar';
-import type { Event } from '@camp-registration/common/entities';
+import type { Event } from '@inscriva/common/entities';
 
 vi.mock('vue-router', () => ({
   useLink: () => ({ href: ref('/events/1'), navigate: vi.fn() }),
@@ -29,7 +29,7 @@ const createEvent = (overrides: Partial<Event> = {}): Event => ({
   organizationId: '01J0000000000000000000000B',
   organizationName: 'Pfadfinder Deutschland e.V.',
   organizationVerificationStatus: 'VERIFIED',
-  name: 'Sommerlager',
+  name: { default: 'Sommerlager' },
   confirmationMode: 'AUTOMATIC',
   listed: true,
   registrationOpensAt: null,
@@ -44,13 +44,18 @@ const createEvent = (overrides: Partial<Event> = {}): Event => ({
   timezone: 'UTC',
   minAge: 8,
   maxAge: 14,
-  price: 180,
-  location: 'Bad Segeberg',
+  price: 18000,
+  currency: 'EUR',
+  location: { default: 'Bad Segeberg' },
   freePlaces: null,
   freePlacesTotal: 100,
   registrationStatus: 'open',
+  sensitiveDataPurgedAt: null,
+  sensitiveDataClearedAt: null,
+  registrationDataPurgedAt: null,
   logo: null,
   banner: null,
+  archivedAt: null,
   ...overrides,
 });
 
@@ -126,5 +131,33 @@ describe('EventCard', () => {
 
     expect(cover.exists()).toBe(true);
     expect(cover.props('event').id).toBe('01J0000000000000000000000A');
+  });
+
+  describe('price', () => {
+    const price = (event: Event) => mountCard(event).find('.event-card__price');
+
+    it('shows the one price', () => {
+      expect(price(createEvent()).text()).toContain('180');
+    });
+
+    it('shows the lowest of differing group prices', () => {
+      const label = price(
+        createEvent({
+          countries: ['de', 'pl'],
+          price: { de: 18000, pl: 12000 },
+        }),
+      );
+
+      expect(label.text()).toMatch(/^priceFrom:.*120/);
+    });
+
+    it('shows none when a group has no base price', () => {
+      expect(
+        price(
+          createEvent({ countries: ['de', 'pl'], price: { de: 18000, pl: 0 } }),
+        ).exists(),
+      ).toBe(false);
+      expect(price(createEvent({ price: 0 })).exists()).toBe(false);
+    });
   });
 });

@@ -1,4 +1,4 @@
-import type { ProgramItem } from './ProgramItem.js';
+import type { PublicProgramItem } from './ProgramItem.js';
 
 /**
  * The response shape of the public, read-only program-calendar endpoint
@@ -31,5 +31,5 @@ export type ProgramPublicView =
       maxDate: string;
       published: true;
       plan: 'a' | 'b' | 'both';
-      items: ProgramItem[];
+      items: PublicProgramItem[];
     };

@@ -22,19 +22,23 @@ export default {
     gender: 'Płeć',
     nationality: 'Obywatelstwo',
     contact: 'Dane kontaktowe (e-mail, telefon)',
-    guardian_contact: 'Dane kontaktowe rodzica lub opiekuna',
+    contact_persons:
+      'Osoby kontaktowe (rodzice, opiekunowie, kontakty awaryjne)',
     address: 'Adres pocztowy',
-    emergency_contact: 'Kontakt awaryjny',
     identity_document: 'Dane dokumentu tożsamości lub podróży',
-    health: 'Informacje o zdrowiu',
+    health: 'Informacje o zdrowiu, w tym przyjmowane leki',
     disability_support: 'Niepełnosprawność i potrzeby wsparcia',
     allergies: 'Alergie',
-    medication: 'Przyjmowane leki',
     dietary: 'Wymagania żywieniowe',
     religion: 'Przynależność religijna',
     insurance_details: 'Dane ubezpieczenia',
     payment: 'Dane płatnicze',
     photos: 'Zdjęcia',
+    // Retired: merged into contact_persons and health. Kept for notice
+    // versions published before the merge.
+    guardian_contact: 'Dane kontaktowe rodzica lub opiekuna',
+    emergency_contact: 'Kontakt awaryjny',
+    medication: 'Przyjmowane leki',
   },
 
   recipient: {
@@ -46,29 +50,30 @@ export default {
     funding_body: 'Podmiot finansujący',
     medical_provider: 'Lekarze i służby ratunkowe',
     public_authority: 'Organy publiczne',
+    partner_organization: 'Organizacja partnerska lub współorganizująca',
+    participants: 'Inni uczestnicy',
+    it_service_provider:
+      'Dostawcy usług IT (np. poczta e-mail, chmura, księgowość)',
     payment_provider: 'Dostawca usług płatniczych',
     platform_operator: 'Operator tej platformy zgłoszeniowej',
   },
 
   legalBasis: {
-    contract: 'Wykonanie umowy (art. 6 ust. 1 lit. b RODO)',
-    legal_obligation:
-      'Wypełnienie obowiązku prawnego (art. 6 ust. 1 lit. c RODO)',
-    vital_interests: 'Ochrona żywotnych interesów (art. 6 ust. 1 lit. d RODO)',
-    legitimate_interests:
-      'Prawnie uzasadnione interesy (art. 6 ust. 1 lit. f RODO)',
-    consent: 'Zgoda (art. 6 ust. 1 lit. a RODO)',
-    public_task:
-      'Wykonanie zadania w interesie publicznym (art. 6 ust. 1 lit. e RODO)',
+    contract: 'Wykonanie umowy',
+    legal_obligation: 'Wypełnienie obowiązku prawnego',
+    vital_interests: 'Ochrona żywotnych interesów',
+    legitimate_interests: 'Prawnie uzasadnione interesy',
+    consent: 'Zgoda',
+    public_task: 'Wykonanie zadania w interesie publicznym',
   },
 
   specialCategoryBasis: {
-    explicit_consent: 'Wyraźna zgoda (art. 9 ust. 2 lit. a RODO)',
-    vital_interests: 'Ochrona żywotnych interesów (art. 9 ust. 2 lit. c RODO)',
-    health_care: 'Opieka zdrowotna lub społeczna (art. 9 ust. 2 lit. h RODO)',
-    nonprofit_body:
-      'Uprawniona działalność podmiotu niezarobkowego (art. 9 ust. 2 lit. d RODO)',
-    legal_claims: 'Ustalenie lub obrona roszczeń (art. 9 ust. 2 lit. f RODO)',
+    explicit_consent: 'Wyraźna zgoda',
+    vital_interests: 'Ochrona żywotnych interesów',
+    health_care: 'Opieka zdrowotna lub społeczna',
+    nonprofit_body: 'Uprawniona działalność podmiotu niezarobkowego',
+    legal_claims: 'Ustalenie lub obrona roszczeń',
+    public_interest: 'Ważny interes publiczny na podstawie przepisów prawa',
   },
 
   specialCategoryCondition: {
@@ -82,11 +87,8 @@ export default {
       'Tylko jeśli dane przetwarza osoba zobowiązana do tajemnicy zawodowej lub odbywa się to na jej odpowiedzialność, na przykład lekarz lub pielęgniarka.',
     legal_claims:
       'Tylko w celu ustalenia, dochodzenia lub obrony roszczeń, na przykład protokół wypadku zachowany na potrzeby sporu z ubezpieczycielem.',
-  },
-
-  retentionAnchor: {
-    event_end: 'po zakończeniu wydarzenia',
-    submission: 'po przesłaniu zgłoszenia',
+    public_interest:
+      'Tylko jeśli przepis prawa UE lub Twojego kraju nakazuje lub dopuszcza przetwarzanie; wskaż ten przepis poniżej. Zasięgnij porady prawnej, zanim się na nim oprzesz.',
   },
 
   retentionUntil: {
@@ -102,25 +104,23 @@ export default {
       'decyzję Komisji Europejskiej stwierdzającą odpowiedni stopień ochrony',
     scc: 'standardowe klauzule umowne',
     bcr: 'wiążące reguły korporacyjne',
-    derogation: 'wyjątek na podstawie art. 49 RODO',
+    derogation: 'wyjątek',
   },
 
   /** Zobacz `en-US/privacy.ts`. */
   editor: {
     field: {
       art9Basis: 'Podstawa prawna',
-      art9Other: 'Wybierz inną podstawę prawną',
+      legalReference: 'Podstawa prawna (przepis)',
+      legalReferenceHint:
+        'Przepis, na który się powołujesz, np. ustawa i artykuł',
       art9Advisory:
         'Same w sobie nie są wrażliwe. Jeśli formularz oferuje opcje halal lub koszerne, zaznacz też „Przynależność religijna”; jeśli zbiera alergie, zaznacz „Alergie”.',
       consentQuestion:
-        'Wskazanie tego tutaj nie jest zgodą. Formularz zgłoszeniowy musi o nią zapytać w osobnym pytaniu, które można pozostawić bez odpowiedzi – zgłoszenie musi być możliwe także bez niej (art. 7 ust. 4 RODO).',
+        'Wskazanie tego tutaj nie jest zgodą. Formularz zgłoszeniowy musi o nią zapytać w osobnym pytaniu, które można pozostawić bez odpowiedzi – zgłoszenie musi być możliwe także bez niej ({citation}).',
       recipientName: 'Nazwa (opcjonalnie)',
       recipientNameHint:
         'Wskazanie konkretnego odbiorcy jest jaśniejsze niż sama kategoria.',
-    },
-    origin: {
-      organization: 'Od organizacji',
-      event: 'Dodano tutaj',
     },
     action: {
       publish: 'Opublikuj',
@@ -147,20 +147,27 @@ export default {
   },
 
   gap: {
+    purpose_basis: 'Jeden z celów nie ma jeszcze podstawy prawnej',
+    supervisory_authority: 'Nie wskazano organu nadzorczego',
     purposes: 'Nie wskazano żadnego celu przetwarzania',
     legitimate_interest_explanation:
       'Powołano się na prawnie uzasadniony interes, ale go nie opisano',
     custom_purpose_label: 'Dodany przez Ciebie cel nie ma nazwy',
     data_categories: 'Nie wskazano żadnych kategorii danych',
     special_category_basis:
-      'Szczególne kategorie danych nie mają podstawy prawnej z art. 9',
+      'Szczególne kategorie danych nie mają podstawy prawnej',
+    special_category_legal_reference:
+      'Podstawa prawna oparta na przepisie prawa nie wskazuje tego przepisu',
     custom_category_label: 'Dodana przez Ciebie kategoria nie ma nazwy',
+    custom_recipient_label: 'Dodany przez Ciebie odbiorca nie ma nazwy',
     automated_details:
       'Zadeklarowano zautomatyzowane podejmowanie decyzji, ale nie wyjaśniono jego zasad',
     recipients: 'Nie wskazano żadnych odbiorców',
     retention: 'Nie określono okresu przechowywania',
     retention_exception:
       'Wyjątek nie ma okresu albo nie wskazano, czego dotyczy',
+    special_category_retention:
+      'Brak okresu dla danych o zdrowiu i innych danych wrażliwych albo jest dłuższy niż okres ogólny',
     retention_exception_consent_basis:
       'Dane przechowywane do wycofania zgody są powiązane z celem, który nie opiera się na zgodzie',
     transfer_countries:

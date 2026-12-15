@@ -1,6 +1,7 @@
 export default {
   title: '{event.name}',
   description: '{event.startAtDate} - {event.endAtDate}',
+  logo: '{event.logo}',
   logoHeight: '80px',
   logoPosition: 'right',
   pages: [
@@ -37,6 +38,7 @@ export default {
         {
           type: 'expression',
           name: 'i_location',
+          startWithNewLine: false,
           title: {
             en: 'Location',
             de: 'Ort',
@@ -50,6 +52,7 @@ export default {
         {
           type: 'expression',
           name: 'i_price',
+          width: '50%',
           title: {
             en: 'Price',
             de: 'Preis',
@@ -58,8 +61,7 @@ export default {
             cs: 'Cena',
             default: 'Price',
           },
-          description: '{event.price} €',
-          currency: 'EUR',
+          description: '{event.priceWithCurrency}',
         },
         {
           type: 'role',
@@ -190,7 +192,7 @@ export default {
       name: 'p_consent',
       title: {
         en: 'Consents',
-        fr: 'Approbations',
+        fr: 'Consentements',
         de: 'Zustimmung',
         pl: 'Zgody',
         cs: 'Souhlasy',
@@ -200,6 +202,7 @@ export default {
         {
           type: 'boolean',
           name: 'consent_general_terms_and_conditions',
+          keepAsProof: true,
           title: {
             en: 'I have read the [General Terms and Conditions]({_file.toc}) and agree to them.',
             de: 'Ich habe die [allgemeinen Geschäftsbedingungen]({_file.toc}) gelesen und stimme diesen zu.',
@@ -209,27 +212,22 @@ export default {
             default:
               'I have read the [General Terms and Conditions]({_file.toc}) and agree to them.',
           },
-          correctAnswer: true,
-          isRequired: true,
-          validators: [
-            {
-              type: 'expression',
-              text: {
-                en: 'You must agree to our terms and conditions in order to participate!',
-                de: 'Du musst unseren AGB zustimmen, um teilnehmen zu können!',
-                fr: 'Tu dois accepter nos conditions générales pour pouvoir participer !',
-                pl: 'Aby wziąć udział, musisz zaakceptować nasze warunki!',
-                cs: 'Pro účast musíš souhlasit s našimi podmínkami!',
-                default:
-                  'You must agree to our terms and conditions in order to participate!',
-              },
-              expression: '{consent_general_terms_and_conditions} = true',
-            },
-          ],
+          requireTrue: true,
+          requireTrueErrorText: {
+            en: 'You must agree to our terms and conditions in order to participate!',
+            de: 'Du musst unseren AGB zustimmen, um teilnehmen zu können!',
+            fr: 'Tu dois accepter nos conditions générales pour pouvoir participer !',
+            pl: 'Aby wziąć udział, musisz zaakceptować nasze warunki!',
+            cs: 'Pro účast musíš souhlasit s našimi podmínkami!',
+            default:
+              'You must agree to our terms and conditions in order to participate!',
+          },
         },
         {
           type: 'boolean',
           name: 'consent_privacy',
+          privacyConsent: true,
+          privacyConsentPurpose: ['photo_publication'],
           title: {
             en: 'I agree that photographs of {first_name} {last_name} may be taken and made available to the organizer for media coverage and advertising.',
             de: 'Ich stimme zu, dass von {first_name} {last_name} Aufnahmen erstellt werden dürfen und dem Veranstalter für Berichterstattung und Werbezwecke zur Verfügung gestellt werden.',
@@ -252,16 +250,17 @@ export default {
       ],
     },
   ],
+  calculatedValues: [
+    {
+      name: 'payment_team_discount',
+      // The team takes part free of charge; an empty role counts as a participant.
+      expression:
+        "iif({role} notempty and {role} <> 'participant', 0 - {event.price}, 0)",
+      eventDataType: 'payment_amount',
+    },
+  ],
   showProgressBar: true,
   progressBarLocation: 'bottom',
-  completeText: {
-    en: 'Complete Registration',
-    de: 'Anmeldung abschließen',
-    fr: "Finaliser l'inscription",
-    pl: 'Zakończ rejestrację',
-    cs: 'Dokončit registraci',
-    default: 'Complete Registration',
-  },
   showCompletePage: false,
   widthMode: 'static',
 };

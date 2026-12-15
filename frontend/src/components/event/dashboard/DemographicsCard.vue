@@ -9,7 +9,6 @@
   <q-card
     v-else
     flat
-    bordered
     class="summary-card"
   >
     <q-card-section>
@@ -114,8 +113,7 @@
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { Registration } from '@camp-registration/common/entities';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
+import type { Registration } from '@inscriva/common/entities';
 import DashboardCardHeader from '@/components/event/dashboard/DashboardCardHeader.vue';
 import DemographicsExplorerSkeleton from '@/components/event/dashboard/DemographicsExplorerSkeleton.vue';
 import { useEventStatistics } from '@/composables/eventStatistics';
@@ -243,7 +241,8 @@ const topCountries = computed<string>(() => {
 
 <style scoped>
 .summary-card {
-  border-radius: 16px;
+  border-radius: 28px;
+  background: var(--md3-surface-container);
 }
 
 .summary-section {
@@ -259,7 +258,7 @@ const topCountries = computed<string>(() => {
 .summary-tile {
   min-width: 0;
   padding: 10px 14px;
-  background: var(--md3-surface-container-low);
+  background: var(--md3-surface);
   border-radius: 12px;
 }
 

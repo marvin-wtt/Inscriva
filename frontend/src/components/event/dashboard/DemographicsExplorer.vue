@@ -1,7 +1,6 @@
 <template>
   <q-card
     flat
-    bordered
     class="demographics-card"
   >
     <q-card-section class="demographics-header">
@@ -265,9 +264,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useQuasar } from 'quasar';
 import DashboardCardHeader from '@/components/event/dashboard/DashboardCardHeader.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
-import { MBtnGroup } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtnGroup';
-import type { Registration } from '@camp-registration/common/entities';
+import type { Registration } from '@inscriva/common/entities';
 import {
   useEventStatistics,
   type Dimension,
@@ -789,7 +786,8 @@ const chartOptions = computed<ApexOptions>(() => {
 <style scoped>
 .demographics-card {
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 28px;
+  background: var(--md3-surface-container);
 }
 
 .demographics-header {

@@ -2,7 +2,7 @@ import {
   emptyPrivacyNoticeContent,
   type PrivacyNoticeAddendum,
   type PrivacyNoticeContent,
-} from '@camp-registration/common/privacy';
+} from '@inscriva/common/privacy';
 import prisma from '../client.js';
 
 /**
@@ -17,7 +17,7 @@ export const completePrivacyNoticeContent = (
   purposes: [{ key: 'registration_administration', legalBasis: 'contract' }],
   dataCategories: [{ key: 'identity' }, { key: 'contact' }],
   recipients: [{ key: 'event_staff' }, { key: 'platform_operator' }],
-  retention: { months: 24, anchor: 'event_end', exceptions: [] },
+  retention: emptyPrivacyNoticeContent().retention,
   ...data,
 });
 

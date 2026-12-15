@@ -7,9 +7,12 @@ import logger from '#core/logger';
 import { DiskStorage } from '#core/storage/disk.storage';
 import { StorageRegistry } from '#core/storage/storage.registry';
 import { BaseService } from '#core/base/BaseService';
-import { extractKeyFromFieldName, fileNameExtension } from '#utils/file';
+import {
+  extractKeyFromFieldName,
+  fileNameExtension,
+} from '#app/file/file.utils';
 import { isClientDisconnect } from '#utils/stream';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { buffer } from 'node:stream/consumers';
 import { inject, injectable } from 'inversify';
@@ -19,7 +22,7 @@ import { Queue } from '#core/queue/Queue';
 import { QueueManager } from '#core/queue/QueueManager';
 import type { StorageFile } from '#core/storage/storage';
 import type { MailAttachment } from '#core/mail/mail.types';
-import { selectFileByLocale } from '@camp-registration/common/form';
+import { selectFileByLocale } from '@inscriva/common/form';
 
 type RequestFile = Express.Multer.File;
 
@@ -55,6 +58,10 @@ const fileRelationIdFieldsNull: RequireIdKeys<Prisma.FileWhereInput, null> = {
   messageDeliveryId: null,
   messageTemplateId: null,
   newsletterMessageId: null,
+  expenseId: null,
+  payoutId: null,
+  incomeId: null,
+  fundTransferId: null,
 };
 
 // Relational fields for create input fields
@@ -170,23 +177,31 @@ export class FileService extends BaseService {
     return fileRelationIdFieldsUndefined;
   }
 
-  async syncFilesForOwner(
+  /**
+   * Detaches the owner's files not in `keepIds`; the unassigned-file cleanup
+   * removes them. Files in `excludeFieldPrefix` are managed by another sync
+   * (e.g. custom-data files during a form-data sync) and stay.
+   */
+  async detachFilesExcept(
     tx: PrismaTransaction,
     ownerKey: FileOwnerKey,
     ownerId: string,
-    fileIds: string[],
-    sessionId: string,
+    keepIds: string[],
     options?: { excludeFieldPrefix?: string },
-  ) {
-    // 1) Detach removed ones
+  ): Promise<void> {
     await tx.file.updateMany({
       where: {
         [ownerKey]: ownerId,
-        id: { notIn: fileIds.length ? fileIds : ['__none__'] }, // avoid `notIn: []` edge cases
-        // Files in an excluded field namespace are managed by a different
-        // sync (e.g. custom-data files during a form-data sync).
+        id: { notIn: keepIds.length ? keepIds : ['__none__'] }, // avoid `notIn: []` edge cases
+        // A plain NOT would skip files without a field: SQL's NOT on NULL is
+        // NULL, not true.
         ...(options?.excludeFieldPrefix
-          ? { NOT: { field: { startsWith: options.excludeFieldPrefix } } }
+          ? {
+              OR: [
+                { field: null },
+                { NOT: { field: { startsWith: options.excludeFieldPrefix } } },
+              ],
+            }
           : {}),
       },
       data: {
@@ -194,9 +209,38 @@ export class FileService extends BaseService {
         field: null,
       },
     });
+  }
 
-    // 2) Build connect filter
-    // Allow connecting if already connected to this owner OR unreferenced temp with matching field
+  /**
+   * Detaches exactly these files from the owner; the unassigned-file cleanup
+   * removes them. For owners whose file list is not complete in one place.
+   */
+  async detachFiles(
+    tx: PrismaTransaction,
+    ownerKey: FileOwnerKey,
+    ownerId: string,
+    fileIds: string[],
+  ): Promise<void> {
+    if (fileIds.length === 0) {
+      return;
+    }
+
+    await tx.file.updateMany({
+      where: { [ownerKey]: ownerId, id: { in: fileIds } },
+      data: { [ownerKey]: null, field: null },
+    });
+  }
+
+  /**
+   * Connects the files to the owner: those it already holds, and unreferenced
+   * temporary uploads of this session.
+   */
+  fileConnections(
+    ownerKey: FileOwnerKey,
+    ownerId: string,
+    fileIds: string[],
+    sessionId: string,
+  ) {
     const connect = fileIds.map((id) => ({
       id,
       OR: [
@@ -206,6 +250,20 @@ export class FileService extends BaseService {
     }));
 
     return { connect };
+  }
+
+  /** Makes `fileIds` the owner's complete file list: all others are detached. */
+  async syncFilesForOwner(
+    tx: PrismaTransaction,
+    ownerKey: FileOwnerKey,
+    ownerId: string,
+    fileIds: string[],
+    sessionId: string,
+    options?: { excludeFieldPrefix?: string },
+  ) {
+    await this.detachFilesExcept(tx, ownerKey, ownerId, fileIds, options);
+
+    return this.fileConnections(ownerKey, ownerId, fileIds, sessionId);
   }
 
   /**
@@ -475,7 +533,7 @@ export class FileService extends BaseService {
         return;
       }
 
-      logger.error(`Error while streaming file "${file.id}"`, error);
+      logger.error({ err: error }, `Error while streaming file "${file.id}"`);
     });
 
     return stream;
@@ -574,8 +632,7 @@ export class FileService extends BaseService {
       await storage.removeFile(file.name);
     } catch (e) {
       // Do not throw an error because the operation seems successfully to the user anyway
-      logger.error(`Error while deleting file: ${file.name}.`);
-      logger.error(e);
+      logger.error({ err: e }, `Error while deleting file: ${file.name}.`);
     }
   }
 

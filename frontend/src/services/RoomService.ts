@@ -1,10 +1,10 @@
 import { api } from '@/services/api';
 import type {
-  Bed,
+  BedSwapData,
   Room,
   RoomCreateData,
   RoomUpdateData,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 
 export function useRoomService() {
   async function fetchRooms(eventId: string): Promise<Room[]> {
@@ -60,12 +60,6 @@ export function useRoomService() {
     await api.delete(`events/${eventId}/rooms/${id}/`);
   }
 
-  async function createBed(eventId: string, roomId: string): Promise<Bed> {
-    const response = await api.post(`events/${eventId}/rooms/${roomId}/beds/`);
-
-    return response?.data?.data;
-  }
-
   async function updateBed(
     eventId: string,
     roomId: string,
@@ -77,12 +71,16 @@ export function useRoomService() {
     });
   }
 
-  async function deleteBed(
+  async function swapBeds(
     eventId: string,
     roomId: string,
     bedId: string,
-  ): Promise<void> {
-    await api.delete(`events/${eventId}/rooms/${roomId}/beds/${bedId}/`);
+    data: BedSwapData,
+  ) {
+    await api.post(
+      `events/${eventId}/rooms/${roomId}/beds/${bedId}/swap/`,
+      data,
+    );
   }
 
   return {
@@ -92,8 +90,7 @@ export function useRoomService() {
     createRoom,
     updateRoom,
     deleteRoom,
-    createBed,
     updateBed,
-    deleteBed,
+    swapBeds,
   };
 }

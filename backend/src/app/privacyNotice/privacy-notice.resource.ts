@@ -5,7 +5,7 @@ import {
   type OrganizationPrivacyNotice,
   type OrganizationPrivacyNoticeDetails,
   type PublishedPrivacyNotice,
-} from '@camp-registration/common/privacy';
+} from '@inscriva/common/privacy';
 
 /**
  * Carries the completeness result alongside the notice so the wizard's progress
@@ -18,7 +18,9 @@ export class OrganizationPrivacyNoticeResource extends JsonResource<
   transform(): OrganizationPrivacyNoticeDetails {
     return {
       ...this.data,
-      completeness: privacyNoticeCompleteness(this.data.content),
+      completeness: privacyNoticeCompleteness(this.data.content, {
+        locales: this.data.requiredLocales,
+      }),
     };
   }
 }

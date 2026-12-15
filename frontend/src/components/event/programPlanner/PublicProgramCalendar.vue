@@ -126,8 +126,8 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { ProgramItem } from '@camp-registration/common/entities';
-import { currentDateInTimeZone } from '@camp-registration/common/utils';
+import type { PublicProgramItem } from '@inscriva/common/entities';
+import { currentDateInTimeZone } from '@inscriva/common/utils';
 import { addDays } from '@/utils/date';
 import { programItemMinutesRange } from '@/utils/programItem';
 import PublicProgramItemCard from '@/components/event/programPlanner/PublicProgramItemCard.vue';
@@ -152,7 +152,7 @@ const {
   published: boolean;
   /** The plan published for `date`; `null` when `published` is `false`. */
   plan: 'a' | 'b' | 'both' | null;
-  items: ProgramItem[];
+  items: PublicProgramItem[];
   /** The event's own IANA timezone — what "today"/"tomorrow" are relative to. */
   timezone: string;
   /** Whether a different day is currently being fetched to replace this one. */
@@ -190,7 +190,7 @@ const dateLabel = computed<string>(() => {
 });
 
 interface TimedEntry {
-  item: ProgramItem;
+  item: PublicProgramItem;
   start: number;
   end: number;
 }
@@ -199,7 +199,7 @@ interface Slot {
   /** Key for `v-for` — the id of the slot's first item is stable enough. */
   key: string;
   /** Plan `'both'` items — always full width, regardless of what else is in the slot. */
-  full: ProgramItem[];
+  full: PublicProgramItem[];
   /**
    * The non-`'both'` items, laid out side by side. When the slot has at
    * least one plan `'a'` item and at least one plan `'b'` item, the 'a'
@@ -212,10 +212,10 @@ interface Slot {
    * genuine a/b pair here) it falls back to generic time-overlap lanes for
    * whichever single plan is present.
    */
-  lanes: ProgramItem[][];
+  lanes: PublicProgramItem[][];
 }
 
-function toTimedEntries(source: ProgramItem[]): TimedEntry[] {
+function toTimedEntries(source: PublicProgramItem[]): TimedEntry[] {
   const entries: TimedEntry[] = [];
 
   for (const item of source) {
@@ -269,8 +269,8 @@ function clusterOverlapping(entries: TimedEntry[]): TimedEntry[][] {
  * correctly implying "not simultaneous") and only A in a separate one,
  * instead of all three being flattened into one "happening at once" group.
  */
-function assignLanes(entries: TimedEntry[]): ProgramItem[][] {
-  const lanes: { items: ProgramItem[]; lastEnd: number }[] = [];
+function assignLanes(entries: TimedEntry[]): PublicProgramItem[][] {
+  const lanes: { items: PublicProgramItem[]; lastEnd: number }[] = [];
 
   for (const entry of entries) {
     const lane = lanes.find((l) => l.lastEnd <= entry.start);
@@ -321,7 +321,7 @@ const slots = computed<Slot[]>(() => {
     // but each side runs through the same lane assignment as the fallback
     // below — two overlapping items sharing a plan compete for space just
     // like two unrelated overlapping items would.
-    const lanes: ProgramItem[][] =
+    const lanes: PublicProgramItem[][] =
       aEntries.length > 0 && bEntries.length > 0
         ? [...assignLanes(aEntries), ...assignLanes(bEntries)]
         : assignLanes(cluster.filter((entry) => entry.item.plan !== 'both'));
@@ -332,7 +332,7 @@ const slots = computed<Slot[]>(() => {
   return result;
 });
 
-function showPlanIcon(item: ProgramItem): boolean {
+function showPlanIcon(item: PublicProgramItem): boolean {
   return plan === 'both' && item.plan !== 'both';
 }
 </script>

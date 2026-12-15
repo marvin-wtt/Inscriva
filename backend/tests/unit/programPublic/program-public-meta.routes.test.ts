@@ -6,14 +6,17 @@ import os from 'node:os';
 import path from 'node:path';
 import type { EventWithRelations } from '#app/event/event.types';
 import { registerRouteModelBinding } from '#core/router/router';
-import extensions from '#middlewares/extension.middleware';
+import extensions from '#core/router/extension.middleware';
 import { initI18n } from '#core/i18n/i18n.client';
+import {
+  metaContent,
+  SHELL_BODY,
+  SHELL_TEMPLATE,
+  titleOf,
+} from '../../support/shell.js';
 
-/** The shell as Quasar emits it: minified, comments stripped, quotes dropped. */
-const SHELL =
-  '<!doctype html><html><head><title>Camp Registrations</title>' +
-  '<meta charset=utf-8><meta name=description content="Manage camp registrations">' +
-  '</head><body><div id=q-app></div></body></html>';
+/** What the shell handler the router falls through to sends, in these tests. */
+const FALLBACK = 'the shell handler';
 
 const buildEvent = (
   verificationStatus: 'VERIFIED' | 'PENDING',
@@ -31,7 +34,7 @@ const buildEvent = (
     registrationClosesAt: null,
     confirmationMode: 'AUTOMATIC',
     countries: ['de'],
-    name: 'Sommerlager',
+    name: { default: 'Sommerlager' },
     organizer: 'Beispiel e.V.',
     contactEmail: 'info@example.org',
     maxParticipants: 30,
@@ -40,7 +43,7 @@ const buildEvent = (
     startAt: new Date('2026-07-12T12:00:00.000Z'),
     endAt: new Date('2026-07-26T12:00:00.000Z'),
     price: 100,
-    location: 'Berlin',
+    location: { default: 'Berlin' },
     freePlaces: 5,
     registrations: [],
     hasLogo: false,
@@ -64,7 +67,7 @@ let request: supertest.Agent;
 
 beforeAll(async () => {
   await initI18n();
-  await fs.writeFile(indexPath, SHELL);
+  await fs.writeFile(indexPath, SHELL_TEMPLATE);
 
   const { createProgramPublicMetaRouter } =
     await import('#app/programPublic/program-public-meta.routes');
@@ -75,9 +78,9 @@ beforeAll(async () => {
   // as `#routes/web` provides them.
   app.use(extensions);
 
-  app.use('/events', router);
+  app.use(router);
   app.get('*splat', (_req, res) => {
-    res.type('html').send(SHELL);
+    res.type('text').send(FALLBACK);
   });
 
   request = supertest(app);
@@ -87,34 +90,28 @@ afterAll(async () => {
   await fs.rm(indexPath, { force: true });
 });
 
-const previewOf = (html: string): string | null =>
-  /<meta property="?og:title"? content="([^"]*)"/.exec(html)?.[1] ?? null;
-
-const descriptionOf = (html: string): string | null =>
-  /<meta name="?description"? content="([^"]*)"/.exec(html)?.[1] ?? null;
-
 describe('program public meta router', () => {
-  it('rewrites the head of a publicly visible event', async () => {
+  it('renders the head of a publicly visible event', async () => {
     const { text } = await request.get('/events/verified/program').expect(200);
 
-    expect(previewOf(text)).toBe('Sommerlager');
-    expect(text).toContain('<title>Sommerlager</title>');
-    expect(descriptionOf(text)).toBe('See the program for Sommerlager.');
-    expect(text).toContain('<div id=q-app></div>');
+    expect(metaContent(text, 'property', 'og:title')).toBe('Sommerlager');
+    expect(titleOf(text)).toBe('Sommerlager');
+    expect(metaContent(text, 'name', 'description')).toBe(
+      'See the program for Sommerlager.',
+    );
+    expect(text).toContain(SHELL_BODY);
   });
 
-  it('serves the untouched shell for an event of an unverified organization', async () => {
+  it('falls through for an event of an unverified organization', async () => {
     const { text } = await request.get('/events/pending/program').expect(200);
 
-    expect(previewOf(text)).toBeNull();
-    expect(text).toContain('<title>Camp Registrations</title>');
+    expect(text).toBe(FALLBACK);
   });
 
-  it('serves the untouched shell for an unknown event', async () => {
+  it('falls through for an unknown event', async () => {
     const { text } = await request.get('/events/nope/program').expect(200);
 
-    expect(previewOf(text)).toBeNull();
-    expect(text).toContain('<title>Camp Registrations</title>');
+    expect(text).toBe(FALLBACK);
   });
 
   it('honours Accept-Language', async () => {
@@ -123,6 +120,8 @@ describe('program public meta router', () => {
       .set('Accept-Language', 'de-DE')
       .expect(200);
 
-    expect(descriptionOf(text)).toBe('Programm für Sommerlager ansehen.');
+    expect(metaContent(text, 'name', 'description')).toBe(
+      'Programm für Sommerlager ansehen.',
+    );
   });
 });

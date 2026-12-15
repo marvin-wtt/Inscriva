@@ -3,11 +3,12 @@ import { exportFile } from 'quasar';
 import type {
   EventDetails,
   Registration,
-} from '@camp-registration/common/entities';
+  Translatable,
+} from '@inscriva/common/entities';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { FormSelectCache } from '@/components/event/table/tableCells/FormSelectCache';
 import type { TableCellRenderer } from '@/components/event/table/TableCellRenderer';
-import { objectValueByPath } from '@/utils/objectValueByPath';
+import { valueAtPath } from '@inscriva/common/form';
 import { isoToLocalDate } from '@/utils/date';
 import { csvSeparatorForLocale, toCsv } from '@/utils/csv';
 import {
@@ -18,7 +19,7 @@ import type { CTableColumnTemplate } from '@/types/CTableTemplate';
 
 export interface ExportRegistrationsToCsvOptions {
   event: EventDetails;
-  templateTitle: string | Record<string, string>;
+  templateTitle: Translatable;
   columns: CTableColumnTemplate[];
   renderers: Map<string, TableCellRenderer>;
   rows: Registration[];
@@ -36,7 +37,7 @@ export function useCsvExport() {
 
   function buildFilename(
     event: EventDetails,
-    templateTitle: string | Record<string, string>,
+    templateTitle: Translatable,
   ): string {
     const parts = [
       to(event.name),
@@ -82,6 +83,8 @@ export function useCsvExport() {
       translateCountry,
       getFormSelectOptions: (fieldName: string) =>
         FormSelectCache.get(event, fieldName),
+      // From the calling table's messages.
+      purgedLabel: t('purgedValue'),
     };
 
     const headerRow = columns.map((column) => to(column.label));
@@ -100,7 +103,7 @@ export function useCsvExport() {
         const value =
           typeof column.field === 'function'
             ? column.field(row)
-            : objectValueByPath(column.field, row);
+            : valueAtPath(column.field, row);
 
         return formatColumnValue(renderer, value, ctx);
       }),

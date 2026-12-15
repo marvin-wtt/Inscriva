@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
+import { AxiosError } from 'axios';
 import RegistrationForm from '@/components/common/RegistrationForm.vue';
 import { installQuasarPlugin } from '@/../test/vitest/utils/quasar';
 import { SurveyComponent } from 'survey-vue3-ui';
 import type { SurveyModel } from 'survey-core';
+// The app loads it in the surveyJS boot file.
+import 'survey-core/i18n/german';
 
 // The completed-page markup builds action links via `router.resolve(...)`;
 // stub it out since routing itself is irrelevant to these tests.
@@ -23,7 +26,7 @@ describe('RegistrationForm', () => {
     organizationId: '',
     organizationName: '',
     organizationVerificationStatus: 'VERIFIED' as const,
-    name: 'Test',
+    name: { default: 'Test' },
     confirmationMode: 'AUTOMATIC' as const,
     listed: true,
     registrationOpensAt: null,
@@ -39,18 +42,24 @@ describe('RegistrationForm', () => {
     minAge: 0,
     maxAge: 0,
     price: 0,
-    location: '',
+    currency: 'EUR',
+    location: { default: '' },
     freePlaces: 0,
     freePlacesTotal: 0,
     registrationStatus: 'closed' as const,
+    sensitiveDataPurgedAt: null,
+    sensitiveDataClearedAt: null,
+    registrationDataPurgedAt: null,
     logo: null,
     banner: null,
+    archivedAt: null,
     form: {
       title: '',
       description: '',
       pages: [],
     },
     themes: {},
+    formVersion: 'v1',
   };
 
   it('should mount', () => {
@@ -112,7 +121,7 @@ describe('RegistrationForm', () => {
       },
       custom: false,
     },
-  ])('detects the form-defined completed page for $name', async (testCase) => {
+  ])('shows the status with $name', async (testCase) => {
     const wrapper = mount(RegistrationForm, {
       props: {
         eventDetails: {
@@ -131,9 +140,13 @@ describe('RegistrationForm', () => {
     survey.doComplete();
     await flushPromises();
 
+    // The status is never replaced; a form-defined page is shown below it.
     expect(
-      wrapper.find('[data-test="registration-submit-status"]').exists(),
-    ).toBe(!testCase.custom);
+      wrapper.find('[data-test="registration-submit-status-success"]').exists(),
+    ).toBe(true);
+    expect(
+      wrapper.find('[data-test="registration-completed-html"]').exists(),
+    ).toBe(testCase.custom);
   });
 
   it('asks the page for a fresh form to register another person', async () => {
@@ -246,13 +259,15 @@ describe('RegistrationForm', () => {
       .trigger('click');
     await flushPromises();
 
-    // The retry re-fires onComplete and, on success, reveals the survey's
-    // completed page and dismisses the error overlay.
+    // The retry re-fires onComplete and, on success, swaps the error for the
+    // success status with the form's completed page.
     expect(submitFn).toHaveBeenCalledTimes(2);
-    expect(survey.showCompletePage).toBe(true);
     expect(
-      wrapper.find('[data-test="registration-submit-status"]').exists(),
-    ).toBe(false);
+      wrapper.find('[data-test="registration-submit-status-success"]').exists(),
+    ).toBe(true);
+    expect(
+      wrapper.get('[data-test="registration-completed-html"]').text(),
+    ).toBe('Registration successful');
   });
 
   it('shows a pending-specific message when the registration is left pending', async () => {
@@ -311,10 +326,276 @@ describe('RegistrationForm', () => {
 
   it.todo('should submit the form');
 
+  describe('complete button text', () => {
+    function completeText(price: number, form: object = {}) {
+      const wrapper = mount(RegistrationForm, {
+        props: {
+          eventDetails: {
+            ...simpleEventDetails,
+            price,
+            form: { ...simpleEventDetails.form, ...form },
+          },
+          submitFn: () => Promise.resolve(),
+          uploadFileFn: () => Promise.reject(new Error()),
+        },
+      });
+      const survey = wrapper
+        .getComponent(SurveyComponent)
+        .props('model') as SurveyModel;
+      survey.locale = 'de';
+
+      return { survey, text: survey.completeText };
+    }
+
+    it('says registering costs money when the event has a price', () => {
+      expect(completeText(12000).text).toBe('Kostenpflichtig anmelden');
+    });
+
+    it('asks for a binding registration when the event is free', () => {
+      expect(completeText(0).text).toBe('Verbindlich anmelden');
+    });
+
+    it('keeps a text set in the form editor', () => {
+      expect(
+        completeText(120, { completeText: { de: 'Jetzt anmelden' } }).text,
+      ).toBe('Jetzt anmelden');
+    });
+
+    it('never writes the default into the form JSON', () => {
+      expect(completeText(120).survey.toJSON()).not.toHaveProperty(
+        'completeText',
+      );
+    });
+  });
+
+  describe('amount summary', () => {
+    // A priced option: choosing it is what the registration costs.
+    const pricedForm = {
+      pages: [
+        {
+          name: 'page1',
+          elements: [
+            {
+              type: 'boolean',
+              name: 'option',
+              price: 45,
+              eventDataType: 'payment_amount',
+            },
+          ],
+        },
+      ],
+    };
+
+    function mountForm(price: number, form: object) {
+      const wrapper = mount(RegistrationForm, {
+        props: {
+          eventDetails: {
+            ...simpleEventDetails,
+            price,
+            form: { ...simpleEventDetails.form, ...form },
+          },
+          submitFn: () => Promise.resolve(),
+          uploadFileFn: () => Promise.reject(new Error()),
+        },
+      });
+      const survey = wrapper
+        .getComponent(SurveyComponent)
+        .props('model') as SurveyModel;
+
+      return {
+        survey,
+        summary: () =>
+          wrapper.find('[data-test="registration-amount-summary"]'),
+      };
+    }
+
+    it('shows the event price above the button on the last page', async () => {
+      const { summary } = mountForm(12000, {
+        pages: [{ name: 'page1', elements: [{ type: 'text', name: 'a' }] }],
+      });
+      await flushPromises();
+
+      expect(summary().exists()).toBe(true);
+      expect(summary().text()).toContain('120.00');
+    });
+
+    it('turns a free event paid once a priced answer is given', async () => {
+      const { survey, summary } = mountForm(0, pricedForm);
+      survey.locale = 'de';
+      await flushPromises();
+
+      expect(summary().exists()).toBe(false);
+      expect(survey.completeText).toBe('Verbindlich anmelden');
+
+      survey.setValue('option', true);
+      await flushPromises();
+
+      expect(summary().text()).toContain('45.00');
+      expect(survey.completeText).toBe('Kostenpflichtig anmelden');
+    });
+
+    it('applies a hidden discount from a tagged calculated value', async () => {
+      const { survey, summary } = mountForm(12000, {
+        pages: [{ name: 'page1', elements: [{ type: 'text', name: 'role' }] }],
+        calculatedValues: [
+          {
+            name: 'team_discount',
+            expression: "iif({role} = 'team', 0 - {event.price}, 0)",
+            eventDataType: 'payment_amount',
+          },
+        ],
+      });
+      survey.locale = 'de';
+      await flushPromises();
+
+      expect(summary().text()).toContain('120.00');
+
+      survey.setValue('role', 'team');
+      await flushPromises();
+
+      expect(summary().exists()).toBe(false);
+      expect(survey.completeText).toBe('Verbindlich anmelden');
+    });
+
+    const twoPages = {
+      pages: [
+        { name: 'page1', elements: [{ type: 'text', name: 'a' }] },
+        { name: 'page2', elements: [{ type: 'text', name: 'b' }] },
+      ],
+    };
+
+    const onePage = {
+      pages: [{ name: 'page1', elements: [{ type: 'text', name: 'a' }] }],
+    };
+
+    it('waits for the last page', async () => {
+      const { survey, summary } = mountForm(120, twoPages);
+      await flushPromises();
+
+      expect(summary().exists()).toBe(false);
+
+      survey.nextPage();
+      await flushPromises();
+
+      expect(summary().exists()).toBe(true);
+    });
+
+    it('shows a zero total when set to always', async () => {
+      const { summary } = mountForm(0, {
+        ...onePage,
+        showPaymentTotal: 'always',
+      });
+      await flushPromises();
+
+      expect(summary().text()).toContain('0.00');
+    });
+
+    it('shows no total when set to never, but keeps the paid button label', async () => {
+      const { survey, summary } = mountForm(120, {
+        ...onePage,
+        showPaymentTotal: 'never',
+      });
+      survey.locale = 'de';
+      await flushPromises();
+
+      expect(summary().exists()).toBe(false);
+      expect(survey.completeText).toBe('Kostenpflichtig anmelden');
+    });
+
+    it('shows nothing for a free event', async () => {
+      const { summary } = mountForm(0, {
+        pages: [{ name: 'page1', elements: [{ type: 'text', name: 'a' }] }],
+      });
+      await flushPromises();
+
+      expect(summary().exists()).toBe(false);
+    });
+  });
+
+  describe('form check', () => {
+    const formChanged = () =>
+      new AxiosError('Conflict', '409', undefined, undefined, {
+        status: 409,
+        data: { errorCode: 'REGISTRATION_FORM_CHANGED' },
+      } as never);
+
+    const pricedForm: object = {
+      pages: [{ name: 'page1', elements: [{ type: 'text', name: 'a' }] }],
+    };
+
+    function mountPriced(submitFn: (...args: unknown[]) => Promise<unknown>) {
+      const wrapper = mount(RegistrationForm, {
+        props: {
+          eventDetails: {
+            ...simpleEventDetails,
+            price: 12000,
+            form: { ...simpleEventDetails.form, ...pricedForm },
+          },
+          submitFn: submitFn as never,
+          uploadFileFn: () => Promise.reject(new Error()),
+        },
+      });
+      const survey = wrapper
+        .getComponent(SurveyComponent)
+        .props('model') as SurveyModel;
+
+      return { wrapper, survey };
+    }
+
+    it('sends the version it was opened with, even after a refetch', async () => {
+      const submitFn = vi.fn(() => Promise.resolve());
+      const { wrapper, survey } = mountPriced(submitFn);
+      await wrapper.setProps({
+        eventDetails: { ...simpleEventDetails, formVersion: 'v2' },
+      });
+
+      survey.doComplete();
+      await flushPromises();
+
+      expect(submitFn).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        {
+          formVersion: 'v1',
+          total: 12000,
+          proof: {},
+        },
+      );
+    });
+
+    it('asks the person to reload and start over after a change', async () => {
+      const submitFn = vi.fn().mockRejectedValueOnce(formChanged());
+      const reload = vi.fn();
+      vi.stubGlobal('location', { ...window.location, reload });
+      const { wrapper, survey } = mountPriced(submitFn);
+
+      survey.doComplete();
+      await flushPromises();
+
+      expect(
+        wrapper
+          .find('[data-test="registration-submit-status-formChanged"]')
+          .exists(),
+      ).toBe(true);
+      expect(
+        wrapper.find('[data-test="registration-submit-retry"]').exists(),
+      ).toBe(false);
+
+      await wrapper
+        .find('[data-test="registration-form-reload"]')
+        .trigger('click');
+
+      expect(reload).toHaveBeenCalled();
+      expect(submitFn).toHaveBeenCalledTimes(1);
+      vi.unstubAllGlobals();
+    });
+  });
+
   describe('redirect after submit', () => {
     function mountWithRedirect(
       submitFn: () => Promise<void>,
-      options: { url?: string; moderation?: boolean } = {},
+      options: { url?: string; mode?: 'register' | 'moderate' } = {},
     ) {
       const wrapper = mount(RegistrationForm, {
         props: {
@@ -328,7 +609,7 @@ describe('RegistrationForm', () => {
           },
           submitFn,
           uploadFileFn: () => Promise.reject(new Error()),
-          moderation: options.moderation ?? false,
+          mode: options.mode ?? 'register',
         },
       });
       return wrapper
@@ -383,7 +664,7 @@ describe('RegistrationForm', () => {
     it('never redirects a manager editing a registration', async () => {
       const assign = mockAssign();
       const survey = mountWithRedirect(() => Promise.resolve(), {
-        moderation: true,
+        mode: 'moderate',
       });
 
       survey.doComplete();
@@ -408,4 +689,97 @@ describe('RegistrationForm', () => {
   it.todo('should not submit when invalid');
 
   it.todo('should skip validation when moderating');
+
+  describe('consent', () => {
+    // The consent is hidden whatever is entered: a broken form, not a choice.
+    const hiddenConsentForm: object = {
+      pages: [
+        {
+          name: 'page1',
+          elements: [
+            {
+              type: 'comment',
+              name: 'allergies',
+              privacyCategory: 'allergies',
+            },
+            {
+              type: 'boolean',
+              name: 'consent',
+              visible: false,
+              privacyConsent: true,
+              privacyConsentFor: ['allergies'],
+            },
+          ],
+        },
+      ],
+    };
+
+    function mountConsent(submitFn: (...args: unknown[]) => Promise<unknown>) {
+      const wrapper = mount(RegistrationForm, {
+        props: {
+          eventDetails: {
+            ...simpleEventDetails,
+            form: { ...simpleEventDetails.form, ...hiddenConsentForm },
+          },
+          submitFn: submitFn as never,
+          uploadFileFn: () => Promise.reject(new Error()),
+        },
+      });
+      const survey = wrapper
+        .getComponent(SurveyComponent)
+        .props('model') as SurveyModel;
+
+      return { wrapper, survey };
+    }
+
+    it('blocks answers without their consent instead of dropping them', async () => {
+      const submitFn = vi.fn(() => Promise.resolve());
+      const { survey } = mountConsent(submitFn);
+      survey.setValue('allergies', 'Peanuts');
+
+      survey.doComplete();
+      await flushPromises();
+
+      expect(submitFn).not.toHaveBeenCalled();
+      expect(survey.getValue('allergies')).toBe('Peanuts');
+      expect(survey.getQuestionByName('allergies').errors).toHaveLength(1);
+    });
+
+    it('submits once the answer is removed', async () => {
+      const submitFn = vi.fn(() => Promise.resolve());
+      const { survey } = mountConsent(submitFn);
+
+      survey.doComplete();
+      await flushPromises();
+
+      expect(submitFn).toHaveBeenCalled();
+    });
+
+    it('explains a form that does not ask for the consent the server needs', async () => {
+      const consentMissing = new AxiosError(
+        'Unprocessable',
+        '422',
+        undefined,
+        undefined,
+        {
+          status: 422,
+          data: { errorCode: 'REGISTRATION_CONSENT_MISSING' },
+        } as never,
+      );
+      const submitFn = vi.fn().mockRejectedValueOnce(consentMissing);
+      const { wrapper, survey } = mountConsent(submitFn);
+
+      survey.doComplete();
+      await flushPromises();
+
+      expect(
+        wrapper
+          .find('[data-test="registration-submit-status-consentMissing"]')
+          .exists(),
+      ).toBe(true);
+      expect(
+        wrapper.find('[data-test="registration-consent-edit"]').exists(),
+      ).toBe(true);
+    });
+  });
 });

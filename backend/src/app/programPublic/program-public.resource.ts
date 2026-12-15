@@ -1,6 +1,6 @@
-import type { ProgramPublicView } from '@camp-registration/common/entities';
+import type { ProgramPublicView } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
-import { ProgramItemResource } from '#app/programItem/program-item.resource';
+import { PublicProgramItemResource } from './public-program-item.resource.js';
 import type { ProgramPublicViewData } from './program-public.service.js';
 
 export class ProgramPublicResource extends JsonResource<
@@ -29,7 +29,7 @@ export class ProgramPublicResource extends JsonResource<
       maxDate: this.data.maxDate,
       published: true,
       plan: this.data.plan,
-      items: ProgramItemResource.collection(this.data.items).transform(),
+      items: PublicProgramItemResource.collection(this.data.items).transform(),
     };
   }
 }

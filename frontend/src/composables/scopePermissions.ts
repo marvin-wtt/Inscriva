@@ -1,7 +1,9 @@
+import type { Ownable } from '@inscriva/common/entities';
 import type {
   PermissionScope,
+  ScopeGrant,
   ScopePermission,
-} from '@camp-registration/common/permissions';
+} from '@inscriva/common/permissions';
 
 /**
  * A declarative access requirement, used by navigation items, quick actions and
@@ -17,10 +19,10 @@ export type PermissionRequirement<S extends PermissionScope> =
   | { all: ScopePermission<S>[] };
 
 interface ScopePermissionOptions<S extends PermissionScope> {
-  /** Whether the current user bypasses every check (system administrator). */
-  isAdmin: () => boolean;
+  /** Whether a system administrator's access grant opens `subjectId`. */
+  isAdmin: (subjectId: string | undefined) => boolean;
   /** The permissions granted on `subjectId`, from the profile's access list. */
-  granted: (subjectId: string | undefined) => ScopePermission<S>[];
+  granted: (subjectId: string | undefined) => ScopeGrant<S>[];
   /** The subject `can()` defaults to — the event/organization currently open. */
   currentSubjectId: () => string | undefined;
 }
@@ -37,7 +39,7 @@ export function createScopePermissions<S extends PermissionScope>(
 
   /** All of `permissions` must be held. */
   function canFor(subjectId: string | undefined, ...permissions: P[]): boolean {
-    if (options.isAdmin()) {
+    if (options.isAdmin(subjectId)) {
       return true;
     }
 
@@ -50,6 +52,17 @@ export function createScopePermissions<S extends PermissionScope>(
     return canFor(options.currentSubjectId(), ...permissions);
   }
 
+  /** `permission` on `record`: held outright, or as `:own` on an owned record. */
+  function canOn(permission: P, record: Ownable): boolean {
+    if (can(permission)) {
+      return true;
+    }
+
+    const granted = options.granted(options.currentSubjectId());
+
+    return record.owned && granted.includes(`${permission}:own`);
+  }
+
   function canAny(...permissions: P[]): boolean {
     return permissions.some((value) => can(value));
   }
@@ -59,19 +72,26 @@ export function createScopePermissions<S extends PermissionScope>(
   }
 
   /** Undefined means "not gated" — used by the declarative navigation items. */
-  function canAccess(requirement?: PermissionRequirement<S>): boolean {
+  function canAccessFor(
+    subjectId: string | undefined,
+    requirement?: PermissionRequirement<S>,
+  ): boolean {
     if (requirement === undefined) {
       return true;
     }
 
     if (typeof requirement === 'string') {
-      return can(requirement);
+      return canFor(subjectId, requirement);
     }
 
     return 'any' in requirement
-      ? canAny(...requirement.any)
-      : can(...requirement.all);
+      ? requirement.any.some((value) => canFor(subjectId, value))
+      : canFor(subjectId, ...requirement.all);
   }
 
-  return { can, canAny, canFor, cannot, canAccess };
+  function canAccess(requirement?: PermissionRequirement<S>): boolean {
+    return canAccessFor(options.currentSubjectId(), requirement);
+  }
+
+  return { can, canAny, canFor, canOn, cannot, canAccess, canAccessFor };
 }

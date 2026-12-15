@@ -220,9 +220,11 @@ test.describe('registration groups', () => {
     await page.goto(`/management/events/${GROUP_EVENT_ID}/participants`);
     const row = page.getByRole('row', { name: /Lena/ });
     await row.getByRole('button').last().click();
+    await page.getByTestId('registration-details').click();
+    await page.getByTestId('registration-details-menu').click();
     await page.getByTestId('registration-move').click();
 
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('dialog').last();
     await dialog.getByText('France').click();
     const patched = page.waitForResponse(
       (response) =>

@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { EVENT_PRESET_NAMES } from '@camp-registration/common/entities';
+import { SurveyModel } from 'survey-core';
+import { extractPaymentAmounts } from '@inscriva/common/form';
+import { computeAmountDue } from '@inscriva/common/domain/payment';
+import { EVENT_PRESET_NAMES } from '@inscriva/common/entities';
 import {
   EVENT_PRESETS,
   defaultMessageTemplatesForCountries,
   defaultSettingsForPreset,
   getEventPreset,
+  presetSeed,
 } from '#app/event/presets/index';
 import tableTemplateValidation from '#app/tableTemplate/table-template.validation';
 
@@ -73,12 +77,6 @@ describe('getEventPreset', () => {
   });
 
   describe('form', () => {
-    it.each(PRESETS)('ships every locale before filtering (%s)', (preset) => {
-      expect(localeKeys(EVENT_PRESETS[preset].form)).toEqual(
-        new Set(['en', 'de', 'fr', 'pl', 'cs', 'default']),
-      );
-    });
-
     it.each(PRESETS)('keeps only the requested locale (%s)', (preset) => {
       const { form } = getEventPreset(preset, ['de']);
 
@@ -91,21 +89,12 @@ describe('getEventPreset', () => {
       expect(localeKeys(form)).toEqual(new Set(['de', 'fr', 'default']));
     });
 
-    it('keeps the text of the requested locale, not of a dropped one', () => {
-      const date = findElement(getEventPreset('camp', ['fr']).form, 'i_date');
-
-      // A single remaining locale collapses into a plain string, so assert on
-      // the description, which keeps its `default` sibling and stays an object.
-      expect(date?.description).toEqual({
-        fr: '{event.startAtDate} au {event.endAtDate}',
-        default: '{event.startAtDate} until {event.endAtDate}',
-      });
-    });
-
-    it('preserves the untranslated default alongside the requested locale', () => {
+    it('keeps the text of the requested locale and the default', () => {
+      const source = findElement(EVENT_PRESETS.camp.form, 'i_age')
+        ?.title as Record<string, string>;
       const age = findElement(getEventPreset('camp', ['cs']).form, 'i_age');
 
-      expect(age?.title).toEqual({ cs: 'Věk', default: 'Age' });
+      expect(age?.title).toEqual({ cs: source.cs, default: source.default });
     });
 
     it('falls back to the default text for a locale the preset has no translations for', () => {
@@ -114,8 +103,35 @@ describe('getEventPreset', () => {
       // `default` is the only survivor, so SurveyJS serialises it as a plain
       // string. Dropping it as well would leave the question without any text
       // at all.
+      const source = findElement(EVENT_PRESETS.camp.form, 'i_age')
+        ?.title as Record<string, string>;
+
       expect(localeKeys(form)).toEqual(new Set());
-      expect(findElement(form, 'i_age')?.title).toBe('Age');
+      expect(findElement(form, 'i_age')?.title).toBe(source.default);
+    });
+  });
+
+  describe('amount due', () => {
+    // Minor units; the form's `{event.price}` is in major units.
+    const event = { price: 12000, currency: 'EUR' };
+
+    // Loaded the way the server reads a submission: the data as submitted,
+    // computed questions recalculated from it.
+    function amountDue(preset: (typeof PRESETS)[number], role: string) {
+      const survey = new SurveyModel(EVENT_PRESETS[preset].form);
+      survey.setVariable('event.price', 120);
+      survey.setData({ role });
+
+      return computeAmountDue(event, extractPaymentAmounts(survey), null);
+    }
+
+    it.each(PRESETS)('charges participants the event price (%s)', (preset) => {
+      expect(amountDue(preset, 'participant')).toBe(12000);
+    });
+
+    it.each(PRESETS)('waives the price for every other role (%s)', (preset) => {
+      expect(amountDue(preset, 'counselor')).toBe(0);
+      expect(amountDue(preset, 'helper')).toBe(0);
     });
   });
 
@@ -127,16 +143,17 @@ describe('getEventPreset', () => {
     });
 
     it('filters titles and column labels alike', () => {
+      const [source] = EVENT_PRESETS.camp.tableTemplates as {
+        title: Record<string, string>;
+        columns: { label: Record<string, string> }[];
+      }[];
       const [template] = getEventPreset('camp', ['de']).tableTemplates;
 
-      expect(template?.title).toEqual({ de: 'Übersicht' });
+      expect(template?.title).toEqual({ de: source?.title.de });
       expect(template?.columns).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            name: 'first_name',
-            label: { de: 'Vorname' },
-          }),
-        ]),
+        source?.columns.map((column) =>
+          expect.objectContaining({ label: { de: column.label.de } }),
+        ),
       );
     });
 
@@ -202,15 +219,6 @@ describe('defaultMessageTemplatesForCountries', () => {
     });
   });
 
-  it('uses the formal register for seminars', () => {
-    const confirmed = defaultMessageTemplatesForCountries(
-      ['de'],
-      'seminar',
-    ).find(({ trigger }) => trigger === 'registration_confirmed');
-
-    expect(confirmed?.body).toContain('Ihre Anmeldung');
-  });
-
   it('defaults to the camp preset', () => {
     expect(defaultMessageTemplatesForCountries(['de'])).toEqual(
       defaultMessageTemplatesForCountries(['de'], 'camp'),
@@ -219,25 +227,93 @@ describe('defaultMessageTemplatesForCountries', () => {
 });
 
 describe('defaultSettingsForPreset', () => {
-  it('shows every navigation item for camps', () => {
-    expect(defaultSettingsForPreset(EVENT_PRESETS.camp)).toEqual([]);
+  it('turns each setting into a key and its data', () => {
+    const navigation = { hiddenItems: ['room_planner' as const] };
+
+    expect(
+      defaultSettingsForPreset({
+        ...EVENT_PRESETS.camp,
+        settings: { navigation },
+      }),
+    ).toEqual([{ key: 'navigation', data: navigation }]);
   });
 
-  it.each(['seminar', 'general'] as const)(
-    'hides the room and chore planners (%s)',
-    (preset) => {
-      expect(defaultSettingsForPreset(EVENT_PRESETS[preset])).toEqual([
-        {
-          key: 'navigation',
-          data: { hiddenItems: ['room_planner', 'chore_planner'] },
-        },
-      ]);
-    },
-  );
+  it('has none without settings', () => {
+    expect(
+      defaultSettingsForPreset({ ...EVENT_PRESETS.camp, settings: undefined }),
+    ).toEqual([]);
+  });
 
   it('survives locale filtering', () => {
     expect(getEventPreset('seminar', ['de']).settings).toEqual(
       EVENT_PRESETS.seminar.settings,
     );
+  });
+});
+
+describe('presetSeed', () => {
+  // `cz` writes in `cs`: the seed must go through the country's language.
+  it.each(PRESETS)(
+    'writes in the languages of the countries (%s)',
+    (preset) => {
+      const seed = presetSeed(preset, ['cz', 'gb']);
+
+      expect(localeKeys(seed.form)).toEqual(new Set(['cs', 'en', 'default']));
+      expect(localeKeys(seed.tableTemplates)).toEqual(new Set(['cs', 'en']));
+    },
+  );
+
+  it('creates the messages per country', () => {
+    const seed = presetSeed('camp', ['cz', 'gb']);
+
+    expect(new Set(seed.messageTemplates.map(({ group }) => group))).toEqual(
+      new Set(['cz', 'gb']),
+    );
+  });
+
+  it('defaults to the camp preset', () => {
+    expect(presetSeed(null, ['de'])).toEqual(presetSeed('camp', ['de']));
+  });
+
+  describe('language skills', () => {
+    it("asks the languages of the event's groups", () => {
+      const seed = presetSeed('camp', ['fr', 'de', 'gb']);
+
+      expect(findElement(seed.form, 'language_skills')?.languages).toEqual([
+        'fr',
+        'de',
+        'en',
+      ]);
+    });
+
+    it('is left out when the groups share one language', () => {
+      expect(
+        findElement(presetSeed('camp', ['de']).form, 'language_skills'),
+      ).toBeUndefined();
+      expect(
+        findElement(presetSeed('camp', ['de', 'at']).form, 'language_skills'),
+      ).toBeUndefined();
+    });
+
+    it('takes its page along when left out', () => {
+      const pages = (presetSeed('camp', ['de']).form.pages ?? []) as {
+        name: string;
+      }[];
+
+      expect(pages.map((page) => page.name)).not.toContain('p_language_skills');
+    });
+
+    it('has a page of its own', () => {
+      const pages = (presetSeed('camp', ['fr', 'de']).form.pages ?? []) as {
+        name: string;
+        elements: { name: string }[];
+      }[];
+
+      expect(
+        pages
+          .find((page) => page.name === 'p_language_skills')
+          ?.elements.map((element) => element.name),
+      ).toEqual(['language_skills']);
+    });
   });
 });

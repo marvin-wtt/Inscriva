@@ -20,6 +20,11 @@ export default {
     error: 'Failed to delete registration',
     invalid: 'Invalid registration id or event id',
   },
+  export: {
+    progress: 'Preparing the data export...',
+    success: 'Data export downloaded',
+    error: 'Failed to export the data',
+  },
   realtimeCreate: {
     message: 'New registration received',
     caption: '{name} registered.',

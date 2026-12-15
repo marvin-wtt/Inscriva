@@ -1,13 +1,19 @@
-import type { EventRegistrationStatus } from '@camp-registration/common/entities';
+import type { EventRegistrationStatus } from '@inscriva/common/entities';
 import {
   allGroupValues,
-  eventGroup,
-  eventGroupFields,
   forGroup,
+  formatMoney,
+  fromMinorUnits,
   translate,
-} from '@camp-registration/common/utils';
-import { localeForCountry } from '@camp-registration/common/locales';
-import type { Event, Registration } from '#generated/prisma/client';
+  utcCarrierToNaiveDateTime,
+  zonedInstant,
+} from '@inscriva/common/utils';
+import { eventGroup, eventGroupFields } from '@inscriva/common/domain/event';
+import { groupPrice } from '@inscriva/common/domain/payment';
+import { localeForCountry } from '@inscriva/common/locales';
+import type { Event, Prisma, Registration } from '#generated/prisma/client';
+import { EVENT_LOGO_SLOT } from '@inscriva/common/form';
+import { generateApiUrl } from '#utils/url';
 
 /**
  * The event's fields resolved for templates: text in the reader's `locale`,
@@ -22,6 +28,7 @@ export function translateEventContext(
     event,
     group,
   );
+  const price = groupPrice(event.price, group);
 
   return {
     ...event,
@@ -30,6 +37,9 @@ export function translateEventContext(
     organizer,
     contactEmail,
     maxParticipants,
+    // The group's, as in forms: a number in major units, and for text.
+    price: fromMinorUnits(price, event.currency),
+    priceWithCurrency: formatMoney(price, event.currency, locale),
   };
 }
 
@@ -56,11 +66,27 @@ export function eventContactFor(
   };
 }
 
-export function eventRegistrationStatus(event: Event): EventRegistrationStatus {
+/**
+ * Data can only be deleted once this is `closed`, and an edit afterwards may not
+ * change that, so a purged event reads `closed` without checking for it.
+ */
+export function eventRegistrationStatus(
+  event: Pick<
+    Event,
+    'registrationOpensAt' | 'registrationClosesAt' | 'startAt' | 'timezone'
+  >,
+): EventRegistrationStatus {
   const now = new Date();
 
+  // Without a window, registration simply hasn't been scheduled yet — unless
+  // the event has already started.
   if (!event.registrationOpensAt && !event.registrationClosesAt) {
-    return 'closed';
+    const startsAt = zonedInstant(
+      utcCarrierToNaiveDateTime(event.startAt),
+      event.timezone,
+    );
+
+    return now < startsAt ? 'upcoming' : 'closed';
   }
 
   if (
@@ -111,4 +137,23 @@ export function calculateFreePlaces(
     freePlaces,
     freePlacesTotal: Object.values(freePlaces).reduce((sum, v) => sum + v, 0),
   };
+}
+
+/** `isRetentionPurged` (common/privacy) as a query filter, for events not purged. */
+export const notRetentionPurged = {
+  sensitiveDataPurgedAt: null,
+  registrationDataPurgedAt: null,
+} as const satisfies Prisma.EventWhereInput;
+
+/**
+ * The `{event.logo}` the form shows, so browser and server write it alike.
+ * Null where the event was loaded without its files.
+ */
+export function eventLogoUrl(event: {
+  id: string;
+  hasLogo?: boolean;
+}): string | null {
+  return event.hasLogo
+    ? generateApiUrl(['events', event.id, 'files', 'slots', EVENT_LOGO_SLOT])
+    : null;
 }

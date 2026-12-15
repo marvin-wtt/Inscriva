@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   RealtimeEvent,
   RealtimeResource,
-} from '@camp-registration/common/realtime';
-import { RESOURCE_VIEW_PERMISSION } from '@camp-registration/common/realtime';
-import type { Permission } from '@camp-registration/common/permissions';
+} from '@inscriva/common/realtime';
+import { RESOURCE_VIEW_PERMISSION } from '@inscriva/common/realtime';
+import type { ScopeGrant } from '@inscriva/common/permissions';
 import { MemoryRealtimeBus } from '#core/realtime/MemoryRealtimeBus';
 import { RealtimeService } from '#core/realtime/RealtimeService';
 import { runWithRequestContext } from '#core/context/requestContext';
@@ -20,7 +20,7 @@ const memoryConfig = {
 } as AppConfig;
 
 const subscriber = (
-  ...permissions: Permission[]
+  ...permissions: ScopeGrant<'event'>[]
 ): RealtimeSubscriber & { managerId: string } => ({
   managerId: 'manager-self',
   permissions: new Set(permissions),
@@ -168,11 +168,14 @@ describe('RealtimeService', () => {
     service.subscribe('event-a', (e) => received.push(e));
 
     await new Promise<void>((resolve, reject) => {
-      runWithRequestContext({ clientId: 'client-42' }, () => {
-        service
-          .emit('event-a', 'task', 'task-1', 'created')
-          .then(resolve, reject);
-      });
+      runWithRequestContext(
+        { requestId: 'req-1', clientId: 'client-42' },
+        () => {
+          service
+            .emit('event-a', 'task', 'task-1', 'created')
+            .then(resolve, reject);
+        },
+      );
     });
 
     expect(received[0]?.origin).toBe('client-42');
@@ -195,9 +198,12 @@ describe('RealtimeService', () => {
     service.subscribe('event-a', (e) => received.push(e));
 
     await new Promise<void>((resolve, reject) => {
-      runWithRequestContext({ clientId: 'client-42' }, () => {
-        service.emitInvalidation('event-a', 'room').then(resolve, reject);
-      });
+      runWithRequestContext(
+        { requestId: 'req-1', clientId: 'client-42' },
+        () => {
+          service.emitInvalidation('event-a', 'room').then(resolve, reject);
+        },
+      );
     });
 
     expect(received).toEqual([

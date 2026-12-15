@@ -4,14 +4,12 @@ import type {
   LegalBasisKey,
   PrivacyDataCategoryRef,
   PrivacyPurposeRef,
-  PrivacyRecipientKey,
+  PrivacyRecipientRef,
   SpecialCategoryBasisKey,
 } from './catalogue.js';
-import {
-  ALWAYS_RECIPIENT_KEYS,
-  RETENTION_ANCHORS,
-  TRANSFER_SAFEGUARDS,
-} from './catalogue.js';
+import type { PrivacyNoticeExclusions } from './exclusions.js';
+import { ALWAYS_RECIPIENT_KEYS, TRANSFER_SAFEGUARDS } from './catalogue.js';
+import { frameworkRecord } from './frameworks.js';
 
 /**
  * How the notice was written.
@@ -24,19 +22,83 @@ import {
  */
 export type PrivacyNoticeMode = 'builder' | 'free_text';
 
+/**
+ * The data protection law a guided notice is written under (architecture/privacy.md,
+ * 4): the GDPR or a German church law the platform has a record of. Declared
+ * by the organization, never inferred — neither country nor name tells. A
+ * free-text notice has none: the organization's text is the whole notice.
+ */
+export const DATA_PROTECTION_FRAMEWORKS = ['gdpr', 'kdg', 'dsg_ekd'] as const;
+export type DataProtectionFramework =
+  (typeof DATA_PROTECTION_FRAMEWORKS)[number];
+
+/** The church laws are German; elsewhere only the GDPR. */
+const COUNTRY_FRAMEWORKS: Record<string, readonly DataProtectionFramework[]> = {
+  de: ['kdg', 'dsg_ekd'],
+};
+
+/**
+ * The frameworks an organization in `country` (lowercase, like
+ * `Organization.country`) can write a guided notice under.
+ */
+export function frameworksFor(country: string): DataProtectionFramework[] {
+  return ['gdpr', ...(COUNTRY_FRAMEWORKS[country] ?? [])];
+}
+
+/** Versions published before the setting existed were GDPR notices. */
+export function noticeFramework(
+  content: Pick<PrivacyNoticeContent, 'framework'> | null | undefined,
+): DataProtectionFramework {
+  return content?.framework ?? 'gdpr';
+}
+
+/**
+ * Whether the platform adds legal text of its own — rights, the complaint
+ * right, the supervisory authority. A guided notice gets it from its law's
+ * record (`frameworkRecord`). A free-text notice is the organization's text
+ * alone, except a version published before the framework setting existed
+ * (no `framework` key at all): its author was told those sections were added,
+ * so they still are. Publishing again drops them.
+ */
+export function generatesLegalText(
+  content: Pick<PrivacyNoticeContent, 'framework' | 'mode'> | null | undefined,
+): boolean {
+  if (content?.mode === 'free_text') {
+    return content.framework === undefined;
+  }
+  return frameworkRecord(noticeFramework(content)) !== null;
+}
+
+/** A supervisory authority the organizer names, where none is derived. */
+export interface PrivacyNoticeAuthority {
+  name: string;
+  website?: string | null;
+}
+
 export interface PrivacyPurposeEntry {
   key: PrivacyPurposeRef;
-  legalBasis: LegalBasisKey;
+  /**
+   * Null until the author picks one: a preset leaves it open where the law
+   * attaches conditions to its basis (`presetLegalBasis`). Publishing needs it.
+   */
+  legalBasis: LegalBasisKey | null;
   /** Required when `legalBasis` is `legitimate_interests`. Art. 13(1)(d). */
   legitimateInterest?: Translatable | null;
   /** What to call it. Set only on `custom:` entries. */
   label?: Translatable | null;
+  /** Applies to every event: events cannot exclude it. */
+  allEvents?: boolean | null;
 }
 
 export interface PrivacyDataCategoryEntry {
   key: PrivacyDataCategoryRef;
   /** Only meaningful for special categories; see `isSpecialCategory`. */
   specialCategoryBasis?: SpecialCategoryBasisKey | null;
+  /**
+   * The law a `public_interest` basis rests on (Art. 9(2)(g)), as the
+   * organizer names it; see `needsLegalReference`.
+   */
+  legalReference?: Translatable | null;
   /** What to call it. Set only on `custom:` entries. */
   label?: Translatable | null;
   /**
@@ -44,6 +106,8 @@ export interface PrivacyDataCategoryEntry {
    * this is decided by `SPECIAL_CATEGORY_DATA_KEYS`, not by the author.
    */
   special?: boolean;
+  /** Applies to every event: events cannot exclude it. */
+  allEvents?: boolean | null;
 }
 
 /**
@@ -52,13 +116,15 @@ export interface PrivacyDataCategoryEntry {
  * expresses; naming the actual caterer is better practice and stays available.
  */
 export interface PrivacyRecipientEntry {
-  key: PrivacyRecipientKey;
+  key: PrivacyRecipientRef;
+  /** What to call it. Set only on `custom:` entries. */
+  label?: Translatable | null;
   name?: string | null;
   /** ISO 3166-1 alpha-2. Drives the third-country transfer disclosure. */
   country?: string | null;
+  /** Applies to every event: events cannot exclude it. */
+  allEvents?: boolean | null;
 }
-
-export type RetentionAnchor = (typeof RETENTION_ANCHORS)[number];
 
 /**
  * Something the baseline period does not cover, e.g. invoices a tax law says to
@@ -78,8 +144,7 @@ interface PrivacyRetentionExceptionBase {
 }
 
 /**
- * An exception that still ends on a date — a longer period, possibly counted
- * from somewhere else.
+ * An exception that still ends on a date — a longer period.
  *
  * `until` is optional rather than required because exceptions existed before
  * there was anything to distinguish: a version published back then has no
@@ -89,7 +154,6 @@ interface PrivacyRetentionExceptionBase {
 export interface PrivacyRetentionPeriodException extends PrivacyRetentionExceptionBase {
   until?: 'period';
   months: number;
-  anchor: RetentionAnchor;
 }
 
 /**
@@ -109,6 +173,12 @@ export interface PrivacyRetentionPeriodException extends PrivacyRetentionExcepti
  */
 export interface PrivacyRetentionConsentException extends PrivacyRetentionExceptionBase {
   until: 'consent_withdrawn';
+  /**
+   * The upper limit for consent nobody withdraws: without one, the data would be
+   * kept indefinitely. Optional only because versions published before it
+   * existed have none; the completeness check requires it.
+   */
+  months?: number;
 }
 
 export type PrivacyRetentionException =
@@ -120,21 +190,45 @@ export function isConsentBoundException(
   return exception.until === 'consent_withdrawn';
 }
 
+/**
+ * Every period counts from the end of the event: the data is needed until the
+ * event is over, and a date counted from each registration could fall due
+ * before the event even takes place. Versions published while a period could
+ * also count from submission store an `anchor`; none in use chose another
+ * value, so it is ignored.
+ */
 export interface PrivacyRetention {
   months: number;
-  anchor: RetentionAnchor;
   /**
    * Empty for the great majority of events: one baseline period is the whole
    * answer, and the author never has to categorise anything.
    */
   exceptions: PrivacyRetentionException[];
+  /**
+   * How long answers in special categories (Art. 9) are kept — usually only
+   * until shortly after the event, well before the rest. Optional only because
+   * older versions have none; the completeness check requires it.
+   */
+  specialCategories?: PrivacySpecialCategoryRetention | null;
+}
+
+export interface PrivacySpecialCategoryRetention {
+  weeks: number;
+}
+
+/** The sensitive-data period a new notice starts with. */
+export const DEFAULT_SPECIAL_CATEGORY_WEEKS = 6;
+
+/** Weeks a sensitive-data period may not exceed, given the main period. */
+export function maxSpecialCategoryWeeks(months: number): number {
+  return months * 4;
 }
 
 export type TransferSafeguard = (typeof TRANSFER_SAFEGUARDS)[number];
 
 export interface PrivacyThirdCountryTransfers {
   enabled: boolean;
-  /** ISO 3166-1 alpha-2 codes outside the EEA. */
+  /** Lowercase ISO 3166-1 alpha-2 codes outside the EEA. */
   countries: string[];
   safeguard?: TransferSafeguard | null;
   note?: Translatable | null;
@@ -152,10 +246,22 @@ export interface PrivacyDataProtectionOfficer {
  * apart with no way to tell which the registrant was shown.
  *
  * Nor does it carry data-subject rights, the complaint right or the competent
- * supervisory authority — those are fixed by law, identical for every
- * organization, and are generated from `Organization.country`.
+ * supervisory authority — under the GDPR those are fixed by law, identical for
+ * every organization, and are generated from `Organization.country`.
  */
 export interface PrivacyNoticeContent {
+  /**
+   * The law of a guided notice. Absent on versions from before it existed:
+   * GDPR. Null on a free-text notice, which cites no law.
+   */
+  framework?: DataProtectionFramework | null;
+  /**
+   * The record version the notice was published with (`FrameworkRecord`).
+   * Set by the server, so a later renumbering never changes what was shown.
+   */
+  frameworkVersion?: string | null;
+  /** Named by the organizer where the law's record derives none. */
+  supervisoryAuthority?: PrivacyNoticeAuthority | null;
   mode: PrivacyNoticeMode;
   purposes: PrivacyPurposeEntry[];
   dataCategories: PrivacyDataCategoryEntry[];
@@ -192,6 +298,8 @@ export interface PrivacyNoticeAddendum {
   retention?: PrivacyRetention | null;
   thirdCountryTransfers?: PrivacyThirdCountryTransfers | null;
   additional?: Translatable | null;
+  /** Organization entries this event drops; see `appliedExclusions`. */
+  excluded?: PrivacyNoticeExclusions | null;
 }
 
 /** Whether the event says anything of its own yet. */
@@ -202,12 +310,39 @@ export function isEmptyAddendum(addendum: PrivacyNoticeAddendum): boolean {
     !addendum.recipients?.length &&
     !addendum.retention &&
     !addendum.thirdCountryTransfers &&
-    !addendum.additional
+    !addendum.additional &&
+    !hasExclusions(addendum.excluded)
   );
+}
+
+function hasExclusions(excluded: PrivacyNoticeExclusions | null | undefined) {
+  return Object.values(excluded ?? {}).some(
+    (keys) => Array.isArray(keys) && keys.length > 0,
+  );
+}
+
+/** Whether the event adds anything besides its own free text. */
+export function hasStructuredEntries(addendum: PrivacyNoticeAddendum): boolean {
+  return !isEmptyAddendum({ ...addendum, additional: null });
+}
+
+/**
+ * What of an addendum registrants can actually be shown. A free-text
+ * organization notice has no structure for entries to join, so only the
+ * event's own text survives composition.
+ */
+export function publishableAddendum(
+  organization: PrivacyNoticeContent | null,
+  addendum: PrivacyNoticeAddendum,
+): PrivacyNoticeAddendum {
+  return organization?.mode === 'free_text'
+    ? { additional: addendum.additional ?? null }
+    : addendum;
 }
 
 export function emptyPrivacyNoticeContent(): PrivacyNoticeContent {
   return {
+    framework: 'gdpr',
     mode: 'builder',
     purposes: [],
     dataCategories: [],
@@ -215,7 +350,11 @@ export function emptyPrivacyNoticeContent(): PrivacyNoticeContent {
     // A real value, not just a placeholder in the editor's getter: the field
     // showed 24 while the notice stored nothing, so the author had to retype
     // the number they could already see to clear the completeness gap.
-    retention: { months: 24, anchor: 'event_end', exceptions: [] },
+    retention: {
+      months: 24,
+      exceptions: [],
+      specialCategories: { weeks: DEFAULT_SPECIAL_CATEGORY_WEEKS },
+    },
     thirdCountryTransfers: { enabled: false, countries: [] },
     dpo: null,
     automatedDecisionMaking: false,
@@ -234,6 +373,8 @@ export interface OrganizationPrivacyNotice {
   content: PrivacyNoticeContent;
   publishedVersion: number | null;
   publishedAt: string | null;
+  /** Every locale the organization's events are offered in. */
+  requiredLocales: string[];
 }
 
 /**
@@ -261,6 +402,8 @@ export type PrivacyNoticeUpdateData = Pick<
  * to it.
  */
 export interface EventPrivacyNotice {
+  /** The locales the event is offered in. */
+  requiredLocales: string[];
   content: PrivacyNoticeAddendum;
   /** Null while the organization has published nothing at all. */
   organizationContent: PrivacyNoticeContent | null;

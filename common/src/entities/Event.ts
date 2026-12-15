@@ -1,7 +1,8 @@
-import { SurveyJSEventData } from './SurveyJSEventData.js';
+import type { FormJson } from './FormJson.js';
 import { Identifiable } from './Identifiable.js';
 import { ITheme } from 'survey-core';
-import type { PerGroup, Translatable } from './Translatable.js';
+import type { PerGroup } from './PerGroup.js';
+import type { Translatable } from './Translatable.js';
 import type { OrganizationVerificationStatus } from './Organization.js';
 
 export const EVENT_PRESET_NAMES = ['camp', 'seminar', 'general'] as const;
@@ -40,17 +41,34 @@ export interface Event extends Identifiable {
   minAge: number;
   maxAge: number;
   location: Translatable | null;
-  price: number;
+  /** Minor units of `currency`: one for every group, or one per group. */
+  price: PerGroup<number>;
+  /** ISO 4217 code `price` and every payment amount of this event is in. */
+  currency: string;
   freePlaces: PerGroup<number> | null;
   freePlacesTotal: number;
   registrationStatus: EventRegistrationStatus;
+  /** When deleting the sensitive answers began, for good (architecture/privacy.md, 8). */
+  sensitiveDataPurgedAt: string | null;
+  /** When every registration's sensitive answers were cleared. */
+  sensitiveDataClearedAt: string | null;
+  /** When all registration data was deleted for good; implies the above. */
+  registrationDataPurgedAt: string | null;
   logo: string | null;
   banner: string | null;
+  /** When a manager archived the event; it only moves it out of active lists. */
+  archivedAt: string | null;
 }
 
 export interface EventDetails extends Event {
-  form: SurveyJSEventData;
+  form: FormJson;
   themes: Record<string, ITheme>;
+  /**
+   * Changes whenever the form or the event data it shows changes, except the
+   * waiting list, which is compared per group. A form sends the one it was
+   * opened with, so the server can tell it is outdated.
+   */
+  formVersion: string;
 }
 
 // Fields the server derives or assigns — never accepted in a write payload.
@@ -62,21 +80,32 @@ type EventServerFields =
   | 'freePlaces'
   | 'freePlacesTotal'
   | 'registrationStatus'
+  | 'sensitiveDataPurgedAt'
+  | 'sensitiveDataClearedAt'
+  | 'registrationDataPurgedAt'
   | 'logo'
-  | 'banner';
+  | 'banner'
+  | 'archivedAt'
+  | 'formVersion';
 
 // Fields redeclared below with different optionality — must not stay required via Omit<EventDetails, ...>.
 type EventOverriddenFields =
-  'form' | 'themes' | 'registrationOpensAt' | 'registrationClosesAt';
+  | 'form'
+  | 'themes'
+  | 'registrationOpensAt'
+  | 'registrationClosesAt'
+  | 'currency';
 
 export type EventCreateData = Omit<
   EventDetails,
   EventServerFields | EventOverriddenFields
 > & {
-  form?: SurveyJSEventData | undefined;
+  form?: FormJson | undefined;
   themes?: Record<string, ITheme> | undefined;
   registrationOpensAt?: string | null | undefined;
   registrationClosesAt?: string | null | undefined;
+  /** ISO 4217; defaults to EUR. */
+  currency?: string | undefined;
   referenceEventId?: string | undefined;
   preset?: EventPresetName | undefined | null;
 };
@@ -84,7 +113,9 @@ export type EventCreateData = Omit<
 export type EventUpdateData = Omit<
   Partial<EventCreateData>,
   'organizationId' | 'countries'
->;
+> & {
+  archived?: boolean | undefined;
+};
 
 export interface EventOrganizationUpdateData {
   organizationId: string;

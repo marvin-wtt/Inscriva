@@ -48,19 +48,33 @@ export const PRIVACY_PURPOSE_KEYS = [
 
 export type PrivacyPurposeKey = (typeof PRIVACY_PURPOSE_KEYS)[number];
 
-/** What is collected. Art. 13 does not require this, Art. 12 transparency does. */
+/**
+ * The purposes a consent question can name. The others rest on a contract or
+ * a law, which a refusable, withdrawable consent cannot replace.
+ */
+export const CONSENT_PURPOSE_KEYS = [
+  'medical_care',
+  'catering',
+  'photo_documentation',
+  'photo_publication',
+  'transport',
+  'newsletter',
+] as const satisfies readonly PrivacyPurposeKey[];
+
+/**
+ * What is collected. Art. 13 does not require this, Art. 12 transparency does;
+ * Art. 14(1)(d) does for data about other people (`contact_persons`).
+ */
 export const PRIVACY_DATA_CATEGORY_KEYS = [
   'identity',
   'contact',
-  'guardian_contact',
+  'contact_persons',
   'date_of_birth',
   'address',
-  'emergency_contact',
   'gender',
   'dietary',
   'allergies',
   'health',
-  'medication',
   'photos',
   'payment',
   'insurance_details',
@@ -85,6 +99,12 @@ export const PRIVACY_RECIPIENT_KEYS = [
   'funding_body',
   'payment_provider',
   'public_authority',
+  // A co-organizer or partner abroad; its `country` drives the transfer notice.
+  'partner_organization',
+  // Lists shared with other participants, e.g. for carpooling.
+  'participants',
+  // The organizer's own processors: mail, cloud storage, accounting.
+  'it_service_provider',
 ] as const;
 
 export type PrivacyRecipientKey = (typeof PRIVACY_RECIPIENT_KEYS)[number];
@@ -104,7 +124,7 @@ export const ALWAYS_RECIPIENT_KEYS = [
   'platform_operator',
 ] as const satisfies readonly PrivacyRecipientKey[];
 
-export function isAlwaysRecipient(key: PrivacyRecipientKey): boolean {
+export function isAlwaysRecipient(key: PrivacyRecipientRef): boolean {
   return (ALWAYS_RECIPIENT_KEYS as readonly string[]).includes(key);
 }
 
@@ -127,14 +147,53 @@ export const LEGAL_BASIS_KEYS = [
 export type LegalBasisKey = (typeof LEGAL_BASIS_KEYS)[number];
 
 /**
+ * The bases a catalogue purpose can rest on. Consent is offered only where
+ * refusing or withdrawing it can stop the processing; `public_task` wherever a
+ * contract is, for events run under official authority. Custom purposes are
+ * not restricted.
+ */
+export const PURPOSE_LEGAL_BASES: Record<
+  PrivacyPurposeKey,
+  readonly LegalBasisKey[]
+> = {
+  registration_administration: ['contract', 'public_task'],
+  participant_communication: ['contract', 'public_task'],
+  event_organisation: ['contract', 'public_task'],
+  catering: ['contract', 'consent', 'public_task'],
+  medical_care: ['contract', 'consent', 'public_task'],
+  emergency_contact: [
+    'vital_interests',
+    'contract',
+    'legitimate_interests',
+    'public_task',
+  ],
+  payment_and_invoicing: ['contract', 'legal_obligation', 'public_task'],
+  photo_documentation: ['legitimate_interests', 'consent', 'public_task'],
+  photo_publication: ['consent'],
+  transport: ['contract', 'consent', 'public_task'],
+  insurance: ['contract', 'public_task'],
+  newsletter: ['consent'],
+  statutory_reporting: ['legal_obligation', 'public_task'],
+};
+
+/** The bases offered for a purpose: every one for a custom purpose. */
+export function legalBasesFor(
+  key: PrivacyPurposeRef,
+): readonly LegalBasisKey[] {
+  return isCustomKey(key) ? LEGAL_BASIS_KEYS : PURPOSE_LEGAL_BASES[key];
+}
+
+/**
  * Art. 9(2). Processing special categories needs a basis of its own on top of
  * the Art. 6 one — a contract never suffices for health data.
  *
  * Only the points an event can genuinely rely on are offered. Deliberately absent:
  * (b) employment and social security law, which governs staff rather than
- * registrants; (e) data the subject manifestly made public; (g) substantial
- * public interest, which needs a Member State law to rest on; (i) public
+ * registrants; (e) data the subject manifestly made public; (i) public
  * health, which is for public-health bodies; and (j) archiving and research.
+ * (g) substantial public interest rests on a Member State or Union law, so it
+ * needs the organizer to name that law (`legalReference`); the platform
+ * asserts nothing about whether it applies (architecture/privacy.md, 4).
  * Offering a basis nobody may lawfully pick is worse than omitting it — the
  * whole point of a preset is that picking it is safe.
  */
@@ -144,13 +203,14 @@ export const SPECIAL_CATEGORY_BASIS_KEYS = [
   'vital_interests',
   'health_care',
   'legal_claims',
+  'public_interest',
 ] as const;
 
 export type SpecialCategoryBasisKey =
   (typeof SPECIAL_CATEGORY_BASIS_KEYS)[number];
 
 /**
- * The four alternatives to explicit consent, each of which only applies under a
+ * The alternatives to explicit consent, each of which only applies under a
  * condition most events do not meet. Kept out of the way in the authoring UI: a
  * flat list of five invites picking whichever sounds nicest, when in practice
  * one is right and four are traps.
@@ -160,7 +220,15 @@ export const ADVANCED_SPECIAL_CATEGORY_BASIS_KEYS = [
   'vital_interests',
   'health_care',
   'legal_claims',
+  'public_interest',
 ] as const satisfies readonly SpecialCategoryBasisKey[];
+
+/** The Art. 9 bases a notice must name the law for. */
+export function needsLegalReference(
+  basis: SpecialCategoryBasisKey | null | undefined,
+): boolean {
+  return basis === 'public_interest';
+}
 
 /**
  * An event is not a health-care provider, so Art. 9(2)(h) rarely fits, and
@@ -172,15 +240,12 @@ export const ADVANCED_SPECIAL_CATEGORY_BASIS_KEYS = [
 export const DEFAULT_SPECIAL_CATEGORY_BASIS: SpecialCategoryBasisKey =
   'explicit_consent';
 
-export const RETENTION_ANCHORS = ['event_end', 'submission'] as const;
-
 /**
  * What ends a retention entry. The baseline is always a period; an exception
  * may instead run until the consent it rests on is withdrawn.
  *
- * Kept alongside the anchors rather than inside `content.ts` because the
- * authoring UI renders it as a list, exactly as it renders every other
- * catalogue vocabulary.
+ * Kept here rather than inside `content.ts` because the authoring UI renders
+ * it as a list, exactly as it renders every other catalogue vocabulary.
  */
 export const RETENTION_UNTIL = ['period', 'consent_withdrawn'] as const;
 
@@ -223,8 +288,35 @@ export function nextCustomKey(existing: readonly { key: string }[]): CustomKey {
   return customKey(String(index));
 }
 
+const EVENT_CUSTOM_PREFIX = 'custom:event-';
+
+/**
+ * An entry an event named itself. Composition merges by key, so an event's
+ * entries draw from a range of their own: a plain `custom:<n>` would silently
+ * replace the organization entry of the same number.
+ */
+export function isEventCustomKey(key: string): boolean {
+  return key.startsWith(EVENT_CUSTOM_PREFIX);
+}
+
+/** The lowest `custom:event-<n>` not already taken. */
+export function nextEventCustomKey(
+  existing: readonly { key: string }[],
+): CustomKey {
+  const taken = new Set(existing.map((entry) => entry.key));
+  const key = (index: number): CustomKey =>
+    `${EVENT_CUSTOM_PREFIX}${String(index)}`;
+  let index = 1;
+  while (taken.has(key(index))) {
+    index += 1;
+  }
+
+  return key(index);
+}
+
 export type PrivacyPurposeRef = PrivacyPurposeKey | CustomKey;
 export type PrivacyDataCategoryRef = PrivacyDataCategoryKey | CustomKey;
+export type PrivacyRecipientRef = PrivacyRecipientKey | CustomKey;
 
 /**
  * Categories that are special under Art. 9 in every case, and so always pull in
@@ -237,7 +329,6 @@ export const SPECIAL_CATEGORY_DATA_KEYS = [
   'health',
   'disability_support',
   'allergies',
-  'medication',
   'religion',
 ] as const satisfies readonly PrivacyDataCategoryKey[];
 
@@ -316,14 +407,14 @@ export const PRIVACY_PURPOSE_PRESETS: Record<
       'identity',
       'date_of_birth',
       'contact',
-      'guardian_contact',
+      'contact_persons',
       'address',
     ],
     recipients: ['event_staff', 'platform_operator'],
   },
   participant_communication: {
     legalBasis: 'contract',
-    dataCategories: ['identity', 'contact', 'guardian_contact'],
+    dataCategories: ['identity', 'contact', 'contact_persons'],
     recipients: ['event_staff', 'platform_operator'],
   },
   // Deliberately broader than "assigning rooms": allocating rooms, groups and
@@ -344,7 +435,6 @@ export const PRIVACY_PURPOSE_PRESETS: Record<
     dataCategories: [
       'health',
       'allergies',
-      'medication',
       'disability_support',
       'insurance_details',
     ],
@@ -352,7 +442,7 @@ export const PRIVACY_PURPOSE_PRESETS: Record<
   },
   emergency_contact: {
     legalBasis: 'vital_interests',
-    dataCategories: ['emergency_contact', 'guardian_contact'],
+    dataCategories: ['contact_persons'],
     recipients: ['event_staff', 'medical_provider'],
   },
   transport: {
@@ -399,27 +489,4 @@ export const PRIVACY_PURPOSE_PRESETS: Record<
     dataCategories: ['identity', 'contact'],
     recipients: ['platform_operator'],
   },
-};
-
-/**
- * Maps the `eventDataType` a form author already tags questions with
- * (`common/src/form/properties/eventDataType.ts`) onto a data category, so the
- * wizard can propose what the event's own form appears to collect.
- *
- * A suggestion only — the mapping is partial by construction, since a free-text
- * question can hold anything.
- */
-export const EVENT_DATA_TYPE_DATA_CATEGORIES: Record<
-  string,
-  PrivacyDataCategoryKey
-> = {
-  first_name: 'identity',
-  last_name: 'identity',
-  name: 'identity',
-  email: 'contact',
-  phone: 'contact',
-  address: 'address',
-  country: 'address',
-  date_of_birth: 'date_of_birth',
-  gender: 'gender',
 };

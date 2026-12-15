@@ -1,5 +1,17 @@
-import { env } from '#config/enviroment';
+import { readFileSync } from 'node:fs';
+import { env } from '#config/environment';
 import { appPath } from '#utils/paths';
+
+// release-please bumps the workspace's package.json on every release, and the
+// image ships it, so it is the deployed version.
+function appVersion(): string {
+  const manifest = JSON.parse(
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    readFileSync(appPath('package.json'), 'utf8'),
+  ) as { version?: unknown };
+
+  return typeof manifest.version === 'string' ? manifest.version : 'unknown';
+}
 
 interface S3Config {
   endpoint: string;
@@ -139,12 +151,64 @@ function googleTranslationConfig(): GoogleTranslationConfig | undefined {
   };
 }
 
+interface AzureDocumentIntelligenceConfig {
+  endpoint: string;
+  key: string;
+}
+
+function azureDocumentIntelligenceConfig():
+  AzureDocumentIntelligenceConfig | undefined {
+  if (
+    !env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT ||
+    !env.AZURE_DOCUMENT_INTELLIGENCE_KEY
+  ) {
+    return undefined;
+  }
+
+  return {
+    endpoint: env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT,
+    key: env.AZURE_DOCUMENT_INTELLIGENCE_KEY,
+  };
+}
+
+interface TurnstileConfig {
+  siteKey: string;
+  secret: string;
+  hostnames: string[];
+}
+
+function turnstileConfig(): TurnstileConfig | undefined {
+  if (!env.TURNSTILE_SITE_KEY || !env.TURNSTILE_SECRET) {
+    return undefined;
+  }
+
+  const hostnames = env.TURNSTILE_HOSTNAMES?.split(',')
+    .map((hostname) => hostname.trim().toLowerCase())
+    .filter(Boolean);
+
+  return {
+    siteKey: env.TURNSTILE_SITE_KEY,
+    secret: env.TURNSTILE_SECRET,
+    hostnames: hostnames?.length ? hostnames : [new URL(env.APP_URL).hostname],
+  };
+}
+
+function trustProxy(value: string): boolean | number | string {
+  if (value === 'true' || value === 'false') {
+    return value === 'true';
+  }
+
+  return /^\d+$/.test(value) ? Number(value) : value;
+}
+
 const config = {
   env: env.NODE_ENV,
+  version: appVersion(),
   appName: env.APP_NAME,
-  primaryColor: env.APP_PRIMARY_COLOR,
   port: env.APP_PORT,
   origin: env.APP_URL,
+  trustProxy: trustProxy(env.TRUST_PROXY.trim()),
+  surveyJsLicenseKey: env.SURVEYJS_LICENSE_KEY,
   database: {
     url: env.DATABASE_URL,
   },
@@ -164,7 +228,9 @@ const config = {
     smtp: {
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
-      secure: env.SMTP_SECURE,
+      // Implicit TLS only pairs with 465; 587 and others speak plain SMTP and
+      // upgrade with STARTTLS, so a fixed default would break one of them.
+      secure: env.SMTP_SECURE ?? env.SMTP_PORT === 465,
       auth: {
         user: env.SMTP_USERNAME,
         pass: env.SMTP_PASSWORD,
@@ -218,6 +284,10 @@ const config = {
     deepl: deeplTranslationConfig(),
     google: googleTranslationConfig(),
   },
+  receiptScan: {
+    driver: env.RECEIPT_SCAN_DRIVER,
+    azure: azureDocumentIntelligenceConfig(),
+  },
   errorTracking: {
     drivers:
       env.ERROR_TRACKING_DRIVERS?.split(',')
@@ -230,8 +300,21 @@ const config = {
   log: {
     level: env.LOG_LEVEL,
   },
+  metrics: {
+    enabled: env.METRICS_ENABLED,
+    port: env.METRICS_PORT,
+    host: env.METRICS_HOST,
+    token: env.METRICS_TOKEN,
+  },
   rateLimit: {
     disabled: env.RATE_LIMIT_DISABLED,
+    // Counters must be shared once there are several instances; whenever
+    // Redis is configured, they are.
+    store: env.REDIS_HOST ? ('redis' as const) : ('memory' as const),
+  },
+  captcha: {
+    driver: env.CAPTCHA_DRIVER,
+    turnstile: turnstileConfig(),
   },
 };
 

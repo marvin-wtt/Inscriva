@@ -1,5 +1,19 @@
 // app global css in SCSS form
 
+// The wordmark's typeface, self-hosted: only the weight the brand uses.
+@import '@fontsource/manrope/700.css';
+
+// The app name set as the wordmark. Its ink is the theme's text color rather
+// than the logo's navy, so it reads as part of the UI around it; the symbol
+// beside it carries the brand color.
+.brand-name {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-size: 24px;
+  color: var(--md3-on-surface);
+}
+
 // q-bar — used as dialog title headers; align with MD3 surface tokens
 // instead of the default flat grey. Explicit `bg-*` classes still win
 // because Quasar's color helpers use `!important`.
@@ -76,15 +90,17 @@
   }
 }
 
+// Navigation links only: Quasar marks any `active` item, e.g. a menu's
+// selected option, with the same class, and the theme styles those.
 .body--light {
-  .q-item.q-router-link--active:not(.q-router-link--exact-active) {
+  a.q-item.q-router-link--active:not(.q-router-link--exact-active) {
     background-color: $grey-4;
     color: black;
   }
 }
 
 .body--dark {
-  .q-item.q-router-link--active:not(.q-router-link--exact-active) {
+  a.q-item.q-router-link--active:not(.q-router-link--exact-active) {
     background-color: $grey-9;
     color: white;
   }
@@ -94,6 +110,13 @@
 // pushing past its dialog before a name's ellipsis can apply (`FileChip`).
 .q-file {
   max-width: 100%;
+}
+
+// Quasar's autogrow textarea sizes itself with `field-sizing: content`, so its
+// longest unbreakable line (a URL) widens it past its dialog. Only the height
+// should follow the text.
+.q-textarea.q-field--autogrow .q-field__native {
+  contain: inline-size;
 }
 
 // Fix the active item color in rail mode for nested routes
@@ -182,4 +205,15 @@ input[type='number'] {
   .field-grid--wide-narrow {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
+}
+
+// Money and counts that line up in columns and never break mid-figure.
+.text-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// Receipt and payout numbers, set as they are written on paper.
+.text-mono {
+  font-family: 'Roboto Mono', ui-monospace, monospace;
 }

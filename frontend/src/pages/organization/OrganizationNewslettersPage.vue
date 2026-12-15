@@ -5,80 +5,99 @@
     :loading="isLoading"
     class="row justify-center"
   >
-    <div class="column col-sm-10 col-md-8 col-12 q-gutter-md">
-      <div class="text-h6">{{ t('title') }}</div>
+    <div
+      class="list-shell column no-wrap col-12 col-md-11 col-lg-10 q-gutter-y-md"
+    >
+      <page-header
+        :title="t('title')"
+        :subtitle="t('scope')"
+      />
 
-      <q-banner
-        dense
-        class="scope-note rounded-md"
-      >
-        <template #avatar>
-          <q-icon name="info" />
-        </template>
-        {{ t('scope') }}
-      </q-banner>
-
-      <q-list
+      <q-card
         v-if="newsletters.length > 0"
-        bordered
-        separator
-        class="rounded-lg"
+        flat
+        class="bg-surface-container rounded-xl q-pa-sm"
       >
-        <q-item
-          v-for="newsletter in newsletters"
-          :key="newsletter.id"
-          clickable
-          :to="{
-            name: 'management.newsletter',
-            params: { newsletterId: newsletter.id },
-          }"
-        >
-          <q-item-section>
-            <q-item-label>{{ newsletter.name }}</q-item-label>
-            <q-item-label
-              v-if="newsletter.description"
-              caption
-              lines="1"
-            >
-              {{ newsletter.description }}
-            </q-item-label>
-          </q-item-section>
+        <q-list class="item-list">
+          <q-item
+            v-for="newsletter in newsletters"
+            :key="newsletter.id"
+            clickable
+            :to="{
+              name: 'management.newsletter',
+              params: { newsletterId: newsletter.id },
+            }"
+            class="item-row rounded-lg"
+          >
+            <q-item-section avatar>
+              <q-avatar
+                size="40px"
+                font-size="20px"
+                color="secondary-container"
+                text-color="on-secondary-container"
+                icon="mail"
+              />
+            </q-item-section>
 
-          <q-item-section side>
-            <q-chip
+            <q-item-section>
+              <q-item-label class="text-weight-medium">
+                {{ newsletter.name }}
+              </q-item-label>
+              <q-item-label
+                v-if="newsletter.description"
+                caption
+                lines="1"
+              >
+                {{ newsletter.description }}
+              </q-item-label>
+            </q-item-section>
+
+            <q-item-section
               v-if="newsletter.organizationVerificationStatus !== 'VERIFIED'"
-              dense
-              square
-              size="sm"
-              icon="block"
+              side
             >
-              {{ t('sendingBlocked') }}
-            </q-chip>
-          </q-item-section>
-        </q-item>
-      </q-list>
+              <q-chip
+                dense
+                square
+                icon="block"
+                color="error-container"
+                text-color="on-error-container"
+                :label="t('sendingBlocked')"
+              />
+            </q-item-section>
+          </q-item>
+        </q-list>
+      </q-card>
 
-      <div
+      <q-card
         v-else-if="!isLoading"
-        class="column items-center q-pa-xl text-on-surface-variant"
+        flat
+        class="bg-surface-container rounded-xl"
       >
-        <q-icon
-          name="mail"
-          size="3rem"
-        />
-        <div class="text-subtitle1 q-mt-md">{{ t('empty') }}</div>
-      </div>
+        <q-card-section class="column items-center text-center q-pa-xl">
+          <q-avatar
+            size="56px"
+            color="secondary-container"
+            text-color="on-secondary-container"
+            icon="mail"
+          />
+          <div class="text-subtitle1 text-weight-medium q-mt-md">
+            {{ t('empty') }}
+          </div>
+        </q-card-section>
+      </q-card>
     </div>
   </page-state-handler>
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
+import PageHeader from '@/components/common/PageHeader.vue';
 import { useOrganizationNewslettersStore } from '@/stores/organization-newsletters-store';
-import type { Newsletter } from '@camp-registration/common/entities';
+import type { Newsletter } from '@inscriva/common/entities';
 
 const { t } = useI18n();
 const store = useOrganizationNewslettersStore();
@@ -86,15 +105,22 @@ const { data, isLoading, error } = storeToRefs(store);
 
 const newsletters = computed<Newsletter[]>(() => data.value ?? []);
 
-onMounted(async () => {
-  await store.fetchData();
-});
+void store.fetchData();
 </script>
 
-<style lang="scss" scoped>
-.scope-note {
-  background: var(--md3-surface-container-high);
-  color: var(--md3-on-surface-variant);
+<style scoped>
+.list-shell {
+  max-width: 960px;
+}
+
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.item-row {
+  padding: 0.625rem 0.75rem;
 }
 </style>
 

@@ -5,8 +5,8 @@ import type {
   ModuleOptions,
 } from '#core/base/AppModule';
 import { ProgramItemRouter } from '#app/programItem/program-item.routes';
-import type { ScopedPermissions } from '@camp-registration/common/permissions';
-import { SETTING_KEYS } from '@camp-registration/common/settings';
+import type { ScopedPermissions } from '@inscriva/common/permissions';
+import { SETTING_KEYS } from '@inscriva/common/settings';
 import { ProgramItemService } from '#app/programItem/program-item.service';
 import { ProgramItemController } from '#app/programItem/program-item.controller';
 import { resolve } from '#core/ioc/container';
@@ -24,7 +24,7 @@ export class ProgramItemModule implements AppModule {
     resolve(SettingsRegistry).register(SETTING_KEYS.PROGRAM_PLANNER, {
       schema: ProgramSettingsValidation,
       viewPermission: 'event.program_items.view',
-      editPermission: 'event.program_items.update',
+      editPermission: 'event.program_items.edit',
     });
   }
 
@@ -41,19 +41,19 @@ export class ProgramItemModule implements AppModule {
         DIRECTOR: [
           'event.program_items.view',
           'event.program_items.create',
-          'event.program_items.update',
+          'event.program_items.edit',
           'event.program_items.delete',
         ],
         COORDINATOR: [
           'event.program_items.view',
           'event.program_items.create',
-          'event.program_items.update',
+          'event.program_items.edit',
           'event.program_items.delete',
         ],
         COUNSELOR: [
           'event.program_items.view',
           'event.program_items.create',
-          'event.program_items.update',
+          'event.program_items.edit',
           'event.program_items.delete',
         ],
         VIEWER: ['event.program_items.view'],

@@ -7,7 +7,7 @@ import type {
 import { NewsletterManagerRouter } from './newsletter-manager.routes.js';
 import { NewsletterManagerService } from './newsletter-manager.service.js';
 import { NewsletterManagerController } from './newsletter-manager.controller.js';
-import type { ScopedPermissions } from '@camp-registration/common/permissions';
+import type { ScopedPermissions } from '@inscriva/common/permissions';
 import { resolve } from '#core/ioc/container';
 import { AccountLifecycle } from '#app/user/account.lifecycle';
 
@@ -38,8 +38,6 @@ export class NewsletterManagerModule implements AppModule {
           'newsletter.managers.create',
           'newsletter.managers.delete',
         ],
-        EDITOR: ['newsletter.managers.view'],
-        VIEWER: [],
       },
     };
   }

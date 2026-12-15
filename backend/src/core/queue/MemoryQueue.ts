@@ -5,12 +5,15 @@ import {
   type QueuedJob,
   type JobStatus,
   type JobOptions,
+  type PrunedJobs,
   type QueueJobCounts,
 } from '#core/queue/Queue.js';
 
 type InternalJob<P> = Job<P> & {
   priority: number; // default 100
   stalledCount: number;
+  /** When it last became PENDING. */
+  readyAt: Date;
 };
 
 export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
@@ -75,6 +78,7 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
         job.error = null;
         job.finishedAt = null;
         job.runAt = delay > 0 ? new Date(now + delay) : null;
+        job.readyAt = job.runAt ?? new Date(now);
         i++;
       }
     }
@@ -88,6 +92,31 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
         this.jobs.delete(id);
       }
     }
+    return Promise.resolve();
+  }
+
+  public prune(): Promise<PrunedJobs> {
+    const pruned: PrunedJobs = { completed: 0, failed: 0 };
+    const now = Date.now();
+
+    for (const [id, job] of this.jobs.entries()) {
+      if (job.status !== 'COMPLETED' && job.status !== 'FAILED') {
+        continue;
+      }
+      const retention =
+        job.status === 'COMPLETED'
+          ? this.options.retention.completed
+          : this.options.retention.failed;
+      if ((job.finishedAt?.getTime() ?? 0) < now - retention) {
+        this.jobs.delete(id);
+        pruned[job.status === 'COMPLETED' ? 'completed' : 'failed']++;
+      }
+    }
+
+    return Promise.resolve(pruned);
+  }
+
+  public ping(): Promise<void> {
     return Promise.resolve();
   }
 
@@ -136,6 +165,7 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
       attempts: 0,
       priority,
       stalledCount: 0,
+      readyAt: runAt ?? new Date(now),
     };
 
     this.jobs.set(job.id, job);
@@ -244,6 +274,7 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
     for (const job of this.jobs.values()) {
       if (job.status === 'DELAYED' && job.runAt && job.runAt.getTime() <= now) {
         job.status = 'PENDING';
+        job.readyAt = job.runAt;
         job.runAt = null;
       }
     }
@@ -275,7 +306,13 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
         name: next.name,
         payload: next.payload,
         attempt: next.attempts,
+        readyAt: next.readyAt,
       });
+
+      if (this.options.retention.completed === 0) {
+        this.jobs.delete(next.id);
+        return;
+      }
 
       next.status = 'COMPLETED';
       next.finishedAt = new Date();

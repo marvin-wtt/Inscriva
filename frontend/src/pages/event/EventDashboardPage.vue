@@ -48,11 +48,24 @@
         :verification-status="event.organizationVerificationStatus"
       />
 
+      <!-- The cards built on registrations are left out below. -->
+      <purged-banner
+        v-if="registrationsPurged"
+        kind="registrations"
+        manage-link
+      />
+
+      <!-- Configured, but refused by the privacy rules (architecture/privacy.md, 5). -->
+      <privacy-compliance-notice
+        v-if="event"
+        :event
+      />
+
       <!-- Wide screens: the phase's main cards on the left, things to do on the
            right. Narrow screens: one column in the layout's order. -->
       <div
         class="dashboard-columns"
-        :class="{ 'dashboard-columns--single': sideCards.length === 0 }"
+        :class="{ 'dashboard-columns--single': columns.length === 1 }"
       >
         <div
           v-for="column in columns"
@@ -64,9 +77,9 @@
             v-for="card in column.cards"
             :key="card.key"
           >
-            <setup-checklist-card
-              v-if="card.key === 'setup' && event"
-              :event
+            <onboarding-checklist-card
+              v-if="card.key === 'onboarding' && event"
+              :phase
               :style="card.style"
             />
             <attention-card
@@ -76,6 +89,8 @@
               :registrations="features.registrations"
               :files="features.files"
               :rooms="features.rooms"
+              :finances="features.finances"
+              :fees="features.fees"
               :style="card.style"
             />
             <tasks-card
@@ -106,9 +121,20 @@
               :program="features.program"
               :style="card.style"
             />
+            <retention-card
+              v-else-if="card.key === 'retention'"
+              :style="card.style"
+            />
             <demographics-card
               v-else-if="card.key === 'demographics'"
               :people="stats.acceptedParticipants.value"
+              :loading
+              :style="card.style"
+            />
+            <language-skills-card
+              v-else-if="card.key === 'languages'"
+              :participants="stats.acceptedParticipants.value"
+              :staff="stats.acceptedStaff.value"
               :loading
               :style="card.style"
             />
@@ -124,42 +150,49 @@ import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useQuasar } from 'quasar';
 import { storeToRefs } from 'pinia';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import EventSummaryHeader from '@/components/event/dashboard/EventSummaryHeader.vue';
 import AttentionCard from '@/components/event/dashboard/AttentionCard.vue';
 import TasksCard from '@/components/event/dashboard/TasksCard.vue';
-import SetupChecklistCard from '@/components/event/dashboard/SetupChecklistCard.vue';
+import OnboardingChecklistCard from '@/components/event/dashboard/OnboardingChecklistCard.vue';
 import TodayProgramCard from '@/components/event/dashboard/TodayProgramCard.vue';
 import TodayDutiesCard from '@/components/event/dashboard/TodayDutiesCard.vue';
 import RegistrationOverviewCard from '@/components/event/dashboard/RegistrationOverviewCard.vue';
 import ReadinessCard from '@/components/event/dashboard/ReadinessCard.vue';
 import DemographicsCard from '@/components/event/dashboard/DemographicsCard.vue';
+import RetentionCard from '@/components/event/dashboard/RetentionCard.vue';
+import LanguageSkillsCard from '@/components/event/dashboard/LanguageSkillsCard.vue';
+import { extractEventDataTypes } from '@inscriva/common/form';
 import OrganizationUnverifiedNotice from '@/components/organization/OrganizationUnverifiedNotice.vue';
+import PrivacyComplianceNotice from '@/components/privacy/PrivacyComplianceNotice.vue';
+import PurgedBanner from '@/components/privacy/PurgedBanner.vue';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useProfileStore } from '@/stores/profile-store';
 import { useRegistrationsStore } from '@/stores/registration-store';
 import { useEventFilesStore } from '@/stores/event-files-store';
 import { useTaskStore } from '@/stores/task-store';
+import { useFinanceStore } from '@/stores/finance-store';
+import { useFeeStore } from '@/stores/fee-store';
 import { useProgramPlannerStore } from '@/stores/program-planner-store';
 import { useProgramPublishedDayStore } from '@/stores/program-published-day-store';
 import { useChoreStore } from '@/stores/chore-store';
 import { useChoreAssignmentStore } from '@/stores/chore-assignment-store';
 import { useEventStatistics } from '@/composables/eventStatistics';
-import { usePermissions } from '@/composables/permissions';
+import { useEventRouteAccess, usePermissions } from '@/composables/permissions';
 import { useNavigationSettings } from '@/composables/eventNavigationSettings';
 import { type EventPhase, useEventPhase } from '@/composables/eventPhase';
-import type { PermissionRequirement } from '@/composables/scopePermissions';
-import type { HideableNavigationItem } from '@camp-registration/common/settings';
+import type { HideableNavigationItem } from '@inscriva/common/settings';
 type CardKey =
-  | 'setup'
+  | 'onboarding'
   | 'attention'
   | 'tasks'
   | 'program'
   | 'duties'
   | 'registrations'
   | 'readiness'
-  | 'demographics';
+  | 'demographics'
+  | 'languages'
+  | 'retention';
 
 type Column = 'main' | 'side';
 
@@ -168,22 +201,26 @@ type Column = 'main' | 'side';
 const LAYOUTS: Record<EventPhase, [CardKey, Column][]> = {
   setup: [
     ['attention', 'side'],
-    ['setup', 'main'],
+    ['onboarding', 'main'],
     ['tasks', 'side'],
     ['registrations', 'main'],
   ],
   registration: [
     ['attention', 'side'],
+    ['onboarding', 'main'],
     ['tasks', 'side'],
     ['registrations', 'main'],
     ['demographics', 'main'],
+    ['languages', 'main'],
   ],
   preparation: [
     ['attention', 'side'],
+    ['onboarding', 'main'],
     ['tasks', 'side'],
     ['registrations', 'main'],
     ['readiness', 'side'],
     ['demographics', 'main'],
+    ['languages', 'main'],
   ],
   running: [
     ['attention', 'side'],
@@ -192,9 +229,11 @@ const LAYOUTS: Record<EventPhase, [CardKey, Column][]> = {
     ['tasks', 'side'],
     ['registrations', 'main'],
     ['demographics', 'main'],
+    ['languages', 'main'],
   ],
   wrapUp: [
     ['attention', 'side'],
+    ['retention', 'side'],
     ['tasks', 'side'],
     ['registrations', 'main'],
     ['demographics', 'main'],
@@ -209,12 +248,15 @@ const profileStore = useProfileStore();
 const registrationStore = useRegistrationsStore();
 const eventFilesStore = useEventFilesStore();
 const taskStore = useTaskStore();
+const financeStore = useFinanceStore();
+const feeStore = useFeeStore();
 const programStore = useProgramPlannerStore();
 const publishedDayStore = useProgramPublishedDayStore();
 const choreStore = useChoreStore();
 const choreAssignmentStore = useChoreAssignmentStore();
 const stats = useEventStatistics();
-const { can, canAccess } = usePermissions();
+const { can } = usePermissions();
+const { canAccessRoute } = useEventRouteAccess();
 const { settings: navigationSettings, isLoading: navigationLoading } =
   useNavigationSettings();
 const { viewedPhase } = useEventPhase();
@@ -228,6 +270,8 @@ const {
   data: event,
   isLoading: eventLoading,
   error: eventError,
+  // Once all registration data is deleted, nothing built on it is shown.
+  registrationsPurged,
 } = storeToRefs(eventDetailsStore);
 const { isLoading: registrationsLoading, error: registrationsError } =
   storeToRefs(registrationStore);
@@ -250,7 +294,7 @@ const error = computed<string | null>(
 );
 
 const features = computed(() => ({
-  registrations: can('event.registrations.view'),
+  registrations: can('event.registrations.view') && !registrationsPurged.value,
   files: can('event.files.view'),
   tasks: can('event.tasks.view') && isShown('tasks'),
   duties:
@@ -258,6 +302,8 @@ const features = computed(() => ({
     isShown('chore_planner'),
   program: can('event.program_items.view') && isShown('program_planner'),
   rooms: can('event.rooms.view') && isShown('room_planner'),
+  finances: can('event.expenses.view') && isShown('finances'),
+  fees: can('event.payments.view') && isShown('finances'),
 }));
 
 // A store is only asked once its permission is known to be held, so a
@@ -304,16 +350,44 @@ fetchWhen(
 // Before the event has loaded the registration layout stands in.
 const phase = computed<EventPhase>(() => viewedPhase.value ?? 'registration');
 
+fetchWhen(
+  () => features.value.fees,
+  () => feeStore.fetchData(),
+);
+
+// Invoices to pay matter in every phase; receipts to come at wrap-up.
+fetchWhen(
+  () => features.value.finances,
+  () => financeStore.loadSummary(),
+);
+
+// Only where the form asks: an event without the question has nothing to show.
+const asksLanguageSkills = computed<boolean>(
+  () =>
+    !!event.value?.form &&
+    extractEventDataTypes(event.value.form).includes('language_skills'),
+);
+
 function isAvailable(key: CardKey): boolean {
   const registrations =
     features.value.registrations || permissionsLoading.value;
 
   switch (key) {
     case 'attention':
-      return registrations || features.value.files;
+      return (
+        registrations ||
+        features.value.files ||
+        features.value.finances ||
+        features.value.fees
+      );
     case 'registrations':
     case 'demographics':
       return registrations;
+    case 'languages':
+      return registrations && asksLanguageSkills.value;
+    case 'onboarding':
+      // Set up by those who may change the event.
+      return can('event.edit');
     case 'tasks':
       return features.value.tasks;
     case 'program':
@@ -338,17 +412,16 @@ const cards = computed(() =>
     })),
 );
 
-const sideCards = computed(() =>
-  cards.value.filter((card) => card.column === 'side'),
+// An empty column is left out, so the other one takes the width — e.g. no
+// main cards once all registrations are deleted.
+const columns = computed<{ name: Column; cards: typeof cards.value }[]>(() =>
+  (['main', 'side'] as const)
+    .map((name) => ({
+      name,
+      cards: cards.value.filter((card) => card.column === name),
+    }))
+    .filter((column) => column.cards.length > 0),
 );
-
-const columns = computed<{ name: Column; cards: typeof cards.value }[]>(() => [
-  {
-    name: 'main',
-    cards: cards.value.filter((card) => card.column === 'main'),
-  },
-  { name: 'side', cards: sideCards.value },
-]);
 
 // Shortcuts depend on permissions (profile and event) and the hidden nav items;
 // most managers have some, so they are skeletonized rather than left out.
@@ -364,7 +437,6 @@ interface QuickAction {
   label: string;
   icon: string;
   route: string;
-  permission: PermissionRequirement<'event'>;
   navItem?: HideableNavigationItem;
 }
 
@@ -376,7 +448,6 @@ const quickActions = computed<QuickAction[]>(() =>
         label: t('actions.participants'),
         icon: 'groups',
         route: 'management.event.participants',
-        permission: 'event.registrations.view',
       },
       {
         key: 'contact',
@@ -384,12 +455,13 @@ const quickActions = computed<QuickAction[]>(() =>
         icon: 'mark_email_unread',
         route: 'management.event.contact',
         navItem: 'contact',
-        permission: { any: ['event.messages.create', 'event.messages.view'] },
       },
     ] satisfies QuickAction[]
   ).filter(
     (action) =>
-      canAccess(action.permission) &&
+      // Both only lead to the notice that the registrations are gone.
+      !registrationsPurged.value &&
+      canAccessRoute(action.route) &&
       (!action.navItem || isShown(action.navItem)),
   ),
 );
@@ -452,13 +524,9 @@ const quickActions = computed<QuickAction[]>(() =>
     gap: 20px;
   }
 
-  /* Nothing on the side: the main column takes the width. */
+  /* One column left: it takes the width. */
   .dashboard-columns--single {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dashboard-columns--single .dashboard-column--side {
-    display: none;
   }
 }
 

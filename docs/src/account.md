@@ -1,0 +1,52 @@
+# Your account
+
+Your account is for organizing; registering for an event needs none. Its
+settings are under _Profile menu → Account_, in three parts.
+
+## Profile
+
+- **Personal details**: your name, shown to the other members of the events,
+  newsletters and organizations you work in.
+- **Email address**: used to sign in and for notifications. Changing it needs
+  your current password, and you confirm the new address with the link you're
+  sent.
+
+## Security
+
+- **Password**: choose one you don't use anywhere else. Forgotten it? Use
+  _Forgot password_ on the sign-in page.
+- **Two-factor authentication**: after your password, sign-in asks for a
+  six-digit code from an authenticator app on your phone (such as Aegis,
+  Google Authenticator or 1Password). Turn it on here; you scan a QR code with
+  the app and confirm with a first code.
+
+**Recovery codes** let you sign in if you lose your phone: each works once, in
+place of the app's code (_Use a recovery code instead_ on the sign-in page).
+They're shown **only once** when generated; save or print them somewhere safe.
+Generating new ones makes the old ones invalid.
+
+::: tip Turn it on
+You'll see other people's personal data, often children's. Two-factor
+authentication protects it if your password leaks. System administrators can't
+use their administrator rights without it.
+:::
+
+Lost both your phone and your recovery codes? A system administrator of your
+instance can reset two-factor authentication for your account.
+
+## Account
+
+- **Export data**: not available yet.
+- **Delete account**: removes your account and personal data for good. You lose
+  access to all events, newsletters and organizations. Changes you made stay in
+  the events' audit logs, with your name, for up to two years.
+
+You can't delete your account while you're the **only** director of an event,
+owner of a newsletter or admin of an organization; the page lists which. Give
+someone else that role, or delete the item, first.
+
+## Also in the profile menu
+
+- **Language** of the app: English, German, French, Polish or Czech.
+- **Light or dark mode.**
+- **Sign out.**

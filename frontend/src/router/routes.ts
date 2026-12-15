@@ -1,7 +1,18 @@
 import { type RouteRecordRaw } from 'vue-router';
+import type { PermissionRequirement } from '@/composables/scopePermissions';
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    auth?: boolean;
+    /** Needed to open an event page; EventManagementLayout redirects without it. */
+    eventPermission?: PermissionRequirement<'event'>;
+  }
+}
 
 // Public pages are children of `/`; every other top-level path is private and
-// must be listed in `DISALLOWED_PATHS` (backend/src/app/seo/seo.routes.ts).
+// must fall under `NON_INDEXED_PATHS`. The backend links to routes through
+// `webRoutes` (both in `@inscriva/common/routes`);
+// `webRoutes.vitest.spec.ts` fails when either drifts from this file.
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
@@ -179,37 +190,62 @@ const routes: RouteRecordRaw[] = [
               {
                 path: 'dashboard',
                 name: 'management.event.dashboard',
+                meta: { eventPermission: 'event.view' },
                 component: () => import('@/pages/event/EventDashboardPage.vue'),
               },
               {
                 path: 'participants',
                 name: 'management.event.participants',
+                meta: { eventPermission: 'event.registrations.view' },
                 component: () => import('@/pages/event/RegistrationsPage.vue'),
               },
               {
                 path: 'contact',
                 name: 'management.event.contact',
+                meta: {
+                  eventPermission: {
+                    any: ['event.messages.create', 'event.messages.view'],
+                  },
+                },
                 component: () => import('@/pages/event/ContactPage.vue'),
               },
               {
                 path: 'program-planner',
                 name: 'management.event.program-planner',
+                meta: { eventPermission: 'event.program_items.view' },
                 component: () => import('@/pages/event/ProgramPlannerPage.vue'),
               },
               {
                 path: 'room-planner',
                 name: 'management.event.room-planner',
+                meta: { eventPermission: 'event.rooms.view' },
                 component: () => import('@/pages/event/RoomPlannerPage.vue'),
               },
               {
                 path: 'tasks',
                 name: 'management.event.tasks',
+                meta: { eventPermission: 'event.tasks.view' },
                 component: () => import('@/pages/event/TasksPage.vue'),
               },
               {
                 path: 'chore-planner',
                 name: 'management.event.chore-planner',
+                meta: { eventPermission: 'event.chore_assignments.view' },
                 component: () => import('@/pages/event/ChorePlannerPage.vue'),
+              },
+              {
+                path: 'finances',
+                name: 'management.event.finances',
+                meta: {
+                  eventPermission: {
+                    any: [
+                      'event.expenses.create',
+                      'event.expenses.view',
+                      'event.payments.view',
+                    ],
+                  },
+                },
+                component: () => import('@/pages/event/FinancesPage.vue'),
               },
               {
                 path: 'settings',
@@ -223,48 +259,71 @@ const routes: RouteRecordRaw[] = [
                   {
                     path: 'access',
                     name: 'management.event.settings.access',
+                    meta: { eventPermission: 'event.managers.view' },
                     component: () =>
                       import('@/pages/event/settings/AccessPage.vue'),
                   },
                   {
                     path: 'edit',
                     name: 'management.event.settings.edit',
+                    meta: { eventPermission: 'event.edit' },
                     component: () =>
                       import('@/pages/event/settings/EventEditPage.vue'),
                   },
                   {
                     path: 'emails',
                     name: 'management.event.settings.emails',
+                    meta: { eventPermission: 'event.message_templates.view' },
                     component: () =>
                       import('@/pages/event/settings/MessageTemplateEditPage.vue'),
                   },
                   {
                     path: 'files',
                     name: 'management.event.settings.files',
+                    meta: { eventPermission: 'event.files.view' },
                     component: () =>
                       import('@/pages/event/settings/FileSettingsPage.vue'),
                   },
                   {
                     path: 'form',
                     name: 'management.event.settings.form',
+                    meta: {
+                      eventPermission: {
+                        all: ['event.edit', 'event.files.view'],
+                      },
+                    },
                     component: () =>
                       import('@/pages/event/settings/FormEditPage.vue'),
                   },
                   {
                     path: 'navigation',
                     name: 'management.event.settings.navigation',
+                    meta: { eventPermission: 'event.edit' },
                     component: () =>
                       import('@/pages/event/settings/NavigationSettingsPage.vue'),
                   },
                   {
                     path: 'privacy',
                     name: 'management.event.settings.privacy',
+                    meta: { eventPermission: 'event.edit' },
                     component: () =>
                       import('@/pages/event/settings/EventPrivacyPage.vue'),
                   },
                   {
+                    path: 'data',
+                    name: 'management.event.settings.data',
+                    meta: {
+                      eventPermission: {
+                        any: ['event.registrations.delete', 'event.delete'],
+                      },
+                    },
+                    component: () =>
+                      import('@/pages/event/settings/DataSettingsPage.vue'),
+                  },
+                  {
                     path: 'audit',
                     name: 'management.event.settings.audit',
+                    meta: { eventPermission: 'event.audit.view' },
                     component: () =>
                       import('@/pages/event/settings/AuditLogPage.vue'),
                   },
@@ -394,6 +453,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/pages/administration/QueueAdminPage.vue'),
       },
       {
+        path: 'access',
+        name: 'administration.access',
+        component: () =>
+          import('@/pages/administration/AdminAccessAdminPage.vue'),
+      },
+      {
         path: 'legal',
         name: 'administration.legal',
         component: () =>
@@ -428,6 +493,28 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    path: '/newsletters/confirm/:token',
+    component: () => import('@/layouts/PublicLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'newsletter.confirm',
+        component: () => import('@/pages/newsletter/NewsletterConfirmPage.vue'),
+      },
+    ],
+  },
+  {
+    path: '/newsletters/:newsletterId/signup',
+    component: () => import('@/layouts/PublicLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'newsletter.signup',
+        component: () => import('@/pages/newsletter/NewsletterSignupPage.vue'),
+      },
+    ],
+  },
+  {
     path: '/newsletters/unsubscribe/:token',
     component: () => import('@/layouts/PublicLayout.vue'),
     children: [
@@ -457,6 +544,16 @@ const routes: RouteRecordRaw[] = [
         path: 'chores',
         name: 'print.chores',
         component: () => import('@/pages/print/PrintChoreRosterPage.vue'),
+      },
+      {
+        path: 'payout-slip',
+        name: 'print.payout-slip',
+        component: () => import('@/pages/print/PrintPayoutSlipPage.vue'),
+      },
+      {
+        path: 'fund-transfer',
+        name: 'print.fund-transfer',
+        component: () => import('@/pages/print/PrintFundTransferSlipPage.vue'),
       },
     ],
   },

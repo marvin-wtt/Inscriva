@@ -1,6 +1,8 @@
 <template>
   <danger-card icon="delete_forever">
-    <div class="text-subtitle2 text-weight-bold">{{ t('title') }}</div>
+    <div class="text-subtitle1 text-weight-medium text-error">
+      {{ t('title') }}
+    </div>
     <div class="text-body2 text-on-surface-variant q-mt-xs">
       {{ t('disclaimer.description') }}
     </div>
@@ -80,10 +82,9 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { AccountDeletionBlocker } from '@camp-registration/common/entities';
+import type { AccountDeletionBlocker } from '@inscriva/common/entities';
 import type { RouteLocationRaw } from 'vue-router';
 import DangerCard from '@/components/common/DangerCard.vue';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 
 const { t } = useI18n();

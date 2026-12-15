@@ -1,10 +1,12 @@
 import { Prisma } from '#generated/prisma/client.js';
 import { BaseService } from '#core/base/BaseService';
 import { injectable } from 'inversify';
-import type { LegalDocumentType } from '@camp-registration/common/entities';
+import type { LegalDocumentType } from '@inscriva/common/entities';
 import { sanitizeHtmlContent } from '#utils/sanitize';
+import type { Translatable } from '@inscriva/common/entities';
+import { mapTranslatable } from '@inscriva/common/utils';
 
-type NullableTranslation = string | Record<string, string> | null;
+type NullableTranslation = Translatable | null;
 
 const ALL_TYPES: LegalDocumentType[] = ['IMPRINT', 'PRIVACY_POLICY'];
 
@@ -46,21 +48,9 @@ export class LegalService extends BaseService {
   }
 
   private sanitizeContent(content: NullableTranslation) {
-    if (content === null) {
-      return content;
-    }
-
-    if (typeof content === 'string') {
-      return sanitizeHtmlContent(content);
-    }
-
-    if (typeof content === 'object') {
-      const clean: Record<string, string> = {};
-      for (const key in content) {
-        clean[key] = sanitizeHtmlContent(content[key]);
-      }
-      return clean;
-    }
+    return content === null
+      ? null
+      : mapTranslatable(content, sanitizeHtmlContent);
   }
 
   async getOverviewCounts() {

@@ -53,5 +53,3 @@ export const AuthEnvSchema = z.object({
     )
     .meta({ examples: ['http://localhost:9000'] }),
 });
-
-export type AuthEnv = z.output<typeof AuthEnvSchema>;

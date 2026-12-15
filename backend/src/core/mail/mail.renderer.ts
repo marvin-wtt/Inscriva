@@ -10,7 +10,8 @@ import type { Envelope, Translator } from '#core/mail/mail.types';
 import { addressLikeToString } from '#core/mail/mail.utils.js';
 import logger from '#core/logger';
 import type { DefaultEmailProps, LocalContext } from '#views/emails/types';
-import { htmlToPreviewText } from '#utils/emailPreview';
+import { htmlToPreviewText } from '#core/mail/emailPreview';
+import { primaryColor, tint } from '#core/mail/emailColors';
 
 interface RenderContentOptions {
   envelope: Pick<Envelope, 'to' | 'subject'>;
@@ -53,7 +54,8 @@ export class MailRenderer {
     const props = {
       subject: options.envelope.subject,
       appName: config.appName,
-      primaryColor: config.primaryColor,
+      primaryColor,
+      primaryTint: tint(primaryColor, 0.9),
       sentTo: this.tg('email:footer.sentTo', { envelope }),
       ...options.context,
     };
@@ -74,10 +76,8 @@ export class MailRenderer {
       return html;
     } catch (error) {
       logger.error(
+        { err: error },
         `MJML compile failed while rendering "${options.template}"`,
-        {
-          error,
-        },
       );
       throw error;
     }

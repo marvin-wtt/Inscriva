@@ -1,17 +1,28 @@
+import { participantsOnly } from '#app/registration/registration.capacity';
+import ApiError from '#core/router/ApiError';
+import httpStatus from 'http-status';
 import type { Event, File, Prisma } from '#generated/prisma/client.js';
+import type { FinanceCategoryCreateManyData } from '#app/financeCategory/finance-category.service';
 import { ulid } from '#utils/ulid';
-import { dbNullable } from '#utils/db';
+import { dbNullable } from '#core/database/json';
 import type { OptionalByKeys } from '#types/utils';
 import { BaseService } from '#core/base/BaseService';
 import { inject, injectable } from 'inversify';
 import { FileService } from '#app/file/file.service.js';
 import { AuditService } from '#app/audit/audit.service';
 import { eventAuditPolicy } from '#app/event/event.audit';
-import { calculateFreePlaces, type FreePlaces } from '#app/event/event.util';
+import { freeReferenceCode } from '#app/finance/finance.sequence';
 import {
-  EVENT_LOGO_SLOT,
-  EVENT_BANNER_SLOT,
-} from '@camp-registration/common/form';
+  defaultFinanceFunds,
+  type FinanceFundSeed,
+} from '#app/financeFund/finance-fund.defaults';
+import {
+  calculateFreePlaces,
+  eventRegistrationStatus,
+  type FreePlaces,
+} from '#app/event/event.util';
+import { isRetentionPurged } from '@inscriva/common/privacy';
+import { EVENT_LOGO_SLOT, EVENT_BANNER_SLOT } from '@inscriva/common/form';
 
 type TableTemplateCreateData = OptionalByKeys<
   Prisma.TableTemplateCreateManyEventInput,
@@ -27,16 +38,51 @@ type EventSettingCreateData = OptionalByKeys<
   'id'
 >[];
 
+// The child records a new event starts with, cloned or from a preset.
+interface EventSeed {
+  tableTemplates?: TableTemplateCreateData;
+  messageTemplates?: MessageTemplateCreateData;
+  files?: FileCreateData;
+  settings?: EventSettingCreateData;
+  financeCategories?: FinanceCategoryCreateManyData;
+  /** The reference's number prefixes; the counters always start fresh. */
+  financePrefixes?: {
+    payoutNumberPrefix: string;
+    incomeNumberPrefix: string;
+    transferNumberPrefix: string;
+  };
+  /** The reference's funds; one default fund when left out. */
+  financeFunds?: FinanceFundSeed;
+}
+
 // The event's own fields, as plain values. Relations, generated columns and the
 // query shape are the service's business — a caller never writes Prisma input.
-// `retentionReminderSentAt` sits with the timestamps rather than the payload:
-// it is written once by the retention job and never by an author.
-export type EventCreateData = Omit<
+// The purge timestamps sit with the timestamps rather than the payload: only
+// the retention workflow writes them, never an author. A new event is never
+// archived.
+type EventCreateData = Omit<
   Event,
-  'id' | 'createdAt' | 'updatedAt' | 'retentionReminderSentAt'
+  | 'id'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'sensitiveDataPurgedAt'
+  | 'sensitiveDataClearedAt'
+  | 'registrationDataPurgedAt'
+  | 'archivedAt'
 >;
+export interface EventCreateInput {
+  event: EventCreateData;
+  /** The creating user, who becomes the event's director. */
+  userId: string;
+  seed?: EventSeed;
+}
+
 // Ownership moves through `moveEventToOrganization`, never a field update.
-export type EventUpdateData = Partial<Omit<EventCreateData, 'organizationId'>>;
+export type EventUpdateData = Partial<
+  Omit<EventCreateData, 'organizationId'>
+> & {
+  archived?: boolean | undefined;
+};
 
 type EventRegistrationStatusFilter = 'open' | 'upcoming' | 'closed';
 
@@ -70,6 +116,17 @@ export class EventService extends BaseService {
     super();
   }
 
+  /**
+   * Locks the event row until the caller's transaction ends and reads it
+   * afresh. Edits and data deletion take it first, so each sees the other's
+   * write before deciding on the registration status.
+   */
+  async lockForUpdate(id: string): Promise<Event> {
+    await this.db.$queryRaw`SELECT id FROM events WHERE id = ${id} FOR UPDATE`;
+
+    return this.db.event.findUniqueOrThrow({ where: { id } });
+  }
+
   async getEventById(id: string) {
     const event = await this.prisma.event.findFirst({
       where: { id },
@@ -95,12 +152,18 @@ export class EventService extends BaseService {
     return event?.organization.verificationStatus === 'VERIFIED';
   }
 
-  /** The public directory's events that have not ended yet. */
+  /** The public directory's events that still accept, or will accept, registrations. */
   async getSitemapEvents() {
+    const now = new Date();
+
     return this.prisma.event.findMany({
       where: {
         ...this.publicDirectoryWhere(),
-        endAt: { gte: new Date() },
+        endAt: { gte: now },
+        OR: [
+          this.eventStatusWhere('open', now),
+          this.eventStatusWhere('upcoming', now),
+        ],
       },
       select: { id: true, updatedAt: true },
       orderBy: { startAt: 'asc' },
@@ -123,9 +186,7 @@ export class EventService extends BaseService {
   private eventResourceInclude() {
     return {
       registrations: {
-        where: {
-          OR: [{ role: 'participant' }, { role: null }],
-        },
+        where: participantsOnly,
         select: { group: true },
       },
       organization: {
@@ -140,19 +201,24 @@ export class EventService extends BaseService {
 
   /**
    * Build the registration-status filter as date conditions on the
-   * registration window, mirroring the shared status derivation.
+   * registration window, mirroring `eventRegistrationStatus`. Without a window,
+   * `startAt` (local digits) is compared as UTC — off by the event's offset
+   * around its start, which is fine for a filter.
    */
   private eventStatusWhere(
     status: EventRegistrationStatusFilter,
     now: Date,
   ): Prisma.EventWhereInput {
+    const noWindow = { registrationOpensAt: null, registrationClosesAt: null };
+
     switch (status) {
       case 'upcoming':
         return {
-          AND: [
-            { registrationOpensAt: { gt: now } },
-            // Check for invariant where close is before open
+          OR: [
+            { ...noWindow, startAt: { gt: now } },
             {
+              registrationOpensAt: { gt: now },
+              // Check for invariant where close is before open
               OR: [
                 { registrationClosesAt: null },
                 { registrationClosesAt: { gt: now } },
@@ -163,7 +229,7 @@ export class EventService extends BaseService {
       case 'closed':
         return {
           OR: [
-            { registrationOpensAt: null, registrationClosesAt: null },
+            { ...noWindow, startAt: { lte: now } },
             { registrationClosesAt: { lte: now } },
           ],
         };
@@ -347,14 +413,30 @@ export class EventService extends BaseService {
     return { total, open, upcoming, closed };
   }
 
-  async createEvent(
-    userId: string,
-    data: EventCreateData,
-    tableTemplates: TableTemplateCreateData = [],
-    messageTemplates: MessageTemplateCreateData = [],
-    files: FileCreateData = [],
-    settings: EventSettingCreateData = [],
-  ) {
+  /** A reference event's number prefixes, for an event cloned from it. */
+  async getFinancePrefixes(eventId: string) {
+    const finance = await this.prisma.eventFinance.findUnique({
+      where: { eventId },
+      select: {
+        payoutNumberPrefix: true,
+        incomeNumberPrefix: true,
+        transferNumberPrefix: true,
+      },
+    });
+
+    return finance ?? undefined;
+  }
+
+  async createEvent({ event: data, userId, seed = {} }: EventCreateInput) {
+    const {
+      tableTemplates = [],
+      messageTemplates = [],
+      files = [],
+      settings = [],
+      financeCategories = [],
+      financePrefixes,
+      financeFunds = defaultFinanceFunds(data.countries),
+    } = seed;
     const fileIds = files.map((f) => f.id).filter((f) => f != null);
     const fileIdMap = new Map<string, string>();
     const form = this.replaceFormFileUrls(data.form, fileIds, fileIdMap);
@@ -399,8 +481,30 @@ export class EventService extends BaseService {
           eventSettings: {
             createMany: { data: this.stripIds(settings) },
           },
+          // Not stripped: the ids are new ones, generated up front so a
+          // category can name its group's new id in this same insert.
+          financeCategories: { createMany: { data: financeCategories } },
+          finance: {
+            create: {
+              referenceCode: await freeReferenceCode(tx),
+              ...financePrefixes,
+            },
+          },
         },
         include: { ...this.eventResourceInclude() },
+      });
+      // After the event: fee defaults reference the funds created here.
+      await tx.financeFund.createMany({
+        data: financeFunds.funds.map((fund) => ({
+          ...fund,
+          eventId: created.id,
+        })),
+      });
+      await tx.financeFeeFund.createMany({
+        data: financeFunds.feeFunds.map((entry) => ({
+          ...entry,
+          eventId: created.id,
+        })),
       });
 
       await this.audit.created(eventAuditPolicy, created);
@@ -475,15 +579,25 @@ export class EventService extends BaseService {
 
   async updateEvent(event: Event, data: EventUpdateData) {
     return this.transaction(async (tx) => {
-      const before = await tx.event.findUniqueOrThrow({
-        where: { id: event.id },
-      });
+      const before = await this.lockForUpdate(event.id);
+
+      assertRegistrationStaysClosed(before, data);
+
+      const { archived, ...fields } = data;
+      // Re-archiving keeps the original timestamp.
+      const archivedAt =
+        archived === undefined
+          ? undefined
+          : archived
+            ? (before.archivedAt ?? new Date())
+            : null;
 
       const updatedEvent = await tx.event.update({
         where: { id: event.id },
         data: {
-          ...data,
-          location: dbNullable(data.location),
+          ...fields,
+          location: dbNullable(fields.location),
+          archivedAt,
         },
         include: { ...this.eventResourceInclude() },
       });
@@ -498,6 +612,15 @@ export class EventService extends BaseService {
 
   async deleteEventById(id: string) {
     await this.transaction(async (tx) => {
+      // Funds go with the event, but refuse to while records name them; the
+      // cascades run in no order to rely on, so those records go first.
+      const where = { eventId: id };
+      await tx.financeFeeFund.deleteMany({ where });
+      await tx.fundTransfer.deleteMany({ where });
+      await tx.payment.deleteMany({ where });
+      await tx.payout.deleteMany({ where });
+      await tx.income.deleteMany({ where });
+      await tx.expense.deleteMany({ where });
       // The FK nulls `eventId` on the event's audit rows; retention purges them later.
       await tx.event.delete({ where: { id } });
 
@@ -538,3 +661,32 @@ const withMediaFlags = <
     hasBanner: files.some((file) => file.field === EVENT_BANNER_SLOT),
   };
 };
+
+/**
+ * After registration data was deleted the event never takes registrations
+ * again (architecture/privacy.md, 8), so no edit — of the window or, without one, of
+ * the start — may reopen it. Closing it further stays allowed.
+ */
+function assertRegistrationStaysClosed(
+  before: Event,
+  data: EventUpdateData,
+): void {
+  if (!isRetentionPurged(before)) {
+    return;
+  }
+
+  // The controller passes every field, so an absent one arrives as undefined
+  // at runtime, whatever the type says; spread as is, it would erase the
+  // stored value and misjudge the status.
+  const changes = Object.fromEntries(
+    Object.entries(data as Record<string, unknown>).filter(
+      ([, value]) => value !== undefined,
+    ),
+  );
+  if (eventRegistrationStatus({ ...before, ...changes }) !== 'closed') {
+    throw new ApiError(
+      httpStatus.CONFLICT,
+      'Registration data of this event was deleted; its registration stays closed.',
+    );
+  }
+}

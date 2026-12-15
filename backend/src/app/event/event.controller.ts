@@ -4,21 +4,18 @@ import { FileService } from '#app/file/file.service';
 import { RegistrationService } from '#app/registration/registration.service';
 import { TableTemplateService } from '#app/tableTemplate/table-template.service';
 import httpStatus from 'http-status';
-import {
-  defaultMessageTemplatesForCountries,
-  defaultSettingsForPreset,
-  getEventPreset,
-} from '#app/event/presets/index.js';
-import { localesForCountries } from '@camp-registration/common/locales';
+import { presetSeed } from '#app/event/presets/index.js';
 import validator from './event.validation.js';
 import type { Request, Response } from 'express';
 import { BaseController } from '#core/base/BaseController';
 import { MessageTemplateService } from '#app/messageTemplate/message-template.service';
-import { EventManagerService } from '#app/eventManager/event-manager.service.js';
 import { SettingService } from '#app/setting/setting.service';
 import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
 import { RealtimeService } from '#core/realtime/RealtimeService';
-import ApiError from '#utils/ApiError';
+import { FinanceCategoryService } from '#app/financeCategory/finance-category.service';
+import { FinanceFundService } from '#app/financeFund/finance-fund.service';
+import ApiError from '#core/router/ApiError';
+import type { EventCopyPart } from '@inscriva/common/permissions';
 import { inject, injectable } from 'inversify';
 
 @injectable()
@@ -26,8 +23,6 @@ export class EventController extends BaseController {
   constructor(
     @inject(EventService) private readonly eventService: EventService,
     @inject(FileService) private readonly fileService: FileService,
-    @inject(EventManagerService)
-    private readonly managerService: EventManagerService,
     @inject(RegistrationService)
     private readonly registrationService: RegistrationService,
     @inject(TableTemplateService)
@@ -38,6 +33,10 @@ export class EventController extends BaseController {
     private readonly settingService: SettingService,
     @inject(PrivacyNoticeService)
     private readonly privacyNoticeService: PrivacyNoticeService,
+    @inject(FinanceCategoryService)
+    private readonly financeCategoryService: FinanceCategoryService,
+    @inject(FinanceFundService)
+    private readonly financeFundService: FinanceFundService,
     @inject(RealtimeService)
     private readonly realtimeService: RealtimeService,
   ) {
@@ -86,37 +85,19 @@ export class EventController extends BaseController {
     const userId = req.authUserId();
     const organization = req.modelOrFail('organization');
 
-    const referenceEvent = body.referenceEventId
-      ? await this.loadReferenceEvent(
-          body.referenceEventId,
-          userId,
-          body.countries,
-        )
-      : undefined;
+    const { form, themes, privacyNotice, ...seed } = body.referenceEventId
+      ? await this.cloneReferenceEvent(body.referenceEventId, body.countries)
+      : {
+          ...presetSeed(body.preset, body.countries),
+          privacyNotice: undefined,
+          financeCategories: this.financeCategoryService.defaultCategories(
+            body.countries,
+          ),
+        };
 
-    const preset = getEventPreset(
-      body.preset,
-      localesForCountries(body.countries),
-    );
-
-    const cloned = body.referenceEventId
-      ? await this.cloneReferenceEventResources(body.referenceEventId)
-      : undefined;
-
-    const form = body.form ?? referenceEvent?.form ?? preset.form;
-    const themes = body.themes ?? referenceEvent?.themes ?? preset.themes;
-    const files = cloned?.files ?? [];
-    const tableTemplates =
-      cloned?.tableTemplates ??
-      preset.tableTemplates.map((value) => ({ data: value }));
-    const messageTemplates =
-      cloned?.messageTemplates ??
-      defaultMessageTemplatesForCountries(body.countries, body.preset);
-    const settings = cloned?.settings ?? defaultSettingsForPreset(preset);
-
-    const event = await this.eventService.createEvent(
+    const event = await this.eventService.createEvent({
       userId,
-      {
+      event: {
         organizationId: organization.id,
         countries: body.countries,
         name: body.name,
@@ -133,89 +114,92 @@ export class EventController extends BaseController {
         minAge: body.minAge,
         maxAge: body.maxAge,
         price: body.price,
+        currency: body.currency ?? 'EUR',
         location: body.location,
-        form: form,
-        themes: themes,
+        form: body.form ?? form,
+        themes: body.themes ?? themes,
       },
-      tableTemplates,
-      messageTemplates,
-      files,
-      settings,
-    );
+      seed,
+    });
 
     // Privacy notice versions aren't part of the event's own row, so they
-    // can't ride along in `createEvent`'s single insert — copy them over in
-    // a step of their own now that the new event exists.
-    if (body.referenceEventId) {
-      await this.privacyNoticeService.copyEventAddendum(
-        body.referenceEventId,
-        event.id,
-        organization.id,
-      );
-    }
+    // can't ride along in `createEvent`'s single insert.
+    await privacyNotice?.(event.id, organization.id);
 
     res.status(httpStatus.CREATED).resource(new EventDetailsResource(event));
   }
 
   /**
-   * Confirms the caller may clone the reference event and that its countries
-   * match the new event's, then returns it for its form/themes fallback.
+   * Loads each part the copy takes, once the reference's countries are known to
+   * match the new event's. `canCopyReferenceEvent` has authorized the copy.
    */
-  private async loadReferenceEvent(
+  private async cloneReferenceEvent(
     referenceEventId: string,
-    userId: string,
     countries: string[],
   ) {
-    const isManager =
-      await this.managerService.eventManagerExistsWithUserIdAndEventId(
-        referenceEventId,
-        userId,
-      );
-
-    if (!isManager) {
-      throw new ApiError(
-        httpStatus.FORBIDDEN,
-        'You are not allowed to create a event based on this reference event.',
-      );
-    }
-
     const referenceEvent =
       await this.eventService.getEventById(referenceEventId);
 
-    // Verify that the countries of the new event match the countries of the reference event
-    // This is important to ensure that the translations are present
-    if (referenceEvent) {
-      const countriesMatch =
-        referenceEvent.countries.length === countries.length &&
-        referenceEvent.countries.every((country) =>
-          countries.includes(country),
-        );
-
-      if (!countriesMatch) {
-        throw new ApiError(
-          httpStatus.BAD_REQUEST,
-          'The countries of the new event must match the countries of the reference event.',
-        );
-      }
+    if (!referenceEvent) {
+      throw new ApiError(httpStatus.NOT_FOUND, 'Reference event not found.');
     }
 
-    return referenceEvent;
-  }
+    // Matching countries guarantee the cloned content has every translation
+    const countriesMatch =
+      referenceEvent.countries.length === countries.length &&
+      referenceEvent.countries.every((country) => countries.includes(country));
 
-  /** Everything cloned off a reference event that isn't the event row itself. */
-  private async cloneReferenceEventResources(referenceEventId: string) {
-    const [files, tableTemplates, messageTemplates, settings] =
-      await Promise.all([
-        this.fileService.queryModelFiles({
-          name: 'event',
-          id: referenceEventId,
-        }),
-        this.tableTemplateService.queryTemplates(referenceEventId),
-        this.messageTemplateService.queryMessageTemplates(referenceEventId),
-        this.settingService.querySettings(referenceEventId),
-      ]);
+    if (!countriesMatch) {
+      throw new ApiError(
+        httpStatus.BAD_REQUEST,
+        'The countries of the new event must match the countries of the reference event.',
+      );
+    }
 
-    return { files, tableTemplates, messageTemplates, settings };
+    const [
+      files,
+      tableTemplates,
+      messageTemplates,
+      settings,
+      financeCategories,
+      financePrefixes,
+      financeFunds,
+    ] = await Promise.all([
+      this.fileService.queryModelFiles({
+        name: 'event',
+        id: referenceEventId,
+      }),
+      this.tableTemplateService.queryTemplates(referenceEventId),
+      // A pause belongs to the reference event; the copy sends from the start.
+      this.messageTemplateService
+        .queryMessageTemplates(referenceEventId)
+        .then((templates) =>
+          templates.map((template) => ({ ...template, paused: false })),
+        ),
+      this.settingService.querySettings(referenceEventId),
+      this.financeCategoryService.cloneCategories(referenceEventId),
+      this.eventService.getFinancePrefixes(referenceEventId),
+      this.financeFundService.cloneFunds(referenceEventId, countries),
+    ]);
+
+    // Keyed by EVENT_COPY_PERMISSIONS: a part without permissions is an error.
+    return {
+      form: referenceEvent.form,
+      themes: referenceEvent.themes,
+      privacyNotice: (eventId: string, organizationId: string) =>
+        this.privacyNoticeService.copyEventAddendum(
+          referenceEventId,
+          eventId,
+          organizationId,
+        ),
+      files,
+      tableTemplates,
+      messageTemplates,
+      settings,
+      financeCategories,
+      financePrefixes,
+      financeFunds,
+    } satisfies Record<EventCopyPart, unknown>;
   }
 
   async updateOrganization(req: Request, res: Response) {
@@ -252,9 +236,11 @@ export class EventController extends BaseController {
       minAge: body.minAge,
       maxAge: body.maxAge,
       price: body.price,
+      currency: body.currency,
       location: body.location,
       form: body.form,
       themes: body.themes,
+      archived: body.archived,
     });
 
     // Re-generate computed data fields

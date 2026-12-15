@@ -2,10 +2,10 @@ export interface AdminOverview {
   users: {
     total: number;
     unverified: number;
-    locked: number;
   };
   organizations: {
     total: number;
+    draft: number;
     pending: number;
     verified: number;
     rejected: number;

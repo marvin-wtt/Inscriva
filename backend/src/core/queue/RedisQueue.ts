@@ -3,6 +3,7 @@ import {
   type QueueOptions,
   type JobOptions,
   type JobStatus,
+  type PrunedJobs,
   type QueueJobCounts,
   type QueuedJob,
 } from '#core/queue/Queue';
@@ -46,11 +47,14 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
           type: this.options.retryDelayType,
           delay: this.options.retryDelay,
         },
+        // Without these BullMQ keeps finished jobs, payloads included, forever.
+        removeOnComplete: removalAfter(this.options.retention.completed),
+        removeOnFail: removalAfter(this.options.retention.failed),
       },
     });
 
     this.bull.on('error', (error) => {
-      logger.error(`Error in queue ${queue}:`, error);
+      logger.error({ err: error }, `Error in queue ${queue}`);
     });
 
     this.events = new QueueEvents(this.queue, {
@@ -70,7 +74,7 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
     });
 
     this.events.on('error', (err) => {
-      logger.error(`QueueEvents error ${queue}`, err);
+      logger.error({ err }, `QueueEvents error ${queue}`);
     });
   }
 
@@ -84,7 +88,6 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
     const failedJobs = await this.bull.getJobs(['failed']);
     const delayedJobs = await this.bull.getJobs(['delayed']);
     const pendingJobs = await this.bull.getJobs([
-      'paused',
       'wait',
       'waiting',
       'waiting-children',
@@ -146,6 +149,11 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
           name: job.name,
           payload: job.data,
           attempt: job.attemptsMade + 1,
+          // BullMQ keeps no due time for a retry's backoff: first attempts only.
+          readyAt:
+            job.attemptsMade === 0
+              ? new Date(job.timestamp + (job.opts.delay ?? 0))
+              : undefined,
         }),
       {
         connection: this.connection,
@@ -165,20 +173,25 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
     return this.bull.count();
   }
 
+  public async ping(): Promise<void> {
+    const client = await this.bull.getBackend().client;
+    // Lowercase: the ioredis adapter calls the client method of that name.
+    await client.runCommand('ping', []);
+  }
+
   public async jobCounts(): Promise<QueueJobCounts> {
     const counts = await this.bull.getJobCounts(
       'active',
       'failed',
       'waiting',
       'delayed',
-      'paused',
       'prioritized',
     );
 
     return {
       active: counts.active + counts.prioritized,
       failed: counts.failed,
-      pending: counts.waiting + counts.paused,
+      pending: counts.waiting,
       delayed: counts.delayed,
     };
   }
@@ -203,6 +216,16 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
     await this.bull.clean(0, 0, 'failed');
   }
 
+  // BullMQ only applies `age` when another job finishes; this sweeps the rest.
+  public async prune(): Promise<PrunedJobs> {
+    const { completed, failed } = this.options.retention;
+
+    return {
+      completed: (await this.bull.clean(completed, 0, 'completed')).length,
+      failed: (await this.bull.clean(failed, 0, 'failed')).length,
+    };
+  }
+
   public async close(): Promise<void> {
     await this.worker?.close();
     await this.events.close();
@@ -216,4 +239,8 @@ export class RedisQueue<P, R, N extends string> extends Queue<P, R, N> {
   public async resume(): Promise<void> {
     await this.bull.resume();
   }
+}
+
+function removalAfter(ms: number): true | { age: number } {
+  return ms === 0 ? true : { age: Math.ceil(ms / 1000) };
 }

@@ -5,7 +5,7 @@
     class="audit-log-page row justify-center"
   >
     <div
-      class="audit-log-content col-12 col-md-11 col-lg-10 column no-wrap q-gutter-y-lg"
+      class="audit-log-content col-12 col-md-11 col-lg-10 column no-wrap q-gutter-y-md"
     >
       <!-- Icon-only on phones so it stays beside the title. -->
       <page-header
@@ -31,24 +31,21 @@
       <!-- Filters -->
       <div class="filter-row">
         <template v-if="historyEntityId">
-          <q-chip
+          <filter-chip
             removable
-            class="filter-chip filter-chip--active"
+            active
             @remove="historyEntityId = null"
           >
             {{ t('filter.history', { id: shortId(historyEntityId) }) }}
-          </q-chip>
+          </filter-chip>
         </template>
 
         <template v-else>
-          <q-chip
+          <filter-chip
             v-for="option in entityTypeOptions"
             :key="option.value"
             clickable
-            class="filter-chip"
-            :class="{
-              'filter-chip--active': selectedEntityTypes.includes(option.value),
-            }"
+            :active="selectedEntityTypes.includes(option.value)"
             @click="toggleEntityType(option.value)"
           >
             {{ option.label }}
@@ -58,13 +55,12 @@
               size="16px"
               class="q-ml-xs"
             />
-          </q-chip>
+          </filter-chip>
 
-          <q-chip
+          <filter-chip
             v-if="actorOptions.length > 0"
             clickable
-            class="filter-chip"
-            :class="{ 'filter-chip--active': selectedActorIds.length > 0 }"
+            :active="selectedActorIds.length > 0"
           >
             {{ t('filter.actor') }}
             <template v-if="selectedActorIds.length > 0">
@@ -97,13 +93,12 @@
                 </q-item>
               </q-list>
             </q-menu>
-          </q-chip>
+          </filter-chip>
 
-          <q-chip
+          <filter-chip
             clickable
             :removable="!!dateRange"
-            class="filter-chip"
-            :class="{ 'filter-chip--active': !!dateRange }"
+            :active="!!dateRange"
             @remove="dateRange = null"
           >
             <q-icon
@@ -121,12 +116,11 @@
                 @update:model-value="onDateRangeUpdate"
               />
             </q-menu>
-          </q-chip>
+          </filter-chip>
 
-          <q-chip
+          <filter-chip
             clickable
-            class="filter-chip"
-            :class="{ 'filter-chip--active': showSystemEvents }"
+            :active="showSystemEvents"
             @click="showSystemEvents = !showSystemEvents"
           >
             {{ t('filter.showSystemEvents') }}
@@ -136,7 +130,7 @@
               size="16px"
               class="q-ml-xs"
             />
-          </q-chip>
+          </filter-chip>
         </template>
       </div>
 
@@ -153,23 +147,24 @@
       <!-- Empty state -->
       <div
         v-else-if="items.length === 0"
-        class="empty-state column items-center justify-center"
+        class="empty-state bg-surface-container rounded-xl column items-center justify-center"
       >
-        <q-icon
-          name="history"
-          size="64px"
-          class="empty-icon"
+        <q-avatar
+          size="56px"
+          color="secondary-container"
+          text-color="on-secondary-container"
+          icon="history"
         />
-        <div class="text-h6 q-mt-md">
+        <div class="text-subtitle1 text-weight-medium q-mt-md">
           {{ filtered ? t('empty.filteredTitle') : t('empty.title') }}
         </div>
-        <div class="text-body2 text-variant q-mt-xs text-center">
+        <div class="text-body2 text-on-surface-variant q-mt-xs text-center">
           {{ filtered ? t('empty.filteredMessage') : t('empty.message') }}
         </div>
       </div>
 
       <!-- Entries, grouped by day. One virtual item per day heading or entry;
-           the entry rows draw their day's card between them. -->
+           the entry rows paint their day's filled card between them. -->
       <q-virtual-scroll
         v-else
         ref="scroller"
@@ -198,7 +193,7 @@
           >
             <q-item
               :clickable="!!item.entry.openLabel"
-              class="audit-entry"
+              class="audit-entry rounded-lg"
               @click="openEntry(item.entry)"
             >
               <q-item-section
@@ -353,22 +348,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from 'vue';
+import FilterChip from '@/components/common/FilterChip.vue';
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { copyToClipboard, useQuasar, type QVirtualScroll } from 'quasar';
 import { storeToRefs } from 'pinia';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
 import {
   AUDIT_ENTITY_TYPES,
   type AuditActor,
   type AuditEntityType,
   type AuditLogEntry,
   type AuditLogQuery,
-} from '@camp-registration/common/entities';
-import { zonedInstant } from '@camp-registration/common/utils';
+} from '@inscriva/common/entities';
+import { zonedInstant } from '@inscriva/common/utils';
 import { useAPIService } from '@/services/APIService';
 import { useServerList } from '@/composables/serverList';
+import { useRouteQueryParams } from '@/composables/useRouteQueryParams';
 import { useAuditLabels } from '@/composables/audit/auditLabels';
 import { useAuditTimeline } from '@/composables/audit/auditTimeline';
 import {
@@ -402,14 +398,45 @@ const { data: event } = storeToRefs(useEventDetailsStore());
 const eventId = computed(() => String(route.params.eventId));
 const timeZone = computed(() => event.value?.timezone);
 
-const selectedEntityTypes = ref<AuditEntityType[]>([]);
-const selectedActorIds = ref<string[]>([]);
+// The filters live in the URL, so a filtered log can be shared or reloaded.
+// The administration's access review links here with `actorId`, `from` and `to`.
+const { getStringQueryParam, getBooleanQueryParam, setQueryParams } =
+  useRouteQueryParams();
+const queryString = (key: string) => getStringQueryParam(key) || null;
+const queryList = (key: string) => queryString(key)?.split(',') ?? [];
+const queryFrom = queryString('from');
+
+const selectedEntityTypes = ref<AuditEntityType[]>(
+  AUDIT_ENTITY_TYPES.filter((type) => queryList('type').includes(type)),
+);
+const selectedActorIds = ref<string[]>(queryList('actorId'));
 // Public/self-service actions (no actor) tend to dominate the trail — default
 // to hiding them so manager/director activity isn't buried underneath.
-const showSystemEvents = ref(false);
-const dateRange = ref<DateRange | null>(null);
+const showSystemEvents = ref(getBooleanQueryParam('system') ?? false);
+const dateRange = ref<DateRange | null>(
+  queryFrom ? { from: queryFrom, to: queryString('to') ?? queryFrom } : null,
+);
 // Narrows the log to one record's full history, overriding the other filters.
-const historyEntityId = ref<string | null>(null);
+const historyEntityId = ref<string | null>(queryString('history'));
+
+watch(
+  [
+    selectedEntityTypes,
+    selectedActorIds,
+    showSystemEvents,
+    dateRange,
+    historyEntityId,
+  ],
+  () =>
+    setQueryParams({
+      type: selectedEntityTypes.value.join(','),
+      actorId: selectedActorIds.value.join(','),
+      system: showSystemEvents.value || null,
+      from: dateRange.value?.from,
+      to: dateRange.value?.to,
+      history: historyEntityId.value,
+    }),
+);
 
 const filtered = computed(
   () =>
@@ -573,17 +600,8 @@ const dateRangeLabel = computed<string | null>(() => {
   padding-bottom: 24px;
 }
 
-.text-variant {
-  color: var(--md3-on-surface-variant);
-}
-
 .empty-state {
   padding: 48px 16px;
-}
-
-.empty-icon {
-  color: var(--md3-on-surface-variant);
-  opacity: 0.6;
 }
 
 .filter-row {
@@ -608,46 +626,28 @@ const dateRangeLabel = computed<string | null>(() => {
   }
 }
 
-.filter-chip {
-  height: 32px;
-  margin: 0;
-  padding: 0 12px;
-  border: 1px solid var(--md3-outline-variant);
-  border-radius: 8px;
-
-  background: transparent;
-  color: var(--md3-on-surface-variant);
-
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.filter-chip--active {
-  border-color: transparent;
-  background: var(--md3-secondary-container);
-  color: var(--md3-on-secondary-container);
-}
-
 /* Spacing is padding, not margin: QVirtualScroll sizes items by offsetHeight. */
 .audit-day {
   padding: 16px 0 4px;
 }
 
+/* Each row paints its share of the day's card (28px = .rounded-xl); the
+   inset keeps the rounded hover inside it, as in the other settings lists. */
 .audit-row {
-  border-inline: 1px solid var(--md3-outline-variant);
-  border-top: 1px solid var(--md3-outline-variant);
-  overflow: hidden;
+  padding-inline: 8px;
+  background-color: var(--md3-surface-container);
 }
 
 .audit-row--first {
-  border-top-left-radius: 16px;
-  border-top-right-radius: 16px;
+  padding-top: 8px;
+  border-top-left-radius: 28px;
+  border-top-right-radius: 28px;
 }
 
 .audit-row--last {
-  border-bottom: 1px solid var(--md3-outline-variant);
-  border-bottom-left-radius: 16px;
-  border-bottom-right-radius: 16px;
+  padding-bottom: 8px;
+  border-bottom-left-radius: 28px;
+  border-bottom-right-radius: 28px;
 }
 
 .audit-entry {

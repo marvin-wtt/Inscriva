@@ -1,5 +1,5 @@
 import type { ProgramItem } from '#generated/prisma/client';
-import type { ProgramItem as ProgramItemResourceData } from '@camp-registration/common/entities';
+import type { ProgramItem as ProgramItemResourceData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 
 export class ProgramItemResource extends JsonResource<
@@ -10,7 +10,8 @@ export class ProgramItemResource extends JsonResource<
     return {
       id: this.data.id,
       title: this.data.title,
-      details: this.data.details,
+      description: this.data.description,
+      notes: this.data.notes,
       location: this.data.location,
       date: this.data.date ?? null,
       time: this.data.time ?? null,

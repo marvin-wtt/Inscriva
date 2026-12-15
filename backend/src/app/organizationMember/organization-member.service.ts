@@ -1,19 +1,19 @@
 import { BaseService } from '#core/base/BaseService';
 import { injectable } from 'inversify';
 import type { VerifiedAccount } from '#app/user/account.lifecycle';
-import type { AccountDeletionBlocker } from '@camp-registration/common/entities';
+import type { AccountDeletionBlocker } from '@inscriva/common/entities';
 import { permissionRegistry } from '#core/permission/permission.registry';
 import type {
   EventScopedPermission,
   NewsletterPermission,
-  OrganizationPermission,
+  ScopeGrant,
   OrganizationRole,
-} from '@camp-registration/common/permissions';
+} from '@inscriva/common/permissions';
 import {
   ORGANIZATION_EVENT_ACCESS_ROLES,
   ORGANIZATION_EVENT_PERMISSIONS,
   ORGANIZATION_NEWSLETTER_PERMISSIONS,
-} from '@camp-registration/common/permissions';
+} from '@inscriva/common/permissions';
 
 @injectable()
 export class OrganizationMemberService extends BaseService {
@@ -67,7 +67,7 @@ export class OrganizationMemberService extends BaseService {
   async getMemberPermissions(
     organizationId: string,
     userId: string,
-  ): Promise<ReadonlySet<OrganizationPermission> | null> {
+  ): Promise<ReadonlySet<ScopeGrant<'organization'>> | null> {
     const member = await this.getMemberByUserId(organizationId, userId);
     if (member === null) {
       return null;
@@ -76,16 +76,6 @@ export class OrganizationMemberService extends BaseService {
     return new Set(
       permissionRegistry.for('organization').getPermissions(member.role),
     );
-  }
-
-  async hasPermission(
-    organizationId: string,
-    userId: string,
-    permission: OrganizationPermission,
-  ): Promise<boolean> {
-    const permissions = await this.getMemberPermissions(organizationId, userId);
-
-    return permissions?.has(permission) ?? false;
   }
 
   /**

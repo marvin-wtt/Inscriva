@@ -1,6 +1,6 @@
 <template>
   <q-form @submit="onSave">
-    <q-card-section>
+    <div>
       <div class="row q-col-gutter-md">
         <q-input
           v-model="data.currentPassword"
@@ -65,22 +65,21 @@
           </template>
         </q-input>
       </div>
-    </q-card-section>
+    </div>
 
-    <q-card-actions>
+    <div class="row items-center q-gutter-x-sm q-mt-md">
       <m-btn
         :label="t('action.save')"
         type="submit"
         color="primary"
       />
-    </q-card-actions>
+    </div>
   </q-form>
 </template>
 
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
-import type { ProfileUpdateData } from '@camp-registration/common/entities';
+import type { ProfileUpdateData } from '@inscriva/common/entities';
 import { ref } from 'vue';
 
 const { t } = useI18n();

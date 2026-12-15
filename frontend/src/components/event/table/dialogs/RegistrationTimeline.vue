@@ -141,11 +141,7 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useQuasar } from 'quasar';
 import { storeToRefs } from 'pinia';
-import { MBtn } from '@anoyomoose/q2-fresh-paint-md3e/components/Md3eBtn';
-import type {
-  AuditLogEntry,
-  Message,
-} from '@camp-registration/common/entities';
+import type { AuditLogEntry, Message } from '@inscriva/common/entities';
 import { useAuditTimeline } from '@/composables/audit/auditTimeline';
 import {
   useAuditLabels,
@@ -356,6 +352,17 @@ function fromAuditEntry(entry: AuditLogEntry): TimelineEntry[] {
       },
     ];
   }
+  if (entry.action === 'exported') {
+    return [
+      {
+        ...shared,
+        id: entry.id,
+        title: t('exported'),
+        color: 'info',
+        icon: 'download',
+      },
+    ];
+  }
   if (entry.action === 'deleted') {
     return [
       {
@@ -502,6 +509,7 @@ created: 'Registered'
 updated: 'Updated'
 moved: 'Moved to {group}'
 deleted: 'Deleted'
+exported: 'Data exported'
 by: 'by {actor}'
 changedFields: 'Changed:'
 messageSent: 'Message sent'
@@ -520,6 +528,7 @@ created: 'Angemeldet'
 updated: 'Aktualisiert'
 moved: 'Verschoben nach {group}'
 deleted: 'Gelöscht'
+exported: 'Daten exportiert'
 by: 'von {actor}'
 changedFields: 'Geändert:'
 messageSent: 'Nachricht gesendet'
@@ -538,6 +547,7 @@ created: 'Inscrit'
 updated: 'Mis à jour'
 moved: 'Déplacé vers {group}'
 deleted: 'Supprimé'
+exported: 'Données exportées'
 by: 'par {actor}'
 changedFields: 'Modifié :'
 messageSent: 'Message envoyé'
@@ -556,6 +566,7 @@ created: 'Zarejestrowano'
 updated: 'Zaktualizowano'
 moved: 'Przeniesiono do: {group}'
 deleted: 'Usunięto'
+exported: 'Wyeksportowano dane'
 by: 'przez {actor}'
 changedFields: 'Zmieniono:'
 messageSent: 'Wysłano wiadomość'
@@ -574,6 +585,7 @@ created: 'Zaregistrováno'
 updated: 'Aktualizováno'
 moved: 'Přesunuto do: {group}'
 deleted: 'Smazáno'
+exported: 'Údaje exportovány'
 by: 'uživatelem {actor}'
 changedFields: 'Změněno:'
 messageSent: 'Zpráva odeslána'

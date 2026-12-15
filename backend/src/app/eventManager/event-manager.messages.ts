@@ -4,10 +4,10 @@ import type {
   EventInvitation,
   User,
 } from '#generated/prisma/client.js';
-import { translate } from '@camp-registration/common/utils';
-import { localeForCountry } from '@camp-registration/common/locales';
+import { translate } from '@inscriva/common/utils';
+import { localeForCountry } from '@inscriva/common/locales';
 import { MailBase } from '#core/mail/mail.base';
-import { generateUrl } from '#utils/url';
+import { generateWebUrl } from '#utils/url';
 import { resolveActionCardText } from '#core/mail/actionCardText';
 import type { ActionCardProps, LocalContext } from '#views/emails/types';
 
@@ -78,12 +78,12 @@ export class EventManagerInvitationMessage extends EventManagerMessage<{
   protected content() {
     const t = this.getT();
     const event = this.payload.event;
-    const eventName = translate(event.name, this.locale() ?? 'en') ?? '';
-    const url = generateUrl(['management', 'events', event.id]);
+    const eventName = translate(event.name, this.getLocale()) ?? '';
+    const url = generateWebUrl('management.event', { eventId: event.id });
     const vars = { event: { name: eventName } };
 
     return {
-      template: 'manager-invitation',
+      template: 'action-card',
       context: {
         ...resolveActionCardText(t, vars),
         url,

@@ -1,17 +1,16 @@
 <template>
   <q-item
-    class="task-row"
-    :class="{ 'task-row--mine': mine }"
+    class="task-row rounded-lg"
     clickable
   >
     <q-item-section
       avatar
       class="task-checkbox"
     >
-      <q-checkbox
-        :model-value="task.completed"
+      <task-status-toggle
+        :completed="task.completed"
         :disable="!canUpdate"
-        @update:model-value="emit('toggle')"
+        @toggle="emit('toggle')"
       />
     </q-item-section>
 
@@ -19,15 +18,28 @@
       class="task-main cursor-pointer"
       @click="emit('open')"
     >
-      <q-item-label class="row items-center no-wrap q-gutter-x-xs">
+      <q-item-label class="task-heading">
         <span
           class="task-title ellipsis"
           :class="{ 'task-title--done': task.completed }"
         >
           {{ task.title }}
         </span>
+        <span
+          v-if="progress"
+          class="checklist-progress row items-center no-wrap"
+          :class="{
+            'checklist-progress--done': progress.done === progress.total,
+          }"
+        >
+          <q-icon
+            name="checklist"
+            size="14px"
+          />
+          {{ progress.done }}/{{ progress.total }}
+        </span>
         <q-icon
-          v-if="task.notes"
+          v-else-if="task.notes"
           name="notes"
           size="16px"
           class="notes-icon"
@@ -36,11 +48,11 @@
 
       <q-item-label
         caption
-        class="task-caption row items-center q-gutter-x-md"
+        class="task-meta"
       >
         <span
-          class="row items-center q-gutter-x-xs"
-          :class="dueTextClass"
+          class="meta-pill"
+          :class="dueClass"
         >
           <q-icon
             name="event"
@@ -52,9 +64,12 @@
               : t('noDueDate')
           }}
         </span>
-        <span class="row items-center q-gutter-x-xs">
+        <span
+          class="meta-pill"
+          :class="{ 'meta-pill--mine': mine }"
+        >
           <q-icon
-            name="person"
+            :name="task.assigneeId ? 'person' : 'person_off'"
             size="14px"
           />
           {{ assigneeLabel }}
@@ -63,7 +78,7 @@
     </q-item-section>
 
     <q-item-section
-      v-if="canUpdate || canDelete"
+      v-if="canDelete"
       side
       class="task-actions"
     >
@@ -77,23 +92,6 @@
         <q-menu>
           <q-list style="min-width: 180px">
             <q-item
-              v-if="canUpdate"
-              clickable
-              v-close-popup
-              @click="emit('edit')"
-            >
-              <q-item-section avatar>
-                <q-icon
-                  name="edit"
-                  size="sm"
-                />
-              </q-item-section>
-              <q-item-section>
-                {{ t('action.edit') }}
-              </q-item-section>
-            </q-item>
-            <q-item
-              v-if="canDelete"
               clickable
               v-close-popup
               class="text-negative"
@@ -119,9 +117,11 @@
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
 import { computed } from 'vue';
-import type { Task } from '@camp-registration/common/entities';
+import type { Task } from '@inscriva/common/entities';
 import { taskPhaseOf } from '@/utils/taskPhase';
 import { parseLocalDate } from '@/utils/date';
+import { checklistProgress } from '@/utils/taskNotes';
+import TaskStatusToggle from '@/components/event/tasks/TaskStatusToggle.vue';
 
 const { t, d } = useI18n();
 
@@ -136,43 +136,59 @@ const props = defineProps<{
 const emit = defineEmits<{
   toggle: [];
   open: [];
-  edit: [];
   delete: [];
 }>();
 
-const dueTextClass = computed<string>(() => {
-  return `due-text--${taskPhaseOf(props.task)}`;
+const progress = computed(() => checklistProgress(props.task.notes));
+
+const dueClass = computed<string>(() => {
+  return `meta-pill--${taskPhaseOf(props.task)}`;
 });
 </script>
 
 <style scoped>
 .task-row {
-  padding: 12px 16px;
-}
-
-.task-row--mine {
-  border-left: 3px solid var(--md3-primary);
-  padding-left: 13px;
-  background: color-mix(in srgb, var(--md3-primary) 5%, transparent);
+  padding: 12px 8px 12px 12px;
+  min-height: 72px;
 }
 
 .task-checkbox {
   min-width: 0;
-  padding-right: 8px;
+  padding-right: 12px;
 }
 
 .task-main {
   min-width: 0;
 }
 
+.task-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .task-title {
   min-width: 0;
+  font-size: 16px;
   font-weight: 500;
+  line-height: 24px;
+  text-decoration: line-through;
+  text-decoration-color: transparent;
+  transition:
+    color 200ms ease,
+    text-decoration-color 200ms ease;
 }
 
 .task-title--done {
   color: var(--md3-on-surface-variant);
-  text-decoration: line-through;
+  text-decoration-color: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-title {
+    transition: none;
+  }
 }
 
 .notes-icon {
@@ -180,24 +196,59 @@ const dueTextClass = computed<string>(() => {
   color: var(--md3-on-surface-variant);
 }
 
-.task-caption {
-  flex-wrap: wrap;
-}
-
-.due-text--overdue {
-  color: var(--md3-error);
-  font-weight: 600;
-}
-
-.due-text--dueSoon {
-  color: var(--md3-warning);
-  font-weight: 600;
-}
-
-.due-text--upcoming,
-.due-text--noDueDate,
-.due-text--done {
+.checklist-progress {
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--md3-surface-container-highest);
   color: var(--md3-on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.checklist-progress--done {
+  background: var(--md3-primary-container);
+  color: var(--md3-on-primary-container);
+}
+
+/* Small pills: neutral by default, filled only when they need attention. */
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--md3-surface-container-highest);
+  color: var(--md3-on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.meta-pill--overdue {
+  background: var(--md3-error-container);
+  color: var(--md3-on-error-container);
+}
+
+.meta-pill--dueSoon {
+  background: var(--md3-warning-container);
+  color: var(--md3-on-warning-container);
+}
+
+.meta-pill--mine {
+  background: var(--md3-primary-container);
+  color: var(--md3-on-primary-container);
 }
 
 .task-actions {
@@ -209,7 +260,6 @@ const dueTextClass = computed<string>(() => {
 noDueDate: 'No due date'
 action:
   menu: 'Actions'
-  edit: 'Edit'
   delete: 'Delete'
 </i18n>
 
@@ -217,7 +267,6 @@ action:
 noDueDate: 'Kein Fälligkeitsdatum'
 action:
   menu: 'Aktionen'
-  edit: 'Bearbeiten'
   delete: 'Löschen'
 </i18n>
 
@@ -225,7 +274,6 @@ action:
 noDueDate: "Pas d'échéance"
 action:
   menu: 'Actions'
-  edit: 'Modifier'
   delete: 'Supprimer'
 </i18n>
 
@@ -233,7 +281,6 @@ action:
 noDueDate: 'Brak terminu'
 action:
   menu: 'Akcje'
-  edit: 'Edytuj'
   delete: 'Usuń'
 </i18n>
 
@@ -241,6 +288,5 @@ action:
 noDueDate: 'Bez termínu'
 action:
   menu: 'Akce'
-  edit: 'Upravit'
   delete: 'Smazat'
 </i18n>

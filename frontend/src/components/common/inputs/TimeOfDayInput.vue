@@ -4,6 +4,7 @@
     mask="time"
     v-bind="inputProps"
     @focus="onFocus"
+    @blur="completeEntry"
   >
     <template #append>
       <q-icon
@@ -53,6 +54,7 @@ import {
   type ForwardedFieldSlots,
   usePassthroughProps,
 } from '@/composables/passthroughProps';
+import { formatMinutesAsTime, parseTimeInput } from '@/utils/date';
 
 const { t } = useI18n();
 const quasar = useQuasar();
@@ -78,6 +80,14 @@ const popup = useTemplateRef<QPopupProxy>('popup');
 function onFocus() {
   if (quasar.platform.has.touch) {
     popup.value?.show();
+  }
+}
+
+// Completes a partial entry, e.g. `6` → `06:00`.
+function completeEntry() {
+  const minutes = model.value ? parseTimeInput(model.value) : null;
+  if (minutes !== null) {
+    model.value = formatMinutesAsTime(minutes);
   }
 }
 </script>

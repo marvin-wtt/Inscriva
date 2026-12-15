@@ -1,8 +1,10 @@
 import { faker } from '@faker-js/faker/locale/en';
 import { Prisma } from '#generated/prisma/client.js';
+import type { PerGroup } from '@inscriva/common/entities';
 import prisma from '../client.js';
 import { MessageTemplateFactory } from './message-template.factory';
 import { OrganizationFactory } from './organization.factory';
+import { randomReferenceCode } from '#app/finance/finance.sequence';
 
 export const EventFactory = {
   build: (
@@ -25,6 +27,9 @@ export const EventFactory = {
     const maxParticipants = faker.number.int({ min: 1, max: 100 });
 
     const countries = data.countries ?? ['de'];
+    // Minor units.
+    const price = (data.price ??
+      faker.number.int({ min: 0, max: 1000 }) * 100) as PerGroup<number>;
     return {
       // Give the event an owner unless the caller named one.
       organization: data.organization ?? {
@@ -32,7 +37,7 @@ export const EventFactory = {
       },
       listed: faker.datatype.boolean(),
       countries,
-      name: faker.lorem.word(),
+      name: { default: faker.lorem.word() },
       organizer: faker.company.name(),
       contactEmail: faker.internet.email(),
       maxParticipants,
@@ -40,8 +45,8 @@ export const EventFactory = {
       maxAge,
       startAt,
       endAt,
-      price: faker.number.int({ min: 0, max: 1000 }),
-      location: faker.location.city(),
+      price,
+      location: { default: faker.location.city() },
       form: {},
       themes: {},
       createdAt,
@@ -52,6 +57,9 @@ export const EventFactory = {
         },
       },
       registrationOpensAt: faker.date.past(),
+      finance: { create: { referenceCode: randomReferenceCode() } },
+      // Fees without a group default fall back to the first fund.
+      financeFunds: { create: { name: { en: 'Shared funds' } } },
       ...data,
     };
   },

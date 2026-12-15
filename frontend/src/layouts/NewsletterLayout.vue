@@ -1,5 +1,10 @@
 <template>
-  <general-layout :title="title">
+  <general-layout
+    :title="title"
+    :admin-access="adminAccessSubject"
+    :not-found="newsletterMissing ? 'newsletter' : undefined"
+    :subject-loading="lookingUp"
+  >
     <template #toolbar>
       <workspace-switcher />
     </template>
@@ -11,13 +16,14 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import GeneralLayout from '@/components/layout/GeneralLayout.vue';
 import WorkspaceSwitcher from '@/components/layout/WorkspaceSwitcher.vue';
 import { useAuthStore } from '@/stores/auth-store';
 import { useNewsletterStore } from '@/stores/newsletter-store';
 import { useRoute } from 'vue-router';
+import type { AdminAccessSubject } from '@/composables/adminAccess';
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -28,6 +34,12 @@ const newsletterId = computed<string | undefined>(() => {
   const value = route.params.newsletterId;
   return Array.isArray(value) ? value[0] : value;
 });
+
+const adminAccessSubject = computed<AdminAccessSubject | undefined>(() =>
+  newsletterId.value
+    ? { scope: 'newsletter', id: newsletterId.value }
+    : undefined,
+);
 
 const title = computed<string>(() => {
   const id = newsletterId.value;
@@ -41,10 +53,32 @@ const title = computed<string>(() => {
   );
 });
 
-onMounted(async () => {
+const newsletterMissing = ref<boolean>(false);
+const lookingUp = ref<boolean>(false);
+
+void initialize();
+
+async function initialize() {
   await authStore.init();
   await newsletterStore.fetchData();
-});
+}
+
+watch(
+  newsletterId,
+  async (id) => {
+    newsletterMissing.value = false;
+    lookingUp.value = !!id;
+    if (!id) {
+      return;
+    }
+    const exists = await newsletterStore.fetchById(id);
+    if (id === newsletterId.value) {
+      newsletterMissing.value = !exists;
+      lookingUp.value = false;
+    }
+  },
+  { immediate: true },
+);
 </script>
 
 <i18n lang="yaml" locale="en">

@@ -1,6 +1,7 @@
 export interface IconMapping {
   value: string | number;
-  icon: string;
+  // null shows no icon for this value instead of the fallback.
+  icon: string | null;
   color: string;
 }
 

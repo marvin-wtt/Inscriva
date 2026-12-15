@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  eventGroup,
-  eventGroupFields,
+  mapPerGroup,
   forGroup,
   sumGroupValues,
-  translate,
-} from '../../../src/utils/translatable.js';
+} from '../../../src/utils/perGroup.js';
+import { translate } from '../../../src/utils/translatable.js';
 import { localeForCountry, localesForCountries } from '../../../src/locales.js';
 
 describe('translate', () => {
@@ -21,9 +20,51 @@ describe('translate', () => {
     expect(translate({ fr: 'Salut' }, 'pl')).toBe('Salut');
   });
 
-  it('should pass a plain value through', () => {
-    expect(translate('Hello', 'de')).toBe('Hello');
+  it('should resolve country keys for the language they write in', () => {
+    const name = { gb: 'Summer Camp', de: 'Sommerlager' };
+
+    expect(translate(name, 'en-US')).toBe('Summer Camp');
+    expect(translate({ de: 'Sommerlager', gb: 'Summer Camp' }, 'en')).toBe(
+      'Summer Camp',
+    );
+    expect(translate(name, 'de-DE')).toBe('Sommerlager');
+  });
+
+  it("should prefer the reader's own country", () => {
+    const name = { gb: 'Summer Camp', us: 'Summer Kamp' };
+
+    expect(translate(name, 'en-US')).toBe('Summer Kamp');
+    expect(translate(name, 'en-GB')).toBe('Summer Camp');
+  });
+
+  it('should map a country code to its language', () => {
+    expect(translate({ de: 'Sommerlager', cs: 'Letni tabor' }, 'cz')).toBe(
+      'Letni tabor',
+    );
+  });
+
+  it('should skip empty entries', () => {
+    expect(translate({ de: '', en: 'Hello' }, 'de')).toBe('Hello');
+    expect(translate({ en: '', fr: 'Salut' }, 'de')).toBe('Salut');
+  });
+
+  it('should read the untranslated text for a locale without its own', () => {
+    expect(translate({ default: 'Sommercamp' }, 'pl')).toBe('Sommercamp');
+    expect(translate({ default: 'Camp', de: 'Lager' }, 'de')).toBe('Lager');
+  });
+
+  it('should prefer the untranslated text over the fallback locale', () => {
+    expect(translate({ en: 'Hello', default: 'Servus' }, 'pl')).toBe('Servus');
+    expect(translate({ en: 'Hello', default: '' }, 'pl')).toBe('Hello');
+  });
+
+  it('should resolve nothing for no value', () => {
     expect(translate(null, 'de')).toBeUndefined();
+    expect(translate('', 'de')).toBeUndefined();
+  });
+
+  it('should read a bare string as untranslated text', () => {
+    expect(translate('Name', 'de')).toBe('Name');
   });
 });
 
@@ -41,22 +82,6 @@ describe('forGroup', () => {
   it('should resolve a value that is the same in every country', () => {
     expect(forGroup(12, 'de')).toBe(12);
     expect(forGroup({ de: 10, fr: 10 }, null)).toBe(10);
-  });
-});
-
-describe('eventGroup', () => {
-  it('should prefer the selected country', () => {
-    expect(eventGroup({ countries: ['de', 'fr'] }, 'FR')).toBe('fr');
-  });
-
-  it("should fall back to the event's only country", () => {
-    expect(eventGroup({ countries: ['gb'] }, null)).toBe('gb');
-    expect(eventGroup({ countries: ['de', 'fr'] }, undefined)).toBeNull();
-  });
-
-  it("should ignore a selection the event doesn't run in", () => {
-    expect(eventGroup({ countries: ['de'] }, 'at')).toBe('de');
-    expect(eventGroup({ countries: ['de', 'fr'] }, 'at')).toBeNull();
   });
 });
 
@@ -83,36 +108,15 @@ describe('sumGroupValues', () => {
   });
 });
 
-describe('eventGroupFields', () => {
-  const event = {
-    organizer: { de: 'Verein', fr: 'Association' },
-    contactEmail: { de: 'de@test', fr: 'fr@test' },
-    maxParticipants: { de: 10, fr: 10 },
-    freePlaces: { de: 3, fr: 0 },
-  };
-
-  it('should resolve every field for the country', () => {
-    expect(eventGroupFields(event, 'fr')).toEqual({
-      organizer: 'Association',
-      contactEmail: 'fr@test',
-      maxParticipants: 10,
-      freePlaces: 0,
-    });
+describe('mapPerGroup', () => {
+  it('maps the one value', () => {
+    expect(mapPerGroup(150, (value) => value * 100)).toBe(15000);
   });
 
-  it('should cover every country without one, but never guess free places', () => {
-    expect(eventGroupFields(event, null)).toEqual({
-      organizer: 'Verein / Association',
-      contactEmail: 'de@test, fr@test',
-      maxParticipants: 20,
-      freePlaces: null,
-    });
-  });
-
-  it('should treat a country the event has no value for like no country', () => {
-    expect(eventGroupFields(event, 'pl')).toMatchObject({
-      organizer: 'Verein / Association',
-      freePlaces: null,
+  it('maps each group’s value', () => {
+    expect(mapPerGroup({ de: 150, pl: 120 }, (value) => value * 100)).toEqual({
+      de: 15000,
+      pl: 12000,
     });
   });
 });

@@ -18,6 +18,7 @@ export default {
         registrationOpensAt: 'Rejestracja otwiera się',
         registrationClosesAt: 'Rejestracja zamyka się',
         confirmationMode: 'Tryb potwierdzenia',
+        archivedAt: 'Zarchiwizowane',
         countries: 'Kraje',
         name: 'Nazwa',
         organizer: 'Organizator',
@@ -31,10 +32,31 @@ export default {
         location: 'Lokalizacja',
         timezone: 'Strefa czasowa',
         form: 'Formularz rejestracyjny',
+        payoutNumberPrefix: 'Prefiks numerów wypłat',
+        incomeNumberPrefix: 'Prefiks numerów przychodów',
+        transferNumberPrefix: 'Prefiks numerów przeniesień',
+        locked: 'Finanse',
+      },
+      values: {
+        locked: {
+          true: 'Zablokowane',
+          false: 'Odblokowane',
+        },
       },
     },
     registration: {
       label: 'Zgłoszenie',
+      actions: {
+        payment_recorded: 'Zarejestrowano płatność',
+        payment_updated: 'Zmieniono płatność',
+        payment_deleted: 'Usunięto płatność',
+        payment_refunded: 'Zwrócono opłatę',
+        payment_refund_deleted: 'Usunięto zwrot',
+        payment_settled: 'Rozliczono płatności przy usunięciu',
+        amount_due_adjusted: 'Ustalono kwotę należną',
+        amount_due_reset: 'Przywrócono kwotę z wyceny',
+        exported: 'Wyeksportowano dane',
+      },
       fields: {
         data: 'Odpowiedź z formularza',
         customData: 'Pole niestandardowe',
@@ -42,12 +64,31 @@ export default {
         status: 'Status',
         country: 'Kraj',
         group: 'Grupa',
+        amount: 'Kwota',
+        method: 'Metoda płatności',
+        paidOn: 'Zapłacono',
+        refundedOn: 'Zwrócono',
+        amountDueReduction: 'Odjęto od kwoty należnej',
+        refunded: 'Zwrócono',
+        held: 'Zatrzymano',
+        settlement: 'Rozliczenie',
+        quotedAmount: 'Wycena',
+        from: 'Z',
+        to: 'Na',
       },
       values: {
         status: {
           ACCEPTED: 'Zaakceptowano',
           PENDING: 'Oczekuje',
           WAITLISTED: 'Lista oczekujących',
+        },
+        method: {
+          BANK_TRANSFER: 'Przelew',
+          CASH: 'Gotówka',
+          OTHER: 'Inne',
+        },
+        settlement: {
+          RETAINED: 'Zatrzymano',
         },
       },
       reasons: {
@@ -74,6 +115,7 @@ export default {
         role: {
           DIRECTOR: 'Kierownictwo',
           COORDINATOR: 'Koordynacja',
+          TREASURER: 'Skarbnik',
           COUNSELOR: 'Opieka',
           VIEWER: 'Podgląd',
         },
@@ -90,6 +132,119 @@ export default {
       view: 'Zobacz wiadomość',
       gone: 'Ta wiadomość już nie istnieje',
     },
+    expense: {
+      label: 'Wydatek',
+      fields: {
+        fundId: 'Kasa',
+        type: 'Rodzaj',
+        amount: 'Kwota',
+        originalAmount: 'Kwota pierwotna',
+        originalCurrency: 'Waluta pierwotna',
+        date: 'Data dowodu',
+        paidOn: 'Opłacono',
+        description: 'Opis',
+        categoryId: 'Kategoria',
+        paidByUserId: 'Zapłacone przez',
+        paidByName: 'Zapłacone przez (nazwa)',
+        files: 'Pliki paragonów',
+        receiptNumber: 'Numer paragonu',
+      },
+      values: {
+        type: {
+          EXPENSE: 'Wydatek',
+          REFUND: 'Zwrot',
+        },
+      },
+    },
+    financeCategory: {
+      label: 'Kategoria finansowa',
+      fields: {
+        name: 'Nazwa',
+        parentId: 'Grupa',
+        position: 'Pozycja',
+        archivedAt: 'Zarchiwizowana',
+      },
+    },
+    financeFund: {
+      label: 'Kasa',
+      fields: {
+        name: 'Nazwa',
+        kind: 'Rodzaj',
+        bankAccountHolder: 'Właściciel konta',
+        bankIban: 'IBAN',
+        bankBic: 'BIC',
+        openingBalance: 'Saldo początkowe',
+        position: 'Pozycja',
+        archivedAt: 'Zarchiwizowana',
+      },
+    },
+    fundTransfer: {
+      label: 'Przeniesienie między kasami',
+      fields: {
+        fromFundId: 'Z',
+        toFundId: 'Do',
+        amount: 'Kwota',
+        transferredOn: 'Data przeniesienia',
+        note: 'Notatka',
+        locale: 'Język dokumentu',
+        files: 'Dokumenty',
+      },
+    },
+    retention: {
+      label: 'Przechowywanie danych',
+      actions: {
+        postponed: 'Termin przesunięty',
+        sensitive_purged: 'Dane wrażliwe usunięte',
+        registrations_purged: 'Wszystkie zgłoszenia usunięte',
+      },
+      fields: {
+        count: 'Zgłoszenia objęte',
+        postponedUntil: 'Przesunięto na',
+      },
+      kinds: {
+        sensitive: 'Dane wrażliwe',
+        registrations: 'Wszystkie dane zgłoszeń',
+      },
+    },
+    income: {
+      label: 'Przychód',
+      fields: {
+        fundId: 'Kasa',
+        amount: 'Kwota',
+        originalAmount: 'Kwota pierwotna',
+        originalCurrency: 'Waluta pierwotna',
+        receivedOn: 'Data wpływu',
+        description: 'Opis',
+        payerName: 'Od',
+        categoryId: 'Kategoria',
+        files: 'Dokumenty',
+      },
+    },
+    payout: {
+      label: 'Wypłata',
+      actions: {
+        signed: 'Podpisano',
+        unsigned: 'Podpis usunięty',
+      },
+      fields: {
+        fundId: 'Kasa',
+        scans: 'Skany',
+        recipientUserId: 'Odbiorca',
+        recipientName: 'Odbiorca (nazwa)',
+        direction: 'Kierunek',
+        amount: 'Kwota',
+        note: 'Notatka',
+        number: 'Numer',
+        paidOn: 'Zapłacono',
+        signedAt: 'Podpisano',
+      },
+      values: {
+        direction: {
+          OUT: 'Wypłacone',
+          IN: 'Zwrócone',
+        },
+      },
+    },
     messageTemplate: {
       label: 'Automatyczny e-mail',
       fields: {
@@ -100,6 +255,7 @@ export default {
         priority: 'Priorytet',
         replyTo: 'Adres odpowiedzi',
         attachments: 'Załączniki',
+        paused: 'Wstrzymany',
       },
       values: {
         trigger: {
@@ -110,7 +266,15 @@ export default {
             'Rejestracja z listy oczekujących zaakceptowana',
           registration_updated: 'Rejestracja zaktualizowana',
           registration_canceled: 'Rejestracja anulowana',
+          payment_received: 'Płatność otrzymana',
         },
+      },
+    },
+    adminAccessGrant: {
+      label: 'Dostęp administratora',
+      actions: {
+        granted: 'Przyznano',
+        ended: 'Zakończono wcześniej',
       },
     },
   },

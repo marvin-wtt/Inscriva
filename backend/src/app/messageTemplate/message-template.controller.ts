@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import validator from './message-template.validation.js';
 import { MessageTemplateService } from './message-template.service.js';
 import httpStatus from 'http-status';
-import ApiError from '#utils/ApiError';
+import ApiError from '#core/router/ApiError';
 import { MessageTemplateResource } from '#app/messageTemplate/message-template.resource';
 import { BaseController } from '#core/base/BaseController';
 import { inject, injectable } from 'inversify';
@@ -69,14 +69,14 @@ export class MessageTemplateController extends BaseController {
 
   async update(req: Request, res: Response) {
     const {
-      body: { subject, body, priority, attachmentIds },
+      body: { subject, body, priority, paused, attachmentIds },
     } = await req.validate(validator.update);
     const messageTemplate = req.modelOrFail('messageTemplate');
 
     const template = await this.messageTemplateService.updateMessageTemplate(
       messageTemplate.id,
       messageTemplate.eventId,
-      { subject, body, priority, attachmentIds },
+      { subject, body, priority, paused, attachmentIds },
       req.sessionId,
     );
 

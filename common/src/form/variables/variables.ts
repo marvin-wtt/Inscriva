@@ -1,9 +1,13 @@
 import type { SurveyModel } from 'survey-core';
 import type { PerGroup, Translatable } from '../../entities/index.js';
+import { eventGroup, eventGroupFields } from '../../domain/event/index.js';
+import { groupPrice } from '../../domain/payment/index.js';
 import {
-  eventGroup,
-  eventGroupFields,
+  formatMoney,
+  fromMinorUnits,
+  naiveDateTimeToUtcCarrier,
   translate,
+  uniformSpaces,
   utcCarrierToNaiveDateTime,
 } from '../../utils/index.js';
 
@@ -19,7 +23,9 @@ export interface Data {
   minAge: number;
   maxAge: number;
   location: Translatable | null;
-  price: number;
+  /** Minor units, as stored; the form sees the group's, in major units. */
+  price: PerGroup<number>;
+  currency?: string;
   freePlaces: PerGroup<number> | null;
   logo?: string | null;
 }
@@ -38,6 +44,8 @@ const EVENT_VARIABLES = [
   'maxAge',
   'location',
   'price',
+  'priceWithCurrency',
+  'currency',
   'logo',
 ] as const;
 
@@ -51,7 +59,7 @@ const GROUP_FIELDS: Record<GroupVariable, true> = {
   organizer: true,
   contactEmail: true,
   maxParticipants: true,
-  freePlaces: true,
+  waitingList: true,
 };
 
 const GROUP_VARIABLES = Object.keys(GROUP_FIELDS) as GroupVariable[];
@@ -64,6 +72,15 @@ export const VARIABLE_NAMES: readonly string[] = [
   'event.group',
   '_validationEnabled',
 ];
+
+/**
+ * Whether a form reads `{event.waitingList}`. SurveyJS only reaches a
+ * variable by its name in the form's own strings (texts, conditions,
+ * expressions), matched case-insensitively.
+ */
+export function readsWaitingList(form: object): boolean {
+  return /event\.waitinglist/i.test(JSON.stringify(form));
+}
 
 export interface VariableOptions {
   // The group chosen before the form, by its country code. Without one, only
@@ -85,6 +102,9 @@ export const setVariables = (
   // One representation on every side, so expressions over them agree.
   const startAt = naiveDateTime(data.startAt);
   const endAt = naiveDateTime(data.endAt);
+  const group = eventGroup(data, options.group);
+  const currency = data.currency ?? 'EUR';
+  const price = groupPrice(data.price, group);
 
   const values: Record<EventVariable, unknown> = {
     countries: data.countries,
@@ -98,7 +118,11 @@ export const setVariables = (
     minAge: data.minAge,
     maxAge: data.maxAge,
     location: translate(data.location, locale) ?? null,
-    price: data.price,
+    // Major units, like the prices form authors give choices: for expressions.
+    price: fromMinorUnits(price, currency),
+    // For text: with its currency, as the form's language writes it.
+    priceWithCurrency: formatMoney(price, currency, locale),
+    currency,
     logo: data.logo ?? null,
   };
 
@@ -108,7 +132,6 @@ export const setVariables = (
 
   model.setVariable('_validationEnabled', model.validationEnabled);
 
-  const group = eventGroup(data, options.group);
   const fields = eventGroupFields(data, group);
   model.setVariable('event.group', group);
   for (const name of GROUP_VARIABLES) {
@@ -116,54 +139,50 @@ export const setVariables = (
   }
 };
 
+// An ISO string with an offset: a UTC carrier after a JSON round trip, as in
+// a queued mail's payload.
+const CARRIER_JSON = /(Z|[+-]\d{2}:?\d{2})$/;
+
 // Naive digits as written; a `Date` is the backend's UTC carrier of them.
-const naiveDateTime = (value: Date | string): string =>
-  typeof value === 'string' ? value : utcCarrierToNaiveDateTime(value);
+const naiveDateTime = (value: Date | string): string => {
+  if (typeof value !== 'string') {
+    return utcCarrierToNaiveDateTime(value);
+  }
 
+  return CARRIER_JSON.test(value)
+    ? utcCarrierToNaiveDateTime(new Date(value))
+    : value;
+};
+
+const FALLBACK_LOCALE = 'en-US';
+
+/**
+ * Dates and times of naive digits, alike on every side: read as a UTC carrier
+ * and formatted in UTC, so the runtime's own zone never moves them (a time in
+ * its DST gap would), and with uniform spaces.
+ */
 const converter = (locale: string) => {
-  const fallbackLocale = 'en-US';
-
-  function toDate(timestamp: Date | string): string | undefined {
-    const date =
-      typeof timestamp === 'string' ? new Date(timestamp) : timestamp;
+  const format = (naive: string, options: Intl.DateTimeFormatOptions) => {
+    let date: Date;
+    try {
+      date = naiveDateTimeToUtcCarrier(naive);
+    } catch {
+      // No date set (yet): the variable stays empty.
+      return undefined;
+    }
+    const utc = { ...options, timeZone: 'UTC' };
 
     try {
-      return toDateString(date, locale);
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (ignored) {
-      return toDateString(date, fallbackLocale);
+      return uniformSpaces(date.toLocaleString(locale, utc));
+    } catch {
+      return uniformSpaces(date.toLocaleString(FALLBACK_LOCALE, utc));
     }
-  }
-
-  function toDateString(date: Date, locale: string): string {
-    return date.toLocaleDateString(locale, {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  }
-
-  function toTime(timestamp: Date | string): string | undefined {
-    const date =
-      typeof timestamp === 'string' ? new Date(timestamp) : timestamp;
-    try {
-      return toTimeString(date, locale);
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (ignored) {
-      return toTimeString(date, fallbackLocale);
-    }
-  }
-
-  function toTimeString(date: Date, locale: string): string {
-    return date.toLocaleTimeString(locale, {
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  }
+  };
 
   return {
-    toDate,
-    toTime,
+    toDate: (naive: string) =>
+      format(naive, { day: '2-digit', month: '2-digit', year: 'numeric' }),
+    toTime: (naive: string) =>
+      format(naive, { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }),
   };
 };

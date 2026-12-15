@@ -13,9 +13,9 @@
         <translated-input
           v-model="data.name"
           :label="t('field.name.label')"
+          :placeholder="t('field.name.placeholder')"
           :rules="[
-            (val: string | Record<string, string> | undefined) =>
-              !!val || t('field.name.rule.required'),
+            (val: string | undefined) => !!val || t('field.name.rule.required'),
           ]"
           :locales="locales"
           hide-bottom-space
@@ -128,8 +128,9 @@
             <translated-input
               v-model="slot.name"
               :label="t('field.slotName.label')"
+              :placeholder="t('field.slotName.placeholder')"
               :rules="[
-                (val: string | Record<string, string> | undefined) =>
+                (val: string | undefined) =>
                   !!val || t('field.slotName.rule.required'),
               ]"
               :locales="locales"
@@ -209,7 +210,7 @@ import type {
   ChoreEffort,
   ChoreEligibility,
   Translatable,
-} from '@camp-registration/common/entities';
+} from '@inscriva/common/entities';
 import { useChoreAssignmentStore } from '@/stores/chore-assignment-store';
 import TranslatedInput from '@/components/common/inputs/TranslatedInput.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
@@ -247,7 +248,7 @@ const hasMultipleGroups = computed<boolean>(
 );
 
 const data = reactive<Required<Omit<ChoreCreateData, 'slots'>>>({
-  name: props.chore?.name ?? '',
+  name: props.chore?.name ?? {},
   defaultCount: props.chore?.defaultCount ?? null,
   supervisorCount: props.chore?.supervisorCount ?? 0,
   eligibility: props.chore?.eligibility ?? 'PARTICIPANTS',
@@ -317,7 +318,7 @@ function newSlot(from: Omit<EditableSlot, 'id' | 'key' | 'name'>) {
   return {
     id: undefined,
     key: nextKey++,
-    name: '',
+    name: {},
     headcount: from.headcount,
     supervisorCount: from.supervisorCount,
     effort: from.effort,
@@ -412,6 +413,7 @@ title:
 field:
   name:
     label: 'Name'
+    placeholder: 'E.g. Kitchen duty'
     rule:
       required: 'The name is required'
   eligibility:
@@ -427,6 +429,7 @@ field:
   slotNumber: 'Slot {number}'
   slotName:
     label: 'Name'
+    placeholder: 'E.g. Breakfast'
     rule:
       required: 'The name is required'
   balanceGroups:
@@ -459,6 +462,7 @@ title:
 field:
   name:
     label: 'Name'
+    placeholder: 'Z. B. Küchendienst'
     rule:
       required: 'Der Name ist erforderlich'
   eligibility:
@@ -474,6 +478,7 @@ field:
   slotNumber: 'Zeitfenster {number}'
   slotName:
     label: 'Name'
+    placeholder: 'Z. B. Frühstück'
     rule:
       required: 'Der Name ist erforderlich'
   balanceGroups:
@@ -506,6 +511,7 @@ title:
 field:
   name:
     label: 'Nom'
+    placeholder: 'Par ex. Vaisselle'
     rule:
       required: 'Le nom est requis'
   eligibility:
@@ -521,6 +527,7 @@ field:
   slotNumber: 'Créneau {number}'
   slotName:
     label: 'Nom'
+    placeholder: 'Par ex. Petit-déjeuner'
     rule:
       required: 'Le nom est requis'
   balanceGroups:
@@ -553,6 +560,7 @@ title:
 field:
   name:
     label: 'Nazwa'
+    placeholder: 'Np. Dyżur w kuchni'
     rule:
       required: 'Nazwa jest wymagana'
   eligibility:
@@ -568,6 +576,7 @@ field:
   slotNumber: 'Przedział {number}'
   slotName:
     label: 'Nazwa'
+    placeholder: 'Np. Śniadanie'
     rule:
       required: 'Nazwa jest wymagana'
   balanceGroups:
@@ -600,6 +609,7 @@ title:
 field:
   name:
     label: 'Název'
+    placeholder: 'Např. Služba v kuchyni'
     rule:
       required: 'Název je povinný'
   eligibility:
@@ -615,6 +625,7 @@ field:
   slotNumber: 'Blok {number}'
   slotName:
     label: 'Název'
+    placeholder: 'Např. Snídaně'
     rule:
       required: 'Název je povinný'
   balanceGroups:

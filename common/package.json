@@ -1,20 +1,36 @@
 {
-  "name": "@camp-registration/common",
-  "version": "0.0.1",
+  "name": "@inscriva/common",
+  "version": "1.9.0",
+  "description": "Shared types, entities, SurveyJS form extensions, permissions and utilities for the Inscriva event registration platform",
+  "keywords": [
+    "inscriva",
+    "event-management",
+    "event-registration",
+    "registration",
+    "camp",
+    "seminar",
+    "youth-exchange",
+    "international-events",
+    "multilingual",
+    "surveyjs",
+    "form-builder",
+    "rbac",
+    "permissions",
+    "typescript"
+  ],
   "type": "module",
   "private": true,
-  "description": "Common utils for camp registration",
   "author": "marvin-wtt <31454580+marvin-wtt@users.noreply.github.com>",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/marvin-wtt/Inscriva#readme",
+  "bugs": {
+    "url": "https://github.com/marvin-wtt/Inscriva/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/marvin-wtt/CampRegistration.git",
+    "url": "https://github.com/marvin-wtt/Inscriva",
     "directory": "common"
   },
-  "bugs": {
-    "url": "https://github.com/marvin-wtt/CampRegistration/issues"
-  },
-  "homepage": "https://github.com/marvin-wtt/CampRegistration#readme",
-  "license": "ISC",
   "scripts": {
     "clean": "rimraf ./dist/ && rimraf ./node_modules/",
     "build": "tsc",
@@ -27,17 +43,21 @@
   },
   "main": "dist/index.js",
   "exports": {
+    "./brand": "./dist/brand/index.js",
     "./form": "./dist/form/index.js",
+    "./captcha": "./dist/captcha/index.js",
     "./entities": "./dist/entities/index.js",
+    "./domain/*": "./dist/domain/*/index.js",
     "./locales": "./dist/locales.js",
     "./permissions": "./dist/permissions/index.js",
     "./privacy": "./dist/privacy/index.js",
     "./realtime": "./dist/realtime/index.js",
+    "./routes": "./dist/routes/index.js",
     "./settings": "./dist/settings/index.js",
+    "./shell": "./dist/shell/index.js",
     "./utils": "./dist/utils/index.js"
   },
   "imports": {
-    "#enteties": "./src/enteties/index.js",
     "#permissions": "./src/permissions/index.js"
   },
   "devDependencies": {
@@ -49,12 +69,16 @@
     "prettier": "^3.8.4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.61.0",
+    "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.0.5"
   },
   "peerDependencies": {
-    "survey-core": "^3.2.1"
+    "survey-core": "^3.2.4"
   },
   "engines": {
-    "node": ">=22 <25"
+    "node": ">=24"
+  },
+  "dependencies": {
+    "ibantools": "^4.5.4"
   }
 }

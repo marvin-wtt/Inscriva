@@ -21,19 +21,23 @@ export default {
     gender: 'Genre',
     nationality: 'Nationalité',
     contact: 'Coordonnées (e-mail, téléphone)',
-    guardian_contact: 'Coordonnées des parents ou du représentant légal',
+    contact_persons:
+      "Personnes à contacter (parents, représentants légaux, contacts d'urgence)",
     address: 'Adresse postale',
-    emergency_contact: "Contact d'urgence",
     identity_document: "Données du document d'identité ou de voyage",
-    health: 'Informations de santé',
+    health: 'Informations de santé, y compris les médicaments',
     disability_support: "Handicap et besoins d'accompagnement",
     allergies: 'Allergies',
-    medication: 'Médicaments',
     dietary: 'Besoins alimentaires',
     religion: 'Appartenance religieuse',
     insurance_details: "Données d'assurance",
     payment: 'Données de paiement',
     photos: 'Photographies',
+    // Retired: merged into contact_persons and health. Kept for notice
+    // versions published before the merge.
+    guardian_contact: 'Coordonnées des parents ou du représentant légal',
+    emergency_contact: "Contact d'urgence",
+    medication: 'Médicaments',
   },
 
   recipient: {
@@ -45,27 +49,30 @@ export default {
     funding_body: "L'organisme financeur",
     medical_provider: 'Les médecins et les services de secours',
     public_authority: 'Les autorités publiques',
+    partner_organization: 'Une organisation partenaire ou co-organisatrice',
+    participants: 'Les autres participants',
+    it_service_provider:
+      'Les prestataires informatiques (p. ex. e-mail, stockage en ligne, comptabilité)',
     payment_provider: 'Le prestataire de paiement',
     platform_operator: "L'exploitant de cette plateforme d'inscription",
   },
 
   legalBasis: {
-    contract: "Exécution d'un contrat (art. 6, § 1, b, RGPD)",
-    legal_obligation: "Respect d'une obligation légale (art. 6, § 1, c, RGPD)",
-    vital_interests: 'Sauvegarde des intérêts vitaux (art. 6, § 1, d, RGPD)',
-    legitimate_interests: 'Intérêts légitimes (art. 6, § 1, f, RGPD)',
-    consent: 'Consentement (art. 6, § 1, a, RGPD)',
-    public_task: "Mission d'intérêt public (art. 6, § 1, e, RGPD)",
+    contract: "Exécution d'un contrat",
+    legal_obligation: "Respect d'une obligation légale",
+    vital_interests: 'Sauvegarde des intérêts vitaux',
+    legitimate_interests: 'Intérêts légitimes',
+    consent: 'Consentement',
+    public_task: "Mission d'intérêt public",
   },
 
   specialCategoryBasis: {
-    explicit_consent: 'Consentement explicite (art. 9, § 2, a, RGPD)',
-    vital_interests: 'Sauvegarde des intérêts vitaux (art. 9, § 2, c, RGPD)',
-    health_care: 'Soins de santé ou action sociale (art. 9, § 2, h, RGPD)',
-    nonprofit_body:
-      "Activités légitimes d'un organisme à but non lucratif (art. 9, § 2, d, RGPD)",
-    legal_claims:
-      'Constatation ou défense de droits en justice (art. 9, § 2, f, RGPD)',
+    explicit_consent: 'Consentement explicite',
+    vital_interests: 'Sauvegarde des intérêts vitaux',
+    health_care: 'Soins de santé ou action sociale',
+    nonprofit_body: "Activités légitimes d'un organisme à but non lucratif",
+    legal_claims: 'Constatation ou défense de droits en justice',
+    public_interest: "Motif d'intérêt public important prévu par la loi",
   },
 
   specialCategoryCondition: {
@@ -79,11 +86,8 @@ export default {
       'Uniquement si les données sont traitées par une personne soumise au secret professionnel, ou sous sa responsabilité, par exemple un médecin ou un infirmier.',
     legal_claims:
       "Uniquement pour constater, exercer ou défendre un droit en justice, par exemple un constat d'accident conservé pour un litige d'assurance.",
-  },
-
-  retentionAnchor: {
-    event_end: "après la fin de l'événement",
-    submission: "après l'envoi de l'inscription",
+    public_interest:
+      "Uniquement si une loi de l'UE ou de votre pays impose ou autorise le traitement ; indiquez cette loi ci-dessous. Demandez un avis juridique avant de vous y appuyer.",
   },
 
   retentionUntil: {
@@ -99,25 +103,23 @@ export default {
     adequacy: "une décision d'adéquation de la Commission européenne",
     scc: 'des clauses contractuelles types',
     bcr: "des règles d'entreprise contraignantes",
-    derogation: "une dérogation au titre de l'art. 49 RGPD",
+    derogation: 'une dérogation',
   },
 
   /** Voir `en-US/privacy.ts`. */
   editor: {
     field: {
       art9Basis: 'Base légale',
-      art9Other: 'Utiliser une autre base légale',
+      legalReference: 'Texte de loi applicable',
+      legalReferenceHint:
+        "La disposition sur laquelle vous vous appuyez, par ex. le code et l'article",
       art9Advisory:
         "Pas sensible en soi. Si votre formulaire propose halal ou casher, cochez aussi « Appartenance religieuse » ; s'il recueille des allergies, cochez « Allergies ».",
       consentQuestion:
-        "L'indiquer ici ne vaut pas consentement. Le formulaire d'inscription doit le recueillir dans une question distincte, qui peut rester sans réponse — l'inscription doit rester possible sans lui (art. 7, § 4, RGPD).",
+        "L'indiquer ici ne vaut pas consentement. Le formulaire d'inscription doit le recueillir dans une question distincte, qui peut rester sans réponse — l'inscription doit rester possible sans lui ({citation}).",
       recipientName: 'Nom (facultatif)',
       recipientNameHint:
         'Nommer le destinataire réel est plus clair que la seule catégorie.',
-    },
-    origin: {
-      organization: "De l'organisation",
-      event: 'Ajouté ici',
     },
     action: {
       publish: 'Publier',
@@ -144,20 +146,27 @@ export default {
   },
 
   gap: {
+    purpose_basis: "Une finalité n'a pas encore de base légale",
+    supervisory_authority: "Aucune autorité de contrôle n'est indiquée",
     purposes: "Aucune finalité de traitement n'a été indiquée",
     legitimate_interest_explanation:
       "Un intérêt légitime est invoqué mais n'est pas décrit",
     custom_purpose_label: "Une finalité que vous avez ajoutée n'a pas de nom",
     data_categories: "Aucune catégorie de données n'a été indiquée",
-    special_category_basis:
-      "Les données sensibles n'ont pas de base légale au titre de l'art. 9",
+    special_category_basis: "Les données sensibles n'ont pas de base légale",
+    special_category_legal_reference:
+      "Une base légale fondée sur une loi n'indique pas cette loi",
     custom_category_label: "Une catégorie que vous avez ajoutée n'a pas de nom",
+    custom_recipient_label:
+      "Un destinataire que vous avez ajouté n'a pas de nom",
     automated_details:
       "Une décision automatisée est déclarée mais sa logique n'est pas expliquée",
     recipients: "Aucun destinataire n'a été indiqué",
     retention: "Aucune durée de conservation n'a été définie",
     retention_exception:
       "Une exception n'a pas de durée, ou pas d'objet indiqué",
+    special_category_retention:
+      'Aucune durée pour les données de santé et autres données sensibles, ou une durée plus longue que la durée générale',
     retention_exception_consent_basis:
       "Des données conservées jusqu'au retrait du consentement sont rattachées à une finalité qui ne repose pas sur le consentement",
     transfer_countries:

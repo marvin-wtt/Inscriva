@@ -4,6 +4,7 @@ import {
   OrganizationFactory,
 } from '../../../prisma/factories/index.js';
 import { request } from '../utils/request.js';
+import config from '#config/index';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -28,6 +29,30 @@ describe('GET /robots.txt', () => {
     expect(headers['content-type']).toContain('text/plain');
     expect(text).toContain('Disallow: /management');
     expect(text).toContain('Sitemap: http://localhost:3000/sitemap.xml');
+  });
+});
+
+describe('GET /manifest.webmanifest', () => {
+  it('should name the deployment and list installable icons', async () => {
+    const { text, headers } = await request()
+      .get('/manifest.webmanifest')
+      .expect(200);
+
+    expect(headers['content-type']).toContain('application/manifest+json');
+
+    const manifest = JSON.parse(text) as {
+      name: string;
+      display: string;
+      icons: { sizes: string; purpose: string }[];
+    };
+    expect(manifest.name).toBe(config.appName);
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.icons).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ sizes: '512x512', purpose: 'any' }),
+        expect.objectContaining({ sizes: '512x512', purpose: 'maskable' }),
+      ]),
+    );
   });
 });
 
@@ -57,6 +82,14 @@ describe('GET /sitemap.xml', () => {
       },
       'VERIFIED',
     ],
+    [
+      'an event whose registration has closed',
+      {
+        registrationOpensAt: new Date(Date.now() - 7 * DAY),
+        registrationClosesAt: new Date(Date.now() - DAY),
+      },
+      'VERIFIED',
+    ],
   ] as const)('should omit %s', async (_label, data, verificationStatus) => {
     const event = await createEvent(data, verificationStatus);
 
@@ -67,19 +100,34 @@ describe('GET /sitemap.xml', () => {
 
   /**
    * ⚠️ The drift alarm. The sitemap must offer exactly what the anonymous
-   * directory lists; a visibility change applied to one side only fails here.
+   * directory lists as open or upcoming; a visibility change applied to one
+   * side only fails here.
    */
-  it('should list exactly the events the anonymous directory serves', async () => {
+  it('should list exactly the open and upcoming events the anonymous directory serves', async () => {
     await createEvent();
+    await createEvent({
+      registrationOpensAt: new Date(Date.now() - DAY),
+      registrationClosesAt: new Date(Date.now() + DAY),
+    });
+    await createEvent({
+      registrationOpensAt: new Date(Date.now() - 7 * DAY),
+      registrationClosesAt: new Date(Date.now() - DAY),
+    });
     await createEvent({ listed: false });
     await createEvent({}, 'PENDING');
     await createEvent({ listed: false }, 'PENDING');
     await createEvent({}, 'REJECTED');
 
-    const { body } = await request().get('/api/v1/events').expect(200);
+    const directory = await Promise.all(
+      ['open', 'upcoming'].map((status) =>
+        request().get('/api/v1/events').query({ status }).expect(200),
+      ),
+    );
     const { text } = await request().get('/sitemap.xml').expect(200);
 
-    const listed = body.data.map((event: { id: string }) => event.id).sort();
+    const listed = directory
+      .flatMap(({ body }) => body.data.map((event: { id: string }) => event.id))
+      .sort();
     const offered = [...text.matchAll(/\/events\/([0-9A-Z]{26})</g)]
       .map((match) => match[1])
       .sort();

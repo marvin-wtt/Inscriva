@@ -8,7 +8,12 @@ import type {
   QuestionSelectBase,
   QuestionTextModel,
 } from 'survey-core';
-import { setVariables } from '@camp-registration/common/form';
+import { askedLanguagesOf, prepareEventSurvey } from '@inscriva/common/form';
+import { primaryLanguage } from '@inscriva/common/utils';
+import {
+  type LanguageLevel,
+  type LanguageSkills,
+} from '@inscriva/common/entities';
 import type { Event } from '#generated/prisma/client.js';
 
 /** A registrant as the seeder invents them, before any form is involved. */
@@ -30,6 +35,7 @@ export interface Registrant {
   medicalRestrictions: string;
   foodIntolerance: string;
   additionalInformation: string;
+  roommateWishes: string;
 }
 
 /** A file question of the form, answered once the upload exists. */
@@ -69,9 +75,14 @@ function answerBook(registrant: Registrant): Record<string, unknown> {
     guardian_first_name: guardian?.firstName,
     guardian_last_name: guardian?.lastName,
     guardian_email: guardian?.email,
+    // Health answers are only kept with their consent (architecture/privacy.md).
+    consent_health: !!(
+      registrant.medicalRestrictions || registrant.foodIntolerance
+    ),
     medical_restrictions: registrant.medicalRestrictions,
     food_intolerance: registrant.foodIntolerance,
     additional_information: registrant.additionalInformation,
+    roommate_wishes: registrant.roommateWishes,
     // Only ever visible when the event is full for the registrant's country
     waiting_list: true,
   };
@@ -110,14 +121,13 @@ export function buildRegistrationData(
   options: { waitingList?: boolean } = {},
 ): { data: Record<string, unknown>; fileFields: FileField[] } {
   const survey = new SurveyModel(event.form);
-  survey.locale = 'en-US';
-  setVariables(
+  prepareEventSurvey(
     survey,
     {
       ...event,
       freePlaces: freePlacesFor(event, options.waitingList ?? false),
-    } as Parameters<typeof setVariables>[1],
-    { group: registrant.group },
+    } as Parameters<typeof prepareEventSurvey>[1],
+    { group: registrant.group, locale: 'en-US' },
   );
 
   const book = answerBook(registrant);
@@ -200,6 +210,8 @@ function answerFor(
     case 'imagepicker':
     case 'role':
       return faker.helpers.arrayElement(choiceValues(question));
+    case 'language_skills':
+      return languageSkillsAnswer(question, registrant);
     case 'rating':
       return faker.number.int({ min: 1, max: 5 });
     case 'comment':
@@ -233,6 +245,40 @@ function panelAnswer(
         .filter(([, answer]) => answer !== undefined),
     ) as Record<string, unknown>;
   });
+}
+
+// How well children speak a language other than their home one: most a
+// little, some well, a few grew up with it.
+const OTHER_LANGUAGE_LEVELS: { weight: number; value: LanguageLevel }[] = [
+  { weight: 30, value: 'none' },
+  { weight: 35, value: 'basic' },
+  { weight: 20, value: 'good' },
+  { weight: 10, value: 'fluent' },
+  { weight: 5, value: 'native' },
+];
+
+/**
+ * A level for every language the question asks. Seed data only: the group's
+ * language makes a plausible home language here, which the platform itself
+ * never assumes.
+ */
+function languageSkillsAnswer(
+  question: Question,
+  registrant: Registrant,
+): LanguageSkills {
+  const home = primaryLanguage(registrant.group);
+
+  return Object.fromEntries(
+    askedLanguagesOf(question).map((language) => [
+      language,
+      language === home
+        ? faker.helpers.weightedArrayElement<LanguageLevel>([
+            { weight: 9, value: 'native' },
+            { weight: 1, value: 'fluent' },
+          ])
+        : faker.helpers.weightedArrayElement(OTHER_LANGUAGE_LEVELS),
+    ]),
+  );
 }
 
 /**

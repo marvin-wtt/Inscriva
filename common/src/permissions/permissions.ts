@@ -12,7 +12,10 @@ export type RegistrationPermission =
   | 'event.registrations.view'
   | 'event.registrations.create'
   | 'event.registrations.edit'
-  | 'event.registrations.delete';
+  | 'event.registrations.delete'
+  // Everything stored about one registration, for an access or portability
+  // request (Art. 15, 20) — payments and emails included.
+  | 'event.registrations.export';
 
 export type ManagerPermission =
   | 'event.managers.view'
@@ -49,13 +52,13 @@ export type BedPermission =
 export type ProgramItemPermission =
   | 'event.program_items.view'
   | 'event.program_items.create'
-  | 'event.program_items.update'
+  | 'event.program_items.edit'
   | 'event.program_items.delete';
 
 export type TaskPermission =
   | 'event.tasks.view'
   | 'event.tasks.create'
-  | 'event.tasks.update'
+  | 'event.tasks.edit'
   | 'event.tasks.delete';
 
 export type ChorePermission =
@@ -69,6 +72,35 @@ export type ChoreAssignmentPermission =
   | 'event.chore_assignments.create'
   | 'event.chore_assignments.edit'
   | 'event.chore_assignments.delete';
+
+export type ExpensePermission =
+  | 'event.expenses.view'
+  | 'event.expenses.create'
+  | 'event.expenses.edit'
+  | 'event.expenses.delete';
+
+export type PayoutPermission =
+  | 'event.payouts.view'
+  | 'event.payouts.create'
+  | 'event.payouts.edit'
+  | 'event.payouts.sign'
+  | 'event.payouts.delete';
+
+export type FinancePermission = 'event.finances.configure';
+
+/** Seeing income goes with `event.expenses.view`; these record it. */
+export type IncomePermission =
+  'event.income.create' | 'event.income.edit' | 'event.income.delete';
+
+/** Seeing transfers goes with `event.expenses.view`; these record them. */
+export type FundTransferPermission =
+  'event.transfers.create' | 'event.transfers.edit' | 'event.transfers.delete';
+
+export type PaymentPermission =
+  | 'event.payments.view'
+  | 'event.payments.create'
+  | 'event.payments.refund'
+  | 'event.payments.adjust';
 
 export type NewsletterPermission =
   | 'newsletter.view'
@@ -116,7 +148,13 @@ export type EventScopedPermission =
   | ProgramItemPermission
   | TaskPermission
   | ChorePermission
-  | ChoreAssignmentPermission;
+  | ChoreAssignmentPermission
+  | ExpensePermission
+  | PayoutPermission
+  | FinancePermission
+  | IncomePermission
+  | FundTransferPermission
+  | PaymentPermission;
 
 export type Permission =
   EventScopedPermission | NewsletterPermission | OrganizationPermission;
@@ -131,7 +169,7 @@ export type Permissions = Permission[];
 export const ORGANIZATION_EVENT_ACCESS_ROLES = ['ADMIN'] as const;
 
 /**
- * The complete, fixed event permission set an organization OWNER/ADMIN holds on
+ * The complete, fixed event permission set an organization ADMIN holds on
  * every event their organization owns, without any event-manager record.
  *
  * Deliberately minimal: see that the event exists, stop it accepting
@@ -148,6 +186,36 @@ export const ORGANIZATION_EVENT_PERMISSIONS = [
   'event.edit',
   'event.managers.view',
 ] as const satisfies readonly EventScopedPermission[];
+
+/**
+ * What a new event copies from its reference event, each part with the
+ * permissions it takes on the reference. The backend's clone is typed against
+ * these keys, so copying a part without declaring its permissions won't compile.
+ * `settings` must cover every setting key's view permission (tested).
+ */
+export const EVENT_COPY_PERMISSIONS = {
+  form: ['event.view'],
+  themes: ['event.view'],
+  privacyNotice: ['event.view'],
+  files: ['event.files.view'],
+  tableTemplates: ['event.table_templates.view'],
+  messageTemplates: ['event.message_templates.view'],
+  settings: [
+    'event.view',
+    'event.rooms.view',
+    'event.program_items.view',
+    'event.table_templates.view',
+  ],
+  financeCategories: ['event.finances.configure'],
+  financePrefixes: ['event.finances.configure'],
+  financeFunds: ['event.finances.configure'],
+} as const satisfies Record<string, readonly EventScopedPermission[]>;
+
+export type EventCopyPart = keyof typeof EVENT_COPY_PERMISSIONS;
+
+/** Every permission copying an event takes: all parts are copied or none. */
+export const EVENT_COPY_REQUIRED_PERMISSIONS: readonly EventScopedPermission[] =
+  [...new Set(Object.values(EVENT_COPY_PERMISSIONS).flat())];
 
 /**
  * The newsletter counterpart of `ORGANIZATION_EVENT_PERMISSIONS`: what an

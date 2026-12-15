@@ -58,7 +58,7 @@
               </q-item-section>
               <q-item-section>
                 <q-item-label>
-                  {{ to(file.name) }}
+                  {{ file.name }}
                 </q-item-label>
                 <q-item-label caption>
                   {{ versionLabel(file) }}
@@ -118,21 +118,17 @@ import {
   useEventFilesStore,
 } from '@/stores/event-files-store';
 import { storeToRefs } from 'pinia';
-import { computed, onMounted, ref } from 'vue';
-import type { ServiceFile } from '@camp-registration/common/entities';
-import { useObjectTranslation } from '@/composables/objectTranslation';
+import { computed, ref } from 'vue';
+import type { ServiceFile } from '@inscriva/common/entities';
 import FileUploadDialog from '@/components/event/settings/files/FileUploadDialog.vue';
 
 const quasar = useQuasar();
 const eventFileStore = useEventFilesStore();
 
 const { t } = useI18n();
-const { to } = useObjectTranslation();
 const { data, isLoading } = storeToRefs(eventFileStore);
 
-onMounted(async () => {
-  await Promise.allSettled([eventFileStore.fetchData()]);
-});
+void eventFileStore.fetchData();
 
 defineEmits([...useDialogPluginComponent.emits]);
 

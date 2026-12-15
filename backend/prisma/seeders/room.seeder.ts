@@ -5,7 +5,6 @@ import { eventLocales, forLocales } from './locales';
 import { ulid } from '#utils/ulid';
 
 interface RoomData {
-  name: string | Record<string, string>;
   beds: number;
   /** Share of the room's beds to fill, so the planner shows a mixed house. */
   occupancy: number;
@@ -13,29 +12,14 @@ interface RoomData {
   occupants: 'f' | 'm' | 'counselor';
 }
 
-const ROOMS: RoomData[] = [
-  {
-    name: { en: 'Fox Cabin', fr: 'Chalet Renard', de: 'Fuchshütte' },
-    beds: 8,
-    occupancy: 1,
-    occupants: 'f',
-  },
-  {
-    name: { en: 'Owl Cabin', fr: 'Chalet Hibou', de: 'Eulenhütte' },
-    beds: 8,
-    occupancy: 0.75,
-    occupants: 'm',
-  },
-  {
-    name: { en: 'Deer Cabin', fr: 'Chalet Cerf', de: 'Hirschhütte' },
-    beds: 6,
-    occupancy: 0.5,
-    occupants: 'f',
-  },
-  { name: 'Attic Left', beds: 4, occupancy: 0.5, occupants: 'm' },
-  { name: 'Attic Right', beds: 4, occupancy: 0.25, occupants: 'f' },
-  { name: 'Staff Quarters', beds: 6, occupancy: 0.5, occupants: 'counselor' },
-  { name: 'Spare Room', beds: 4, occupancy: 0, occupants: 'm' },
+const BASE_ROOMS: RoomData[] = [
+  { beds: 4, occupancy: 1, occupants: 'f' },
+  { beds: 4, occupancy: 0.75, occupants: 'm' },
+  { beds: 3, occupancy: 0.67, occupants: 'f' },
+  { beds: 2, occupancy: 0.5, occupants: 'm' },
+  { beds: 2, occupancy: 0.5, occupants: 'f' },
+  { beds: 2, occupancy: 0.5, occupants: 'counselor' },
+  { beds: 2, occupancy: 0, occupants: 'm' },
 ];
 
 /**
@@ -99,9 +83,37 @@ export class RoomSeeder {
       ),
     };
 
-    for (const [index, room] of ROOMS.entries()) {
+    const rooms = [...BASE_ROOMS];
+
+    // Ensure sufficient capacity for every accepted registration,
+    // regardless of the generated gender and role distribution.
+    for (const occupants of ['f', 'm', 'counselor'] as const) {
+      const capacity = rooms
+        .filter((room) => room.occupants === occupants)
+        .reduce((total, room) => total + room.beds, 0);
+
+      let missingBeds = queues[occupants].length - capacity;
+      const maxBeds = occupants === 'counselor' ? 2 : 4;
+
+      while (missingBeds > 0) {
+        const beds = Math.min(maxBeds, missingBeds);
+
+        rooms.push({
+          beds,
+          // Reserve capacity without automatically assigning participants
+          // whose gender is unspecified.
+          occupancy: 1,
+          occupants,
+        });
+
+        missingBeds -= beds;
+      }
+    }
+
+    for (const [index, room] of rooms.entries()) {
       const queue = queues[room.occupants];
       const occupied = Math.round(room.beds * room.occupancy);
+      const roomNumber = index + 1;
 
       const beds = Array.from({ length: room.beds }, (_, bed) => {
         // `shift` runs the queue dry silently on a event with few participants.
@@ -120,7 +132,14 @@ export class RoomSeeder {
 
       await RoomFactory.create({
         event: { connect: { id: this.event.id } },
-        name: forLocales(room.name, locales),
+        name: forLocales(
+          {
+            en: `Room ${roomNumber}`,
+            fr: `Chambre ${roomNumber}`,
+            de: `Zimmer ${roomNumber}`,
+          },
+          locales,
+        ),
         sortOrder: index,
         beds: { create: beds },
       });

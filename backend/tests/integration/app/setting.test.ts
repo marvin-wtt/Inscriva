@@ -8,7 +8,7 @@ import {
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
-import { SETTING_KEYS } from '@camp-registration/common/settings';
+import { SETTING_KEYS } from '@inscriva/common/settings';
 import { Event } from '#generated/prisma/client.js';
 
 describe('/api/v1/events/:eventId/settings', () => {
@@ -246,6 +246,165 @@ describe('/api/v1/events/:eventId/settings', () => {
 
       const settingCount = await prisma.eventSetting.count();
       expect(settingCount).toBe(0);
+    });
+  });
+
+  describe('finances', () => {
+    const url = (eventId: string) =>
+      `/api/v1/events/${eventId}/settings/${SETTING_KEYS.FINANCES}`;
+
+    it.each([
+      { role: 'DIRECTOR', expectedStatus: 200 },
+      { role: 'TREASURER', expectedStatus: 200 },
+      { role: 'COORDINATOR', expectedStatus: 403 },
+      { role: 'COUNSELOR', expectedStatus: 403 },
+    ])(
+      'is changed by $role with `$expectedStatus`',
+      async ({ role, expectedStatus }) => {
+        const { event, accessToken } =
+          await createEventWithManagerAndToken(role);
+
+        await request()
+          .put(url(event.id))
+          .send({ data: { flagMissingCategories: false } })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(expectedStatus);
+      },
+    );
+
+    it('is read by every manager, counselors included', async () => {
+      const { event, accessToken } =
+        await createEventWithManagerAndToken('COUNSELOR');
+      await EventSettingFactory.create({
+        event: { connect: { id: event.id } },
+        key: SETTING_KEYS.FINANCES,
+        data: { flagMissingCategories: false },
+      });
+
+      const response = await request()
+        .get(url(event.id))
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
+      expect(response.body.data.data).toEqual({ flagMissingCategories: false });
+    });
+  });
+
+  describe('tables', () => {
+    const url = (eventId: string) =>
+      `/api/v1/events/${eventId}/settings/${SETTING_KEYS.TABLES}`;
+
+    it.each([
+      { role: 'DIRECTOR', expectedStatus: 200 },
+      { role: 'COORDINATOR', expectedStatus: 200 },
+      { role: 'COUNSELOR', expectedStatus: 403 },
+      { role: 'VIEWER', expectedStatus: 403 },
+    ])(
+      'is changed by $role with `$expectedStatus`',
+      async ({ role, expectedStatus }) => {
+        const { event, accessToken } =
+          await createEventWithManagerAndToken(role);
+
+        await request()
+          .put(url(event.id))
+          .send({ data: { showPlainTemplate: true } })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(expectedStatus);
+      },
+    );
+
+    it('is read by everyone who sees the tables', async () => {
+      const { event, accessToken } =
+        await createEventWithManagerAndToken('VIEWER');
+      await EventSettingFactory.create({
+        event: { connect: { id: event.id } },
+        key: SETTING_KEYS.TABLES,
+        data: { showPlainTemplate: true },
+      });
+
+      const response = await request()
+        .get(url(event.id))
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
+      expect(response.body.data.data).toEqual({ showPlainTemplate: true });
+    });
+
+    it('rejects an unknown shape', async () => {
+      const { event, accessToken } =
+        await createEventWithManagerAndToken('DIRECTOR');
+
+      await request()
+        .put(url(event.id))
+        .send({ data: { showPlainTemplate: 'yes' } })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(400);
+    });
+  });
+
+  describe('onboarding', () => {
+    const url = (eventId: string) =>
+      `/api/v1/events/${eventId}/settings/${SETTING_KEYS.ONBOARDING}`;
+    const data = { completed: ['form'], skipped: ['team'], hidden: false };
+
+    it.each([
+      { role: 'DIRECTOR', expectedStatus: 200 },
+      { role: 'COORDINATOR', expectedStatus: 200 },
+      { role: 'TREASURER', expectedStatus: 403 },
+      { role: 'COUNSELOR', expectedStatus: 403 },
+      { role: 'VIEWER', expectedStatus: 403 },
+    ])(
+      'is changed by $role with `$expectedStatus`',
+      async ({ role, expectedStatus }) => {
+        const { event, accessToken } =
+          await createEventWithManagerAndToken(role);
+
+        await request()
+          .put(url(event.id))
+          .send({ data })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(expectedStatus);
+      },
+    );
+
+    it('is read by every manager', async () => {
+      const { event, accessToken } =
+        await createEventWithManagerAndToken('VIEWER');
+      await EventSettingFactory.create({
+        event: { connect: { id: event.id } },
+        key: SETTING_KEYS.ONBOARDING,
+        data,
+      });
+
+      const response = await request()
+        .get(url(event.id))
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
+      expect(response.body.data.data).toEqual(data);
+    });
+
+    it('keeps item names it does not know', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const stale = { completed: ['removed-item'], skipped: [], hidden: true };
+
+      const response = await request()
+        .put(url(event.id))
+        .send({ data: stale })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
+      expect(response.body.data.data).toEqual(stale);
+    });
+
+    it('rejects a malformed value with `400`', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+
+      await request()
+        .put(url(event.id))
+        .send({ data: { completed: 'form', skipped: [], hidden: false } })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(400);
     });
   });
 });

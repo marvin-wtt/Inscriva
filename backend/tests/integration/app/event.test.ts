@@ -16,13 +16,13 @@ import {
 } from '../../../prisma/factories/index.js';
 import { Event, Prisma } from '#generated/prisma/client.js';
 import { eventRegistrationStatus } from '#app/event/event.util';
-import { localesForCountries } from '@camp-registration/common/locales';
+import { localesForCountries } from '@inscriva/common/locales';
 import moment from 'moment';
 import { ulid } from 'ulidx';
 import {
   naiveDateTimeToUtcCarrier,
   utcCarrierToNaiveDateTime,
-} from '@camp-registration/common/utils';
+} from '@inscriva/common/utils';
 import {
   eventListed,
   eventUnlisted,
@@ -37,6 +37,9 @@ import {
 } from './fixtures/event.fixtures.js';
 import { request } from '../utils/request.js';
 import config from '#config/index';
+import { resolve } from '#core/ioc/container';
+import { SettingsRegistry } from '#app/setting/setting.registry';
+import { EVENT_COPY_PERMISSIONS } from '@inscriva/common/permissions';
 import { eventWithMaxParticipantsRolesInternational } from './fixtures/registration.fixtures.js';
 
 type PartialBy<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
@@ -49,10 +52,15 @@ const sumParticipants = (value: number | Record<string, number>): number =>
 // The unchecked variant: these assertions describe a request body and the row
 // it produces, both of which carry a scalar `organizationId` rather than the
 // nested `organization` relation of `EventCreateInput`.
+// Texts as sent: a bare text is still accepted.
 type EventCreateData = PartialBy<
-  Prisma.EventUncheckedCreateInput,
+  Omit<Prisma.EventUncheckedCreateInput, 'name' | 'location'>,
   'id' | 'form' | 'themes' | 'organizationId'
->;
+> & { name: unknown; location?: unknown };
+
+// The API still takes a bare text, and stores it as untranslated text.
+const stored = (value: unknown) =>
+  typeof value === 'string' ? { default: value } : value;
 
 const assertEventModel = async (id: string, data: EventCreateData) => {
   const event = (await prisma.event.findFirst({
@@ -74,7 +82,7 @@ const assertEventModel = async (id: string, data: EventCreateData) => {
       : null,
     confirmationMode: data.confirmationMode,
     countries: data.countries,
-    name: data.name,
+    name: stored(data.name),
     organizer: data.organizer,
     contactEmail: data.contactEmail,
     maxParticipants: data.maxParticipants,
@@ -84,11 +92,15 @@ const assertEventModel = async (id: string, data: EventCreateData) => {
     endAt: naiveDateTimeToUtcCarrier(data.endAt as string),
     timezone: data.timezone ?? 'Europe/Berlin',
     price: data.price,
-    location: data.location,
+    currency: data.currency ?? 'EUR',
+    location: stored(data.location),
     form: data.form ?? expect.anything(),
     themes: data.themes ?? expect.anything(),
-    // Written only by the retention reminder job, never on create or update.
-    retentionReminderSentAt: null,
+    // Written only by the retention workflow, never on create or update.
+    sensitiveDataPurgedAt: null,
+    sensitiveDataClearedAt: null,
+    registrationDataPurgedAt: null,
+    archivedAt: null,
     updatedAt: expect.anything(),
     createdAt: expect.anything(),
   });
@@ -114,7 +126,7 @@ const assertEventResponseBody = (
     confirmationMode: data.confirmationMode,
     countries: data.countries,
     locales: data.locales,
-    name: data.name,
+    name: stored(data.name),
     organizer: data.organizer,
     contactEmail: data.contactEmail,
     maxParticipants: data.maxParticipants,
@@ -124,14 +136,27 @@ const assertEventResponseBody = (
     endAt: data.endAt,
     timezone: data.timezone ?? 'Europe/Berlin',
     price: data.price,
-    location: data.location,
+    currency: data.currency ?? 'EUR',
+    location: stored(data.location),
     freePlaces: data.maxParticipants,
     freePlacesTotal: sumParticipants(data.maxParticipants),
-    registrationStatus: eventRegistrationStatus(data as Event),
+    sensitiveDataPurgedAt: null,
+    sensitiveDataClearedAt: null,
+    registrationDataPurgedAt: null,
+    registrationStatus: eventRegistrationStatus({
+      ...data,
+      startAt:
+        typeof data.startAt === 'string'
+          ? naiveDateTimeToUtcCarrier(data.startAt)
+          : data.startAt,
+      timezone: data.timezone ?? 'Europe/Berlin',
+    } as unknown as Event),
     logo: null,
     banner: null,
+    archivedAt: null,
     form: data.form ?? expect.anything(),
     themes: data.themes ?? expect.anything(),
+    formVersion: expect.stringMatching(/^[0-9a-f]{64}$/),
   });
 };
 
@@ -459,7 +484,7 @@ describe('/api/v1/events', () => {
       it('should filter by name', async () => {
         const plainMatch = await EventFactory.create({
           ...eventListed,
-          name: 'TestEvent',
+          name: { default: 'TestEvent' },
         });
         const translatedMatch = await EventFactory.create({
           ...eventListed,
@@ -470,7 +495,7 @@ describe('/api/v1/events', () => {
         });
         const plainNonMatch = await EventFactory.create({
           ...eventListed,
-          name: 'OtherEvent',
+          name: { default: 'OtherEvent' },
         });
         const translatedNonMatch = await EventFactory.create({
           ...eventListed,
@@ -503,11 +528,11 @@ describe('/api/v1/events', () => {
       it('should treat name query wildcard characters literally', async () => {
         const literalMatch = await EventFactory.create({
           ...eventListed,
-          name: 'Wild_100% Event',
+          name: { default: 'Wild_100% Event' },
         });
         const wildcardNonMatch = await EventFactory.create({
           ...eventListed,
-          name: 'WildA1000 Event',
+          name: { default: 'WildA1000 Event' },
         });
 
         const { body } = await request()
@@ -529,11 +554,11 @@ describe('/api/v1/events', () => {
       it('should ignore one-character name queries', async () => {
         await EventFactory.create({
           ...eventListed,
-          name: 'Alpha Event',
+          name: { default: 'Alpha Event' },
         });
         await EventFactory.create({
           ...eventListed,
-          name: 'Beta Event',
+          name: { default: 'Beta Event' },
         });
 
         const { body } = await request()
@@ -771,21 +796,32 @@ describe('/api/v1/events', () => {
       });
 
       it('should sort by an allowed column', async () => {
-        const cheap = await EventFactory.create({ ...eventListed, price: 10 });
-        const expensive = await EventFactory.create({
+        const younger = await EventFactory.create({
           ...eventListed,
-          price: 500,
+          minAge: 6,
+        });
+        const older = await EventFactory.create({
+          ...eventListed,
+          minAge: 14,
         });
 
         const { body } = await request()
           .get('/api/v1/events/')
-          .query({ sortBy: 'price', sortType: 'desc' })
+          .query({ sortBy: 'minAge', sortType: 'desc' })
           .send()
           .expect(200);
 
         const ids = body.data.map((event: { id: string }) => event.id);
 
-        expect(ids).toEqual([expensive.id, cheap.id]);
+        expect(ids).toEqual([older.id, younger.id]);
+      });
+
+      it('should not sort by the per-group price', async () => {
+        await request()
+          .get('/api/v1/events/')
+          .query({ sortBy: 'price' })
+          .send()
+          .expect(400);
       });
 
       it('should reject a sortBy column that is not offered', async () => {
@@ -836,14 +872,20 @@ describe('/api/v1/events', () => {
         endAt: utcCarrierToNaiveDateTime(event.endAt),
         timezone: event.timezone,
         price: event.price,
+        currency: event.currency,
         location: event.location,
         form: event.form,
         themes: event.themes,
         freePlaces: expect.anything(),
         freePlacesTotal: expect.anything(),
         registrationStatus: eventRegistrationStatus(event),
+        sensitiveDataPurgedAt: null,
+        sensitiveDataClearedAt: null,
+        registrationDataPurgedAt: null,
         logo: null,
         banner: null,
+        archivedAt: null,
+        formVersion: expect.stringMatching(/^[0-9a-f]{64}$/),
       });
     });
 
@@ -1231,6 +1273,48 @@ describe('/api/v1/events', () => {
         expect(templates.length).not.toBe(0);
       });
 
+      it('should create the finance numbering with its defaults', async () => {
+        const accessToken = await createEventCreatorToken();
+
+        const { body } = await request()
+          .post(`/api/v1/events/`)
+          .send(eventCreateNational)
+          .auth(accessToken, { type: 'bearer' })
+          .expect(201);
+
+        const finance = await prisma.eventFinance.findUniqueOrThrow({
+          where: { eventId: body.data.id },
+        });
+
+        expect(finance).toMatchObject({
+          payoutNumberPrefix: 'P',
+          lastReceiptNumber: 0,
+          lastPayoutNumber: 0,
+        });
+      });
+
+      it('should create the default expense and income categories in the event languages', async () => {
+        const accessToken = await createEventCreatorToken();
+
+        const { body } = await request()
+          .post(`/api/v1/events/`)
+          .send(eventCreateNational)
+          .auth(accessToken, { type: 'bearer' })
+          .expect(201);
+
+        const categories = await prisma.financeCategory.findMany({
+          where: { eventId: body.data.id },
+          orderBy: { position: 'asc' },
+        });
+
+        expect(categories.filter((c) => c.kind === 'EXPENSE')).toHaveLength(6);
+        expect(categories.filter((c) => c.kind === 'INCOME')).toHaveLength(4);
+        // A single language is stored under its locale, like any translation.
+        expect(categories.map((c) => Object.keys(c.name))).toEqual(
+          categories.map(() => ['de']),
+        );
+      });
+
       describe('message templates', () => {
         it('should create default message templates', async () => {
           const accessToken = await createEventCreatorToken();
@@ -1340,6 +1424,86 @@ describe('/api/v1/events', () => {
           .expect(201);
 
         expect(body.data.themes).toStrictEqual(referenceThemes);
+      });
+
+      it('should copy the expense categories with their groups, not the archived ones', async () => {
+        const { event: referenceEvent, accessToken } =
+          await createEventWithManagerAndToken();
+        const group = await prisma.financeCategory.create({
+          data: {
+            eventId: referenceEvent.id,
+            name: { default: 'Eligible' },
+            position: 0,
+          },
+        });
+        await prisma.financeCategory.create({
+          data: {
+            eventId: referenceEvent.id,
+            parentId: group.id,
+            name: { default: 'Food' },
+            position: 0,
+          },
+        });
+        await prisma.financeCategory.create({
+          data: {
+            eventId: referenceEvent.id,
+            name: { default: 'Snacks' },
+            position: 1,
+            archivedAt: new Date(),
+          },
+        });
+
+        const { body } = await request()
+          .post(`/api/v1/events/`)
+          .send({ ...eventCreateNational, referenceEventId: referenceEvent.id })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(201);
+
+        const categories = await prisma.financeCategory.findMany({
+          where: { eventId: body.data.id },
+        });
+        const copiedGroup = categories.find(
+          (c) => c.name.default === 'Eligible',
+        );
+
+        expect(categories.map((c) => c.name.default).sort()).toEqual([
+          'Eligible',
+          'Food',
+        ]);
+        expect(copiedGroup?.id).not.toBe(group.id);
+        expect(
+          categories.find((c) => c.name.default === 'Food')?.parentId,
+        ).toBe(copiedGroup?.id);
+      });
+
+      it('should copy the number prefixes but start the counters anew', async () => {
+        const { event: referenceEvent, accessToken } =
+          await createEventWithManagerAndToken();
+        await prisma.eventFinance.update({
+          where: { eventId: referenceEvent.id },
+          data: {
+            payoutNumberPrefix: 'A',
+            incomeNumberPrefix: 'E',
+            lastPayoutNumber: 4,
+            lastIncomeNumber: 2,
+          },
+        });
+
+        const { body } = await request()
+          .post(`/api/v1/events/`)
+          .send({ ...eventCreateNational, referenceEventId: referenceEvent.id })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(201);
+
+        const finance = await prisma.eventFinance.findUniqueOrThrow({
+          where: { eventId: body.data.id },
+        });
+        expect(finance).toMatchObject({
+          payoutNumberPrefix: 'A',
+          incomeNumberPrefix: 'E',
+          lastPayoutNumber: 0,
+          lastIncomeNumber: 0,
+        });
       });
 
       it('should copy all table templates from the referenced event', async () => {
@@ -1663,6 +1827,44 @@ describe('/api/v1/events', () => {
           .expect(403);
       });
 
+      it.each(['COORDINATOR', 'COUNSELOR', 'TREASURER', 'VIEWER'])(
+        'should respond with `403` status code when a %s cannot see all of the reference event',
+        async (role) => {
+          const { event: referenceEvent, accessToken } =
+            await createEventWithManagerAndToken({}, role);
+
+          await request()
+            .post(`/api/v1/events/`)
+            .send({
+              ...eventCreateNational,
+              referenceEventId: referenceEvent.id,
+            })
+            .auth(accessToken, { type: 'bearer' })
+            .expect(403);
+        },
+      );
+
+      it('should respond with `403` status code for an organization admin without a manager role', async () => {
+        const accessToken = await createEventCreatorToken();
+        const referenceEvent = await EventFactory.create({
+          organization: { connect: { id: EVENT_CREATE_ORGANIZATION_ID } },
+        });
+
+        await request()
+          .post(`/api/v1/events/`)
+          .send({ ...eventCreateNational, referenceEventId: referenceEvent.id })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(403);
+      });
+
+      it('should declare every setting view permission as a copy permission', () => {
+        const declared: readonly string[] = EVENT_COPY_PERMISSIONS.settings;
+
+        for (const permission of resolve(SettingsRegistry).viewPermissions()) {
+          expect(declared).toContain(permission);
+        }
+      });
+
       it('should respond with `403` status code when reference event does not exist', async () => {
         const accessToken = await createEventCreatorToken();
 
@@ -1711,7 +1913,7 @@ describe('/api/v1/events', () => {
           endAt: utcCarrierToNaiveDateTime(
             moment().add('22 days').startOf('hour').toDate(),
           ),
-          price: 100.0,
+          price: 10000,
           location: 'Somewhere',
           form: {},
           themes: {},
@@ -1895,6 +2097,100 @@ describe('/api/v1/events', () => {
         .expect(404);
     });
 
+    describe('archiving', () => {
+      it('should archive the event', async () => {
+        const { event, accessToken } = await createEventWithManagerAndToken();
+
+        const { body } = await request()
+          .patch(`/api/v1/events/${event.id}`)
+          .send({ archived: true })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(200);
+
+        expect(body.data.archivedAt).toEqual(expect.any(String));
+        const stored = await prisma.event.findUniqueOrThrow({
+          where: { id: event.id },
+        });
+        expect(stored.archivedAt).toBeInstanceOf(Date);
+      });
+
+      it('should keep the original timestamp when archived again', async () => {
+        const archivedAt = new Date('2026-01-01T00:00:00Z');
+        const { event, accessToken } = await createEventWithManagerAndToken({
+          archivedAt,
+        });
+
+        await request()
+          .patch(`/api/v1/events/${event.id}`)
+          .send({ archived: true })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(200);
+
+        const stored = await prisma.event.findUniqueOrThrow({
+          where: { id: event.id },
+        });
+        expect(stored.archivedAt).toEqual(archivedAt);
+      });
+
+      it('should unarchive the event', async () => {
+        const { event, accessToken } = await createEventWithManagerAndToken({
+          archivedAt: new Date(),
+        });
+
+        const { body } = await request()
+          .patch(`/api/v1/events/${event.id}`)
+          .send({ archived: false })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(200);
+
+        expect(body.data.archivedAt).toBeNull();
+      });
+
+      it('should leave the archive state alone on other updates', async () => {
+        const archivedAt = new Date('2026-01-01T00:00:00Z');
+        const { event, accessToken } = await createEventWithManagerAndToken({
+          archivedAt,
+        });
+
+        await request()
+          .patch(`/api/v1/events/${event.id}`)
+          .send({ listed: false })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(200);
+
+        const stored = await prisma.event.findUniqueOrThrow({
+          where: { id: event.id },
+        });
+        expect(stored.archivedAt).toEqual(archivedAt);
+      });
+
+      it('should respond with `403` status code when user is VIEWER', async () => {
+        const { event, accessToken } = await createEventWithManagerAndToken(
+          {},
+          'VIEWER',
+        );
+
+        await request()
+          .patch(`/api/v1/events/${event.id}`)
+          .send({ archived: true })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(403);
+      });
+
+      it('should not copy the archive state from the reference event', async () => {
+        const { event: referenceEvent, accessToken } =
+          await createEventWithManagerAndToken({ archivedAt: new Date() });
+
+        const { body } = await request()
+          .post(`/api/v1/events/`)
+          .send({ ...eventCreateNational, referenceEventId: referenceEvent.id })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(201);
+
+        expect(body.data.archivedAt).toBeNull();
+      });
+    });
+
     describe('request body', () => {
       it.each(eventUpdateBody)(
         'should validate the request body | $name',
@@ -1951,6 +2247,35 @@ describe('/api/v1/events', () => {
         }
       },
     );
+
+    it('deletes an event whose funds hold fee payments', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const registration = await RegistrationFactory.create({
+        event: { connect: { id: event.id } },
+      });
+      const fund = await prisma.financeFund.findFirstOrThrow({
+        where: { eventId: event.id },
+      });
+      await prisma.payment.create({
+        data: {
+          eventId: event.id,
+          registrationId: registration.id,
+          registrationRef: registration.id,
+          amount: 1000,
+          currency: 'EUR',
+          method: 'CASH',
+          paidOn: '2026-06-01',
+          fundId: fund.id,
+        },
+      });
+
+      await request()
+        .delete(`/api/v1/events/${event.id}`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(204);
+
+      expect(await prisma.financeFund.count()).toBe(0);
+    });
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
