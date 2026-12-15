@@ -11,11 +11,6 @@ export const passkeyChallengeLimiter = createRateLimiter('PasskeyChallenge', {
   limit: 30,
 });
 
-// Refresh tokens are unguessable, so this only caps abuse
-export const refreshLimiter = createRateLimiter('Refresh', {
-  limit: 120,
-});
-
 export const generalLimiter = createRateLimiter('General', {
   limit: 250,
 });

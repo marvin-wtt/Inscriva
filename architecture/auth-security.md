@@ -24,6 +24,9 @@ a data breach. Each section names the gap in today's code, then the change.
 
 ## A. Opaque sessions instead of JWT access + refresh tokens
 
+> Implemented, except the emailed tokens (last paragraph), which still are
+> JWTs stored in plain text. The `scope` and `clientId` fields come with G.
+
 **Gap.** `core/passport.ts` verifies the access JWT's signature and expiry, then
 loads the user by `sub`. No access-token record exists, so after logout, lock or
 password change a copied access token keeps working for up to 30 minutes, and

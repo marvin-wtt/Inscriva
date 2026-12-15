@@ -37,7 +37,7 @@ describe('/api/v1/totp/', () => {
       const user = await UserFactory.create({
         password: 'password',
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const { body } = await request()
         .post('/api/v1/totp/setup')
@@ -65,7 +65,7 @@ describe('/api/v1/totp/', () => {
       const user = await UserFactory.create({
         password: 'password',
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/setup')
@@ -78,7 +78,7 @@ describe('/api/v1/totp/', () => {
 
     it('should respond with a `400` status code when 2fa is already enabled', async () => {
       const user = await createTwoFactorUser();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/setup')
@@ -102,7 +102,7 @@ describe('/api/v1/totp/', () => {
   describe('POST /api/v1/totp/enable', () => {
     it('should respond with a `204` status code', async () => {
       const user = await createTwoFactorUser(false);
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/enable')
@@ -120,7 +120,7 @@ describe('/api/v1/totp/', () => {
 
     it('should respond with a `400` status code when otp is invalid', async () => {
       const user = await createTwoFactorUser(false);
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/enable')
@@ -133,7 +133,7 @@ describe('/api/v1/totp/', () => {
 
     it('should respond with a `400` status code when secret is missing', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/enable')
@@ -159,7 +159,7 @@ describe('/api/v1/totp/', () => {
   describe('POST /api/v1/totp/disable', () => {
     it('should respond with a `204` status code', async () => {
       const user = await createTwoFactorUser();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/disable')
@@ -178,7 +178,7 @@ describe('/api/v1/totp/', () => {
 
     it('should respond with a `400` status code when otp is invalid', async () => {
       const user = await createTwoFactorUser();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/disable')
@@ -192,7 +192,7 @@ describe('/api/v1/totp/', () => {
 
     it('should respond with a `400` status code when password is invalid', async () => {
       const user = await createTwoFactorUser();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/disable')
@@ -206,7 +206,7 @@ describe('/api/v1/totp/', () => {
 
     it('should respond with a `400` status code when otp is disabled', async () => {
       const user = await createTwoFactorUser(false);
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/disable')
@@ -238,7 +238,7 @@ describe('/api/v1/totp/', () => {
           code: hashRecoveryCode('ABCDE12345'),
         },
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/disable')
@@ -264,7 +264,7 @@ describe('/api/v1/totp/', () => {
   describe('POST /api/v1/totp/recovery-codes', () => {
     it('should generate and persist recovery codes', async () => {
       const user = await createTwoFactorUser();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const { body } = await request()
         .post('/api/v1/totp/recovery-codes')
@@ -288,7 +288,7 @@ describe('/api/v1/totp/', () => {
 
     it('should replace previously generated recovery codes', async () => {
       const user = await createTwoFactorUser();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const first = await request()
         .post('/api/v1/totp/recovery-codes')
@@ -312,7 +312,7 @@ describe('/api/v1/totp/', () => {
 
     it('should respond with a `400` status code when password is invalid', async () => {
       const user = await createTwoFactorUser();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/recovery-codes')
@@ -323,7 +323,7 @@ describe('/api/v1/totp/', () => {
 
     it('should respond with a `400` status code when the otp is invalid', async () => {
       const user = await createTwoFactorUser();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/recovery-codes')
@@ -341,7 +341,7 @@ describe('/api/v1/totp/', () => {
       const user = await UserFactory.create({
         password: 'password',
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/recovery-codes')

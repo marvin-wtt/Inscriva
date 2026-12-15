@@ -26,7 +26,7 @@ describe('finances', () => {
       ...(expired && { expiresAt: new Date(Date.now() - 60_000) }),
     });
 
-    return { user, token: generateAccessToken(user) };
+    return { user, token: await generateAccessToken(user) };
   };
 
   const setup = async (role = 'DIRECTOR') => {
@@ -1370,7 +1370,7 @@ describe('finances', () => {
         const admin = await UserFactory.create({ role: 'ADMIN' });
         await request()
           .delete(`/api/v1/users/${lena.user.id}`)
-          .auth(generateAccessToken(admin), { type: 'bearer' })
+          .auth(await generateAccessToken(admin), { type: 'bearer' })
           .expect(204);
 
         expect((await fetchPayout(event, token, payout.id))?.outdated).toBe(

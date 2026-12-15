@@ -93,7 +93,7 @@ describe('registration consent', () => {
       });
 
       await register(event.id, { data: { first_name: 'Jane' } })
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .expect(409);
     });
   });
@@ -241,7 +241,7 @@ describe('registration consent', () => {
       await request()
         .patch(`/api/v1/events/${event.id}/registrations/${body.data.id}`)
         .send({ data: { first_name: 'Jane', allergies: 'Nuts' } })
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .expect(200);
     });
 
@@ -261,7 +261,7 @@ describe('registration consent', () => {
         .send({
           data: { first_name: 'Jane', consent_health: true, allergies: 'Nuts' },
         })
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .expect(200);
 
       expect(response.body.data.proofRecords).toStrictEqual(

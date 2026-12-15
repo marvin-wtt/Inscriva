@@ -65,7 +65,7 @@ describe('CSRF protection', () => {
   });
 
   it('should skip CSRF protection for Bearer authenticated requests', async () => {
-    const accessToken = generateAccessToken(await UserFactory.create());
+    const accessToken = await generateAccessToken(await UserFactory.create());
 
     await request()
       .post('/api/v1/auth/logout')

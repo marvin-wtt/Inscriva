@@ -10,10 +10,8 @@ import { VerifyEmailMessage } from '#app/auth/auth.messages';
 import { BaseController } from '#core/base/BaseController';
 import { isPasswordMatch } from '#core/encryption';
 import { inject, injectable } from 'inversify';
-import {
-  ACCESS_TOKEN_COOKIE,
-  REFRESH_TOKEN_COOKIE,
-} from '#app/auth/auth.cookies';
+import { SESSION_COOKIE } from '#app/auth/auth.cookies';
+import { secureCookieOptions } from '#core/auth/cookie';
 
 @injectable()
 export class ProfileController extends BaseController {
@@ -66,9 +64,9 @@ export class ProfileController extends BaseController {
       emailVerified,
     });
 
-    // Logout devices
+    // Sign out every other device; this one just proved the password
     if (password || email) {
-      await this.authService.revokeAllUserTokens(userId);
+      await this.authService.revokeAllUserTokens(userId, req.authSession?.id);
     }
 
     // Send email verification
@@ -92,9 +90,8 @@ export class ProfileController extends BaseController {
 
     await this.userService.deleteUserById(userId);
 
-    // Clear auth cookies
-    res.clearCookie(ACCESS_TOKEN_COOKIE);
-    res.clearCookie(REFRESH_TOKEN_COOKIE);
+    // The sessions went with the user; only the cookie is left
+    res.clearCookie(SESSION_COOKIE, secureCookieOptions());
 
     res.status(httpStatus.NO_CONTENT).end();
   }

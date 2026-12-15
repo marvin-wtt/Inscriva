@@ -46,7 +46,7 @@ describe('registration groups', () => {
       user: { connect: { id: user.id } },
       role,
     });
-    return generateAccessToken(user);
+    return await generateAccessToken(user);
   };
 
   const registrationIn = (

@@ -23,7 +23,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
       user: { connect: { id: user.id } },
       role,
     });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return {
       event,
@@ -74,7 +74,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/rooms`)
@@ -202,7 +202,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       const data = { rooms: [] };
 
@@ -246,7 +246,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
       const room = await createRoomWithEvent(event);
 
       await request()
@@ -333,7 +333,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       const data = {
         name: 'Room 1',
@@ -519,7 +519,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const room = await createRoomWithEvent(event);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       const data = {
         name: 'Updated Room',
@@ -582,7 +582,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const room = await createRoomWithEvent(event);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .delete(`/api/v1/events/${event.id}/rooms/${room.id}`)

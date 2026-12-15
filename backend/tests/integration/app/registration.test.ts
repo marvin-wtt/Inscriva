@@ -74,7 +74,7 @@ const createRegistrationWithFile = async () => {
     },
   });
 
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
 
   return { registration, event, file, user, accessToken };
 };
@@ -91,7 +91,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
       user: { connect: { id: user.id } },
       role,
     });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return {
       event,
@@ -153,7 +153,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/registrations`)
@@ -237,7 +237,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
       const registration = await createRegistration(event);
 
       await request()
@@ -249,7 +249,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
     it('should respond with `403` status code when user is not event manager and registration does not exist', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
       const registrationId = ulid();
 
       await request()
@@ -1537,7 +1537,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
     );
 
     it('should respond with `403` status code when user is not event manager', async () => {
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
       const event = await EventFactory.create();
       const registration = await createRegistration(event);
 
@@ -2705,7 +2705,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const registration = await createRegistration(event);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .delete(`/api/v1/events/${event.id}/registrations/${registration.id}`)
@@ -2889,7 +2889,7 @@ describe('/api/v1/files/', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const { file } = await createRegistrationWithFile();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/files/${file.id}`)

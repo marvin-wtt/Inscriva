@@ -26,7 +26,7 @@ describe('payments', () => {
       role,
     });
 
-    return generateAccessToken(user);
+    return await generateAccessToken(user);
   };
 
   const setup = async (role = 'DIRECTOR') => {

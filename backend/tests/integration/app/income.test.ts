@@ -20,7 +20,7 @@ describe('income', () => {
       role,
     });
 
-    return { user, token: generateAccessToken(user) };
+    return { user, token: await generateAccessToken(user) };
   };
 
   const setup = async (role = 'TREASURER') => {

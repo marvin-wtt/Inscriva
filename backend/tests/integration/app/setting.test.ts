@@ -20,7 +20,7 @@ describe('/api/v1/events/:eventId/settings', () => {
       user: { connect: { id: user.id } },
       role,
     });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return {
       event,
@@ -101,7 +101,7 @@ describe('/api/v1/events/:eventId/settings', () => {
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       await createRoomPlannerSettingWithEvent(event);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/settings/${SETTING_KEYS.ROOM_PLANNER}`)
@@ -224,7 +224,7 @@ describe('/api/v1/events/:eventId/settings', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .put(`/api/v1/events/${event.id}/settings/${SETTING_KEYS.ROOM_PLANNER}`)

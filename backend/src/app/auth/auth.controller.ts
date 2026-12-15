@@ -3,7 +3,6 @@ import { AuthService } from './auth.service.js';
 import { UserService } from '#app/user/user.service';
 import { TokenService } from '#app/token/token.service';
 import { type Request, type Response } from 'express';
-import type { AuthTokensResponse } from '#types/response';
 import type { AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import authResource from './auth.resource.js';
@@ -19,11 +18,9 @@ import {
 import { BaseController } from '#core/base/BaseController';
 import { inject, injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators';
-import { getStringCookie, secureCookieOptions } from '#core/auth/cookie';
-import {
-  ACCESS_TOKEN_COOKIE,
-  REFRESH_TOKEN_COOKIE,
-} from '#app/auth/auth.cookies';
+import { secureCookieOptions } from '#core/auth/cookie';
+import { SESSION_COOKIE } from '#app/auth/auth.cookies';
+import { SessionService } from '#app/session/session.service';
 
 @injectable()
 export class AuthController extends BaseController {
@@ -34,6 +31,7 @@ export class AuthController extends BaseController {
     @inject(TokenService) private readonly tokenService: TokenService,
     @inject(TotpService) private readonly totpService: TotpService,
     @inject(PasskeyService) private readonly passkeyService: PasskeyService,
+    @inject(SessionService) private readonly sessionService: SessionService,
   ) {
     super();
   }
@@ -143,14 +141,29 @@ export class AuthController extends BaseController {
     const user =
       await this.userService.updateUserLastSeenByIdWithEvents(userId);
 
-    const tokens = await this.tokenService.generateAuthTokens(user, remember);
+    const { token, session } = await this.sessionService.createSession(
+      user.id,
+      { remember, userAgent: req.get('user-agent') },
+    );
 
-    this.setAuthCookies(req, res, tokens);
+    // The web client never sees the token: it lives in an httpOnly cookie,
+    // kept across browser restarts only with "remember me".
+    if (this.isWebClient(req)) {
+      res.cookie(
+        SESSION_COOKIE,
+        token,
+        secureCookieOptions(
+          remember ? { expires: this.sessionService.endsAt(session) } : {},
+        ),
+      );
+      res.json(authResource({ user }));
+      return;
+    }
 
     res.json(
       authResource({
         user,
-        tokens,
+        access: { token, expires: this.sessionService.expiresAt(session) },
       }),
     );
   }
@@ -170,42 +183,13 @@ export class AuthController extends BaseController {
   }
 
   async logout(req: Request, res: Response) {
-    const { body } = await req.validate(validator.logout);
-    const refreshToken =
-      body.refreshToken ?? this.extractCookieRefreshToken(req);
-
-    if (refreshToken) {
-      await this.authService.logout(refreshToken);
+    if (req.authSession) {
+      await this.authService.logout(req.authSession.id);
     }
 
     this.destroyAuthCookies(res);
 
     res.status(httpStatus.NO_CONTENT).send();
-  }
-
-  async refreshTokens(req: Request, res: Response) {
-    const { body } = await req.validate(validator.refreshTokens);
-
-    const refreshToken =
-      body.refreshToken ?? this.extractCookieRefreshToken(req);
-
-    if (!refreshToken) {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'Missing refresh token');
-    }
-
-    const tokens = await this.authService.refreshAuth(refreshToken);
-    // Only clear cookies for web clients — otherwise we'd destroy the cookies
-    // without `setAuthCookies` re-issuing them, logging the user out.
-    if (this.isWebClient(req)) {
-      this.destroyAuthCookies(res);
-      this.setAuthCookies(req, res, tokens);
-    }
-
-    res.json({ ...tokens });
-  }
-
-  extractCookieRefreshToken(req: Request): string | null {
-    return getStringCookie(req, REFRESH_TOKEN_COOKIE);
   }
 
   async forgotPassword(req: Request, res: Response) {
@@ -284,29 +268,8 @@ export class AuthController extends BaseController {
     return typeof clientType !== 'string' || clientType === 'web';
   }
 
-  setAuthCookies(req: Request, res: Response, tokens: AuthTokensResponse) {
-    if (!this.isWebClient(req)) {
-      return;
-    }
-
-    res.cookie(
-      ACCESS_TOKEN_COOKIE,
-      tokens.access.token,
-      secureCookieOptions({ expires: tokens.access.expires }),
-    );
-
-    if (tokens.refresh) {
-      res.cookie(
-        REFRESH_TOKEN_COOKIE,
-        tokens.refresh.token,
-        secureCookieOptions({ expires: tokens.refresh.expires }),
-      );
-    }
-  }
-
   destroyAuthCookies = (res: Response) => {
-    res.clearCookie(ACCESS_TOKEN_COOKIE);
-    res.clearCookie(REFRESH_TOKEN_COOKIE);
+    res.clearCookie(SESSION_COOKIE, secureCookieOptions());
   };
 
   getCsrfToken(req: Request, res: Response) {

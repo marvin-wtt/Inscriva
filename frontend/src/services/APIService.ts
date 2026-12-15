@@ -13,6 +13,7 @@ import { useFeedbackService } from '@/services/FeedbackService';
 import { useCaptchaService } from '@/services/CaptchaService';
 import { useProfileService } from '@/services/ProfileService';
 import { useTotpService } from '@/services/TotpService';
+import { useSessionService } from '@/services/SessionService';
 import { useMessageTemplateService } from '@/services/MessageTemplateService';
 import { useMessageService } from '@/services/MessageService';
 import { useNewsletterService } from '@/services/NewsletterService';
@@ -56,6 +57,7 @@ export function useAPIService() {
     ...useFeedbackService(),
     ...useCaptchaService(),
     ...useTotpService(),
+    ...useSessionService(),
     ...useMessageService(),
     ...useMessageTemplateService(),
     ...useNewsletterService(),

@@ -6,17 +6,29 @@ export const AuthEnvSchema = z.object({
     .string()
     .describe('HMAC key for hashing two-factor recovery codes')
     .readonly(),
-  TOKEN_EXPIRATION_ACCESS: z.coerce
+  SESSION_IDLE_TIMEOUT: z.coerce
     .number()
     .int()
     .positive()
-    .describe('Time in minutes until access token expires')
+    .describe('Minutes without activity until a session ends')
     .default(30),
-  TOKEN_EXPIRATION_REFRESH: z.coerce
+  SESSION_LIFETIME: z.coerce
     .number()
     .int()
     .positive()
-    .describe('Time in days until refresh token expires')
+    .describe('Hours until a session ends, however active')
+    .default(12),
+  SESSION_REMEMBER_IDLE_TIMEOUT: z.coerce
+    .number()
+    .int()
+    .positive()
+    .describe('Days without activity until a "remember me" session ends')
+    .default(14),
+  SESSION_REMEMBER_LIFETIME: z.coerce
+    .number()
+    .int()
+    .positive()
+    .describe('Days until a "remember me" session ends, however active')
     .default(30),
   TOKEN_EXPIRATION_RESET_PASSWORD: z.coerce
     .number()

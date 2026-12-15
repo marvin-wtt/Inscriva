@@ -24,6 +24,7 @@ import organizationMember from './organization-member';
 import organizationEvents from './organization-events';
 import organizationNewsletters from './organization-newsletters';
 import translation from './translation';
+import session from './session';
 import setting from './setting';
 import user from './user';
 import finance from './finance';
@@ -55,6 +56,7 @@ export default {
   organizationEvents,
   organizationNewsletters,
   translation,
+  session,
   setting,
   user,
   ...finance,

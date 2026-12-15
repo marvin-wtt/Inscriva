@@ -25,10 +25,10 @@ const createTwoFactorUser = () =>
     },
   });
 
-const requestRegistrationOptions = (user: User, body: object) =>
+const requestRegistrationOptions = (accessToken: string, body: object) =>
   request()
     .post('/api/v1/passkeys/registration/options')
-    .auth(generateAccessToken(user), { type: 'bearer' })
+    .auth(accessToken, { type: 'bearer' })
     .send(body);
 
 const registerPasskey = async (
@@ -36,13 +36,16 @@ const registerPasskey = async (
   authenticator = new SoftwareAuthenticator(),
   name = 'Laptop',
 ) => {
-  const { body: options } = await requestRegistrationOptions(user, {
-    password: 'password',
-  }).expect(200);
+  const { body: options } = await requestRegistrationOptions(
+    await generateAccessToken(user),
+    {
+      password: 'password',
+    },
+  ).expect(200);
 
   const { body } = await request()
     .post('/api/v1/passkeys/registration/verify')
-    .auth(generateAccessToken(user), { type: 'bearer' })
+    .auth(await generateAccessToken(user), { type: 'bearer' })
     .send({
       response: authenticator.register({ challenge: options.data.challenge }),
       name,
@@ -87,9 +90,12 @@ describe('/api/v1/passkeys/', () => {
     it('should respond with creation options for a discoverable credential', async () => {
       const user = await UserFactory.create({ password: 'password' });
 
-      const { body } = await requestRegistrationOptions(user, {
-        password: 'password',
-      }).expect(200);
+      const { body } = await requestRegistrationOptions(
+        await generateAccessToken(user),
+        {
+          password: 'password',
+        },
+      ).expect(200);
 
       expect(body.data).toMatchObject({
         challenge: expect.any(String),
@@ -114,9 +120,12 @@ describe('/api/v1/passkeys/', () => {
       const user = await UserFactory.create({ password: 'password' });
       const { authenticator } = await registerPasskey(user);
 
-      const { body } = await requestRegistrationOptions(user, {
-        password: 'password',
-      }).expect(200);
+      const { body } = await requestRegistrationOptions(
+        await generateAccessToken(user),
+        {
+          password: 'password',
+        },
+      ).expect(200);
 
       expect(body.data.excludeCredentials).toEqual([
         expect.objectContaining({ id: authenticator.id }),
@@ -126,21 +135,23 @@ describe('/api/v1/passkeys/', () => {
     it('should respond with a `400` status code when the password is wrong', async () => {
       const user = await UserFactory.create({ password: 'password' });
 
-      await requestRegistrationOptions(user, { password: 'wrong' }).expect(400);
+      await requestRegistrationOptions(await generateAccessToken(user), {
+        password: 'wrong',
+      }).expect(400);
     });
 
     it('should respond with a `400` status code when two-factor is enabled and the otp is missing', async () => {
       const user = await createTwoFactorUser();
 
-      await requestRegistrationOptions(user, { password: 'password' }).expect(
-        400,
-      );
+      await requestRegistrationOptions(await generateAccessToken(user), {
+        password: 'password',
+      }).expect(400);
     });
 
     it('should respond with a `400` status code when two-factor is enabled and the otp is wrong', async () => {
       const user = await createTwoFactorUser();
 
-      await requestRegistrationOptions(user, {
+      await requestRegistrationOptions(await generateAccessToken(user), {
         password: 'password',
         otp: '000000',
       }).expect(400);
@@ -149,7 +160,7 @@ describe('/api/v1/passkeys/', () => {
     it('should respond with a `200` status code when two-factor is enabled and the otp is correct', async () => {
       const user = await createTwoFactorUser();
 
-      await requestRegistrationOptions(user, {
+      await requestRegistrationOptions(await generateAccessToken(user), {
         password: 'password',
         otp: generateTOTP(),
       }).expect(200);
@@ -196,17 +207,21 @@ describe('/api/v1/passkeys/', () => {
     it('should consume the challenge', async () => {
       const user = await UserFactory.create({ password: 'password' });
       const authenticator = new SoftwareAuthenticator();
-      const { body: options } = await requestRegistrationOptions(user, {
-        password: 'password',
-      }).expect(200);
+      const { body: options } = await requestRegistrationOptions(
+        await generateAccessToken(user),
+        {
+          password: 'password',
+        },
+      ).expect(200);
       const response = authenticator.register({
         challenge: options.data.challenge,
       });
 
+      const accessToken = await generateAccessToken(user);
       const verify = () =>
         request()
           .post('/api/v1/passkeys/registration/verify')
-          .auth(generateAccessToken(user), { type: 'bearer' })
+          .auth(accessToken, { type: 'bearer' })
           .send({ response, name: 'Laptop' });
 
       await verify().expect(201);
@@ -216,13 +231,16 @@ describe('/api/v1/passkeys/', () => {
     it("should respond with a `400` status code for another user's challenge", async () => {
       const owner = await UserFactory.create({ password: 'password' });
       const other = await UserFactory.create({ password: 'password' });
-      const { body: options } = await requestRegistrationOptions(owner, {
-        password: 'password',
-      }).expect(200);
+      const { body: options } = await requestRegistrationOptions(
+        await generateAccessToken(owner),
+        {
+          password: 'password',
+        },
+      ).expect(200);
 
       await request()
         .post('/api/v1/passkeys/registration/verify')
-        .auth(generateAccessToken(other), { type: 'bearer' })
+        .auth(await generateAccessToken(other), { type: 'bearer' })
         .send({
           response: new SoftwareAuthenticator().register({
             challenge: options.data.challenge,
@@ -236,16 +254,19 @@ describe('/api/v1/passkeys/', () => {
 
     it('should respond with a `400` status code for an expired challenge', async () => {
       const user = await UserFactory.create({ password: 'password' });
-      const { body: options } = await requestRegistrationOptions(user, {
-        password: 'password',
-      }).expect(200);
+      const { body: options } = await requestRegistrationOptions(
+        await generateAccessToken(user),
+        {
+          password: 'password',
+        },
+      ).expect(200);
       await prisma.passkeyChallenge.updateMany({
         data: { expiresAt: new Date(Date.now() - 1000) },
       });
 
       await request()
         .post('/api/v1/passkeys/registration/verify')
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .send({
           response: new SoftwareAuthenticator().register({
             challenge: options.data.challenge,
@@ -257,13 +278,16 @@ describe('/api/v1/passkeys/', () => {
 
     it('should respond with a `400` status code without user verification', async () => {
       const user = await UserFactory.create({ password: 'password' });
-      const { body: options } = await requestRegistrationOptions(user, {
-        password: 'password',
-      }).expect(200);
+      const { body: options } = await requestRegistrationOptions(
+        await generateAccessToken(user),
+        {
+          password: 'password',
+        },
+      ).expect(200);
 
       await request()
         .post('/api/v1/passkeys/registration/verify')
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .send({
           response: new SoftwareAuthenticator().register({
             challenge: options.data.challenge,
@@ -276,13 +300,16 @@ describe('/api/v1/passkeys/', () => {
 
     it('should respond with a `400` status code for a foreign origin', async () => {
       const user = await UserFactory.create({ password: 'password' });
-      const { body: options } = await requestRegistrationOptions(user, {
-        password: 'password',
-      }).expect(200);
+      const { body: options } = await requestRegistrationOptions(
+        await generateAccessToken(user),
+        {
+          password: 'password',
+        },
+      ).expect(200);
 
       await request()
         .post('/api/v1/passkeys/registration/verify')
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .send({
           response: new SoftwareAuthenticator().register({
             challenge: options.data.challenge,
@@ -303,7 +330,7 @@ describe('/api/v1/passkeys/', () => {
 
       const { body } = await request()
         .get('/api/v1/passkeys')
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .expect(200);
 
       expect(body.data).toEqual([passkey]);
@@ -317,7 +344,7 @@ describe('/api/v1/passkeys/', () => {
 
       const { body } = await request()
         .patch(`/api/v1/passkeys/${passkey.id}`)
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .send({ name: 'Work laptop' })
         .expect(200);
 
@@ -331,7 +358,7 @@ describe('/api/v1/passkeys/', () => {
 
       await request()
         .patch(`/api/v1/passkeys/${passkey.id}`)
-        .auth(generateAccessToken(other), { type: 'bearer' })
+        .auth(await generateAccessToken(other), { type: 'bearer' })
         .send({ name: 'Mine now' })
         .expect(404);
     });
@@ -344,7 +371,7 @@ describe('/api/v1/passkeys/', () => {
 
       await request()
         .delete(`/api/v1/passkeys/${passkey.id}`)
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .send({ password: 'password' })
         .expect(204);
 
@@ -357,7 +384,7 @@ describe('/api/v1/passkeys/', () => {
 
       await request()
         .delete(`/api/v1/passkeys/${passkey.id}`)
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .send({ password: 'wrong' })
         .expect(400);
 
@@ -371,7 +398,7 @@ describe('/api/v1/passkeys/', () => {
 
       await request()
         .delete(`/api/v1/passkeys/${passkey.id}`)
-        .auth(generateAccessToken(other), { type: 'bearer' })
+        .auth(await generateAccessToken(other), { type: 'bearer' })
         .send({ password: 'password' })
         .expect(404);
 
@@ -427,13 +454,16 @@ describe('/api/v1/auth/passkey/', () => {
     it('should skip the TOTP step', async () => {
       const user = await createTwoFactorUser();
       const authenticator = new SoftwareAuthenticator();
-      const { body: options } = await requestRegistrationOptions(user, {
-        password: 'password',
-        otp: generateTOTP(),
-      }).expect(200);
+      const { body: options } = await requestRegistrationOptions(
+        await generateAccessToken(user),
+        {
+          password: 'password',
+          otp: generateTOTP(),
+        },
+      ).expect(200);
       await request()
         .post('/api/v1/passkeys/registration/verify')
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .send({
           response: authenticator.register({
             challenge: options.data.challenge,
@@ -524,7 +554,7 @@ describe('/api/v1/auth/passkey/', () => {
       const { authenticator, passkey } = await registerPasskey(user);
       await request()
         .delete(`/api/v1/passkeys/${passkey.id}`)
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .send({ password: 'password' })
         .expect(204);
 

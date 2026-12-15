@@ -3,7 +3,8 @@ import type { AuthTokens } from './AuthTokens.js';
 
 export interface Authentication {
   profile: Profile;
-  tokens: AuthTokens;
+  /** Absent for the web client, which holds its session in a cookie. */
+  tokens?: AuthTokens;
 }
 
 export interface LoginData {

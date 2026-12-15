@@ -21,6 +21,7 @@ import { UserModule } from '#app/user/user.module';
 import { SetupModule } from '#app/setup/setup.module';
 import { FileModule } from '#app/file/file.module';
 import { TokenModule } from '#app/token/token.module';
+import { SessionModule } from '#app/session/session.module';
 import { HealthModule } from '#app/health/health.module';
 import { LegalModule } from '#app/legal/legal.module';
 import { PrivacyNoticeModule } from '#app/privacyNotice/privacy-notice.module';
@@ -87,6 +88,7 @@ export const createAppModules = (): AppModule[] => [
   new QueueModule(),
   new AuditModule(),
   new TokenModule(),
+  new SessionModule(),
   new AuthModule(),
   new SetupModule(),
   new TotpModule(),

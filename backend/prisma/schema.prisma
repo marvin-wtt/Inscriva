@@ -27,6 +27,7 @@ model User {
 
   eventRoles                    EventManager[]
   tokens                        Token[]
+  sessions                      Session[]
   newsletterManagers            NewsletterManager[]
   sentNewsletterMessages        NewsletterMessage[]
   sentMessages                  Message[]
@@ -533,6 +534,27 @@ model EventSetting {
   @@map("event_settings")
 }
 
+/// A signed-in browser or client. The token itself is never stored, only its
+/// SHA-256; deleting the row signs the session out.
+model Session {
+  id              String   @id @unique(map: "sessions_id_unique") @default(ulid()) @db.Char(26)
+  userId          String   @map("user_id") @db.Char(26)
+  tokenHash       String   @unique(map: "sessions_token_hash_unique") @map("token_hash") @db.Char(64)
+  /// Selects the idle and absolute limits ("remember me").
+  remember        Boolean
+  /// Coarse device label for the session list; no IP address is kept.
+  userAgent       String?  @map("user_agent") @db.VarChar(255)
+  startedAt       DateTime @default(now()) @map("started_at")
+  lastUsedAt      DateTime @default(now()) @map("last_used_at")
+  /// Last time the user proved who they are (sign-in or confirmation).
+  authenticatedAt DateTime @default(now()) @map("authenticated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "sessions_user_id_foreign")
+
+  @@index([userId], map: "sessions_user_id_index")
+  @@map("sessions")
+}
+
 model Token {
   id          Int       @id @default(autoincrement())
   userId      String    @map("user_id") @db.Char(26)
@@ -548,8 +570,6 @@ model Token {
 }
 
 enum TokenType {
-  ACCESS
-  REFRESH
   RESET_PASSWORD
   VERIFY_EMAIL
   RESTRICTED_ACCESS

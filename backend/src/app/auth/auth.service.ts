@@ -3,8 +3,8 @@ import { UserService } from '#app/user/user.service';
 import { TokenService } from '#app/token/token.service';
 import ApiError from '#core/router/ApiError';
 import { TokenType } from '#generated/prisma/client.js';
+import { SessionService } from '#app/session/session.service';
 import { isPasswordMatch, passwordNeedsRehash } from '#core/encryption';
-import type { AuthTokensResponse } from '#types/response';
 import { BaseService } from '#core/base/BaseService';
 import { inject, injectable } from 'inversify';
 import { PasskeyService } from '#app/passkey/passkey.service';
@@ -16,6 +16,7 @@ export class AuthService extends BaseService {
     @inject(UserService) private readonly userService: UserService,
     @inject(TokenService) private readonly tokenService: TokenService,
     @inject(PasskeyService) private readonly passkeyService: PasskeyService,
+    @inject(SessionService) private readonly sessionService: SessionService,
   ) {
     super();
   }
@@ -57,38 +58,8 @@ export class AuthService extends BaseService {
     return user;
   }
 
-  async logout(refreshToken: string): Promise<void> {
-    await this.prisma.token.updateMany({
-      data: {
-        blacklisted: true,
-      },
-      where: {
-        token: refreshToken,
-        type: TokenType.REFRESH,
-      },
-    });
-  }
-
-  async refreshAuth(refreshToken: string): Promise<AuthTokensResponse> {
-    try {
-      const refreshTokenData = await this.tokenService.verifyDatabaseToken(
-        refreshToken,
-        TokenType.REFRESH,
-      );
-      const { id, userId } = refreshTokenData;
-
-      await this.tokenService.deleteTokenById(id);
-
-      await this.userService.updateUserLastSeenById(userId);
-
-      // Fetch user because role is required
-      const user = await this.userService.getUserByIdOrFail(userId);
-
-      return await this.tokenService.generateAuthTokens(user, true);
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (error) {
-      throw new ApiError(httpStatus.UNAUTHORIZED, 'Please authenticate');
-    }
+  async logout(sessionId: string): Promise<void> {
+    await this.sessionService.revokeSession(sessionId);
   }
 
   async resetPassword(
@@ -115,7 +86,12 @@ export class AuthService extends BaseService {
     await this.revokeAllUserTokens(user.id);
   }
 
-  async revokeAllUserTokens(userId: string) {
+  /**
+   * Sign the user out everywhere and void their emailed links. Pass the
+   * current session to keep it, e.g. when users change their own password.
+   */
+  async revokeAllUserTokens(userId: string, exceptSessionId?: string) {
+    await this.sessionService.revokeUserSessions(userId, exceptSessionId);
     await this.tokenService.blacklistTokens(userId);
   }
 

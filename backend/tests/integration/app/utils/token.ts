@@ -1,6 +1,8 @@
 import { TokenType, User } from '#generated/prisma/client.js';
 import moment from 'moment';
 import jwt from 'jsonwebtoken';
+import { createHash, randomBytes } from 'node:crypto';
+import prisma from '../../utils/prisma.js';
 
 export const verifyToken = (token: string) => {
   const data = jwt.verify(token, process.env.JWT_SECRET as string);
@@ -36,11 +38,25 @@ export const generateExpiredToken = (
   });
 };
 
-export const generateAccessToken = (user: User) => {
-  return generateToken(user, TokenType.ACCESS, {
-    role: user.role,
+// A real session row, as a sign-in creates it; returns its bearer token.
+export const generateAccessToken = async (
+  user: User,
+  options: { remember?: boolean } = {},
+) => {
+  const token = randomBytes(32).toString('base64url');
+  await prisma.session.create({
+    data: {
+      userId: user.id,
+      tokenHash: hashSessionToken(token),
+      remember: options.remember ?? false,
+    },
   });
+
+  return token;
 };
+
+export const hashSessionToken = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
 
 export const generateOTPToken = (user: User) => {
   return generateToken(user, TokenType.RESTRICTED_ACCESS, {
@@ -52,10 +68,6 @@ export const generateSendVerifyEmailToken = (user: User) => {
   return generateToken(user, TokenType.RESTRICTED_ACCESS, {
     scope: 'SEND_VERIFY_EMAIL',
   });
-};
-
-export const generateRefreshToken = (user: User) => {
-  return generateToken(user, TokenType.REFRESH);
 };
 
 export const generateResetPasswordToken = (user: User) => {

@@ -31,7 +31,7 @@ const createEventWithManagerAndToken = async (
     user: { connect: { id: user.id } },
     role,
   });
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
 
   return { event, user, manager, accessToken };
 };
@@ -251,7 +251,7 @@ describe('/api/v1/files/', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const { file } = await createEventWithFileAndToken();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/files/${file.id}`)
@@ -329,7 +329,7 @@ describe('/api/v1/files/', () => {
 
       await request()
         .patch(`/api/v1/files/${file.id}`)
-        .auth(generateAccessToken(counselor), { type: 'bearer' })
+        .auth(await generateAccessToken(counselor), { type: 'bearer' })
         .send({ name: 'Updated Rules.pdf' })
         .expect(403);
     });
@@ -612,7 +612,7 @@ describe('/api/v1/files/', () => {
       const event = await EventFactory.create();
       const user = await UserFactory.create();
       // User with no event manager role
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .get(`/api/v1/events/${event.id}/files`)

@@ -13,14 +13,14 @@ import { generateAccessToken } from './utils/token.js';
 describe('/api/v1/admin/overview', () => {
   const createAdminWithToken = async () => {
     const user = await UserFactory.create({ role: 'ADMIN' });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return { user, accessToken };
   };
 
   const createUserWithToken = async () => {
     const user = await UserFactory.create({ role: 'USER' });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return { user, accessToken };
   };
@@ -47,7 +47,7 @@ describe('/api/v1/admin/overview', () => {
 
       const { body } = await request()
         .get('/api/v1/admin/overview')
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .expect(403);
 
       expect(body.errorCode).toBe('ADMIN_2FA_REQUIRED');

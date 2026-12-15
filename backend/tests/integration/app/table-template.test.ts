@@ -20,7 +20,7 @@ describe('/api/v1/events/:eventId/table-templates', () => {
       user: { connect: { id: user.id } },
       role,
     });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return {
       event,
@@ -67,7 +67,7 @@ describe('/api/v1/events/:eventId/table-templates', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/table-templates`)
@@ -117,7 +117,7 @@ describe('/api/v1/events/:eventId/table-templates', () => {
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const template = await createTemplateWithEvent(event);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/table-templates/${template.id}`)
@@ -187,7 +187,7 @@ describe('/api/v1/events/:eventId/table-templates', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       const data = {
         title: 'Test Template',
@@ -312,7 +312,7 @@ describe('/api/v1/events/:eventId/table-templates', () => {
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const template = await createTemplateWithEvent(event);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       const data = {
         title: 'Updated Template',
@@ -434,7 +434,7 @@ describe('/api/v1/events/:eventId/table-templates', () => {
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const template = await createTemplateWithEvent(event);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .delete(`/api/v1/events/${event.id}/table-templates/${template.id}`)

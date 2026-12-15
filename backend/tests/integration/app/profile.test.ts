@@ -18,7 +18,7 @@ describe('/api/v1/profile', () => {
   describe('GET /api/v1/profile/', () => {
     it('should respond with `201`status code', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const { body } = await request()
         .get(`/api/v1/profile/`)
@@ -114,7 +114,7 @@ describe('/api/v1/profile', () => {
       'should respond with event access and permissions for $role role',
       async ({ role, expectedPermissions, unexpectedPermissions }) => {
         const user = await UserFactory.create();
-        const accessToken = generateAccessToken(user);
+        const accessToken = await generateAccessToken(user);
 
         const event = await EventFactory.create();
         const manager = await EventManagerFactory.create({
@@ -160,7 +160,7 @@ describe('/api/v1/profile', () => {
   describe('PATCH /api/v1/profile/', () => {
     it('should respond with `201`status code', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const data = {
         name: 'Anton Tester',
@@ -191,7 +191,7 @@ describe('/api/v1/profile', () => {
         emailVerified: true,
         password: 'password',
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const data = {
         email: 'test@example.com',
@@ -217,7 +217,7 @@ describe('/api/v1/profile', () => {
       const user = await UserFactory.create({
         emailVerified: true,
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const data = {
         name: 'Anton Tester',
@@ -236,17 +236,14 @@ describe('/api/v1/profile', () => {
       expect(updatedUser?.emailVerified).toBe(true);
     });
 
-    it('should logout all devices when password is updated', async () => {
+    it('should sign out every other device when password is updated', async () => {
       const user = await UserFactory.create({
         emailVerified: true,
         password: 'password',
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
+      const otherDevice = await generateAccessToken(user);
 
-      await TokenFactory.create({
-        type: TokenType.REFRESH,
-        user: { connect: { id: user.id } },
-      });
       await TokenFactory.create({
         type: TokenType.RESET_PASSWORD,
         user: { connect: { id: user.id } },
@@ -260,6 +257,15 @@ describe('/api/v1/profile', () => {
         .send(data)
         .expect(200);
 
+      await request()
+        .get(`/api/v1/profile/`)
+        .auth(otherDevice, { type: 'bearer' })
+        .expect(401);
+      await request()
+        .get(`/api/v1/profile/`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
       const count = await prisma.token.count({
         where: {
           userId: user.id,
@@ -270,17 +276,14 @@ describe('/api/v1/profile', () => {
       expect(count).toBe(0);
     });
 
-    it('should logout all devices when email is updated', async () => {
+    it('should sign out every other device when email is updated', async () => {
       const user = await UserFactory.create({
         emailVerified: true,
         password: 'password',
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
+      const otherDevice = await generateAccessToken(user);
 
-      await TokenFactory.create({
-        type: TokenType.REFRESH,
-        user: { connect: { id: user.id } },
-      });
       await TokenFactory.create({
         type: TokenType.RESET_PASSWORD,
         user: { connect: { id: user.id } },
@@ -293,6 +296,11 @@ describe('/api/v1/profile', () => {
         .auth(accessToken, { type: 'bearer' })
         .send(data)
         .expect(200);
+
+      await request()
+        .get(`/api/v1/profile/`)
+        .auth(otherDevice, { type: 'bearer' })
+        .expect(401);
 
       const count = await prisma.token.count({
         where: {
@@ -310,7 +318,7 @@ describe('/api/v1/profile', () => {
         emailVerified: true,
         password: 'password',
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const data = {
         password: 'Password1234',
@@ -339,7 +347,7 @@ describe('/api/v1/profile', () => {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         async ({ data, user: userData, expected }) => {
           const user = await UserFactory.create(userData);
-          const accessToken = generateAccessToken(user);
+          const accessToken = await generateAccessToken(user);
 
           await request()
             .patch(`/api/v1/profile/`)
@@ -358,7 +366,7 @@ describe('/api/v1/profile', () => {
   describe('DELETE /api/v1/profile/', () => {
     it('should respond with `204`status code', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       await UserFactory.create();
 
       await request()
@@ -387,7 +395,7 @@ describe('/api/v1/profile', () => {
 
       await request()
         .delete(`/api/v1/profile/`)
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .send()
         .expect(204);
 
@@ -439,7 +447,7 @@ describe('/api/v1/profile', () => {
 
         await request()
           .delete(`/api/v1/profile/`)
-          .auth(generateAccessToken(user), { type: 'bearer' })
+          .auth(await generateAccessToken(user), { type: 'bearer' })
           .send()
           .expect(expectedStatus);
 
@@ -457,7 +465,7 @@ describe('/api/v1/profile', () => {
 
       await request()
         .delete(`/api/v1/profile/`)
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .send()
         .expect(409);
     });
@@ -500,7 +508,7 @@ describe('/api/v1/profile', () => {
 
         await request()
           .delete(`/api/v1/profile/`)
-          .auth(generateAccessToken(user), { type: 'bearer' })
+          .auth(await generateAccessToken(user), { type: 'bearer' })
           .send()
           .expect(expectedStatus);
       },
@@ -537,7 +545,7 @@ describe('/api/v1/profile', () => {
 
       const { body } = await request()
         .get(`/api/v1/profile/deletion-blockers`)
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .expect(200);
 
       expect(body.data).toEqual(

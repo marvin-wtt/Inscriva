@@ -38,18 +38,23 @@ every user out.
 
 | Variable                        | Description                                                                          |
 | ------------------------------- | ------------------------------------------------------------------------------------ |
-| **`JWT_SECRET`**                | Signs sign-in sessions.                                                              |
+| **`JWT_SECRET`**                | Signs the short-lived tokens of the sign-in steps.                                   |
 | **`CSRF_SECRET`**               | Protects forms against cross-site requests.                                          |
 | **`TOTP_RECOVERY_CODE_SECRET`** | Protects two-factor recovery codes. Changing it invalidates existing recovery codes. |
 
 ## Sessions and tokens
 
-| Variable                          | Default | Description                                                         |
-| --------------------------------- | ------- | ------------------------------------------------------------------- |
-| `TOKEN_EXPIRATION_ACCESS`         | `30`    | Minutes until an access token must be refreshed.                    |
-| `TOKEN_EXPIRATION_REFRESH`        | `30`    | Days until a refresh token expires and the user must sign in again. |
-| `TOKEN_EXPIRATION_RESET_PASSWORD` | `10`    | Minutes a password reset link stays valid.                          |
-| `TOKEN_EXPIRATION_VERIFY_EMAIL`   | `10`    | Minutes an email verification link stays valid.                     |
+A session ends when it goes unused for its idle timeout, or once its lifetime
+is over, however active. "Remember me" selects the longer pair.
+
+| Variable                          | Default | Description                                               |
+| --------------------------------- | ------- | --------------------------------------------------------- |
+| `SESSION_IDLE_TIMEOUT`            | `30`    | Minutes without activity until a session ends.            |
+| `SESSION_LIFETIME`                | `12`    | Hours until a session ends.                               |
+| `SESSION_REMEMBER_IDLE_TIMEOUT`   | `14`    | Days without activity until a "remember me" session ends. |
+| `SESSION_REMEMBER_LIFETIME`       | `30`    | Days until a "remember me" session ends.                  |
+| `TOKEN_EXPIRATION_RESET_PASSWORD` | `10`    | Minutes a password reset link stays valid.                |
+| `TOKEN_EXPIRATION_VERIFY_EMAIL`   | `10`    | Minutes an email verification link stays valid.           |
 
 ## Email
 

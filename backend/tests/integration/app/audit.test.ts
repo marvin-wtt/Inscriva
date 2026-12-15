@@ -26,7 +26,7 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
       user: { connect: { id: user.id } },
       role,
     });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return { event, user, manager, accessToken };
   };
@@ -119,7 +119,7 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
         user: { connect: { id: userB.id } },
         role: 'COORDINATOR',
       });
-      const tokenB = generateAccessToken(userB);
+      const tokenB = await generateAccessToken(userB);
 
       const registration = await createRegistration(event, {
         status: 'PENDING',
@@ -194,7 +194,7 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
     );
 
     it('responds with 403 when the user is not an event manager', async () => {
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
       const event = await EventFactory.create();
       const registration = await createRegistration(event);
 

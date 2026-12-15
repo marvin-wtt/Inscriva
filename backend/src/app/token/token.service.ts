@@ -4,7 +4,6 @@ import httpStatus from 'http-status';
 import type { AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import { type Token, TokenType, type User } from '#generated/prisma/client.js';
-import type { AuthTokensResponse } from '#types/response';
 import { BaseService } from '#core/base/BaseService';
 import { injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators';
@@ -31,7 +30,7 @@ export class TokenService extends BaseService {
       ...extra,
     };
 
-    return jwt.sign(payload, secret);
+    return jwt.sign(payload, secret, { algorithm: 'HS256' });
   }
 
   private async saveToken(
@@ -65,7 +64,9 @@ export class TokenService extends BaseService {
     let payload;
     try {
       // token expiry is checked here
-      payload = jwt.verify(token, this.config.jwt.secret);
+      payload = jwt.verify(token, this.config.jwt.secret, {
+        algorithms: ['HS256'],
+      });
     } catch (ignored) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token');
     }
@@ -113,75 +114,6 @@ export class TokenService extends BaseService {
     }
 
     return tokenData;
-  }
-
-  async generateAuthTokens(
-    user: Pick<User, 'id' | 'role'>,
-    remember = false,
-  ): Promise<AuthTokensResponse> {
-    const access = this.generateAccessToken(user);
-
-    if (!remember) {
-      return {
-        ...access,
-      };
-    }
-
-    const refresh = await this.generateRefreshToken(user);
-
-    return {
-      ...access,
-      ...refresh,
-    };
-  }
-
-  private generateAccessToken(user: Pick<User, 'id' | 'role'>) {
-    const accessTokenExpires = moment().add(
-      this.config.jwt.accessExpirationMinutes,
-      'minutes',
-    );
-
-    const token = this.generateToken(
-      user.id,
-      accessTokenExpires,
-      TokenType.ACCESS,
-      {
-        role: user.role,
-      },
-    );
-
-    return {
-      access: {
-        token,
-        expires: accessTokenExpires.toDate(),
-      },
-    };
-  }
-
-  private async generateRefreshToken(user: Pick<User, 'id'>) {
-    const refreshTokenExpires = moment().add(
-      this.config.jwt.refreshExpirationDays,
-      'days',
-    );
-    const refreshToken = this.generateToken(
-      user.id,
-      refreshTokenExpires,
-      TokenType.REFRESH,
-    );
-
-    await this.saveToken(
-      refreshToken,
-      user.id,
-      refreshTokenExpires,
-      TokenType.REFRESH,
-    );
-
-    return {
-      refresh: {
-        token: refreshToken,
-        expires: refreshTokenExpires.toDate(),
-      },
-    };
   }
 
   async generateResetPasswordToken(

@@ -175,7 +175,7 @@ const createEventWithManagerAndToken = async (
     user: { connect: { id: user.id } },
     role,
   });
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
 
   return {
     event,
@@ -212,7 +212,7 @@ const createEventCreatorToken = async () => {
   const user = await UserFactory.create();
   await joinEventCreationOrganization(user.id);
 
-  return generateAccessToken(user);
+  return await generateAccessToken(user);
 };
 
 describe('/api/v1/events', () => {
@@ -371,7 +371,7 @@ describe('/api/v1/events', () => {
         const user = await UserFactory.create({
           role: 'ADMIN',
         });
-        const accessToken = generateAccessToken(user);
+        const accessToken = await generateAccessToken(user);
 
         const { body } = await request()
           .get(`/api/v1/events/`)
@@ -406,7 +406,7 @@ describe('/api/v1/events', () => {
         await EventFactory.create(eventUnlisted);
 
         const user = await UserFactory.create();
-        const accessToken = generateAccessToken(user);
+        const accessToken = await generateAccessToken(user);
 
         await request()
           .get(`/api/v1/events/`)
@@ -461,7 +461,7 @@ describe('/api/v1/events', () => {
           user: { connect: { id: otherUser.id } },
         });
 
-        const accessToken = generateAccessToken(user);
+        const accessToken = await generateAccessToken(user);
 
         const { body } = await request()
           .get(`/api/v1/events/`)
@@ -2328,7 +2328,7 @@ describe('/api/v1/events', () => {
       const { body } = await request()
         .patch(`/api/v1/events/${event.id}/organization`)
         .send({ organizationId: organization.id })
-        .auth(generateAccessToken(admin), { type: 'bearer' })
+        .auth(await generateAccessToken(admin), { type: 'bearer' })
         .expect(200);
 
       expect(body).toHaveProperty('data.listed', true);
@@ -2350,7 +2350,7 @@ describe('/api/v1/events', () => {
       await request()
         .patch(`/api/v1/events/${event.id}/organization`)
         .send({ organizationId: organization.id })
-        .auth(generateAccessToken(admin), { type: 'bearer' })
+        .auth(await generateAccessToken(admin), { type: 'bearer' })
         .expect(200);
 
       const { body } = await request()

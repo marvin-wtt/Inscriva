@@ -156,12 +156,11 @@ export const useRealtimeStore = defineStore('realtime', () => {
     if (eventId === undefined) {
       return;
     }
-    // A permanent close is almost always an expired access-token cookie. Renew
-    // it through the same refresh path axios uses before reopening; otherwise
-    // the connect guard rejects us again and EventSource gives up for good.
-    // (If the session is truly gone, the auth store redirects to login.)
-    const outcome = await useAuthStore().refreshTokens();
-    // A event switch or close may have happened while the refresh was in flight.
+    // A permanent close may mean the session ended. Check it before reopening,
+    // or the connect guard rejects us again and EventSource gives up for good.
+    // (If the session is gone, the auth store redirects to login.)
+    const outcome = await useAuthStore().checkSession();
+    // A event switch or close may have happened while the check was in flight.
     if (currentEventId !== eventId || outcome === 'unauthenticated') {
       return;
     }
@@ -175,9 +174,8 @@ export const useRealtimeStore = defineStore('realtime', () => {
   }
 
   /**
-   * A backgrounded/asleep tab has its stream socket suspended by the browser
-   * and its refresh timer throttled, so it typically resumes with a dead
-   * (CLOSED) stream and a stale cookie. Recover eagerly on resume instead of
+   * A backgrounded/asleep tab has its stream socket suspended by the browser,
+   * so it typically resumes with a dead (CLOSED) stream. Recover eagerly on resume instead of
    * waiting out the backoff.
    */
   function handleResume() {

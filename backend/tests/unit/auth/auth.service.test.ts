@@ -7,6 +7,7 @@ import { AuthService } from '#app/auth/auth.service';
 import { UserService } from '#app/user/user.service';
 import { TokenService } from '#app/token/token.service';
 import { PasskeyService } from '#app/passkey/passkey.service';
+import { SessionService } from '#app/session/session.service';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { User } from '#generated/prisma/client.js';
 
@@ -27,6 +28,7 @@ describe('AuthService.loginWithEmailPassword', () => {
       userService,
       tokenService,
       mock<PasskeyService>(),
+      mock<SessionService>(),
     );
 
     const bcryptHash = bcrypt.hashSync('Password1', 8);
@@ -47,6 +49,7 @@ describe('AuthService.loginWithEmailPassword', () => {
       userService,
       tokenService,
       mock<PasskeyService>(),
+      mock<SessionService>(),
     );
 
     const argon2Hash = await argon2.hash('Password1');
@@ -65,6 +68,7 @@ describe('AuthService.loginWithEmailPassword', () => {
       userService,
       tokenService,
       mock<PasskeyService>(),
+      mock<SessionService>(),
     );
 
     const argon2Hash = await argon2.hash('Password1');
@@ -84,6 +88,7 @@ describe('AuthService.loginWithEmailPassword', () => {
       userService,
       tokenService,
       mock<PasskeyService>(),
+      mock<SessionService>(),
     );
 
     const bcryptHash = bcrypt.hashSync('Password1', 8);
@@ -108,6 +113,7 @@ describe('AuthService.loginWithPasskey', () => {
       mock<UserService>(),
       mock<TokenService>(),
       passkeyService,
+      mock<SessionService>(),
     );
 
     const user = buildUser();
@@ -128,6 +134,7 @@ describe('AuthService.loginWithPasskey', () => {
       mock<UserService>(),
       mock<TokenService>(),
       passkeyService,
+      mock<SessionService>(),
     );
 
     passkeyService.verifyAuthentication.mockResolvedValue(

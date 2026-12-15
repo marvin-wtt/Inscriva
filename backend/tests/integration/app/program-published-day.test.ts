@@ -44,7 +44,7 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
       role,
     });
 
-    return generateAccessToken(user);
+    return await generateAccessToken(user);
   };
 
   const createEventWithManagerAndToken = async (role = 'DIRECTOR') => {
@@ -97,7 +97,7 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
 
     it('refuses a user who is not a manager of the event', async () => {
       const event = await createEvent();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/program-public/days`)
@@ -176,7 +176,7 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
 
     it('refuses a user who is not a manager of the event', async () => {
       const event = await createEvent();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .put(`/api/v1/events/${event.id}/program-public/days/2026-01-04`)
@@ -238,7 +238,7 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
 
     it('refuses a user who is not a manager of the event', async () => {
       const event = await createEvent();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .delete(`/api/v1/events/${event.id}/program-public/days/2026-01-04`)
@@ -345,7 +345,7 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
 
     it('refuses a user who is not a manager of the event', async () => {
       const event = await createEvent();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .patch(`/api/v1/events/${event.id}/program-public/days`)

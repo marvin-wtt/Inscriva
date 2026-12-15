@@ -3,6 +3,10 @@ import { env } from '#config/environment';
 import { appPath } from '#utils/paths';
 import { webauthnOrigins, webauthnRpId } from '#config/schemas/auth.schema';
 
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
 // release-please bumps the workspace's package.json on every release, and the
 // image ships it, so it is the deployed version.
 function appVersion(): string {
@@ -215,10 +219,15 @@ const config = {
   },
   jwt: {
     secret: env.JWT_SECRET,
-    accessExpirationMinutes: env.TOKEN_EXPIRATION_ACCESS,
-    refreshExpirationDays: env.TOKEN_EXPIRATION_REFRESH,
     resetPasswordExpirationMinutes: env.TOKEN_EXPIRATION_RESET_PASSWORD,
     verifyEmailExpirationMinutes: env.TOKEN_EXPIRATION_VERIFY_EMAIL,
+  },
+  // Durations in milliseconds
+  session: {
+    idleTimeout: env.SESSION_IDLE_TIMEOUT * MINUTE,
+    lifetime: env.SESSION_LIFETIME * HOUR,
+    rememberIdleTimeout: env.SESSION_REMEMBER_IDLE_TIMEOUT * DAY,
+    rememberLifetime: env.SESSION_REMEMBER_LIFETIME * DAY,
   },
   email: {
     driver: env.EMAIL_DRIVER,

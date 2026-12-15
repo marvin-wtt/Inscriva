@@ -34,18 +34,6 @@ const loginWithPasskey = z.object({
   }) satisfies ZodType<PasskeyLoginData>,
 });
 
-const logout = z.object({
-  body: z.object({
-    refreshToken: z.string().optional(),
-  }),
-});
-
-const refreshTokens = z.object({
-  body: z.object({
-    refreshToken: z.string().optional(),
-  }),
-});
-
 const forgotPassword = z.object({
   body: z.object({
     email: z.email(),
@@ -77,8 +65,6 @@ export default {
   login,
   verifyOTP,
   loginWithPasskey,
-  logout,
-  refreshTokens,
   forgotPassword,
   resetPassword,
   verifyEmail,

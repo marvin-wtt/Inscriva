@@ -16,7 +16,7 @@ describe('/api/v1/users/', () => {
     const user = await UserFactory.create({
       role: 'ADMIN',
     });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return {
       user,
@@ -28,7 +28,7 @@ describe('/api/v1/users/', () => {
     const user = await UserFactory.create({
       role: 'USER',
     });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return {
       user,

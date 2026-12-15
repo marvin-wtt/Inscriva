@@ -1,70 +1,50 @@
-import {
-  Strategy as JwtStrategy,
-  ExtractJwt,
-  type VerifyCallback,
-} from 'passport-jwt';
 import { Strategy as AnonymousStrategy } from 'passport-anonymous';
+import { Strategy } from 'passport-strategy';
 import type { Request } from 'express';
-
-import config from '#config/index';
-import { TokenType } from '#generated/prisma/client.js';
 import passport from 'passport';
-import { UserService } from '#app/user/user.service';
+import { SessionService } from '#app/session/session.service';
 import { resolve } from '#core/ioc/container';
-import { ACCESS_TOKEN_COOKIE } from '#app/auth/auth.cookies';
+import { SESSION_COOKIE } from '#app/auth/auth.cookies';
 import { getStringCookie } from '#core/auth/cookie';
 
-function cookieExtractor(req: Request) {
-  return getStringCookie(req, ACCESS_TOKEN_COOKIE);
+const BEARER = /^Bearer\s+(\S+)$/i;
+
+// The web client sends its session token as a cookie, other clients as a
+// bearer token. Either way it is looked up in the database on every request.
+function sessionToken(req: Request): string | null {
+  const bearer = BEARER.exec(req.headers.authorization ?? '');
+
+  return bearer?.[1] ?? getStringCookie(req, SESSION_COOKIE);
 }
 
-const jwtOptions = {
-  secretOrKey: config.jwt.secret,
-  jwtFromRequest: ExtractJwt.fromExtractors([
-    ExtractJwt.fromAuthHeaderAsBearerToken(),
-    cookieExtractor,
-  ]),
-};
+class SessionStrategy extends Strategy {
+  name = 'session';
 
-const isPayload = (
-  payload: unknown,
-): payload is { type: string; sub: string } => {
-  return (
-    typeof payload === 'object' &&
-    payload !== null &&
-    'type' in payload &&
-    typeof payload.type === 'string' &&
-    'sub' in payload &&
-    typeof payload.sub === 'string'
-  );
-};
+  override authenticate(req: Request) {
+    const token = sessionToken(req);
+    if (!token) {
+      this.fail(401);
+      return;
+    }
 
-const jwtVerify: VerifyCallback = (payload: unknown, done) => {
-  if (!isPayload(payload)) {
-    done(`Invalid payload data: ${JSON.stringify(payload)}`);
-    return;
+    resolve(SessionService)
+      .authenticate(token)
+      .then((session) => {
+        if (!session) {
+          this.fail(401);
+          return;
+        }
+
+        req.authSession = session;
+        this.success(session.user);
+      })
+      .catch((error: unknown) => {
+        this.error(error instanceof Error ? error : new Error(String(error)));
+      });
   }
-
-  if (payload.type !== TokenType.ACCESS) {
-    done('Invalid token type', false);
-    return;
-  }
-
-  const userService = resolve(UserService);
-
-  userService
-    .getUserById(payload.sub)
-    .then((user) => {
-      done(null, user);
-    })
-    .catch(done);
-};
-
-const jwtStrategy = new JwtStrategy(jwtOptions, jwtVerify);
-
-const anonymousStrategy = new AnonymousStrategy();
+}
 
 export function initializePassport() {
-  passport.use(jwtStrategy);
-  passport.use(anonymousStrategy);
+  passport.use(new SessionStrategy());
+  passport.use(new AnonymousStrategy());
 }

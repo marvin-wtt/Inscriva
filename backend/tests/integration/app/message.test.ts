@@ -34,7 +34,7 @@ const crateEventWithManager = async (
   role = 'DIRECTOR',
 ) => {
   const user = await UserFactory.create();
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
 
   const event = await EventFactory.create(eventCreateData);
   await EventManagerFactory.create({
@@ -102,7 +102,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       user: { create: UserFactory.build() },
       event: { connect: { id: event.id } },
     });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return { user, accessToken, event };
   };
@@ -1192,7 +1192,7 @@ describe('/api/v1/files/', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const { file } = await createMessageWithFile();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/files/${file.id}`)

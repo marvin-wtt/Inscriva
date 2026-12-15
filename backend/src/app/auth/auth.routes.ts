@@ -1,8 +1,7 @@
-import { auth, guest } from '#core/auth/auth.middleware';
+import { guest } from '#core/auth/auth.middleware';
 import {
   authLimiter,
   passkeyChallengeLimiter,
-  refreshLimiter,
 } from '#core/rate-limit/limiters';
 import { captcha } from '#core/captcha/captcha.middleware';
 import { ensureCsrfSession } from '#core/auth/csrf.middleware';
@@ -46,17 +45,11 @@ export class AuthRouter extends ModuleRouter {
       authLimiter,
       controller(authController, 'loginWithPasskey'),
     );
+    // No auth(): signing out of an expired session still clears its cookie
     this.router.post(
       '/logout',
       authLimiter,
-      auth(),
       controller(authController, 'logout'),
-    );
-    // Not authLimiter: failed refreshes must not lock users out of logging in
-    this.router.post(
-      '/refresh-tokens',
-      refreshLimiter,
-      controller(authController, 'refreshTokens'),
     );
     this.router.post(
       '/forgot-password',

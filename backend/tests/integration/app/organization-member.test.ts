@@ -18,7 +18,7 @@ const url = (organizationId: string) =>
 
 const createOrganizationWithRole = async (role: OrganizationRole) => {
   const user = await UserFactory.create();
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
   const organization = await OrganizationFactory.create({
     members: { create: { userId: user.id, role } },
   });
@@ -45,7 +45,7 @@ describe('organization members', () => {
 
     it('should respond with `403` for a non-member', async () => {
       const outsider = await UserFactory.create();
-      const accessToken = generateAccessToken(outsider);
+      const accessToken = await generateAccessToken(outsider);
       const organization = await OrganizationFactory.create();
 
       await request()
@@ -246,7 +246,7 @@ describe('organization members', () => {
     it('should let a member leave the organization', async () => {
       const { organization } = await createOrganizationWithRole('ADMIN');
       const other = await UserFactory.create();
-      const otherToken = generateAccessToken(other);
+      const otherToken = await generateAccessToken(other);
       const member = await prisma.organizationMember.create({
         data: {
           organizationId: organization.id,
@@ -268,7 +268,7 @@ describe('organization members', () => {
     it('should respond with `403` when a member removes someone else', async () => {
       const { organization } = await createOrganizationWithRole('ADMIN');
       const other = await UserFactory.create();
-      const otherToken = generateAccessToken(other);
+      const otherToken = await generateAccessToken(other);
       await prisma.organizationMember.create({
         data: {
           organizationId: organization.id,

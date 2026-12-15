@@ -20,7 +20,7 @@ describe('/api/v1/events/:eventId/notes', () => {
       role,
     });
 
-    return { event, user, accessToken: generateAccessToken(user) };
+    return { event, user, accessToken: await generateAccessToken(user) };
   };
 
   const createNote = (
@@ -61,7 +61,7 @@ describe('/api/v1/events/:eventId/notes', () => {
 
       await request()
         .get(`/api/v1/events/${event.id}/notes`)
-        .auth(generateAccessToken(outsider), { type: 'bearer' })
+        .auth(await generateAccessToken(outsider), { type: 'bearer' })
         .expect(403);
     });
 

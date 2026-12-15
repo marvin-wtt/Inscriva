@@ -77,6 +77,19 @@
           @setup="onSetup"
         />
       </settings-section>
+
+      <settings-section
+        icon="devices"
+        :title="t('section.sessions.title')"
+        :summary="t('section.sessions.hint')"
+      >
+        <sessions-settings-card
+          :sessions="sessions ?? []"
+          :loading="sessionsLoading"
+          @sign-out="signOutSession"
+          @sign-out-others="signOutOtherSessions"
+        />
+      </settings-section>
     </div>
   </page-state-handler>
 </template>
@@ -94,6 +107,8 @@ import { storeToRefs } from 'pinia';
 import TwoFactorEnableCard from '@/components/settings/twoFactor/TwoFactorEnableCard.vue';
 import TwoFactorSetupCard from '@/components/settings/twoFactor/TwoFactorSetupCard.vue';
 import TwoFactorRecoveryCodesCard from '@/components/settings/twoFactor/TwoFactorRecoveryCodesCard.vue';
+import SessionsSettingsCard from '@/components/settings/SessionsSettingsCard.vue';
+import { useSessionStore } from '@/stores/session-store';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -107,6 +122,11 @@ const {
   error,
   recoveryCodes,
 } = storeToRefs(totpStore);
+
+const sessionStore = useSessionStore();
+const { data: sessions, isLoading: sessionsLoading } =
+  storeToRefs(sessionStore);
+void sessionStore.fetchData();
 
 const enabled = computed<boolean>(() => {
   return profileStore.user?.twoFactorEnabled ?? false;
@@ -135,6 +155,14 @@ function generateRecoveryCodes(password: string, otp: string) {
 function clearRecoveryCodes() {
   totpStore.clearRecoveryCodes();
 }
+
+function signOutSession(sessionId: string) {
+  void sessionStore.signOut(sessionId);
+}
+
+function signOutOtherSessions() {
+  void sessionStore.signOutOthers();
+}
 </script>
 
 <style scoped>
@@ -156,6 +184,9 @@ section:
     hint: 'Require a one-time code from your authenticator app in addition to your password.'
     statusOn: 'Enabled'
     statusOff: 'Disabled'
+  sessions:
+    title: 'Signed-in devices'
+    hint: 'Where your account is signed in right now.'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -171,6 +202,9 @@ section:
     hint: 'Zusätzlich zum Passwort wird ein Einmalcode aus deiner Authentifizierungs-App verlangt.'
     statusOn: 'Aktiviert'
     statusOff: 'Deaktiviert'
+  sessions:
+    title: 'Angemeldete Geräte'
+    hint: 'Wo dein Konto gerade angemeldet ist.'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -186,6 +220,9 @@ section:
     hint: 'Exige un code à usage unique de votre application d’authentification en plus du mot de passe.'
     statusOn: 'Activée'
     statusOff: 'Désactivée'
+  sessions:
+    title: 'Appareils connectés'
+    hint: 'Où votre compte est actuellement connecté.'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -201,6 +238,9 @@ section:
     hint: 'Oprócz hasła wymagany jest jednorazowy kod z aplikacji uwierzytelniającej.'
     statusOn: 'Włączone'
     statusOff: 'Wyłączone'
+  sessions:
+    title: 'Zalogowane urządzenia'
+    hint: 'Gdzie Twoje konto jest obecnie zalogowane.'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -216,4 +256,7 @@ section:
     hint: 'Kromě hesla je vyžadován jednorázový kód z vaší ověřovací aplikace.'
     statusOn: 'Zapnuto'
     statusOff: 'Vypnuto'
+  sessions:
+    title: 'Přihlášená zařízení'
+    hint: 'Kde je váš účet právě přihlášen.'
 </i18n>

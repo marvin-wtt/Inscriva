@@ -29,7 +29,7 @@ const createOrganizationWithRole = async (
   verificationStatus: OrganizationVerificationStatus = 'VERIFIED',
 ) => {
   const user = await UserFactory.create();
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
   const organization = await OrganizationFactory.create({
     verificationStatus,
     members: { create: { userId: user.id, role } },
@@ -56,7 +56,7 @@ describe(BASE, () => {
 
     it('should respond with `403` when a regular user requests view=all', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .get(`${BASE}?view=all`)
@@ -66,7 +66,7 @@ describe(BASE, () => {
 
     it('should respond with `200` and every organization for an administrator', async () => {
       const user = await UserFactory.create({ role: 'ADMIN' });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       await OrganizationFactory.create();
       await OrganizationFactory.create();
 
@@ -80,7 +80,7 @@ describe(BASE, () => {
 
     it('should filter the moderation queue by status', async () => {
       const user = await UserFactory.create({ role: 'ADMIN' });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       const pending = await OrganizationFactory.create({
         verificationStatus: 'PENDING',
       });
@@ -99,7 +99,7 @@ describe(BASE, () => {
   describe(`POST ${BASE}`, () => {
     it('should respond with `201`, start as a draft and make the creator an admin', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const { body } = await request()
         .post(BASE)
@@ -125,7 +125,7 @@ describe(BASE, () => {
 
     it('should respond with `201` without a registration number', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const { body: response } = await request()
         .post(BASE)
@@ -138,7 +138,7 @@ describe(BASE, () => {
 
     it('should store an uppercase country code in lowercase', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const { body } = await request()
         .post(BASE)
@@ -156,7 +156,7 @@ describe(BASE, () => {
       ['country outside the EEA', { country: 'us' }],
     ])('should respond with `400` for an invalid %s', async (_field, patch) => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post(BASE)
@@ -205,7 +205,7 @@ describe(BASE, () => {
 
     it('should respond with `403` for a non-member', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       const organization = await OrganizationFactory.create();
 
       await request()
@@ -216,7 +216,7 @@ describe(BASE, () => {
 
     it('should respond with `404` for an unknown organization', async () => {
       const user = await UserFactory.create({ role: 'ADMIN' });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .get(`${BASE}/${ulid()}`)
@@ -285,7 +285,7 @@ describe(BASE, () => {
 
     it('should return a rejected organization without a notice to draft', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       const organization = await OrganizationFactory.create(
         {
           verificationStatus: 'REJECTED',
@@ -424,7 +424,7 @@ describe(BASE, () => {
     it('should not notify administrators about a new draft', async () => {
       await UserFactory.create({ role: 'ADMIN', email: 'mod1@example.com' });
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post(BASE)
@@ -474,7 +474,7 @@ describe(BASE, () => {
 
     it('should notify the organizations administrators of the outcome', async () => {
       const admin = await UserFactory.create({ role: 'ADMIN' });
-      const accessToken = generateAccessToken(admin);
+      const accessToken = await generateAccessToken(admin);
       const owner = await UserFactory.create({ email: 'owner@example.com' });
       const organization = await OrganizationFactory.create({
         verificationStatus: 'PENDING',
@@ -496,7 +496,7 @@ describe(BASE, () => {
 
     it('should include the reason when rejecting', async () => {
       const admin = await UserFactory.create({ role: 'ADMIN' });
-      const accessToken = generateAccessToken(admin);
+      const accessToken = await generateAccessToken(admin);
       const owner = await UserFactory.create({ email: 'owner@example.com' });
       const organization = await OrganizationFactory.create({
         verificationStatus: 'PENDING',
@@ -521,7 +521,7 @@ describe(BASE, () => {
 
     it('should not notify members who never accepted their invitation', async () => {
       const admin = await UserFactory.create({ role: 'ADMIN' });
-      const accessToken = generateAccessToken(admin);
+      const accessToken = await generateAccessToken(admin);
       const organization = await OrganizationFactory.create({
         verificationStatus: 'PENDING',
         invitations: { create: { email: 'invited@example.com' } },
@@ -585,7 +585,7 @@ describe(BASE, () => {
 
     it('should respond with `403` for a non-member', async () => {
       const outsider = await UserFactory.create();
-      const accessToken = generateAccessToken(outsider);
+      const accessToken = await generateAccessToken(outsider);
       const organization = await OrganizationFactory.create();
 
       await request()
@@ -604,7 +604,7 @@ describe(BASE, () => {
   describe(`PATCH ${BASE}/:organizationId/verification`, () => {
     it('should respond with `200` and verify the organization', async () => {
       const admin = await UserFactory.create({ role: 'ADMIN' });
-      const accessToken = generateAccessToken(admin);
+      const accessToken = await generateAccessToken(admin);
       const organization = await OrganizationFactory.create({
         verificationStatus: 'PENDING',
       });
@@ -621,7 +621,7 @@ describe(BASE, () => {
 
     it('should hide a rejected organizations events from the public listing', async () => {
       const admin = await UserFactory.create({ role: 'ADMIN' });
-      const accessToken = generateAccessToken(admin);
+      const accessToken = await generateAccessToken(admin);
       const organization = await OrganizationFactory.create({
         verificationStatus: 'VERIFIED',
       });
@@ -660,7 +660,7 @@ describe(BASE, () => {
       // A verified organization can turn out to be fraudulent; the decision has
       // to be reversible after the fact.
       const admin = await UserFactory.create({ role: 'ADMIN' });
-      const accessToken = generateAccessToken(admin);
+      const accessToken = await generateAccessToken(admin);
       const organization = await OrganizationFactory.create({
         verificationStatus: 'VERIFIED',
       });
@@ -687,7 +687,7 @@ describe(BASE, () => {
 
     it('should reinstate a previously rejected organization', async () => {
       const admin = await UserFactory.create({ role: 'ADMIN' });
-      const accessToken = generateAccessToken(admin);
+      const accessToken = await generateAccessToken(admin);
       const organization = await OrganizationFactory.create({
         verificationStatus: 'REJECTED',
         reviewNote: 'Could not verify.',
@@ -707,7 +707,7 @@ describe(BASE, () => {
       // Reviewing never writes `listed` in either direction — publishing is the
       // organization's decision to make, not the reviewer's.
       const admin = await UserFactory.create({ role: 'ADMIN' });
-      const accessToken = generateAccessToken(admin);
+      const accessToken = await generateAccessToken(admin);
       const organization = await OrganizationFactory.create({
         verificationStatus: 'REJECTED',
       });
@@ -747,7 +747,7 @@ describe(BASE, () => {
 
     it('should respond with `422` while no privacy notice is published', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       const organization = await OrganizationFactory.create(
         {
           verificationStatus: 'REJECTED',
