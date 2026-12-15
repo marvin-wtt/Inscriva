@@ -1,8 +1,37 @@
 # Passkeys as an additional login
 
+> Status: backend implemented on `feat/passkey` (phases 1, 2 and 4 unit +
+> integration); frontend, E2E and the open fixes below are not. Part of the wider
+> [auth security plan](auth-security.md).
+
 Users can register passkeys (WebAuthn credentials) from their security settings
 and sign in with one instead of password + TOTP. Passwords stay mandatory —
 registration, reset-password and setup are unchanged.
+
+## Open fixes (review of 15.12.2026)
+
+1–6 are done; 7 waits for the recent-auth step.
+
+1. **Done.** **Stale imports.** `@camp-registration/common`, `#utils/*` and
+   `#middlewares/*` were renamed on `main` (`@inscriva/common`, `#core/...`);
+   the backend typecheck fails.
+2. **Done.** **Migration order.** `20261104120000_add_user_passkeys` sorts before
+   migrations already on `main`. Unreleased, so recreate it with a current
+   timestamp.
+3. **Done.** **Unthrottled login challenges.** `authLimiter` skips successful requests and
+   `POST /auth/passkey/options` always succeeds, so every anonymous call writes a
+   row unchecked. Give it a limiter that counts every request, and bind login
+   challenges to the `session` cookie so a challenge is only accepted from the
+   browser it was issued to.
+4. **Done.** **User handle.** When the assertion carries `userHandle`, it must match the
+   passkey's owner.
+5. **Done.** **Cap passkeys per user** (~20), checked when issuing registration options.
+6. **Done.** **Config correct by design.** Refuse to boot when `WEBAUTHN_RP_ID` is not the
+   host or a registrable suffix of every `WEBAUTHN_ORIGINS` entry, or when a
+   production origin is not `https:`.
+7. **Re-authentication** for add/delete moves to the shared recent-auth step
+   ([auth security plan](auth-security.md#b-recent-authentication-step)), so a
+   passkey can confirm a passkey change instead of only password + OTP.
 
 ## Decisions
 
@@ -10,7 +39,9 @@ registration, reset-password and setup are unchanged.
    (frontend).
 2. **A passkey login skips TOTP.** We require `userVerification: 'required'`, so
    the authenticator already performed a second factor (PIN/biometric). The
-   `locked` and `emailVerified` checks still apply.
+   `locked` and `emailVerified` checks still apply. A passkey also counts as the
+   second factor wherever one is required — the administrator guard and the
+   default requirement ([auth security](auth-security.md), D).
 3. **Challenges live in the database, not Redis.** `REDIS_HOST` is optional and
    queues/realtime are driver-based, so login must not depend on Redis. Challenges
    are single-use with a 5-minute TTL; a croner job purges expired rows. A signed
@@ -83,15 +114,15 @@ check.
 
 **Routes**
 
-| Route                                 | Guards                  | Purpose                                  |
-| ------------------------------------- | ----------------------- | ---------------------------------------- |
-| `POST /auth/passkey/options`          | `authLimiter`           | Login challenge                          |
-| `POST /auth/passkey/verify`           | `authLimiter`           | Verify → `sendAuthResponse` (`remember`) |
-| `POST /passkeys/registration/options` | `auth()`, `authLimiter` | Body: `password` (+ `otp`)               |
-| `POST /passkeys/registration/verify`  | `auth()`, `authLimiter` | Body: `response`, `name`                 |
-| `GET /passkeys`                       | `auth()`                | List                                     |
-| `PATCH /passkeys/:passkeyId`          | `auth()`                | Rename                                   |
-| `DELETE /passkeys/:passkeyId`         | `auth()`, `authLimiter` | Body: `password` (+ `otp`)               |
+| Route                                 | Guards                    | Purpose                                  |
+| ------------------------------------- | ------------------------- | ---------------------------------------- |
+| `POST /auth/passkey/options`          | `passkeyChallengeLimiter` | Login challenge                          |
+| `POST /auth/passkey/verify`           | `authLimiter`             | Verify → `sendAuthResponse` (`remember`) |
+| `POST /passkeys/registration/options` | `auth()`, `authLimiter`   | Body: `password` (+ `otp`)               |
+| `POST /passkeys/registration/verify`  | `auth()`, `authLimiter`   | Body: `response`, `name`                 |
+| `GET /passkeys`                       | `auth()`                  | List                                     |
+| `PATCH /passkeys/:passkeyId`          | `auth()`                  | Rename                                   |
+| `DELETE /passkeys/:passkeyId`         | `auth()`, `authLimiter`   | Body: `password` (+ `otp`)               |
 
 **`AuthController.loginWithPasskey`** reuses `sendAuthResponse` and the
 `EMAIL_NOT_VERIFIED` partial-auth branch from `login` (extract it into a helper).
@@ -112,10 +143,25 @@ exist.
 - `auth-store.ts`: the passkey login result goes through the same post-login
   handling as `verifyOTP`
 - `SecuritySettingsPage.vue`: a Passkeys section listing name, created and last
-  used, with rename and delete; an "Add passkey" dialog that asks for password
-  (+ OTP), runs the browser prompt, then asks for a name (pre-filled from the
-  browser/OS hint)
+  used, with rename and delete; an "Add passkey" button that goes through the
+  recent-auth step, runs the browser prompt, then asks for a name (pre-filled
+  from the browser/OS hint). Each passkey shows "synced" or "only on this
+  device" (`backedUp`), so users know whether losing that device matters
+- **Several devices.** A passkey syncs within its ecosystem (iCloud Keychain,
+  Google Password Manager, password managers); otherwise the browser offers
+  signing in with a phone through a QR code. When a login response reports
+  `authenticatorAttachment: 'cross-platform'`, offer "Save a passkey on this
+  device too?"
+- **Automatic upgrade.** After a password sign-in, call `startRegistration` with
+  `useAutoRegister: true` (WebAuthn conditional create): supporting browsers
+  create a passkey without a prompt, so users get one without finding the
+  setting. Silent when unsupported or refused. The options endpoint needs a
+  variant gated by "just signed in" instead of the recent-auth step
 - A cancelled browser prompt (`NotAllowedError`) is silent — no error toast
+- Keep the browser's passkey list current with the WebAuthn Signal API, where
+  supported: `signalUnknownCredential` when a login names a deleted credential,
+  `signalAllAcceptedCredentials` after a delete, `signalCurrentUserDetails`
+  after a name or email change
 - Translation keys in all 5 locales
 
 ## Phase 4 — Tests
@@ -133,21 +179,22 @@ exist.
   covers desktop Chrome and Pixel 7; Firefox, WebKit and iPhone skip. Flow: add a
   passkey in settings → log out → sign in with it → dashboard.
 
-## Order and size
+## Remaining order
 
-1. Schema + service + unit tests (~1 day)
-2. Routes/controller + integration tests (~0.5–1 day)
-3. Frontend: settings, then login (~1 day)
-4. E2E + i18n polish (~0.5 day)
+1. ~~Schema + service + unit tests~~, ~~routes/controller + integration tests~~
+2. ~~Open fixes 1–6 above~~
+3. Recent-auth step (fix 7), shared with the auth security plan
+4. Frontend: settings, then login
+5. Notification email on passkey added/removed, through the mail queue
+6. E2E, i18n polish, user docs page
 
 The login button can stay hidden until a user has a passkey, so each phase can
 ship on its own.
 
 ## Open questions
 
-- **Native client:** is there a client behind the `X-Client-Type` CSRF exemption?
-  If so, it needs `/.well-known/assetlinks.json` and
-  `apple-app-site-association`. Web-only needs nothing more.
-- **Notification email** when a passkey is added — cheap with the existing mail
-  queue; recommended.
+- ~~Native client~~ — the only other client is the Electron planning tool. It
+  will sign in through the system browser (OAuth, [auth security](auth-security.md),
+  G), where passkeys already work, so no `assetlinks.json` or
+  `apple-app-site-association` is needed.
 - **Admin view** of passkey counts or revocation in user management — defer.

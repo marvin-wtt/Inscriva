@@ -1,0 +1,212 @@
+# Authentication & Session Security — Plan
+
+> Status: proposed, not implemented. Written alongside [passkeys](passkeys.md)
+> (review of 15.12.2026). Sections A–F ship as one PR with one commit per
+> section; G is a separate PR.
+
+How sign-in, sessions and account changes should be hardened. The app holds
+registrants' personal data, often of minors, so a taken-over manager account is
+a data breach. Each section names the gap in today's code, then the change.
+
+## What already holds
+
+- Auth cookies are `httpOnly`, `SameSite=Strict`, `Secure` and `__Host-` on
+  HTTPS; tokens never reach `localStorage`
+- Double-submit CSRF, with the exemption limited to non-`web` clients and
+  webhooks
+- helmet with a CSP, `trust proxy` restricted, request logs without query
+  strings, Sentry with an allowlist of headers
+- Passwords hashed with argon2 (bcrypt rehashed on login); recovery codes HMAC'd
+- TOTP has a per-account lockout (5 failures → 15 minutes)
+- A password reset or password change revokes all refresh tokens
+- Administrators need 2FA for their role to grant anything
+  ([admin access](admin-access.md))
+
+## A. Opaque sessions instead of JWT access + refresh tokens
+
+**Gap.** `core/passport.ts` verifies the access JWT's signature and expiry, then
+loads the user by `sub`. No access-token record exists, so after logout, lock or
+password change a copied access token keeps working for up to 30 minutes, and
+`locked` is not checked on that path. With "remember me", every refresh issues a
+fresh 30-day token, so a session never ends; the used token is deleted, so a
+stolen one can't be told apart from the real client. Without "remember me" there
+is no refresh token and the session ends after exactly 30 minutes, even while
+active. Refresh tokens are stored in plain text.
+
+JWT's one advantage — verifying without the database — is unused: every request
+already loads the user.
+
+**Change.** One opaque session token per sign-in: 32 random bytes, base64url,
+stored only as `SHA-256(token)`. Each request looks up session + user in one
+query, the same cost as today's user lookup.
+
+| Field             | Purpose                                                  |
+| ----------------- | -------------------------------------------------------- |
+| `tokenHash`       | unique lookup key                                        |
+| `userId`          |                                                          |
+| `startedAt`       | absolute limit                                           |
+| `lastUsedAt`      | idle limit; written at most once a minute                |
+| `authenticatedAt` | recent-authentication step (B)                           |
+| `remember`        | which limits apply                                       |
+| `scope`           | `null` = full access; OAuth clients get a narrow one (G) |
+| `clientId`        | set for OAuth sessions (G)                               |
+| `userAgent`       | coarse device label for the session list; no IP          |
+
+| Limit    | Remember me | Otherwise  | OAuth (G)  |
+| -------- | ----------- | ---------- | ---------- |
+| Idle     | 14 days     | 30 minutes | —          |
+| Absolute | 30 days     | 12 hours   | 10 minutes |
+
+- Limits configurable through env, replacing `TOKEN_EXPIRATION_ACCESS` /
+  `_REFRESH`. A session past either limit is rejected and deleted; a croner job
+  purges the rest
+- Revocation is deleting the row: logout deletes one, lock / password change /
+  password reset / "sign out everywhere" delete all of the user's
+- The session middleware rejects `locked` users
+- Web: the token sits in the existing `httpOnly` access cookie (session cookie
+  without "remember me", persistent with it). Other clients send it as
+  `Authorization: Bearer`
+- Removed: `/auth/refresh-tokens`, `TokenType.ACCESS` / `REFRESH`, the
+  frontend's refresh logic (`auth-store.ts`, `AuthService.ts`, the refresh step in
+  `realtime-store.ts`); a 401 means "signed out"
+- Settings page lists active sessions (device label, started, last used) with
+  "sign out" each and "sign out everywhere"
+- Deploy signs everyone out once; acceptable, noted in the release notes
+
+The purpose tokens (reset password, verify email, TOTP partial auth) stay in
+`TokenService` but follow the same rule: emailed tokens become opaque and are
+stored hashed; the short-lived partial-auth tokens stay signed and unstored. Pin
+`algorithms: ['HS256']` for those.
+
+## B. Recent-authentication step
+
+**Gap.** The checks before sensitive actions don't match:
+
+| Action                             | Today            |
+| ---------------------------------- | ---------------- |
+| Delete account (`DELETE /profile`) | nothing          |
+| Change email or password           | password, no OTP |
+| TOTP disable, recovery codes       | password + OTP   |
+| Add/delete passkey                 | password + OTP   |
+
+**Change.** `POST /auth/confirm` accepts password + OTP (when TOTP is on) or a
+passkey assertion and sets `Session.authenticatedAt`. One middleware,
+`recentAuth()`, requires it within the last 10 minutes on every action above and
+answers `RECENT_AUTH_REQUIRED` otherwise, which the frontend turns into the
+confirm dialog and retries. Passkey users confirm with a passkey instead of
+typing their password. Sign-in itself sets `authenticatedAt`.
+
+## C. TOTP secret at rest
+
+**Gap.** `user_two_factor.secret` stores the TOTP seed in plain text; a dump or
+backup yields working second factors.
+
+**Change.** AES-256-GCM under a new required `TOTP_ENCRYPTION_KEY` (like
+`TOTP_RECOVERY_CODE_SECRET`); a data migration encrypts existing rows. A new
+required env var — release notes and `.env.example`. Passkey public keys and
+challenges are not secret and stay as they are.
+
+## D. Second factor required by default
+
+Nearly every role can read registrants' personal data, so a strong second factor
+becomes the default for every account that holds any event, newsletter or
+organization role.
+
+- **A passkey counts as a second factor**, like confirmed TOTP. One helper,
+  `hasSecondFactor(user)`, replaces the TOTP-only check in the administrator
+  guard ([admin access](admin-access.md)) and is used here
+- **Passkeys first**, for non-technical users: the setup prompt leads with
+  "Secure your account with your fingerprint or face"; the authenticator app is
+  the secondary option. After a password sign-in, browsers that support it get
+  a passkey created automatically ([passkeys](passkeys.md), phase 3)
+- **Enforced at use**, like admin access: the role guard fails without a second
+  factor, with an error the frontend turns into the setup screen. Nobody is
+  locked out by a role assignment
+- **30-day grace period per user**, starting the first time the rule applies to
+  them (`User.secondFactorRequiredSince`). Until then a banner with a direct setup
+  button; afterwards the setup screen instead of the data. No organization
+  opt-in
+- **Recovery:** recovery codes, a nudge to add a second passkey, and a system
+  administrator reset (`resetTwoFactorById`, extended to passkeys) — logged, with
+  an identity check. Never by email alone
+
+## E. Login hardening
+
+- **Per-account throttling for password login**, with growing delays, like TOTP.
+  The IP limiter (15 failures/minute) does little against distributed
+  credential stuffing
+- **No timing difference for unknown emails:** verify against a dummy argon2
+  hash when the user doesn't exist
+- **No enumeration on register:** for a taken email, return the normal response
+  and mail the address owner instead of "Email already taken"
+- **TOTP replay:** store the last accepted time step and reject codes at or
+  before it (the window currently accepts one code for ~90 s)
+- **Weak passwords:** `zxcvbn-ts` (offline, language dictionaries) with a
+  minimum score on the server and a strength meter in the frontend. No external
+  breach API — no third-party dependency on sign-up. Raise the 72-character
+  maximum (a bcrypt leftover) to 128
+
+## F. Account changes and notifications
+
+- **Email change** applies only after the new address is confirmed; the old
+  address gets a notice with a link to undo it and sign out everywhere
+- **Security notification emails** through the mail queue, always on: password
+  changed, email change requested, TOTP enabled/disabled, recovery codes
+  regenerated, passkey added or removed
+
+Not planned: emails or email codes per sign-in or per new device. Without a
+long-lived device cookie every sign-in without "remember me" looks new, so they
+turn into noise. Email codes are not offered as a second factor either: the
+mailbox already resets the password, so password + emailed code is close to one
+factor, and NIST SP 800-63B doesn't accept email as an out-of-band
+authenticator.
+
+## G. Sign-in for the desktop planning tool (separate PR)
+
+**Today.** The planning tool, an Electron app, posts email + password (and the
+TOTP code) to `/auth/login` with `X-Client-Type` and reads registrations once
+with the bearer token. It handles the user's Inscriva password and can't use
+passkeys.
+
+**Change.** OAuth 2.0 authorization code + PKCE for native apps (RFC 8252,
+RFC 7636):
+
+1. The app starts a one-off listener on `http://127.0.0.1:<random port>` and
+   opens the **system browser** — never an embedded window — at
+   `/oauth/authorize?client_id=…&redirect_uri=…&code_challenge=…&state=…`
+2. The user signs in on Inscriva as usual (password + 2FA or passkey) and
+   confirms the requested access on a consent page
+3. Inscriva redirects to `http://127.0.0.1:<port>/callback?code=…&state=…`
+4. The app sends code + `code_verifier` to `POST /oauth/token` and receives a
+   session token with the client's scope (A), valid for 10 minutes, no refresh
+
+Server side:
+
+- `OAuthClient` table: `clientId`, name, redirect URIs, allowed scopes. Public
+  clients only — no secret, PKCE `S256` required
+- Loopback redirect URIs match on scheme, host and path; any port is accepted
+  (RFC 8252 §7.3)
+- Authorization codes: single-use, 60 seconds, stored hashed, bound to client,
+  redirect URI and code challenge
+- Scope for the planning tool: read registrations of events the user may read;
+  the guards check `Session.scope` before the role
+- Only this flow — no full OAuth/OIDC server library (`oidc-provider` covers far
+  more than needed)
+
+Client side (Electron): `oauth4webapi` plus a small `node:http` listener,
+`shell.openExternal` for the browser.
+
+Once the tool uses it, password login with `X-Client-Type` can be retired. A
+later PWA registers as its own client with an `https://` redirect URI; the
+server side doesn't change.
+
+## Order
+
+1. Passkeys: open fixes ([passkeys](passkeys.md#open-fixes-review-of-15122026))
+2. A — sessions
+3. B — recent authentication (passkeys need it for add/delete)
+4. C — TOTP encryption
+5. Passkeys: frontend and E2E
+6. D — second factor by default
+7. E and F
+8. G — separate PR, together with the planning tool update
