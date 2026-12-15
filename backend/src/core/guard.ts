@@ -73,7 +73,7 @@ const hasAdminRole = (req: Request): boolean => {
   );
 };
 
-// `req.user` is loaded with `twoFactor.confirmedAt` by the JWT strategy.
+// `req.user` is loaded with `twoFactor.confirmedAt` by the session strategy.
 const hasTwoFactor = (req: Request): boolean => {
   const twoFactor: unknown =
     req.user !== undefined && 'twoFactor' in req.user

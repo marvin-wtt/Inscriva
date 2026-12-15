@@ -1,4 +1,4 @@
-import type { Session, User } from '#generated/prisma/client.js';
+import type { Prisma, Session } from '#generated/prisma/client.js';
 import { type AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
@@ -12,7 +12,17 @@ const TOKEN_BYTES = 32;
 const TOUCH_INTERVAL_MS = 60 * 1000;
 const USER_AGENT_MAX_LENGTH = 255;
 
-export type SessionWithUser = Session & { user: User };
+// What guards read off `req.user` besides the user itself
+const sessionUserInclude = {
+  twoFactor: { select: { confirmedAt: true } },
+  _count: { select: { passkeys: true } },
+} satisfies Prisma.UserInclude;
+
+export type SessionUser = Prisma.UserGetPayload<{
+  include: typeof sessionUserInclude;
+}>;
+
+export type SessionWithUser = Session & { user: SessionUser };
 
 type SessionTimes = Pick<Session, 'remember' | 'startedAt' | 'lastUsedAt'>;
 
@@ -48,7 +58,7 @@ export class SessionService extends BaseService {
   async authenticate(token: string): Promise<SessionWithUser | null> {
     const session = await this.prisma.session.findUnique({
       where: { tokenHash: hashToken(token) },
-      include: { user: true },
+      include: { user: { include: sessionUserInclude } },
     });
 
     if (!session) {
