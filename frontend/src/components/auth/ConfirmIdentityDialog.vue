@@ -15,9 +15,7 @@
             <div class="text-h6">{{ t('title') }}</div>
           </div>
           <div class="text-body2 text-on-surface-variant q-mt-sm">
-            {{
-              twoFactorEnabled ? t('message.twoFactor') : t('message.password')
-            }}
+            {{ message }}
           </div>
         </q-card-section>
 
@@ -33,12 +31,16 @@
               data-test="confirm-identity-passkey"
               @click="onPasskey"
             />
-            <div class="text-center text-body2 text-on-surface-variant">
+            <div
+              v-if="passwordAccepted"
+              class="text-center text-body2 text-on-surface-variant"
+            >
               {{ t('or') }}
             </div>
           </template>
 
           <q-input
+            v-if="passwordAccepted"
             v-model="password"
             :label="t('field.password.label')"
             type="password"
@@ -59,7 +61,7 @@
           </q-input>
 
           <two-factor-code-input
-            v-if="twoFactorEnabled"
+            v-if="passwordAccepted && twoFactorEnabled"
             v-model="otp"
             hide-bottom-space
             outlined
@@ -88,6 +90,7 @@
             @click="onDialogCancel"
           />
           <m-btn
+            v-if="passwordAccepted"
             :label="t('action.confirm')"
             :loading="form.isLoading.value"
             type="submit"
@@ -132,6 +135,23 @@ const passkeyAvailable = computed<boolean>(
   () => (profileStore.user?.passkeyCount ?? 0) > 0 && passkeysSupported(),
 );
 
+// A password alone must not stand in for the user's passkey
+const passwordAccepted = computed<boolean>(
+  () => twoFactorEnabled.value || (profileStore.user?.passkeyCount ?? 0) === 0,
+);
+
+const message = computed<string>(() => {
+  if (!passwordAccepted.value) {
+    return passkeyAvailable.value
+      ? t('message.passkey')
+      : t('message.passkeyUnsupported');
+  }
+
+  return twoFactorEnabled.value
+    ? t('message.twoFactor')
+    : t('message.password');
+});
+
 const twoFactorEnabled = computed<boolean>(
   () => profileStore.user?.twoFactorEnabled ?? false,
 );
@@ -175,6 +195,8 @@ function onSubmit() {
 <i18n lang="yaml" locale="en">
 title: 'Confirm it’s you'
 message:
+  passkey: 'For your security, confirm with your passkey to continue.'
+  passkeyUnsupported: "Your account is secured with a passkey, which this browser can't use. Continue in another browser or on another device."
   password: 'For your security, enter your password to continue.'
   twoFactor: 'For your security, enter your password and a code from your authenticator app to continue.'
 field:
@@ -192,6 +214,8 @@ action:
 <i18n lang="yaml" locale="de">
 title: 'Bestätige, dass du es bist'
 message:
+  passkey: 'Bestätige zu deiner Sicherheit mit deinem Passkey, um fortzufahren.'
+  passkeyUnsupported: 'Dein Konto ist mit einem Passkey gesichert, den dieser Browser nicht verwenden kann. Mach in einem anderen Browser oder auf einem anderen Gerät weiter.'
   password: 'Gib zu deiner Sicherheit dein Passwort ein, um fortzufahren.'
   twoFactor: 'Gib zu deiner Sicherheit dein Passwort und einen Code aus deiner Authentifizierungs-App ein, um fortzufahren.'
 field:
@@ -209,6 +233,8 @@ action:
 <i18n lang="yaml" locale="fr">
 title: 'Confirmez votre identité'
 message:
+  passkey: 'Pour votre sécurité, confirmez avec votre clé d’accès pour continuer.'
+  passkeyUnsupported: 'Votre compte est protégé par une clé d’accès que ce navigateur ne peut pas utiliser. Continuez dans un autre navigateur ou sur un autre appareil.'
   password: 'Pour votre sécurité, saisissez votre mot de passe pour continuer.'
   twoFactor: 'Pour votre sécurité, saisissez votre mot de passe et un code de votre application d’authentification pour continuer.'
 field:
@@ -226,6 +252,8 @@ action:
 <i18n lang="yaml" locale="pl">
 title: 'Potwierdź swoją tożsamość'
 message:
+  passkey: 'Ze względów bezpieczeństwa potwierdź kluczem dostępu, aby kontynuować.'
+  passkeyUnsupported: 'Twoje konto jest chronione kluczem dostępu, którego ta przeglądarka nie obsługuje. Kontynuuj w innej przeglądarce lub na innym urządzeniu.'
   password: 'Ze względów bezpieczeństwa wprowadź hasło, aby kontynuować.'
   twoFactor: 'Ze względów bezpieczeństwa wprowadź hasło i kod z aplikacji uwierzytelniającej, aby kontynuować.'
 field:
@@ -243,6 +271,8 @@ action:
 <i18n lang="yaml" locale="cs">
 title: 'Potvrďte svou totožnost'
 message:
+  passkey: 'Pro vaši bezpečnost pokračujte potvrzením přístupovým klíčem.'
+  passkeyUnsupported: 'Váš účet je chráněn přístupovým klíčem, který tento prohlížeč nepodporuje. Pokračujte v jiném prohlížeči nebo na jiném zařízení.'
   password: 'Z bezpečnostních důvodů zadejte heslo, abyste mohli pokračovat.'
   twoFactor: 'Z bezpečnostních důvodů zadejte heslo a kód z ověřovací aplikace, abyste mohli pokračovat.'
 field:

@@ -39,9 +39,14 @@ export const generateExpiredToken = (
 };
 
 // A real session row, as a sign-in creates it; returns its bearer token.
+// `secondFactor` defaults to a sign-in with one, as roles need it.
 export const generateAccessToken = async (
   user: User,
-  options: { remember?: boolean; authenticatedAt?: Date } = {},
+  options: {
+    remember?: boolean;
+    authenticatedAt?: Date;
+    secondFactor?: boolean;
+  } = {},
 ) => {
   const token = randomBytes(32).toString('base64url');
   await prisma.session.create({
@@ -50,6 +55,7 @@ export const generateAccessToken = async (
       tokenHash: hashSessionToken(token),
       remember: options.remember ?? false,
       authenticatedAt: options.authenticatedAt,
+      secondFactor: options.secondFactor ?? true,
     },
   });
 

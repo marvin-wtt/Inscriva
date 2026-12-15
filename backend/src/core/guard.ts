@@ -2,6 +2,15 @@ import type { Request } from 'express';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
+import {
+  secondFactorMissing,
+  sessionHasSecondFactor,
+  userHasSecondFactor,
+} from '#core/auth/second-factor';
+import {
+  SECOND_FACTOR_REQUIRED,
+  SECOND_FACTOR_SETUP_REQUIRED,
+} from '@inscriva/common/entities';
 
 export type GuardFn = (
   req: Request,
@@ -73,24 +82,10 @@ const hasAdminRole = (req: Request): boolean => {
   );
 };
 
-// `req.user` is loaded with `twoFactor.confirmedAt` by the session strategy.
-const hasTwoFactor = (req: Request): boolean => {
-  const twoFactor: unknown =
-    req.user !== undefined && 'twoFactor' in req.user
-      ? req.user.twoFactor
-      : null;
-
-  return (
-    typeof twoFactor === 'object' &&
-    twoFactor !== null &&
-    'confirmedAt' in twoFactor &&
-    twoFactor.confirmedAt != null
-  );
-};
-
-// The administrator role grants nothing without two-factor authentication.
+// The administrator role grants nothing without a second factor, used by
+// this session.
 export const admin = (req: Request): boolean => {
-  return hasAdminRole(req) && hasTwoFactor(req);
+  return hasAdminRole(req) && sessionHasSecondFactor(req);
 };
 
 export const ADMIN_ACCESS_REQUIRED = 'ADMIN_ACCESS_REQUIRED';
@@ -129,9 +124,32 @@ export const guard = (guardFn: GuardFn = admin) => {
       throw new ApiError(httpStatus.UNAUTHORIZED, 'Unauthenticated');
     }
 
-    // Tells an administrator why their role didn't apply, so the client can
-    // send them to the setup instead of showing a bare 403.
-    if (hasAdminRole(req) && !hasTwoFactor(req)) {
+    // Tells the user why their role didn't apply, so the client can ask for
+    // the second factor or its setup instead of showing a bare 403.
+    const missing = secondFactorMissing(req);
+    const adminWithoutSecondFactor =
+      hasAdminRole(req) && !sessionHasSecondFactor(req);
+
+    if (
+      missing === 'confirm' ||
+      (adminWithoutSecondFactor && userHasSecondFactor(req))
+    ) {
+      throw new ApiError(
+        httpStatus.FORBIDDEN,
+        'Please confirm it is you with your second factor',
+        { code: SECOND_FACTOR_REQUIRED },
+      );
+    }
+
+    if (missing === 'setup') {
+      throw new ApiError(
+        httpStatus.FORBIDDEN,
+        'Set up a passkey or two-factor authentication to continue',
+        { code: SECOND_FACTOR_SETUP_REQUIRED },
+      );
+    }
+
+    if (adminWithoutSecondFactor) {
       throw new ApiError(
         httpStatus.FORBIDDEN,
         'Administrator access requires two-factor authentication',

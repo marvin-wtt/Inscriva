@@ -183,8 +183,13 @@
     <q-page-container
       :class="{ 'q-page-container--floating-controls': showFloatingControls }"
     >
+      <second-factor-banner
+        v-if="secondFactorPending && secondFactorDeadline"
+        :deadline="secondFactorDeadline"
+      />
+      <second-factor-required v-if="secondFactorBlocked" />
       <not-found-state
-        v-if="notFound"
+        v-else-if="notFound"
         :scope="notFound"
       />
       <!-- Held while the subject is looked up, so a missing one never offers access. -->
@@ -224,6 +229,8 @@
 
 <script lang="ts" setup>
 import { computed, ref, useSlots, watch } from 'vue';
+import { storeToRefs } from 'pinia';
+import { useProfileStore } from '@/stores/profile-store';
 import { useI18n } from 'vue-i18n';
 import NavigationItem from '@/components/NavigationItem.vue';
 import ProfileMenu from '@/components/common/ProfileMenu.vue';
@@ -236,6 +243,8 @@ import LayoutFloatingControls from '@/components/layout/LayoutFloatingControls.v
 import AdminAccessButton from '@/components/administration/access/AdminAccessButton.vue';
 import AdminAccessRequired from '@/components/administration/access/AdminAccessRequired.vue';
 import NotFoundState from '@/components/common/NotFoundState.vue';
+import SecondFactorRequired from '@/components/auth/SecondFactorRequired.vue';
+import SecondFactorBanner from '@/components/auth/SecondFactorBanner.vue';
 import type { PermissionScope } from '@inscriva/common/permissions';
 import {
   type AdminAccessSubject,
@@ -256,6 +265,7 @@ const {
   adminAccess,
   notFound,
   subjectLoading = false,
+  requireSecondFactor = false,
 } = defineProps<{
   navigationItems?: NavigationItemProps[];
   /** The event, newsletter or organization an administrator may request access to. */
@@ -267,7 +277,18 @@ const {
   backTo?: RouteLocationRaw | undefined;
   title?: string | undefined;
   loading?: boolean;
+  /** The pages show a role's data, which needs a second factor. */
+  requireSecondFactor?: boolean;
 }>();
+
+const { secondFactorDeadline, secondFactorOverdue } =
+  storeToRefs(useProfileStore());
+const secondFactorBlocked = computed<boolean>(
+  () => requireSecondFactor && secondFactorOverdue.value,
+);
+const secondFactorPending = computed<boolean>(
+  () => requireSecondFactor && !secondFactorOverdue.value,
+);
 
 const { required: accessRequired, grant: adminGrant } = useAdminAccess(
   () => adminAccess,

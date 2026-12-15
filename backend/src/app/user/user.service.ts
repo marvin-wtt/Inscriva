@@ -291,9 +291,17 @@ export class UserService extends BaseService {
     return this.accountLifecycle.deletionBlockers(userId);
   }
 
+  /** For a user who lost their second factor: TOTP and passkeys alike. */
   async resetTwoFactorById(userId: string) {
-    // Recovery codes are removed by the cascade
-    await this.prisma.userTwoFactor.deleteMany({ where: { userId } });
+    await this.prisma.$transaction([
+      // Recovery codes are removed by the cascade
+      this.prisma.userTwoFactor.deleteMany({ where: { userId } }),
+      this.prisma.userPasskey.deleteMany({ where: { userId } }),
+      this.prisma.session.updateMany({
+        where: { userId },
+        data: { secondFactor: false },
+      }),
+    ]);
 
     return this.prisma.user.findUniqueOrThrow({
       where: { id: userId },

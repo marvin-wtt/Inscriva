@@ -156,6 +156,7 @@ describe('administrator access', () => {
         role: 'ADMIN',
         twoFactor: { confirmedAt: new Date() },
       },
+      authSession: { secondFactor: true },
       authUserId: () => 'admin-1',
       modelOrFail: () => ({ id: 'event-1' }),
     }) as unknown as Request;

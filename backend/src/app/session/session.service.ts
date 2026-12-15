@@ -35,7 +35,11 @@ export class SessionService extends BaseService {
   /** Start a session. The token is returned once; only its hash is kept. */
   async createSession(
     userId: string,
-    options: { remember: boolean; userAgent?: string | undefined },
+    options: {
+      remember: boolean;
+      userAgent?: string | undefined;
+      secondFactor: boolean;
+    },
   ): Promise<{ token: string; session: Session }> {
     const token = randomBytes(TOKEN_BYTES).toString('base64url');
 
@@ -44,6 +48,7 @@ export class SessionService extends BaseService {
         userId,
         tokenHash: hashToken(token),
         remember: options.remember,
+        secondFactor: options.secondFactor,
         userAgent: options.userAgent?.slice(0, USER_AGENT_MAX_LENGTH) ?? null,
       },
     });
@@ -127,10 +132,28 @@ export class SessionService extends BaseService {
   }
 
   /** The user just proved who they are again (`recentAuth()`). */
-  async markAuthenticated(sessionId: string): Promise<void> {
+  /** A confirmation with a second factor upgrades the session for good. */
+  async markAuthenticated(
+    sessionId: string,
+    secondFactor: boolean,
+  ): Promise<void> {
     await this.prisma.session.update({
       where: { id: sessionId },
-      data: { authenticatedAt: new Date() },
+      data: {
+        authenticatedAt: new Date(),
+        ...(secondFactor ? { secondFactor: true } : {}),
+      },
+    });
+  }
+
+  /**
+   * After the user sets up a second factor: the setup already needed a recent
+   * confirmation, with the earlier factor if there was one.
+   */
+  async markSecondFactor(sessionId: string): Promise<void> {
+    await this.prisma.session.update({
+      where: { id: sessionId },
+      data: { secondFactor: true },
     });
   }
 

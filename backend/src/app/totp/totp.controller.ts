@@ -6,12 +6,14 @@ import { TotpResource, TotpRecoveryCodesResource } from './totp.resource.js';
 import { type Request, type Response } from 'express';
 import { BaseController } from '#core/base/BaseController';
 import { inject, injectable } from 'inversify';
+import { SessionService } from '#app/session/session.service';
 
 @injectable()
 export class TotPController extends BaseController {
   constructor(
     @inject(UserService) private readonly userService: UserService,
     @inject(TotpService) private readonly totpService: TotpService,
+    @inject(SessionService) private readonly sessionService: SessionService,
   ) {
     super();
   }
@@ -32,6 +34,9 @@ export class TotPController extends BaseController {
     const userId = req.authUserId();
 
     await this.totpService.validateTOTP(userId, otp);
+    if (req.authSession) {
+      await this.sessionService.markSecondFactor(req.authSession.id);
+    }
 
     res.sendStatus(httpStatus.NO_CONTENT);
   }

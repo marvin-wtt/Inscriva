@@ -142,6 +142,22 @@ organization role.
   administrator reset (`resetTwoFactorById`, extended to passkeys) — logged, with
   an identity check. Never by email alone
 
+> Implemented, with one change to the above: the requirement is on the
+> **session**, not only the user. A passkey-only user can still sign in with a
+> password, so "the user has a passkey" alone would let a stolen password
+> through. `Session.secondFactor` is set by a passkey or TOTP sign-in, by
+> `POST /auth/confirm` with the second factor, and by setting up the first
+> factor. Role guards (`withSecondFactor` in `permission.guard.ts`) answer
+> `SECOND_FACTOR_REQUIRED` for a user with a factor and a session without it
+> (the frontend opens the confirm dialog and retries), and
+> `SECOND_FACTOR_SETUP_REQUIRED` after the grace period. `recentAuth()` and
+> `POST /auth/confirm` also demand the factor when the user has one: a password
+> alone could otherwise add an attacker's passkey.
+>
+> Open: a lost passkey that was saved automatically leaves a passkey-only user
+> needing the administrator reset; consider counting only passkeys used for a
+> sign-in, or offering recovery codes with passkeys.
+
 ## E. Login hardening
 
 - **Per-account throttling for password login**, with growing delays, like TOTP.

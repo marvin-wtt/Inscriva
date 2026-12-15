@@ -95,7 +95,9 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
 - Opaque sessions (`#app/session`): the web client holds the token in an httpOnly cookie, other clients send it as
   a bearer token. TOTP 2FA and passkeys
 - Sensitive account changes need `recentAuth()` (`#core/auth/auth.middleware`): the session signed in or passed
-  `POST /auth/confirm` within ten minutes
+  `POST /auth/confirm` within ten minutes, with the user's second factor if they have one
+- Role data needs a session with a second factor (`#core/auth/second-factor`), enforced by the scoped guards; a
+  user without one gets 30 days from the first role request (`User.secondFactorRequiredSince`)
 - System roles: `USER`, `ADMIN`
 - Event-scoped roles: `DIRECTOR`, `COORDINATOR`, `TREASURER`, `COUNSELOR`, `VIEWER`
 - Newsletter-scoped roles: `OWNER`, `EDITOR`, `VIEWER`

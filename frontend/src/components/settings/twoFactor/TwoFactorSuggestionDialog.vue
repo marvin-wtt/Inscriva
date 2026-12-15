@@ -6,7 +6,7 @@
     <q-card class="q-dialog-plugin two-factor-suggestion">
       <q-card-section class="column items-center text-center q-pt-lg">
         <q-avatar
-          icon="shield"
+          :icon="passkeys ? 'key' : 'shield'"
           color="primary-container"
           text-color="on-primary-container"
           size="72px"
@@ -17,7 +17,7 @@
       </q-card-section>
 
       <q-card-section class="text-body2 text-center q-pt-none">
-        {{ t('description') }}
+        {{ passkeys ? t('description.passkey') : t('description.twoFactor') }}
       </q-card-section>
 
       <q-card-section class="q-pt-none">
@@ -41,7 +41,7 @@
           @click="onLater"
         />
         <q-btn
-          :label="t('action.enable')"
+          :label="passkeys ? t('action.passkey') : t('action.enable')"
           color="primary"
           rounded
           @click="onEnable"
@@ -55,6 +55,13 @@
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useDialogPluginComponent } from 'quasar';
+import { passkeysSupported } from '@/lib/passkey';
+
+export interface TwoFactorSuggestionResult {
+  /** `passkey`: add one right away; `settings`: open the security settings */
+  action: 'passkey' | 'settings' | 'later';
+  dontRemind: boolean;
+}
 
 const { t } = useI18n();
 
@@ -63,13 +70,22 @@ defineEmits([...useDialogPluginComponent.emits]);
 const { dialogRef, onDialogHide, onDialogOK } = useDialogPluginComponent();
 
 const dontRemind = ref<boolean>(false);
+// Passkeys first: no app to install, no code to type
+const passkeys = passkeysSupported();
+
+function close(action: TwoFactorSuggestionResult['action']) {
+  onDialogOK({
+    action,
+    dontRemind: dontRemind.value,
+  } satisfies TwoFactorSuggestionResult);
+}
 
 function onEnable() {
-  onDialogOK({ enable: true, dontRemind: dontRemind.value });
+  close(passkeys ? 'passkey' : 'settings');
 }
 
 function onLater() {
-  onDialogOK({ enable: false, dontRemind: dontRemind.value });
+  close('later');
 }
 </script>
 
@@ -81,55 +97,60 @@ function onLater() {
 
 <i18n lang="yaml" locale="en">
 title: 'Secure your account'
-description: 'Add an extra layer of protection by enabling two-factor
-  authentication. It only takes a minute and keeps your account safe even if your
-  password is compromised.'
+description:
+  passkey: 'Sign in with your fingerprint, face or screen lock: a passkey is safer than a password and there is nothing to type.'
+  twoFactor: 'Add a second factor, so your account stays safe even if your password is stolen. It only takes a minute.'
 dontRemind: "Don't remind me again"
 action:
-  enable: 'Enable now'
+  passkey: 'Add a passkey'
+  enable: 'Set up now'
   later: 'Maybe later'
 </i18n>
 
 <i18n lang="yaml" locale="de">
-title: 'Schütze dein Konto'
-description: 'Füge eine zusätzliche Schutzebene hinzu, indem du die
-  Zwei-Faktor-Authentifizierung aktivierst. Es dauert nur eine Minute und schützt
-  dein Konto, selbst wenn dein Passwort kompromittiert wird.'
+title: 'Sichere dein Konto'
+description:
+  passkey: 'Melde dich mit Fingerabdruck, Gesicht oder Bildschirmsperre an: Ein Passkey ist sicherer als ein Passwort, und du musst nichts eintippen.'
+  twoFactor: 'Füge einen zweiten Faktor hinzu, damit dein Konto sicher bleibt, auch wenn dein Passwort gestohlen wird. Es dauert nur eine Minute.'
 dontRemind: 'Nicht mehr erinnern'
 action:
-  enable: 'Jetzt aktivieren'
-  later: 'Vielleicht später'
+  passkey: 'Passkey hinzufügen'
+  enable: 'Jetzt einrichten'
+  later: 'Später'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
 title: 'Sécurisez votre compte'
-description: "Ajoutez une couche de protection supplémentaire en activant
-  l'authentification à deux facteurs. Cela ne prend qu'une minute et protège votre
-  compte même si votre mot de passe est compromis."
-dontRemind: 'Ne plus me rappeler'
+description:
+  passkey: 'Connectez-vous avec votre empreinte, votre visage ou le verrouillage de l’écran : une clé d’accès est plus sûre qu’un mot de passe et il n’y a rien à saisir.'
+  twoFactor: 'Ajoutez un second facteur pour que votre compte reste protégé même si votre mot de passe est volé. Cela ne prend qu’une minute.'
+dontRemind: 'Ne plus me le rappeler'
 action:
-  enable: 'Activer maintenant'
+  passkey: 'Ajouter une clé d’accès'
+  enable: 'Configurer maintenant'
   later: 'Plus tard'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
 title: 'Zabezpiecz swoje konto'
-description: 'Dodaj dodatkową warstwę ochrony, włączając uwierzytelnianie
-  dwuskładnikowe. Zajmuje to tylko chwilę i chroni Twoje konto, nawet jeśli Twoje
-  hasło zostanie przejęte.'
-dontRemind: 'Nie przypominaj mi ponownie'
+description:
+  passkey: 'Loguj się odciskiem palca, twarzą lub blokadą ekranu: klucz dostępu jest bezpieczniejszy niż hasło i nie trzeba niczego wpisywać.'
+  twoFactor: 'Dodaj drugi składnik, aby konto było bezpieczne nawet po kradzieży hasła. To zajmie tylko minutę.'
+dontRemind: 'Nie przypominaj mi więcej'
 action:
-  enable: 'Włącz teraz'
+  passkey: 'Dodaj klucz dostępu'
+  enable: 'Skonfiguruj teraz'
   later: 'Może później'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
 title: 'Zabezpečte svůj účet'
-description: 'Přidejte další vrstvu ochrany aktivací dvoufázového ověřování.
-  Zabere to jen minutu a udrží váš účet v bezpečí, i když bude vaše heslo
-  prozrazeno.'
-dontRemind: 'Znovu mi nepřipomínat'
+description:
+  passkey: 'Přihlašujte se otiskem prstu, obličejem nebo zámkem obrazovky: přístupový klíč je bezpečnější než heslo a nic se nepíše.'
+  twoFactor: 'Přidejte druhý faktor, aby byl váš účet v bezpečí i při odcizení hesla. Zabere to jen minutu.'
+dontRemind: 'Už nepřipomínat'
 action:
-  enable: 'Aktivovat nyní'
+  passkey: 'Přidat přístupový klíč'
+  enable: 'Nastavit nyní'
   later: 'Možná později'
 </i18n>

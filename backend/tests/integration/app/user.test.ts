@@ -496,6 +496,16 @@ describe('/api/v1/users/', () => {
     it('should reset two-factor when user is admin', async () => {
       const { accessToken } = await createAdminWithToken();
       const user = await createUserWith2fa();
+      await prisma.userPasskey.create({
+        data: {
+          userId: user.id,
+          credentialId: 'credential-1',
+          publicKey: Buffer.from('key'),
+          deviceType: 'multiDevice',
+          backedUp: true,
+          name: 'Phone',
+        },
+      });
 
       await request()
         .post(`/api/v1/users/${user.id}/reset-two-factor`)
@@ -512,6 +522,11 @@ describe('/api/v1/users/', () => {
         where: { userId: user.id },
       });
       expect(codes).toHaveLength(0);
+
+      const passkeys = await prisma.userPasskey.count({
+        where: { userId: user.id },
+      });
+      expect(passkeys).toBe(0);
     });
 
     it('should respond with `403` status code when user is not admin', async () => {

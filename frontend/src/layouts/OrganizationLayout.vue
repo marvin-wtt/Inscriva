@@ -1,5 +1,6 @@
 <template>
   <general-layout
+    require-second-factor
     :title="title"
     :navigation-items="navigationItems"
     :loading="isLoading"

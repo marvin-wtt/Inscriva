@@ -31,14 +31,21 @@ place of the app's code (_Use a recovery code instead_ on the sign-in page).
 They're shown **only once** when generated; save or print them somewhere safe.
 Generating new ones makes the old ones invalid.
 
-::: tip Turn it on
-You'll see other people's personal data, often children's. Two-factor
-authentication protects it if your password leaks. System administrators can't
-use their administrator rights without it.
+::: tip Required for events, newsletters and organizations
+You'll see other people's personal data, often children's, so working on an
+event, newsletter or organization needs a passkey or two-factor
+authentication. You get 30 days from the first time you open one; a banner shows
+the date. After that, the app asks you to set one up before it shows that data
+again. System administrators can't use their administrator rights without it.
 :::
 
-Lost both your phone and your recovery codes? A system administrator of your
-instance can reset two-factor authentication for your account.
+When you have a passkey or two-factor authentication but signed in with your
+password alone, the app asks for your passkey or a code once before it shows an
+event, newsletter or organization.
+
+Lost your passkeys, or both your phone and your recovery codes? A system
+administrator of your instance can reset your passkeys and two-factor
+authentication.
 
 **Signed-in devices** lists where your account is signed in right now. Sign out
 any device you don't recognize, or all of them except the one you're using.

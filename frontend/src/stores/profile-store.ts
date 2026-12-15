@@ -42,22 +42,39 @@ export const useProfileStore = defineStore('profile', () => {
     });
   }
 
-  // Mirrors the backend: the role grants nothing without two-factor auth.
-  const administrator = computed<boolean>(
+  // An authenticator app or a passkey
+  const hasSecondFactor = computed<boolean>(
     () =>
-      profile.data.value?.role === 'ADMIN' &&
-      profile.data.value.twoFactorEnabled,
+      !!profile.data.value &&
+      (profile.data.value.twoFactorEnabled ||
+        profile.data.value.passkeyCount > 0),
+  );
+
+  // Mirrors the backend: the role grants nothing without a second factor.
+  const administrator = computed<boolean>(
+    () => profile.data.value?.role === 'ADMIN' && hasSecondFactor.value,
   );
 
   const administratorNeedsTwoFactor = computed<boolean>(
-    () =>
-      profile.data.value?.role === 'ADMIN' &&
-      !profile.data.value.twoFactorEnabled,
+    () => profile.data.value?.role === 'ADMIN' && !hasSecondFactor.value,
   );
 
-  // Grants run out without a server round trip; re-check twice a minute.
+  // Grants and the grace period run out without a server round trip;
+  // re-check twice a minute.
   const now = ref(Date.now());
   setInterval(() => (now.value = Date.now()), 30_000);
+
+  // Until when the user's roles work without a second factor
+  const secondFactorDeadline = computed<Date | null>(() => {
+    const deadline = profile.data.value?.secondFactorDeadline;
+    return deadline && !hasSecondFactor.value ? new Date(deadline) : null;
+  });
+
+  const secondFactorOverdue = computed<boolean>(
+    () =>
+      secondFactorDeadline.value !== null &&
+      secondFactorDeadline.value.getTime() <= now.value,
+  );
 
   const adminAccess = computed<AdminAccessGrant[]>(() =>
     administrator.value
@@ -103,6 +120,9 @@ export const useProfileStore = defineStore('profile', () => {
     user: profile.data,
     administrator,
     administratorNeedsTwoFactor,
+    hasSecondFactor,
+    secondFactorDeadline,
+    secondFactorOverdue,
     adminAccess,
     activeAdminAccess,
     requestAdminAccess,

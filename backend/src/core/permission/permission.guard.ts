@@ -8,6 +8,10 @@ import { PERMISSION_SCOPES } from '@inscriva/common/permissions';
 import { admin, type GuardFn, markAdminAccessRequired } from '#core/guard';
 import { activeAdminAccess } from '#core/permission/admin-access';
 import { type ModelKey, ownsBoundModel } from '#core/permission/ownership';
+import {
+  markSecondFactorMissing,
+  roleSecondFactorStatus,
+} from '#core/auth/second-factor';
 
 /**
  * How one scope turns a request into a permission set. Registered by the module
@@ -87,7 +91,7 @@ async function scopeAccess<S extends PermissionScope>(
   const grants = await resolver.resolve(subjectId, req.authUserId());
 
   if (grants?.has(permission)) {
-    return 'all';
+    return withSecondFactor(req, 'all');
   }
 
   // The administrator role only fills the gap above the user's own role.
@@ -98,7 +102,23 @@ async function scopeAccess<S extends PermissionScope>(
     markAdminAccessRequired(req);
   }
 
-  return grants?.has(`${permission}:own` as ScopeGrant<S>) ? 'own' : null;
+  return grants?.has(`${permission}:own` as ScopeGrant<S>)
+    ? withSecondFactor(req, 'own')
+    : null;
+}
+
+// A role reaches its data only with a second factor (after a grace period)
+async function withSecondFactor(
+  req: Request,
+  access: Exclude<ScopeAccess, null>,
+): Promise<ScopeAccess> {
+  const status = await roleSecondFactorStatus(req);
+  if (status === 'ok') {
+    return access;
+  }
+
+  markSecondFactorMissing(req, status);
+  return null;
 }
 
 interface ScopedOptions {

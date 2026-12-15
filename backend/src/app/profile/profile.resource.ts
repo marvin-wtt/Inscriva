@@ -10,6 +10,10 @@ import {
 } from '@inscriva/common/permissions';
 import type { ProfileUser } from './profile.types.js';
 import { JsonResource } from '#core/resource/JsonResource';
+import {
+  hasSecondFactor,
+  secondFactorDeadline,
+} from '#core/auth/second-factor';
 import { permissionRegistry } from '#core/permission/permission.registry';
 import { AdminAccessGrantResource } from '#app/adminAccess/admin-access.resource';
 
@@ -27,6 +31,7 @@ export class ProfileResource extends JsonResource<
       role: this.data.role,
       twoFactorEnabled: this.data.twoFactor?.confirmedAt != null,
       passkeyCount: this.data._count.passkeys,
+      secondFactorDeadline: this.secondFactorDeadline(),
       locale: this.data.locale,
       eventAccess: this.buildEventAccess(),
       newsletterAccess: this.buildNewsletterAccess(),
@@ -149,5 +154,14 @@ export class ProfileResource extends JsonResource<
       newsletterId,
       ...entry,
     }));
+  }
+
+  private secondFactorDeadline(): string | null {
+    const since = this.data.secondFactorRequiredSince;
+    if (!since || hasSecondFactor(this.data)) {
+      return null;
+    }
+
+    return secondFactorDeadline(since).toISOString();
   }
 }

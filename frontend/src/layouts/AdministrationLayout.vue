@@ -15,7 +15,7 @@
       v-if="administratorNeedsTwoFactor"
       #default
     >
-      <administrator-two-factor-required />
+      <second-factor-required admin />
     </template>
   </general-layout>
 </template>
@@ -29,7 +29,7 @@ import { computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth-store';
 import { useProfileStore } from '@/stores/profile-store';
 import { storeToRefs } from 'pinia';
-import AdministratorTwoFactorRequired from '@/components/administration/AdministratorTwoFactorRequired.vue';
+import SecondFactorRequired from '@/components/auth/SecondFactorRequired.vue';
 
 const { t } = useI18n();
 

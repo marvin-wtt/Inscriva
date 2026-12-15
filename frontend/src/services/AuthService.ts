@@ -4,6 +4,7 @@ import {
   type Authentication,
   type Profile,
   RECENT_AUTH_REQUIRED,
+  SECOND_FACTOR_REQUIRED,
 } from '@inscriva/common/entities';
 import csrfTokenRetry from '@/services/csrfTokenRetry';
 import { type AxiosError, type AxiosRequestConfig, isAxiosError } from 'axios';
@@ -34,10 +35,14 @@ function isCsrfError(error: AxiosError): boolean {
   return data?.errorCode === 'EBADCSRFTOKEN';
 }
 
-function isRecentAuthError(error: AxiosError): boolean {
+// Both are answered by confirming with the second factor
+function isConfirmationError(error: AxiosError): boolean {
   const data = error.response?.data as { errorCode?: unknown } | undefined;
 
-  return data?.errorCode === RECENT_AUTH_REQUIRED;
+  return (
+    data?.errorCode === RECENT_AUTH_REQUIRED ||
+    data?.errorCode === SECOND_FACTOR_REQUIRED
+  );
 }
 
 // One dialog for concurrent requests; resolves whether the user confirmed
@@ -102,7 +107,7 @@ function installRetryInterceptors(requestCsrfToken: () => Promise<void>) {
   api.interceptors.response.use(undefined, async (error) => {
     if (
       !isCustomAxiosError(error) ||
-      !isRecentAuthError(error) ||
+      !isConfirmationError(error) ||
       error.config._recentAuthRetry
     ) {
       // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors

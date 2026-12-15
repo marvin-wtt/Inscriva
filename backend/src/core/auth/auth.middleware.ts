@@ -3,6 +3,10 @@ import ApiError from '#core/router/ApiError';
 import { type Request } from 'express';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
 import { RECENT_AUTH_REQUIRED } from '@inscriva/common/entities';
+import {
+  sessionHasSecondFactor,
+  userHasSecondFactor,
+} from '#core/auth/second-factor';
 
 const RECENT_AUTH_WINDOW_MS = 10 * 60 * 1000;
 
@@ -26,13 +30,14 @@ export const auth = () => {
 };
 
 /**
- * Throws unless the session signed in or confirmed the user (password and
- * second factor, or a passkey) within the last ten minutes.
+ * Throws unless the session signed in or confirmed the user within the last
+ * ten minutes, with their second factor if they have one.
  */
 export const assertRecentAuth = (req: Request): void => {
   const authenticatedAt = req.authSession?.authenticatedAt.getTime() ?? 0;
+  const recent = Date.now() - authenticatedAt <= RECENT_AUTH_WINDOW_MS;
 
-  if (Date.now() - authenticatedAt > RECENT_AUTH_WINDOW_MS) {
+  if (!recent || (userHasSecondFactor(req) && !sessionHasSecondFactor(req))) {
     throw new ApiError(httpStatus.FORBIDDEN, 'Please confirm it is you', {
       code: RECENT_AUTH_REQUIRED,
     });

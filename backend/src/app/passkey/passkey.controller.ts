@@ -6,12 +6,14 @@ import { PasskeyOptionsResource, PasskeyResource } from './passkey.resource.js';
 import { type Request, type Response } from 'express';
 import { BaseController } from '#core/base/BaseController';
 import { inject, injectable } from 'inversify';
+import { SessionService } from '#app/session/session.service';
 
 @injectable()
 export class PasskeyController extends BaseController {
   constructor(
     @inject(UserService) private readonly userService: UserService,
     @inject(PasskeyService) private readonly passkeyService: PasskeyService,
+    @inject(SessionService) private readonly sessionService: SessionService,
   ) {
     super();
   }
@@ -46,6 +48,9 @@ export class PasskeyController extends BaseController {
       name,
       automatic,
     );
+    if (req.authSession) {
+      await this.sessionService.markSecondFactor(req.authSession.id);
+    }
 
     res.status(httpStatus.CREATED).resource(new PasskeyResource(passkey));
   }

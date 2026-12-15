@@ -14,6 +14,18 @@ export interface Authentication {
  */
 export const RECENT_AUTH_REQUIRED = 'RECENT_AUTH_REQUIRED';
 
+/**
+ * A role's data needs a session that signed in or confirmed with a second
+ * factor; confirming with one (`POST /auth/confirm`) upgrades it.
+ */
+export const SECOND_FACTOR_REQUIRED = 'SECOND_FACTOR_REQUIRED';
+
+/** The grace period ended: the user must set up a second factor first. */
+export const SECOND_FACTOR_SETUP_REQUIRED = 'SECOND_FACTOR_SETUP_REQUIRED';
+
+/** A user with passkeys but no authenticator app confirms with a passkey. */
+export const PASSKEY_REQUIRED = 'PASSKEY_REQUIRED';
+
 /** Password (plus a TOTP or recovery code when enabled) or a passkey. */
 export type AuthConfirmData =
   { password: string; otp?: string } | { response: PasskeyCeremonyJSON };

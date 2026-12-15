@@ -48,6 +48,11 @@ export interface Profile {
   role: 'USER' | 'ADMIN';
   twoFactorEnabled: boolean;
   passkeyCount: number;
+  /**
+   * Until when a role's data stays reachable without a second factor; null
+   * once the user has one or before any role asked for it.
+   */
+  secondFactorDeadline: string | null;
   locale: string;
   eventAccess: EventAccess[];
   newsletterAccess: NewsletterAccess[];

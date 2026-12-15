@@ -306,6 +306,10 @@ export class PasskeyService extends BaseService {
     });
   }
 
+  async hasPasskeys(userId: string): Promise<boolean> {
+    return (await this.prisma.userPasskey.count({ where: { userId } })) > 0;
+  }
+
   async getPasskeysByUserId(userId: string): Promise<UserPasskey[]> {
     return this.prisma.userPasskey.findMany({
       where: { userId },

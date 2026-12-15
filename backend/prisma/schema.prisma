@@ -13,17 +13,19 @@ datasource db {
 }
 
 model User {
-  id            String    @id @unique(map: "users_id_unique") @default(ulid()) @db.Char(26)
-  name          String    @db.VarChar(255)
-  email         String    @unique(map: "users_email_unique") @db.VarChar(255)
-  emailVerified Boolean   @default(false) @map("email_verified")
-  password      String    @db.VarChar(255)
-  role          Role      @default(USER)
-  locale        String    @default("en-GB") @db.VarChar(5)
-  locked        Boolean   @default(false)
-  lastSeen      DateTime? @map("last_seen")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime? @updatedAt @map("updated_at")
+  id                        String    @id @unique(map: "users_id_unique") @default(ulid()) @db.Char(26)
+  name                      String    @db.VarChar(255)
+  email                     String    @unique(map: "users_email_unique") @db.VarChar(255)
+  emailVerified             Boolean   @default(false) @map("email_verified")
+  password                  String    @db.VarChar(255)
+  role                      Role      @default(USER)
+  locale                    String    @default("en-GB") @db.VarChar(5)
+  locked                    Boolean   @default(false)
+  lastSeen                  DateTime? @map("last_seen")
+  /// When a role first let the user in without a second factor; the grace period runs from here.
+  secondFactorRequiredSince DateTime? @map("second_factor_required_since")
+  createdAt                 DateTime  @default(now()) @map("created_at")
+  updatedAt                 DateTime? @updatedAt @map("updated_at")
 
   eventRoles                    EventManager[]
   tokens                        Token[]
@@ -548,6 +550,8 @@ model Session {
   lastUsedAt      DateTime @default(now()) @map("last_used_at")
   /// Last time the user proved who they are (sign-in or confirmation).
   authenticatedAt DateTime @default(now()) @map("authenticated_at")
+  /// Signed in or confirmed with a passkey or an authenticator code.
+  secondFactor    Boolean  @default(false) @map("second_factor")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "sessions_user_id_foreign")
 

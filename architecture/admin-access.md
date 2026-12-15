@@ -49,8 +49,9 @@ per-action decision about which role was used: outside a grant it is always the 
 
 `#core/guard`:
 
-- `admin` passes only when `req.user.role === 'ADMIN'` **and** 2FA is confirmed. Otherwise it fails with code
-  `ADMIN_2FA_REQUIRED`. This also applies to admin-only routes.
+- `admin` passes only when `req.user.role === 'ADMIN'` **and** the session signed in or confirmed with a second
+  factor (TOTP or a passkey, [auth security](auth-security.md) D). Otherwise it fails with `ADMIN_2FA_REQUIRED`, or
+  `SECOND_FACTOR_REQUIRED` when the user has a factor the session didn't use. This also applies to admin-only routes.
 - `guard(guardFn)` becomes `or(guardFn, adminWithGrant)`. `adminWithGrant` passes when `admin` passes and the user holds
   an active grant for the subject resolved by the scope (`event`, `newsletter`, `organization`); otherwise it fails with
   `ADMIN_ACCESS_REQUIRED`, which the frontend turns into the request dialog.

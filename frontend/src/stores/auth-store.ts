@@ -21,7 +21,9 @@ import { isAxiosError } from 'axios';
 import { createRetryScheduler } from '@/utils/retryScheduler';
 import { computed, readonly, ref } from 'vue';
 import { Dialog } from 'quasar';
-import TwoFactorSuggestionDialog from '@/components/settings/twoFactor/TwoFactorSuggestionDialog.vue';
+import TwoFactorSuggestionDialog, {
+  type TwoFactorSuggestionResult,
+} from '@/components/settings/twoFactor/TwoFactorSuggestionDialog.vue';
 
 const TWO_FACTOR_SUGGESTION_DISMISSED_KEY = 'two-factor-suggestion-dismissed';
 
@@ -261,7 +263,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function maybeSuggestTwoFactor(profile: Profile) {
-    if (profile.twoFactorEnabled) {
+    if (profile.twoFactorEnabled || profile.passkeyCount > 0) {
       return;
     }
 
@@ -271,12 +273,14 @@ export const useAuthStore = defineStore('auth', () => {
 
     Dialog.create({
       component: TwoFactorSuggestionDialog,
-    }).onOk((result: { enable: boolean; dontRemind: boolean }) => {
+    }).onOk((result: TwoFactorSuggestionResult) => {
       if (result.dontRemind) {
         localStorage.setItem(TWO_FACTOR_SUGGESTION_DISMISSED_KEY, 'true');
       }
 
-      if (result.enable) {
+      if (result.action === 'passkey') {
+        void usePasskeyStore().addPasskey();
+      } else if (result.action === 'settings') {
         void router.push({ name: 'settings.security' });
       }
     });

@@ -8,10 +8,17 @@ import {
   markAdminAccessRequired,
 } from '#core/guard';
 import ApiError from '#core/router/ApiError';
+import { markSecondFactorMissing } from '#core/auth/second-factor';
+import {
+  SECOND_FACTOR_REQUIRED,
+  SECOND_FACTOR_SETUP_REQUIRED,
+} from '@inscriva/common/entities';
 
-const fakeReq = (user?: object): Request =>
+// `secondFactor`: the session signed in or confirmed with it
+const fakeReq = (user?: object, secondFactor = true): Request =>
   ({
     user,
+    authSession: user ? { secondFactor } : undefined,
     isUnauthenticated: () => user === undefined,
   }) as unknown as Request;
 
@@ -37,12 +44,16 @@ describe('admin', () => {
     );
   });
 
-  it.each([
-    ['no 2FA', { role: 'ADMIN', twoFactor: null }],
-    ['pending 2FA setup', { role: 'ADMIN', twoFactor: { confirmedAt: null } }],
-    ['a regular user', { role: 'USER', twoFactor: withTwoFactor }],
-  ])('refuses %s', (_, user) => {
-    expect(admin(fakeReq(user))).toBe(false);
+  it('refuses an administrator whose session skipped the second factor', () => {
+    expect(
+      admin(fakeReq({ role: 'ADMIN', twoFactor: withTwoFactor }, false)),
+    ).toBe(false);
+  });
+
+  it('refuses a regular user', () => {
+    expect(admin(fakeReq({ role: 'USER', twoFactor: withTwoFactor }))).toBe(
+      false,
+    );
   });
 });
 
@@ -56,7 +67,9 @@ describe('guard', () => {
   });
 
   it('asks an administrator without 2FA to set it up', async () => {
-    const result = await runGuard(fakeReq({ role: 'ADMIN', twoFactor: null }));
+    const result = await runGuard(
+      fakeReq({ role: 'ADMIN', twoFactor: null }, false),
+    );
 
     expect(result).toBeInstanceOf(ApiError);
     expect(result).toMatchObject({
@@ -64,6 +77,36 @@ describe('guard', () => {
       code: ADMIN_TWO_FACTOR_REQUIRED,
     });
   });
+
+  it('asks an administrator with a passkey to confirm with it', async () => {
+    const result = await runGuard(
+      fakeReq(
+        { role: 'ADMIN', twoFactor: null, _count: { passkeys: 1 } },
+        false,
+      ),
+    );
+
+    expect(result).toMatchObject({
+      statusCode: 403,
+      code: SECOND_FACTOR_REQUIRED,
+    });
+  });
+
+  it.each([
+    ['confirm', SECOND_FACTOR_REQUIRED],
+    ['setup', SECOND_FACTOR_SETUP_REQUIRED],
+  ] as const)(
+    'tells a role holder why their role did not apply (%s)',
+    async (status, code) => {
+      const req = fakeReq({ role: 'USER' }, false);
+      const result = await runGuard(req, () => {
+        markSecondFactorMissing(req, status);
+        return false;
+      });
+
+      expect(result).toMatchObject({ statusCode: 403, code });
+    },
+  );
 
   it('judges an administrator by the guard function like anyone else', async () => {
     const result = await runGuard(
@@ -89,7 +132,7 @@ describe('guard', () => {
 
   it('still passes an administrator without 2FA on their own permissions', async () => {
     const result = await runGuard(
-      fakeReq({ role: 'ADMIN', twoFactor: null }),
+      fakeReq({ role: 'ADMIN', twoFactor: null }, false),
       () => true,
     );
 

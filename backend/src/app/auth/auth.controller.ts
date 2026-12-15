@@ -22,6 +22,7 @@ import { secureCookieOptions } from '#core/auth/cookie';
 import { SESSION_COOKIE } from '#app/auth/auth.cookies';
 import { SessionService } from '#app/session/session.service';
 import { isPasswordMatch } from '#core/encryption';
+import { PASSKEY_REQUIRED } from '@inscriva/common/entities';
 
 @injectable()
 export class AuthController extends BaseController {
@@ -90,7 +91,7 @@ export class AuthController extends BaseController {
       return;
     }
 
-    await this.sendAuthResponse(req, res, user.id, remember);
+    await this.sendAuthResponse(req, res, user.id, remember, false);
   }
 
   async passkeyOptions(req: Request, res: Response) {
@@ -118,7 +119,7 @@ export class AuthController extends BaseController {
       return;
     }
 
-    await this.sendAuthResponse(req, res, user.id, remember);
+    await this.sendAuthResponse(req, res, user.id, remember, true);
   }
 
   async verifyOTP(req: Request, res: Response) {
@@ -130,7 +131,7 @@ export class AuthController extends BaseController {
     await this.userService.getUserByIdOrFail(userId);
     await this.totpService.verifyTwoFactor(userId, otp);
 
-    await this.sendAuthResponse(req, res, userId, remember);
+    await this.sendAuthResponse(req, res, userId, remember, true);
   }
 
   async confirmOptions(req: Request, res: Response) {
@@ -146,6 +147,7 @@ export class AuthController extends BaseController {
     const { body } = await req.validate(validator.confirm);
     const userId = req.authUserId();
 
+    let secondFactor = true;
     if ('response' in body) {
       // The passkey required user verification, so it stands for both factors
       await this.passkeyService.verifyConfirmation(userId, body.response);
@@ -160,11 +162,21 @@ export class AuthController extends BaseController {
           throw new ApiError(httpStatus.BAD_REQUEST, 'OTP required');
         }
         await this.totpService.verifyTwoFactor(userId, body.otp);
+      } else if (await this.passkeyService.hasPasskeys(userId)) {
+        // A password alone must not stand in for the user's second factor
+        throw new ApiError(httpStatus.BAD_REQUEST, 'Passkey required', {
+          code: PASSKEY_REQUIRED,
+        });
+      } else {
+        secondFactor = false;
       }
     }
 
     if (req.authSession) {
-      await this.sessionService.markAuthenticated(req.authSession.id);
+      await this.sessionService.markAuthenticated(
+        req.authSession.id,
+        secondFactor,
+      );
     }
 
     res.sendStatus(httpStatus.NO_CONTENT);
@@ -175,13 +187,14 @@ export class AuthController extends BaseController {
     res: Response,
     userId: string,
     remember: boolean,
+    secondFactor: boolean,
   ) {
     const user =
       await this.userService.updateUserLastSeenByIdWithEvents(userId);
 
     const { token, session } = await this.sessionService.createSession(
       user.id,
-      { remember, userAgent: req.get('user-agent') },
+      { remember, userAgent: req.get('user-agent'), secondFactor },
     );
 
     // The web client never sees the token: it lives in an httpOnly cookie,
