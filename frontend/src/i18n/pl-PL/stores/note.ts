@@ -1,6 +1,6 @@
 export default {
   fetch: {
-    error: 'Błąd podczas pobierania tablicy informacyjnej',
+    error: 'Błąd podczas pobierania tablicy ogłoszeń',
   },
   create: {
     error: 'Błąd podczas tworzenia notatki',

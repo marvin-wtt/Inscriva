@@ -1148,7 +1148,7 @@ model Task {
   @@map("tasks")
 }
 
-/// An entry on the event's info board: practical information for the team.
+/// An entry on the event's noticeboard: practical information for the team.
 model EventNote {
   id              String   @id @default(ulid()) @db.Char(26)
   eventId         String   @map("event_id") @db.Char(26)

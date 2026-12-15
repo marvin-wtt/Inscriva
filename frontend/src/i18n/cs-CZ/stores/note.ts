@@ -1,6 +1,6 @@
 export default {
   fetch: {
-    error: 'Chyba při načítání informační nástěnky',
+    error: 'Chyba při načítání nástěnky',
   },
   create: {
     error: 'Chyba při vytváření poznámky',

@@ -2,7 +2,7 @@
   <article
     class="note rounded-xl"
     :class="{ 'note--open': open }"
-    :data-test="`info-board-note-${note.id}`"
+    :data-test="`noticeboard-note-${note.id}`"
   >
     <div class="note__header row no-wrap items-center">
       <div
@@ -56,7 +56,7 @@
         v-if="canEdit || canDelete"
         :aria-label="t('action.more')"
         icon="more_vert"
-        data-test="info-board-more"
+        data-test="noticeboard-more"
         text
         round
       >
@@ -69,7 +69,7 @@
               v-if="canEdit"
               v-close-popup
               clickable
-              data-test="info-board-edit"
+              data-test="noticeboard-edit"
               @click="emit('edit')"
             >
               <q-item-section avatar>
@@ -81,7 +81,7 @@
               v-if="canEdit"
               v-close-popup
               clickable
-              data-test="info-board-pin"
+              data-test="noticeboard-pin"
               @click="emit('pin')"
             >
               <q-item-section avatar>
@@ -96,7 +96,7 @@
               v-close-popup
               clickable
               class="text-error"
-              data-test="info-board-delete"
+              data-test="noticeboard-delete"
               @click="emit('delete')"
             >
               <q-item-section avatar>

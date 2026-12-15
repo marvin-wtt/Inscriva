@@ -1,4 +1,4 @@
-/** What an info board is mostly about, offered before anything is searched. */
+/** What a noticeboard is mostly about, offered before anything is searched. */
 export const NOTE_ICON_SUGGESTIONS: readonly string[] = [
   'info',
   'local_hospital',

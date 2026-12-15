@@ -1,6 +1,6 @@
-# Info board
+# Noticeboard
 
-The _Info board_ card on the event dashboard holds what the team needs to look
+The _Noticeboard_ card on the event dashboard holds what the team needs to look
 up on site: emergency numbers, the nearest hospital, the addresses of the
 houses, who can be reached when, the Wi-Fi password or a link to the shared
 drive.
@@ -29,7 +29,7 @@ open with a tap and show their first line until then.
 
 ## Health summary
 
-Health details about individual people don't belong on the board. Before and
+Health details about individual people don't belong on the noticeboard. Before and
 during the event, the dashboard's _Health summary_ card counts the accepted
 people who answered a health, disability support, allergy or diet question.
 Names and answers stay hidden until someone taps **Show**, since the dashboard
@@ -47,5 +47,5 @@ who can see registrations, and only when the form asks such a question.
 ## Good to know
 
 - **Directors, coordinators and counselors** write and delete notes, viewers
-  read them. Treasurers and organization admins don't see the board.
+  read them. Treasurers and organization admins don't see the noticeboard.
 - Notes are deleted with the event.

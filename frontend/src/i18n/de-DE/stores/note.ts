@@ -1,6 +1,6 @@
 export default {
   fetch: {
-    error: 'Fehler beim Abrufen der Infotafel',
+    error: 'Fehler beim Abrufen der Pinnwand',
   },
   create: {
     error: 'Fehler beim Erstellen der Notiz',

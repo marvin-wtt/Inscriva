@@ -1,8 +1,8 @@
 <template>
   <q-card
     flat
-    class="info-board-card"
-    data-test="info-board-card"
+    class="noticeboard-card"
+    data-test="noticeboard-card"
   >
     <q-card-section>
       <dashboard-card-header
@@ -14,7 +14,7 @@
             ? {
                 label: t('action.add'),
                 icon: 'add',
-                dataTest: 'info-board-add',
+                dataTest: 'noticeboard-add',
               }
             : undefined
         "
@@ -68,7 +68,7 @@
       v-else-if="visibleNotes.length > 0"
       class="note-list column"
     >
-      <info-board-note
+      <noticeboard-note
         v-for="note in visibleNotes"
         :key="note.id"
         :open="isOpen(note)"
@@ -93,8 +93,8 @@ import { useQuasar } from 'quasar';
 import type { EventNote } from '@inscriva/common/entities';
 import DashboardCardHeader from '@/components/event/dashboard/DashboardCardHeader.vue';
 import ConfirmDialog from '@/components/common/dialogs/ConfirmDialog.vue';
-import EventNoteFormDialog from '@/components/event/infoBoard/EventNoteFormDialog.vue';
-import InfoBoardNote from '@/components/event/infoBoard/InfoBoardNote.vue';
+import EventNoteFormDialog from '@/components/event/noticeboard/EventNoteFormDialog.vue';
+import NoticeboardNote from '@/components/event/noticeboard/NoticeboardNote.vue';
 import FilterChip from '@/components/common/FilterChip.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import { useEventNoteStore } from '@/stores/event-note-store';
@@ -201,7 +201,7 @@ function showDelete(note: EventNote) {
 </script>
 
 <style scoped>
-.info-board-card {
+.noticeboard-card {
   border-radius: 28px;
   background: var(--md3-surface-container);
 }
@@ -226,7 +226,7 @@ function showDelete(note: EventNote) {
 </style>
 
 <i18n lang="yaml" locale="en">
-title: 'Info board'
+title: 'Noticeboard'
 empty: 'Emergency numbers, addresses and links for the team'
 summary: '{n} note | {n} notes'
 filter:
@@ -235,12 +235,12 @@ action:
   add: 'Add'
 delete:
   title: 'Delete note'
-  message: 'Delete "{title}" from the info board?'
+  message: 'Delete "{title}" from the noticeboard?'
   ok: 'Delete'
 </i18n>
 
 <i18n lang="yaml" locale="de">
-title: 'Infotafel'
+title: 'Pinnwand'
 empty: 'Notfallnummern, Adressen und Links für das Team'
 summary: '{n} Notiz | {n} Notizen'
 filter:
@@ -249,12 +249,12 @@ action:
   add: 'Hinzufügen'
 delete:
   title: 'Notiz löschen'
-  message: '„{title}“ von der Infotafel löschen?'
+  message: '„{title}“ von der Pinnwand löschen?'
   ok: 'Löschen'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-title: "Tableau d'infos"
+title: 'Tableau d’affichage'
 empty: "Numéros d'urgence, adresses et liens pour l'équipe"
 summary: '{n} note | {n} notes'
 filter:
@@ -263,12 +263,12 @@ action:
   add: 'Ajouter'
 delete:
   title: 'Supprimer la note'
-  message: "Supprimer « {title} » du tableau d'infos ?"
+  message: 'Supprimer « {title} » du tableau d’affichage ?'
   ok: 'Supprimer'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-title: 'Tablica informacyjna'
+title: 'Tablica ogłoszeń'
 empty: 'Numery alarmowe, adresy i linki dla zespołu'
 summary: 'Notatki: {n}'
 filter:
@@ -277,12 +277,12 @@ action:
   add: 'Dodaj'
 delete:
   title: 'Usuń notatkę'
-  message: 'Usunąć „{title}” z tablicy informacyjnej?'
+  message: 'Usunąć „{title}” z tablicy ogłoszeń?'
   ok: 'Usuń'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-title: 'Informační nástěnka'
+title: 'Nástěnka'
 empty: 'Nouzová čísla, adresy a odkazy pro tým'
 summary: 'Poznámky: {n}'
 filter:
@@ -291,6 +291,6 @@ action:
   add: 'Přidat'
 delete:
   title: 'Smazat poznámku'
-  message: 'Smazat „{title}“ z informační nástěnky?'
+  message: 'Smazat „{title}“ z nástěnky?'
   ok: 'Smazat'
 </i18n>

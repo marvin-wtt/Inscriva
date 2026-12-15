@@ -181,7 +181,7 @@ import TranslatedInput from '@/components/common/inputs/TranslatedInput.vue';
 import IconPickerMenu from '@/components/common/inputs/IconPickerMenu.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import NotesInput from '@/components/common/notes/NotesInput.vue';
-import { NOTE_ICON_SUGGESTIONS } from '@/components/event/infoBoard/noteIcons';
+import { NOTE_ICON_SUGGESTIONS } from '@/components/event/noticeboard/noteIcons';
 import { useEventNoteStore } from '@/stores/event-note-store';
 import { countryName } from '@/utils/countries';
 
@@ -314,7 +314,7 @@ async function onOKClick() {
 
 <i18n lang="yaml" locale="en">
 title:
-  create: 'Add to the info board'
+  create: 'Add to the noticeboard'
   edit: 'Edit note'
 field:
   title:
@@ -334,7 +334,7 @@ field:
   pinned:
     label: 'Pin'
     caption: 'Shown first and opened'
-privacyHint: 'Leave health details about individual people out of the board: the health summary shows them from the registrations and removes them with the registration data.'
+privacyHint: 'Leave health details about individual people out of the noticeboard: the health summary shows them from the registrations and removes them with the registration data.'
 action:
   cancel: 'Cancel'
   create: 'Add'
@@ -343,7 +343,7 @@ action:
 
 <i18n lang="yaml" locale="de">
 title:
-  create: 'Zur Infotafel hinzufügen'
+  create: 'Zur Pinnwand hinzufügen'
   edit: 'Notiz bearbeiten'
 field:
   title:
@@ -363,7 +363,7 @@ field:
   pinned:
     label: 'Anheften'
     caption: 'Steht zuerst und ist aufgeklappt'
-privacyHint: 'Gesundheitsangaben zu einzelnen Personen gehören nicht auf die Infotafel: Die Gesundheitsübersicht zeigt sie aus den Anmeldungen und löscht sie mit den Anmeldedaten.'
+privacyHint: 'Gesundheitsangaben zu einzelnen Personen gehören nicht auf die Pinnwand: Die Gesundheitsübersicht zeigt sie aus den Anmeldungen und löscht sie mit den Anmeldedaten.'
 action:
   cancel: 'Abbrechen'
   create: 'Hinzufügen'
@@ -372,7 +372,7 @@ action:
 
 <i18n lang="yaml" locale="fr">
 title:
-  create: "Ajouter au tableau d'infos"
+  create: 'Ajouter au tableau d’affichage'
   edit: 'Modifier la note'
 field:
   title:
@@ -401,7 +401,7 @@ action:
 
 <i18n lang="yaml" locale="pl">
 title:
-  create: 'Dodaj do tablicy informacyjnej'
+  create: 'Dodaj do tablicy ogłoszeń'
   edit: 'Edytuj notatkę'
 field:
   title:
@@ -430,7 +430,7 @@ action:
 
 <i18n lang="yaml" locale="cs">
 title:
-  create: 'Přidat na informační nástěnku'
+  create: 'Přidat na nástěnku'
   edit: 'Upravit poznámku'
 field:
   title:

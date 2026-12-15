@@ -1,6 +1,6 @@
 export default {
   fetch: {
-    error: 'Failed to fetch the info board',
+    error: 'Failed to fetch the noticeboard',
   },
   create: {
     error: 'Failed to create note',

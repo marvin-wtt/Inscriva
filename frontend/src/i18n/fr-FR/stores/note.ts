@@ -1,6 +1,6 @@
 export default {
   fetch: {
-    error: "Échec de la récupération du tableau d'infos",
+    error: 'Échec de la récupération du tableau d’affichage',
   },
   create: {
     error: 'Échec de la création de la note',

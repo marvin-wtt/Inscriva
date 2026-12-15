@@ -93,7 +93,7 @@
               :fees="features.fees"
               :style="card.style"
             />
-            <info-board-card
+            <noticeboard-card
               v-else-if="card.key === 'board' && event"
               :loading="noteStore.isLoading"
               :groups="event.countries"
@@ -167,7 +167,7 @@ import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import EventSummaryHeader from '@/components/event/dashboard/EventSummaryHeader.vue';
 import AttentionCard from '@/components/event/dashboard/AttentionCard.vue';
 import TasksCard from '@/components/event/dashboard/TasksCard.vue';
-import InfoBoardCard from '@/components/event/dashboard/InfoBoardCard.vue';
+import NoticeboardCard from '@/components/event/dashboard/NoticeboardCard.vue';
 import HealthSummaryCard from '@/components/event/dashboard/HealthSummaryCard.vue';
 import { asksHealthQuestions } from '@/components/event/dashboard/healthAnswers';
 import OnboardingChecklistCard from '@/components/event/dashboard/OnboardingChecklistCard.vue';
