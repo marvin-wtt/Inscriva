@@ -96,8 +96,9 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
   a bearer token. TOTP 2FA and passkeys
 - Sensitive account changes need `recentAuth()` (`#core/auth/auth.middleware`): the session signed in or passed
   `POST /auth/confirm` within ten minutes, with the user's second factor if they have one
-- Role data needs a session with a second factor (`#core/auth/second-factor`), enforced by the scoped guards; a
-  user without one gets 30 days from the first role request (`User.secondFactorRequiredSince`)
+- Every route behind `auth()` needs a session with a second factor (`#core/auth/second-factor`); only the account
+  routes a user needs to set one up pass `auth({ secondFactor: 'optional' })`. The scoped guards check it too, for
+  routes without `auth()`
 - System roles: `USER`, `ADMIN`
 - Event-scoped roles: `DIRECTOR`, `COORDINATOR`, `TREASURER`, `COUNSELOR`, `VIEWER`
 - Newsletter-scoped roles: `OWNER`, `EDITOR`, `VIEWER`

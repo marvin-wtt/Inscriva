@@ -10,7 +10,7 @@ import { activeAdminAccess } from '#core/permission/admin-access';
 import { type ModelKey, ownsBoundModel } from '#core/permission/ownership';
 import {
   markSecondFactorMissing,
-  roleSecondFactorStatus,
+  secondFactorStatus,
 } from '#core/auth/second-factor';
 
 /**
@@ -107,12 +107,12 @@ async function scopeAccess<S extends PermissionScope>(
     : null;
 }
 
-// A role reaches its data only with a second factor (after a grace period)
-async function withSecondFactor(
+// Routes without auth() reach a role's data too (e.g. a non-public event)
+function withSecondFactor(
   req: Request,
   access: Exclude<ScopeAccess, null>,
-): Promise<ScopeAccess> {
-  const status = await roleSecondFactorStatus(req);
+): ScopeAccess {
+  const status = secondFactorStatus(req);
   if (status === 'ok') {
     return access;
   }

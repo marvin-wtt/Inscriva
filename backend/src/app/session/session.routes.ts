@@ -12,7 +12,7 @@ export class SessionRouter extends ModuleRouter {
   protected defineRoutes() {
     const sessionController = resolve(SessionController);
 
-    this.router.use(auth());
+    this.router.use(auth({ secondFactor: 'optional' }));
 
     this.router.get('/', controller(sessionController, 'index'));
     this.router.delete('/', controller(sessionController, 'destroyOthers'));

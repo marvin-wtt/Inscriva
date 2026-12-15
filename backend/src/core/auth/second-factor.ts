@@ -1,18 +1,18 @@
 import type { Request } from 'express';
-import prisma from '#core/database/database.client';
-
-export const SECOND_FACTOR_GRACE_DAYS = 30;
-const GRACE_MS = SECOND_FACTOR_GRACE_DAYS * 24 * 60 * 60 * 1000;
+import httpStatus from 'http-status';
+import ApiError from '#core/router/ApiError';
+import {
+  SECOND_FACTOR_REQUIRED,
+  SECOND_FACTOR_SETUP_REQUIRED,
+} from '@inscriva/common/entities';
 
 // What the session strategy loads onto `req.user`
 interface SecondFactorUser {
-  id: string;
   twoFactor?: { confirmedAt: Date | null } | null;
   _count?: { passkeys: number };
-  secondFactorRequiredSince?: Date | null;
 }
 
-const requestUser = (req: Request) => req.user as SecondFactorUser | undefined;
+const requestUser = (req: Request): SecondFactorUser | undefined => req.user;
 
 /** Confirmed TOTP or at least one passkey. */
 export function hasSecondFactor(user: SecondFactorUser | undefined): boolean {
@@ -30,56 +30,22 @@ export function sessionHasSecondFactor(req: Request): boolean {
   return req.authSession?.secondFactor === true;
 }
 
-export function secondFactorDeadline(since: Date): Date {
-  return new Date(since.getTime() + GRACE_MS);
-}
-
 /**
  * - `confirm`: the user has a second factor, but this session didn't use it
- * - `setup`: the user has none, and the grace period is over
+ * - `setup`: the user has none yet
  */
 export type SecondFactorStatus = 'ok' | 'confirm' | 'setup';
 
-const statusCache = new WeakMap<Request, Promise<SecondFactorStatus>>();
 const missing = new WeakMap<Request, Exclude<SecondFactorStatus, 'ok'>>();
 
-/**
- * Whether a role's data may be served on this request. The grace period
- * starts the first time it is asked without a second factor.
- */
-export function roleSecondFactorStatus(
-  req: Request,
-): Promise<SecondFactorStatus> {
-  let status = statusCache.get(req);
-  if (!status) {
-    status = resolveStatus(req);
-    statusCache.set(req, status);
-  }
-
-  return status;
-}
-
-async function resolveStatus(req: Request): Promise<SecondFactorStatus> {
+/** Whether the user may go past account settings on this request. */
+export function secondFactorStatus(req: Request): SecondFactorStatus {
   const user = requestUser(req);
   if (!user || sessionHasSecondFactor(req)) {
     return 'ok';
   }
 
-  if (hasSecondFactor(user)) {
-    return 'confirm';
-  }
-
-  let since = user.secondFactorRequiredSince ?? null;
-  if (!since) {
-    since = new Date();
-    await prisma.user.updateMany({
-      where: { id: user.id, secondFactorRequiredSince: null },
-      data: { secondFactorRequiredSince: since },
-    });
-    user.secondFactorRequiredSince = since;
-  }
-
-  return Date.now() < secondFactorDeadline(since).getTime() ? 'ok' : 'setup';
+  return hasSecondFactor(user) ? 'confirm' : 'setup';
 }
 
 export function markSecondFactorMissing(
@@ -93,4 +59,21 @@ export function secondFactorMissing(
   req: Request,
 ): Exclude<SecondFactorStatus, 'ok'> | undefined {
   return missing.get(req);
+}
+
+/** The error a client answers by confirming with, or setting up, a second factor. */
+export function secondFactorError(
+  status: Exclude<SecondFactorStatus, 'ok'>,
+): ApiError {
+  return status === 'confirm'
+    ? new ApiError(
+        httpStatus.FORBIDDEN,
+        'Please confirm it is you with your second factor',
+        { code: SECOND_FACTOR_REQUIRED },
+      )
+    : new ApiError(
+        httpStatus.FORBIDDEN,
+        'Set up a passkey or two-factor authentication to continue',
+        { code: SECOND_FACTOR_SETUP_REQUIRED },
+      );
 }

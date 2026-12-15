@@ -117,9 +117,8 @@ not secret and stay as they are.
 
 ## D. Second factor required by default
 
-Nearly every role can read registrants' personal data, so a strong second factor
-becomes the default for every account that holds any event, newsletter or
-organization role.
+Nearly every part of the app can show registrants' personal data, so every
+account needs a strong second factor.
 
 - **A passkey counts as a second factor**, like confirmed TOTP. One helper,
   `hasSecondFactor(user)`, replaces the TOTP-only check in the administrator
@@ -128,29 +127,26 @@ organization role.
   "Secure your account with your fingerprint or face"; the authenticator app is
   the secondary option. After a password sign-in, browsers that support it get
   a passkey created automatically ([passkeys](passkeys.md), phase 3)
-- **Enforced at use**, like admin access: the role guard fails without a second
-  factor, with an error the frontend turns into the setup screen. Nobody is
-  locked out by a role assignment
-- **30-day grace period per user**, starting the first time a role guard lets
-  them in without a second factor (`User.secondFactorRequiredSince`, set
-  there). Existing managers get their 30 days from their first visit after the
-  release; someone invited a year later gets theirs from their first visit then,
-  instead of being blocked on day one. Until then a banner with a direct setup
-  button; afterwards the setup screen instead of the data. No organization
-  opt-in
+- **Enforced by `auth()`** on every route, so a new route is covered without
+  thinking about it. Only what it takes to set one up opts out with
+  `auth({ secondFactor: 'optional' })`: profile, TOTP, passkeys, sessions and
+  `POST /auth/confirm`. The frontend shows the setup screen on every page but
+  account settings
+- **No grace period**, for new and existing accounts alike: the setup comes
+  right after the next sign-in, in one go. A grace period (30 days from the
+  first visit, with a banner) was built and dropped. No organization opt-in
 - **Recovery:** recovery codes, a nudge to add a second passkey, and a system
   administrator reset (`resetTwoFactorById`, extended to passkeys) — logged, with
   an identity check. Never by email alone
 
-> Implemented, with one change to the above: the requirement is on the
-> **session**, not only the user. A passkey-only user can still sign in with a
+> The requirement is on the **session**, not only the user. A passkey-only user can still sign in with a
 > password, so "the user has a passkey" alone would let a stolen password
 > through. `Session.secondFactor` is set by a passkey or TOTP sign-in, by
 > `POST /auth/confirm` with the second factor, and by setting up the first
-> factor. Role guards (`withSecondFactor` in `permission.guard.ts`) answer
+> factor. `auth()` (and the role guards, for routes without it) answer
 > `SECOND_FACTOR_REQUIRED` for a user with a factor and a session without it
 > (the frontend opens the confirm dialog and retries), and
-> `SECOND_FACTOR_SETUP_REQUIRED` after the grace period. `recentAuth()` and
+> `SECOND_FACTOR_SETUP_REQUIRED` for a user without one. `recentAuth()` and
 > `POST /auth/confirm` also demand the factor when the user has one: a password
 > alone could otherwise add an attacker's passkey.
 >

@@ -183,10 +183,6 @@
     <q-page-container
       :class="{ 'q-page-container--floating-controls': showFloatingControls }"
     >
-      <second-factor-banner
-        v-if="secondFactorPending && secondFactorDeadline"
-        :deadline="secondFactorDeadline"
-      />
       <second-factor-required v-if="secondFactorBlocked" />
       <not-found-state
         v-else-if="notFound"
@@ -244,7 +240,6 @@ import AdminAccessButton from '@/components/administration/access/AdminAccessBut
 import AdminAccessRequired from '@/components/administration/access/AdminAccessRequired.vue';
 import NotFoundState from '@/components/common/NotFoundState.vue';
 import SecondFactorRequired from '@/components/auth/SecondFactorRequired.vue';
-import SecondFactorBanner from '@/components/auth/SecondFactorBanner.vue';
 import type { PermissionScope } from '@inscriva/common/permissions';
 import {
   type AdminAccessSubject,
@@ -265,7 +260,7 @@ const {
   adminAccess,
   notFound,
   subjectLoading = false,
-  requireSecondFactor = false,
+  secondFactorOptional = false,
 } = defineProps<{
   navigationItems?: NavigationItemProps[];
   /** The event, newsletter or organization an administrator may request access to. */
@@ -277,17 +272,13 @@ const {
   backTo?: RouteLocationRaw | undefined;
   title?: string | undefined;
   loading?: boolean;
-  /** The pages show a role's data, which needs a second factor. */
-  requireSecondFactor?: boolean;
+  /** Account pages, where the user sets up a second factor. */
+  secondFactorOptional?: boolean;
 }>();
 
-const { secondFactorDeadline, secondFactorOverdue } =
-  storeToRefs(useProfileStore());
+const { secondFactorSetupRequired } = storeToRefs(useProfileStore());
 const secondFactorBlocked = computed<boolean>(
-  () => requireSecondFactor && secondFactorOverdue.value,
-);
-const secondFactorPending = computed<boolean>(
-  () => requireSecondFactor && !secondFactorOverdue.value,
+  () => !secondFactorOptional && secondFactorSetupRequired.value,
 );
 
 const { required: accessRequired, grant: adminGrant } = useAdminAccess(

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
+import { signIn } from '../support/auth';
 
 // Chromium's virtual authenticator stands in for Touch ID / Windows Hello
 async function addVirtualAuthenticator(page: Page) {
@@ -17,15 +18,6 @@ async function addVirtualAuthenticator(page: Page) {
   });
 }
 
-async function loginWithPassword(page: Page) {
-  await page.goto('/login');
-  const loginForm = page.getByTestId('login-form');
-  await loginForm.getByTestId('email').fill('john@example.com');
-  await loginForm.getByTestId('password').fill('password');
-  await loginForm.getByTestId('submit').click();
-  await expect(page).toHaveURL(/\/management\/events$/);
-}
-
 test.describe('Passkeys', () => {
   test.skip(
     ({ browserName }) => browserName !== 'chromium',
@@ -33,7 +25,7 @@ test.describe('Passkeys', () => {
   );
 
   test('should add a passkey and sign in with it', async ({ page }) => {
-    await loginWithPassword(page);
+    await signIn(page, 'john@example.com');
     await page.goto('/settings/security');
     await addVirtualAuthenticator(page);
 

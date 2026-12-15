@@ -3,14 +3,11 @@ import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
 import {
+  secondFactorError,
   secondFactorMissing,
   sessionHasSecondFactor,
   userHasSecondFactor,
 } from '#core/auth/second-factor';
-import {
-  SECOND_FACTOR_REQUIRED,
-  SECOND_FACTOR_SETUP_REQUIRED,
-} from '@inscriva/common/entities';
 
 export type GuardFn = (
   req: Request,
@@ -130,23 +127,12 @@ export const guard = (guardFn: GuardFn = admin) => {
     const adminWithoutSecondFactor =
       hasAdminRole(req) && !sessionHasSecondFactor(req);
 
-    if (
-      missing === 'confirm' ||
-      (adminWithoutSecondFactor && userHasSecondFactor(req))
-    ) {
-      throw new ApiError(
-        httpStatus.FORBIDDEN,
-        'Please confirm it is you with your second factor',
-        { code: SECOND_FACTOR_REQUIRED },
-      );
+    if (adminWithoutSecondFactor && userHasSecondFactor(req)) {
+      throw secondFactorError('confirm');
     }
 
-    if (missing === 'setup') {
-      throw new ApiError(
-        httpStatus.FORBIDDEN,
-        'Set up a passkey or two-factor authentication to continue',
-        { code: SECOND_FACTOR_SETUP_REQUIRED },
-      );
+    if (missing) {
+      throw secondFactorError(missing);
     }
 
     if (adminWithoutSecondFactor) {

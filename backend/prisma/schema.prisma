@@ -13,22 +13,20 @@ datasource db {
 }
 
 model User {
-  id                        String    @id @unique(map: "users_id_unique") @default(ulid()) @db.Char(26)
-  name                      String    @db.VarChar(255)
-  email                     String    @unique(map: "users_email_unique") @db.VarChar(255)
-  emailVerified             Boolean   @default(false) @map("email_verified")
-  password                  String    @db.VarChar(255)
-  role                      Role      @default(USER)
-  locale                    String    @default("en-GB") @db.VarChar(5)
-  locked                    Boolean   @default(false)
+  id                  String    @id @unique(map: "users_id_unique") @default(ulid()) @db.Char(26)
+  name                String    @db.VarChar(255)
+  email               String    @unique(map: "users_email_unique") @db.VarChar(255)
+  emailVerified       Boolean   @default(false) @map("email_verified")
+  password            String    @db.VarChar(255)
+  role                Role      @default(USER)
+  locale              String    @default("en-GB") @db.VarChar(5)
+  locked              Boolean   @default(false)
   /// Password sign-in failures since the last success; past a threshold they lock password sign-in for a growing delay.
-  failedLoginAttempts       Int       @default(0) @map("failed_login_attempts")
-  loginLockedUntil          DateTime? @map("login_locked_until")
-  lastSeen                  DateTime? @map("last_seen")
-  /// When a role first let the user in without a second factor; the grace period runs from here.
-  secondFactorRequiredSince DateTime? @map("second_factor_required_since")
-  createdAt                 DateTime  @default(now()) @map("created_at")
-  updatedAt                 DateTime? @updatedAt @map("updated_at")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  loginLockedUntil    DateTime? @map("login_locked_until")
+  lastSeen            DateTime? @map("last_seen")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime? @updatedAt @map("updated_at")
 
   eventRoles                    EventManager[]
   tokens                        Token[]

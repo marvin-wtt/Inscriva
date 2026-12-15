@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { getAllMessages, waitForMessageBySentTo } from '../support/maildev';
+import { signIn } from '../support/auth';
 
 // Seeded in backend/prisma/seeders/e2e: Germany and France, a strict address
 // (the default) and a nationality question that only warns.
@@ -210,12 +211,7 @@ test.describe('registration groups', () => {
   }) => {
     test.skip(isMobile, 'The row menu is part of the desktop table');
 
-    await page.goto('/login');
-    const loginForm = page.getByTestId('login-form');
-    await loginForm.getByTestId('email').fill('john@example.com');
-    await loginForm.getByTestId('password').fill('password');
-    await loginForm.getByTestId('submit').click();
-    await expect(page).toHaveURL(/\/management\/events$/);
+    await signIn(page, 'john@example.com');
 
     await page.goto(`/management/events/${GROUP_EVENT_ID}/participants`);
     const row = page.getByRole('row', { name: /Lena/ });

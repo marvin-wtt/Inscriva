@@ -59,21 +59,13 @@ export const useProfileStore = defineStore('profile', () => {
     () => profile.data.value?.role === 'ADMIN' && !hasSecondFactor.value,
   );
 
-  // Grants and the grace period run out without a server round trip;
-  // re-check twice a minute.
+  // Grants run out without a server round trip; re-check twice a minute.
   const now = ref(Date.now());
   setInterval(() => (now.value = Date.now()), 30_000);
 
-  // Until when the user's roles work without a second factor
-  const secondFactorDeadline = computed<Date | null>(() => {
-    const deadline = profile.data.value?.secondFactorDeadline;
-    return deadline && !hasSecondFactor.value ? new Date(deadline) : null;
-  });
-
-  const secondFactorOverdue = computed<boolean>(
-    () =>
-      secondFactorDeadline.value !== null &&
-      secondFactorDeadline.value.getTime() <= now.value,
+  // Everything past account settings waits for it
+  const secondFactorSetupRequired = computed<boolean>(
+    () => !!profile.data.value && !hasSecondFactor.value,
   );
 
   const adminAccess = computed<AdminAccessGrant[]>(() =>
@@ -121,8 +113,7 @@ export const useProfileStore = defineStore('profile', () => {
     administrator,
     administratorNeedsTwoFactor,
     hasSecondFactor,
-    secondFactorDeadline,
-    secondFactorOverdue,
+    secondFactorSetupRequired,
     adminAccess,
     activeAdminAccess,
     requestAdminAccess,

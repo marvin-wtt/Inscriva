@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import * as OTPAuth from 'otpauth';
-import moment from 'moment';
 import {
   EventFactory,
   EventManagerFactory,
@@ -102,32 +101,36 @@ describe('second factor', () => {
     });
   });
 
-  describe('role guards', () => {
-    it('should start the grace period for a manager without a second factor', async () => {
+  describe('access', () => {
+    it('should ask a user without a second factor to set one up', async () => {
       const { event, manager } = await createManager();
       const accessToken = await generateAccessToken(manager, {
         secondFactor: false,
       });
 
-      await listRooms(event.id, accessToken).expect(200);
+      const { body } = await listRooms(event.id, accessToken).expect(403);
+      expect(body.errorCode).toBe('SECOND_FACTOR_SETUP_REQUIRED');
 
-      const user = await prisma.user.findUniqueOrThrow({
-        where: { id: manager.id },
-      });
-      expect(user.secondFactorRequiredSince).toBeInstanceOf(Date);
+      await request()
+        .get('/api/v1/events?view=assigned')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(403);
     });
 
-    it('should ask for the setup once the grace period is over', async () => {
-      const { event, manager } = await createManager({
-        secondFactorRequiredSince: moment().subtract(31, 'days').toDate(),
-      });
-      const accessToken = await generateAccessToken(manager, {
+    it('should leave the account open to set one up', async () => {
+      const user = await UserFactory.create();
+      const accessToken = await generateAccessToken(user, {
         secondFactor: false,
       });
 
-      const { body } = await listRooms(event.id, accessToken).expect(403);
-
-      expect(body.errorCode).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+      await request()
+        .get('/api/v1/profile')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+      await request()
+        .get('/api/v1/passkeys')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
     });
 
     it('should ask a manager with a passkey to confirm with it', async () => {

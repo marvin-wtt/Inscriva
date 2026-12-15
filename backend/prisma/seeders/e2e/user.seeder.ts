@@ -1,4 +1,5 @@
 import { UserFactory } from '../../factories';
+import { seedTwoFactor } from '../ids';
 
 // One user per role below DIRECTOR on the simple event, and an organization
 // admin who holds only the implicit organization grants.
@@ -18,6 +19,7 @@ export async function seedE2eUsers(): Promise<void> {
       email: `${name}@example.com`,
       password: 'password',
       emailVerified: true,
+      twoFactor: seedTwoFactor(),
     });
   }
 
@@ -27,6 +29,7 @@ export async function seedE2eUsers(): Promise<void> {
     email: 'john@example.com',
     password: 'password',
     emailVerified: true,
+    twoFactor: seedTwoFactor(),
   });
 
   await UserFactory.create({
@@ -34,12 +37,7 @@ export async function seedE2eUsers(): Promise<void> {
     email: 'admin@email.com',
     password: 'admin-password',
     emailVerified: true,
-    twoFactor: {
-      create: {
-        secret: 'TMRUI6PADI7DGPJF5DPMLCWSXW32MKXM',
-        confirmedAt: new Date(),
-      },
-    },
+    twoFactor: seedTwoFactor(),
     role: 'ADMIN',
   });
 }

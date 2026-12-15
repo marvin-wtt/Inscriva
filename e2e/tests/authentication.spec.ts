@@ -1,5 +1,6 @@
 import { test, expect } from '../support/fixtures';
 import { generateTotp } from '../support/totp';
+import { enterTotp, SEED_TOTP_SECRET } from '../support/auth';
 import { waitForMessageBySentTo } from '../support/maildev';
 
 test.describe('Authentication', () => {
@@ -18,8 +19,11 @@ test.describe('Authentication', () => {
           resp.request().method() === 'POST',
       );
       await loginForm.getByTestId('submit').click();
-      expect((await loginResponse).status()).toBe(200);
+      // Every account has a second factor
+      expect((await loginResponse).status()).toBe(403);
 
+      await expect(page).toHaveURL(/\/verify-otp$/);
+      await enterTotp(page, 'john@example.com');
       await expect(page).toHaveURL(/\/management\/events$/);
     });
 
@@ -61,7 +65,7 @@ test.describe('Authentication', () => {
       await expect(page).toHaveURL(/\/verify-otp$/);
 
       const totpForm = page.getByTestId('totp-form');
-      const totp = await generateTotp('TMRUI6PADI7DGPJF5DPMLCWSXW32MKXM');
+      const totp = await generateTotp(SEED_TOTP_SECRET);
       await totpForm
         .getByTestId('totp')
         .locator('input')
@@ -167,7 +171,9 @@ test.describe('Authentication', () => {
       await loginForm.getByTestId('password').fill('Password123#');
       await loginForm.getByTestId('submit').click();
 
+      // A new account sets up its second factor before anything else
       await expect(page).toHaveURL(/\/management\/events$/);
+      await expect(page.getByTestId('second-factor-required')).toBeVisible();
     });
   });
 
@@ -224,8 +230,10 @@ test.describe('Authentication', () => {
           resp.request().method() === 'POST',
       );
       await loginForm.getByTestId('submit').click();
-      expect((await loginResponse).status()).toBe(200);
+      expect((await loginResponse).status()).toBe(403);
 
+      await expect(page).toHaveURL(/\/verify-otp$/);
+      await enterTotp(page, 'john@example.com');
       await expect(page).toHaveURL(/\/management\/events$/);
     });
   });

@@ -1,6 +1,5 @@
 <template>
   <general-layout
-    require-second-factor
     :navigation-items="navigationItems"
     :title="title"
     :loading="permissionsLoading"

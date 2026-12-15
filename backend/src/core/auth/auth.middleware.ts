@@ -4,6 +4,8 @@ import { type Request } from 'express';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
 import { RECENT_AUTH_REQUIRED } from '@inscriva/common/entities';
 import {
+  secondFactorError,
+  secondFactorStatus,
   sessionHasSecondFactor,
   userHasSecondFactor,
 } from '#core/auth/second-factor';
@@ -21,10 +23,23 @@ export const authUserId = (req: Request): string | never => {
   return user.id;
 };
 
-export const auth = () => {
+interface AuthOptions {
+  /**
+   * `optional` for what a user needs to set up or confirm a second factor:
+   * the profile, account security and sessions.
+   */
+  secondFactor?: 'required' | 'optional';
+}
+
+export const auth = ({ secondFactor = 'required' }: AuthOptions = {}) => {
   return catchMiddlewareAsync((req: Request) => {
     if (req.isUnauthenticated()) {
       throw new ApiError(httpStatus.UNAUTHORIZED, 'Unauthenticated');
+    }
+
+    const status = secondFactorStatus(req);
+    if (status !== 'ok' && secondFactor === 'required') {
+      throw secondFactorError(status);
     }
   });
 };

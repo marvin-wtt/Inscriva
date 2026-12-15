@@ -17,7 +17,7 @@ open, however old the database is.
 | Email                    | Password         | Role  | Why it exists                                     |
 | ------------------------ | ---------------- | ----- | ------------------------------------------------- |
 | `john@example.com`       | `password`       | USER  | The account every scenario below is built around  |
-| `admin@email.com`        | `admin-password` | ADMIN | System administrator, TOTP 2FA enabled            |
+| `admin@email.com`        | `admin-password` | ADMIN | System administrator                              |
 | `erika@example.com`      | `password`       | USER  | Colleague, `de-DE`; admin of Alpine Explorers     |
 | `peter@example.com`      | `password`       | USER  | Colleague, `cs-CZ`                                |
 | `maria@example.com`      | `password`       | USER  | Colleague, `fr-FR`                                |
@@ -25,7 +25,8 @@ open, however old the database is.
 | `locked@example.com`     | `password`       | USER  | Locked account                                    |
 | `unverified@example.com` | `password`       | USER  | Unverified email address                          |
 
-2FA secret for the administrator: `TMRUI6PADI7DGPJF5DPMLCWSXW32MKXM`.
+Every account needs a second factor, so each has TOTP with the same secret: `TMRUI6PADI7DGPJF5DPMLCWSXW32MKXM`.
+Add it to an authenticator app once and it covers all of them.
 
 ## Organizations
 

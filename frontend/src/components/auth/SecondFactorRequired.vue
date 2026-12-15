@@ -16,7 +16,7 @@
         {{ t('title') }}
       </div>
       <div class="text-body2 text-on-surface-variant">
-        {{ admin ? t('message.admin') : t('message.role') }}
+        {{ admin ? t('message.admin') : t('message.account') }}
       </div>
       <m-btn
         v-if="passkeys"
@@ -80,7 +80,7 @@ async function addPasskey() {
 title: 'Secure your account to continue'
 message:
   admin: 'Administrator access is only available with a passkey or two-factor authentication.'
-  role: 'Events, newsletters and organizations hold other people’s personal data, so they need a passkey or two-factor authentication.'
+  account: 'Your account gives access to other people’s personal data, so it needs a passkey or two-factor authentication.'
 action:
   passkey: 'Add a passkey'
   app: 'Use an authenticator app'
@@ -90,7 +90,7 @@ action:
 title: 'Sichere dein Konto, um fortzufahren'
 message:
   admin: 'Administratorrechte gibt es nur mit Passkey oder Zwei-Faktor-Authentifizierung.'
-  role: 'Veranstaltungen, Newsletter und Organisationen enthalten persönliche Daten anderer, deshalb brauchen sie einen Passkey oder Zwei-Faktor-Authentifizierung.'
+  account: 'Über dein Konto erreichst du persönliche Daten anderer, deshalb braucht es einen Passkey oder Zwei-Faktor-Authentifizierung.'
 action:
   passkey: 'Passkey hinzufügen'
   app: 'Authenticator-App verwenden'
@@ -100,7 +100,7 @@ action:
 title: 'Sécurisez votre compte pour continuer'
 message:
   admin: 'L’accès administrateur n’est disponible qu’avec une clé d’accès ou l’authentification à deux facteurs.'
-  role: 'Les événements, newsletters et organisations contiennent des données personnelles d’autres personnes : ils nécessitent une clé d’accès ou l’authentification à deux facteurs.'
+  account: 'Votre compte donne accès aux données personnelles d’autres personnes : il nécessite une clé d’accès ou l’authentification à deux facteurs.'
 action:
   passkey: 'Ajouter une clé d’accès'
   app: 'Utiliser une application d’authentification'
@@ -110,7 +110,7 @@ action:
 title: 'Zabezpiecz konto, aby kontynuować'
 message:
   admin: 'Dostęp administratora jest możliwy tylko z kluczem dostępu lub uwierzytelnianiem dwuskładnikowym.'
-  role: 'Wydarzenia, newslettery i organizacje zawierają dane osobowe innych osób, dlatego wymagają klucza dostępu lub uwierzytelniania dwuskładnikowego.'
+  account: 'Twoje konto daje dostęp do danych osobowych innych osób, dlatego wymaga klucza dostępu lub uwierzytelniania dwuskładnikowego.'
 action:
   passkey: 'Dodaj klucz dostępu'
   app: 'Użyj aplikacji uwierzytelniającej'
@@ -120,7 +120,7 @@ action:
 title: 'Pro pokračování zabezpečte svůj účet'
 message:
   admin: 'Přístup správce je dostupný jen s přístupovým klíčem nebo dvoufázovým ověřením.'
-  role: 'Akce, newslettery a organizace obsahují osobní údaje jiných lidí, proto vyžadují přístupový klíč nebo dvoufázové ověření.'
+  account: 'Váš účet zpřístupňuje osobní údaje jiných lidí, proto vyžaduje přístupový klíč nebo dvoufázové ověření.'
 action:
   passkey: 'Přidat přístupový klíč'
   app: 'Použít ověřovací aplikaci'

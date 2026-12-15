@@ -14,7 +14,7 @@ export class TotpRouter extends ModuleRouter {
     const totpController = resolve(TotPController);
 
     this.router.use(authLimiter);
-    this.router.use(auth());
+    this.router.use(auth({ secondFactor: 'optional' }));
 
     this.router.post(
       '/setup',

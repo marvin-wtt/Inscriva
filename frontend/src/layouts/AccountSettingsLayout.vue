@@ -1,6 +1,7 @@
 <template>
   <general-layout
     :navigation-items="items"
+    second-factor-optional
     :title="t('title')"
   >
     <template #toolbar="{ drawer }">

@@ -3,7 +3,6 @@ import { useAPIService } from '@/services/APIService';
 import type {
   Authentication,
   PasskeyCeremonyJSON,
-  Profile,
 } from '@inscriva/common/entities';
 import { usePasskeyStore } from '@/stores/passkey-store';
 import { isPasskeyCeremonyCancelled, startAuthentication } from '@/lib/passkey';
@@ -20,12 +19,6 @@ import { isCustomAxiosError } from '@/services/AuthService';
 import { isAxiosError } from 'axios';
 import { createRetryScheduler } from '@/utils/retryScheduler';
 import { computed, readonly, ref } from 'vue';
-import { Dialog } from 'quasar';
-import TwoFactorSuggestionDialog, {
-  type TwoFactorSuggestionResult,
-} from '@/components/settings/twoFactor/TwoFactorSuggestionDialog.vue';
-
-const TWO_FACTOR_SUGGESTION_DISMISSED_KEY = 'two-factor-suggestion-dismissed';
 
 // 'unknown' until the first session check settles, or while the server can't
 // answer.
@@ -248,8 +241,6 @@ export const useAuthStore = defineStore('auth', () => {
       // The browser may save a passkey for next time without asking
       void usePasskeyStore().registerAutomatically();
     }
-
-    maybeSuggestTwoFactor(auth.profile);
   }
 
   // The route passed to the login page, or the home route
@@ -260,30 +251,6 @@ export const useAuthStore = defineStore('auth', () => {
         : { name: 'management.events' };
 
     await router.push(destination);
-  }
-
-  function maybeSuggestTwoFactor(profile: Profile) {
-    if (profile.twoFactorEnabled || profile.passkeyCount > 0) {
-      return;
-    }
-
-    if (localStorage.getItem(TWO_FACTOR_SUGGESTION_DISMISSED_KEY) === 'true') {
-      return;
-    }
-
-    Dialog.create({
-      component: TwoFactorSuggestionDialog,
-    }).onOk((result: TwoFactorSuggestionResult) => {
-      if (result.dontRemind) {
-        localStorage.setItem(TWO_FACTOR_SUGGESTION_DISMISSED_KEY, 'true');
-      }
-
-      if (result.action === 'passkey') {
-        void usePasskeyStore().addPasskey();
-      } else if (result.action === 'settings') {
-        void router.push({ name: 'settings.security' });
-      }
-    });
   }
 
   async function checkSession(): Promise<SessionOutcome> {

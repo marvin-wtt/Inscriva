@@ -15,12 +15,12 @@ export interface Authentication {
 export const RECENT_AUTH_REQUIRED = 'RECENT_AUTH_REQUIRED';
 
 /**
- * A role's data needs a session that signed in or confirmed with a second
- * factor; confirming with one (`POST /auth/confirm`) upgrades it.
+ * Everything past account settings needs a session that signed in or
+ * confirmed with a second factor; confirming (`POST /auth/confirm`) upgrades it.
  */
 export const SECOND_FACTOR_REQUIRED = 'SECOND_FACTOR_REQUIRED';
 
-/** The grace period ended: the user must set up a second factor first. */
+/** The user has no second factor yet and must set one up first. */
 export const SECOND_FACTOR_SETUP_REQUIRED = 'SECOND_FACTOR_SETUP_REQUIRED';
 
 /** A user with passkeys but no authenticator app confirms with a passkey. */

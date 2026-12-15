@@ -1,18 +1,10 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
+import { signIn } from '../support/auth';
 
 const EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCY38';
 // The seeded event's dates are random; previewing a phase pins the layout.
 const DASHBOARD = `/management/events/${EVENT_ID}/dashboard?phase=setup`;
-
-async function login(page: Page, email: string) {
-  await page.goto('/login');
-  const loginForm = page.getByTestId('login-form');
-  await loginForm.getByTestId('email').fill(email);
-  await loginForm.getByTestId('password').fill('password');
-  await loginForm.getByTestId('submit').click();
-  await expect(page).toHaveURL(/\/management\/events$/);
-}
 
 async function logout(page: Page) {
   await page.context().clearCookies();
@@ -26,7 +18,7 @@ test.describe('onboarding checklist', () => {
   test('keeps checked and skipped items for the whole team', async ({
     page,
   }) => {
-    await login(page, 'john@example.com');
+    await signIn(page, 'john@example.com');
     await page.goto(DASHBOARD);
 
     const form = page.getByTestId('dashboard-onboarding-form');
@@ -64,7 +56,7 @@ test.describe('onboarding checklist', () => {
     await expectFinished();
 
     await logout(page);
-    await login(page, 'coordinator@example.com');
+    await signIn(page, 'coordinator@example.com');
     await page.goto(DASHBOARD);
     await expectFinished();
   });

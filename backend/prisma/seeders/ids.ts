@@ -65,3 +65,11 @@ export const NEWSLETTER_IDS = {
 
 export const SEED_PASSWORD = 'password';
 export const SEED_ADMIN_PASSWORD = 'admin-password';
+
+/** Every account needs a second factor; all seeded ones share this secret. */
+export const SEED_TOTP_SECRET = 'TMRUI6PADI7DGPJF5DPMLCWSXW32MKXM';
+
+// A new object per user: the factory encrypts the secret in place
+export const seedTwoFactor = () => ({
+  create: { secret: SEED_TOTP_SECRET, confirmedAt: new Date() },
+});

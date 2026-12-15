@@ -12,7 +12,7 @@ export class ProfileRouter extends ModuleRouter {
   protected defineRoutes() {
     const profileController = resolve(ProfileController);
 
-    this.router.use(auth());
+    this.router.use(auth({ secondFactor: 'optional' }));
 
     this.router.get('/', controller(profileController, 'show'));
     this.router.get(

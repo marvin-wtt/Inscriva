@@ -1,5 +1,6 @@
 import { test, expect } from '../support/fixtures';
 import { trackApi } from '../support/network';
+import { signIn } from '../support/auth';
 
 const EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCY38';
 
@@ -24,12 +25,7 @@ test.describe('permissions', () => {
 
       const api = trackApi(page);
 
-      await page.goto('/login');
-      const loginForm = page.getByTestId('login-form');
-      await loginForm.getByTestId('email').fill(email);
-      await loginForm.getByTestId('password').fill('password');
-      await loginForm.getByTestId('submit').click();
-      await expect(page).toHaveURL(/\/management\/events$/);
+      await signIn(page, email);
 
       // The event's own landing page, which every manager is sent to.
       await page.goto(`/management/events/${EVENT_ID}`);

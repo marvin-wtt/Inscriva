@@ -1,6 +1,5 @@
 <template>
   <general-layout
-    require-second-factor
     :title="title"
     :admin-access="adminAccessSubject"
     :not-found="newsletterMissing ? 'newsletter' : undefined"

@@ -1,4 +1,5 @@
 import { test, expect } from '../support/fixtures';
+import { signIn } from '../support/auth';
 import type { Page } from '@playwright/test';
 
 // Visual regression coverage for the public event page. It guards the layout of
@@ -135,12 +136,7 @@ test.describe('event page — visual', () => {
 
   // Only the event team sees the override, so this one signs in as a manager.
   test('registration closed — form override', async ({ page }) => {
-    await page.goto('/login');
-    const loginForm = page.getByTestId('login-form');
-    await loginForm.getByTestId('email').fill('john@example.com');
-    await loginForm.getByTestId('password').fill('password');
-    await loginForm.getByTestId('submit').click();
-    await expect(page).toHaveURL(/\/management\/events$/);
+    await signIn(page, 'john@example.com');
 
     await page.goto(`/events/${GROUP_CLOSED_EVENT}`);
 
