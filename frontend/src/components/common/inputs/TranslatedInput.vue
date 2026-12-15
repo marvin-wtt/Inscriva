@@ -14,6 +14,7 @@
             :is="props.input ?? QInput"
             v-model="value"
             :model-modifiers="modifiers"
+            @update:model-value="onSingleInput"
             v-bind="inputProps"
             :autofocus="props.autofocus"
           >
@@ -466,10 +467,16 @@ function defaultValue(): string | number {
   );
 }
 
+// Untranslated text isn't spread over the locales here: turning translations
+// on seeds them from the single input, which may have been edited by then.
 function defaultTranslations(): Translations {
-  return typeof model.value === 'object' && model.value
-    ? toTranslations(model.value)
-    : {};
+  return isTranslated(model.value) ? toTranslations(model.value) : {};
+}
+
+// Translations kept while the single input is shown were written for its old
+// text, so an edit there drops them for a fresh seed when switching back.
+function onSingleInput() {
+  translations.value = {};
 }
 
 // Only what the fields show: untranslated text next to translations fills the
@@ -742,6 +749,7 @@ watch(
       translations.value = toTranslations(newValue);
       useTranslations.value = true;
     } else {
+      translations.value = {};
       value.value = defaultValue();
       useTranslations.value = false;
     }

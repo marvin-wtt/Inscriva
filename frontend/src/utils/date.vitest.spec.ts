@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, formatLocalDate, isoToLocalDate } from '@/utils/date';
+import {
+  addDays,
+  formatLocalDate,
+  isoToLocalDate,
+  parseTimeInput,
+} from '@/utils/date';
 
 describe('formatLocalDate', () => {
   it('formats the local calendar day', () => {
@@ -35,5 +40,21 @@ describe('addDays', () => {
 
   it('subtracts days for a negative amount', () => {
     expect(addDays('2026-07-01', -1)).toBe('2026-06-30');
+  });
+});
+
+describe('parseTimeInput', () => {
+  it.each([
+    ['6', 360],
+    ['06', 360],
+    ['63:0', 390],
+    ['06:30', 390],
+    ['1230', 750],
+  ])('reads %s as %i minutes', (text, minutes) => {
+    expect(parseTimeInput(text)).toBe(minutes);
+  });
+
+  it.each(['', '24', '06:3', '6:75', 'ab'])('rejects %s', (text) => {
+    expect(parseTimeInput(text)).toBeNull();
   });
 });

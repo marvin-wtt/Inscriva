@@ -1102,10 +1102,14 @@ model ProgramItem {
   eventId  String  @map("event_id") @db.Char(26) // Prisma does not support morth
   /// ![PrismaJson.Translatable]
   title    Json
+  // Shown on the public program
   /// ![PrismaJson.Translatable]
-  details  Json?
+  description Json?
+  // Team only: never sent to the public program
   /// ![PrismaJson.Translatable]
-  location Json?
+  notes       Json?
+  /// ![PrismaJson.Translatable]
+  location    Json?
   date     String?
   duration Int?
   time     String?

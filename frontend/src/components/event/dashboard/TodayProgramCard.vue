@@ -148,7 +148,7 @@
                 </span>
               </span>
               <q-icon
-                v-if="row.item.details"
+                v-if="row.item.description || row.item.notes"
                 name="description"
                 size="16px"
                 class="program-details-hint"

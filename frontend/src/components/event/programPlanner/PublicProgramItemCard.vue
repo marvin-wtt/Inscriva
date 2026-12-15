@@ -24,22 +24,23 @@
       {{ to(item.location) }}
     </div>
     <div
-      v-if="item.details"
+      v-if="item.description"
       class="text-caption text-grey-7"
     >
-      {{ to(item.details) }}
+      <linkified-text :text="to(item.description)" />
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import type { ProgramItem } from '@inscriva/common/entities';
+import type { PublicProgramItem } from '@inscriva/common/entities';
 import { useObjectTranslation } from '@/composables/objectTranslation';
+import LinkifiedText from '@/components/common/LinkifiedText.vue';
 import PlanLetterIcon from '@/components/event/programPlanner/PlanLetterIcon.vue';
 import { DEFAULT_PROGRAM_ITEM_COLOR } from '@/utils/programItem';
 
 const { item, showPlanIcon = false } = defineProps<{
-  item: ProgramItem;
+  item: PublicProgramItem;
   /** Only meaningful for an item that isn't already positioned by its plan (see `PublicProgramCalendar.vue`). */
   showPlanIcon?: boolean;
 }>();
