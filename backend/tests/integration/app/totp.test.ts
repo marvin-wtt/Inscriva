@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import * as OTPAuth from 'otpauth';
 import { UserFactory } from '../../../prisma/factories/index.js';
 import { request } from '../utils/request.js';
-import { generateAccessToken } from './utils/token.js';
+import {
+  generateAccessToken,
+  generateStaleAccessToken,
+} from './utils/token.js';
 import { hashRecoveryCode } from './utils/recoveryCode.js';
 import prisma from '../utils/prisma.js';
 
@@ -42,9 +45,6 @@ describe('/api/v1/totp/', () => {
       const { body } = await request()
         .post('/api/v1/totp/setup')
         .auth(accessToken, { type: 'bearer' })
-        .send({
-          password: 'password',
-        })
         .expect(200);
 
       expect(body.data).toEqual({
@@ -61,19 +61,16 @@ describe('/api/v1/totp/', () => {
       expect(dbTwoFactor?.secret).toBe(body.data.secret);
     });
 
-    it('should respond with a `400` status code when password does not match', async () => {
-      const user = await UserFactory.create({
-        password: 'password',
-      });
-      const accessToken = await generateAccessToken(user);
+    it('should require a recent sign-in or confirmation', async () => {
+      const user = await UserFactory.create();
+      const accessToken = await generateStaleAccessToken(user);
 
-      await request()
+      const { body } = await request()
         .post('/api/v1/totp/setup')
         .auth(accessToken, { type: 'bearer' })
-        .send({
-          password: 'invalid',
-        })
-        .expect(400);
+        .expect(403);
+
+      expect(body.errorCode).toBe('RECENT_AUTH_REQUIRED');
     });
 
     it('should respond with a `400` status code when 2fa is already enabled', async () => {
@@ -83,19 +80,11 @@ describe('/api/v1/totp/', () => {
       await request()
         .post('/api/v1/totp/setup')
         .auth(accessToken, { type: 'bearer' })
-        .send({
-          password: 'password',
-        })
         .expect(400);
     });
 
     it('should respond with a `401` status code when unauthenticated', async () => {
-      await request()
-        .post('/api/v1/totp/setup')
-        .send({
-          password: 'invalid',
-        })
-        .expect(401);
+      await request().post('/api/v1/totp/setup').expect(401);
     });
   });
 
@@ -159,94 +148,14 @@ describe('/api/v1/totp/', () => {
   describe('POST /api/v1/totp/disable', () => {
     it('should respond with a `204` status code', async () => {
       const user = await createTwoFactorUser();
-      const accessToken = await generateAccessToken(user);
-
-      await request()
-        .post('/api/v1/totp/disable')
-        .auth(accessToken, { type: 'bearer' })
-        .send({
-          otp: generateTOTP(),
-          password: 'password',
-        })
-        .expect(204);
-
-      const dbTwoFactor = await prisma.userTwoFactor.findUnique({
-        where: { userId: user.id },
-      });
-      expect(dbTwoFactor).toBeNull();
-    });
-
-    it('should respond with a `400` status code when otp is invalid', async () => {
-      const user = await createTwoFactorUser();
-      const accessToken = await generateAccessToken(user);
-
-      await request()
-        .post('/api/v1/totp/disable')
-        .auth(accessToken, { type: 'bearer' })
-        .send({
-          otp: '123456',
-          password: 'password',
-        })
-        .expect(400);
-    });
-
-    it('should respond with a `400` status code when password is invalid', async () => {
-      const user = await createTwoFactorUser();
-      const accessToken = await generateAccessToken(user);
-
-      await request()
-        .post('/api/v1/totp/disable')
-        .auth(accessToken, { type: 'bearer' })
-        .send({
-          otp: generateTOTP(),
-          password: 'invalid',
-        })
-        .expect(400);
-    });
-
-    it('should respond with a `400` status code when otp is disabled', async () => {
-      const user = await createTwoFactorUser(false);
-      const accessToken = await generateAccessToken(user);
-
-      await request()
-        .post('/api/v1/totp/disable')
-        .auth(accessToken, { type: 'bearer' })
-        .send({
-          otp: generateTOTP(),
-          password: 'password',
-        })
-        .expect(400);
-    });
-
-    it('should respond with a `401` status code when unauthenticated', async () => {
-      await createTwoFactorUser();
-
-      await request()
-        .post('/api/v1/totp/disable')
-        .send({
-          otp: generateTOTP(),
-          password: 'password',
-        })
-        .expect(401);
-    });
-
-    it('should disable using a recovery code instead of a totp', async () => {
-      const user = await createTwoFactorUser();
       await prisma.twoFactorRecoveryCode.create({
-        data: {
-          userId: user.id,
-          code: hashRecoveryCode('ABCDE12345'),
-        },
+        data: { userId: user.id, code: hashRecoveryCode('ABCDE12345') },
       });
       const accessToken = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/totp/disable')
         .auth(accessToken, { type: 'bearer' })
-        .send({
-          otp: 'ABCDE-12345',
-          password: 'password',
-        })
         .expect(204);
 
       const dbTwoFactor = await prisma.userTwoFactor.findUnique({
@@ -259,6 +168,27 @@ describe('/api/v1/totp/', () => {
       });
       expect(codes).toHaveLength(0);
     });
+
+    it('should require a recent sign-in or confirmation', async () => {
+      const user = await createTwoFactorUser();
+      const accessToken = await generateStaleAccessToken(user);
+
+      await request()
+        .post('/api/v1/totp/disable')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(403);
+
+      const dbTwoFactor = await prisma.userTwoFactor.findUnique({
+        where: { userId: user.id },
+      });
+      expect(dbTwoFactor).not.toBeNull();
+    });
+
+    it('should respond with a `401` status code when unauthenticated', async () => {
+      await createTwoFactorUser();
+
+      await request().post('/api/v1/totp/disable').expect(401);
+    });
   });
 
   describe('POST /api/v1/totp/recovery-codes', () => {
@@ -269,10 +199,6 @@ describe('/api/v1/totp/', () => {
       const { body } = await request()
         .post('/api/v1/totp/recovery-codes')
         .auth(accessToken, { type: 'bearer' })
-        .send({
-          password: 'password',
-          otp: generateTOTP(),
-        })
         .expect(200);
 
       expect(body.data.codes).toHaveLength(10);
@@ -293,13 +219,11 @@ describe('/api/v1/totp/', () => {
       const first = await request()
         .post('/api/v1/totp/recovery-codes')
         .auth(accessToken, { type: 'bearer' })
-        .send({ password: 'password', otp: generateTOTP() })
         .expect(200);
 
       const second = await request()
         .post('/api/v1/totp/recovery-codes')
         .auth(accessToken, { type: 'bearer' })
-        .send({ password: 'password', otp: generateTOTP() })
         .expect(200);
 
       expect(second.body.data.codes).not.toEqual(first.body.data.codes);
@@ -310,26 +234,14 @@ describe('/api/v1/totp/', () => {
       expect(stored).toHaveLength(10);
     });
 
-    it('should respond with a `400` status code when password is invalid', async () => {
+    it('should require a recent sign-in or confirmation', async () => {
       const user = await createTwoFactorUser();
-      const accessToken = await generateAccessToken(user);
+      const accessToken = await generateStaleAccessToken(user);
 
       await request()
         .post('/api/v1/totp/recovery-codes')
         .auth(accessToken, { type: 'bearer' })
-        .send({ password: 'invalid', otp: generateTOTP() })
-        .expect(400);
-    });
-
-    it('should respond with a `400` status code when the otp is invalid', async () => {
-      const user = await createTwoFactorUser();
-      const accessToken = await generateAccessToken(user);
-
-      await request()
-        .post('/api/v1/totp/recovery-codes')
-        .auth(accessToken, { type: 'bearer' })
-        .send({ password: 'password', otp: '123456' })
-        .expect(400);
+        .expect(403);
 
       const stored = await prisma.twoFactorRecoveryCode.findMany({
         where: { userId: user.id },
@@ -346,15 +258,11 @@ describe('/api/v1/totp/', () => {
       await request()
         .post('/api/v1/totp/recovery-codes')
         .auth(accessToken, { type: 'bearer' })
-        .send({ password: 'password', otp: '123456' })
         .expect(400);
     });
 
     it('should respond with a `401` status code when unauthenticated', async () => {
-      await request()
-        .post('/api/v1/totp/recovery-codes')
-        .send({ password: 'password', otp: '123456' })
-        .expect(401);
+      await request().post('/api/v1/totp/recovery-codes').expect(401);
     });
   });
 });

@@ -8,7 +8,10 @@ import {
   TokenFactory,
   UserFactory,
 } from '../../../prisma/factories/index.js';
-import { generateAccessToken } from './utils/token.js';
+import {
+  generateAccessToken,
+  generateStaleAccessToken,
+} from './utils/token.js';
 import prisma from '../utils/prisma.js';
 import { TokenType } from '#generated/prisma/client.js';
 import argon2 from 'argon2';
@@ -195,7 +198,6 @@ describe('/api/v1/profile', () => {
 
       const data = {
         email: 'test@example.com',
-        currentPassword: 'password',
       };
 
       await request()
@@ -249,7 +251,7 @@ describe('/api/v1/profile', () => {
         user: { connect: { id: user.id } },
       });
 
-      const data = { password: 'Password1234', currentPassword: 'password' };
+      const data = { password: 'Password1234' };
 
       await request()
         .patch(`/api/v1/profile/`)
@@ -289,7 +291,7 @@ describe('/api/v1/profile', () => {
         user: { connect: { id: user.id } },
       });
 
-      const data = { email: 'test2@example.com', currentPassword: 'password' };
+      const data = { email: 'test2@example.com' };
 
       await request()
         .patch(`/api/v1/profile/`)
@@ -313,6 +315,45 @@ describe('/api/v1/profile', () => {
       expect(count).toBe(0);
     });
 
+    it('should require a recent sign-in or confirmation to change the email', async () => {
+      const user = await UserFactory.create();
+      const accessToken = await generateStaleAccessToken(user);
+
+      const { body } = await request()
+        .patch(`/api/v1/profile/`)
+        .auth(accessToken, { type: 'bearer' })
+        .send({ email: 'test2@example.com' })
+        .expect(403);
+
+      expect(body.errorCode).toBe('RECENT_AUTH_REQUIRED');
+      const unchanged = await prisma.user.findUniqueOrThrow({
+        where: { id: user.id },
+      });
+      expect(unchanged.email).toBe(user.email);
+    });
+
+    it('should require a recent sign-in or confirmation to change the password', async () => {
+      const user = await UserFactory.create();
+      const accessToken = await generateStaleAccessToken(user);
+
+      await request()
+        .patch(`/api/v1/profile/`)
+        .auth(accessToken, { type: 'bearer' })
+        .send({ password: 'Password1234' })
+        .expect(403);
+    });
+
+    it('should change the name without a recent sign-in', async () => {
+      const user = await UserFactory.create();
+      const accessToken = await generateStaleAccessToken(user);
+
+      await request()
+        .patch(`/api/v1/profile/`)
+        .auth(accessToken, { type: 'bearer' })
+        .send({ name: 'Anton Tester' })
+        .expect(200);
+    });
+
     it('should encrypt the password', async () => {
       const user = await UserFactory.create({
         emailVerified: true,
@@ -322,7 +363,6 @@ describe('/api/v1/profile', () => {
 
       const data = {
         password: 'Password1234',
-        currentPassword: 'password',
       };
 
       await request()
@@ -364,6 +404,20 @@ describe('/api/v1/profile', () => {
   });
 
   describe('DELETE /api/v1/profile/', () => {
+    it('should require a recent sign-in or confirmation', async () => {
+      const user = await UserFactory.create();
+      const accessToken = await generateStaleAccessToken(user);
+
+      await request()
+        .delete(`/api/v1/profile/`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(403);
+
+      expect(
+        await prisma.user.findUnique({ where: { id: user.id } }),
+      ).not.toBeNull();
+    });
+
     it('should respond with `204`status code', async () => {
       const user = await UserFactory.create();
       const accessToken = await generateAccessToken(user);

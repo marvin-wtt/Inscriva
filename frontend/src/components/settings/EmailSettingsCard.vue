@@ -42,25 +42,6 @@
             <q-icon name="email" />
           </template>
         </q-input>
-
-        <q-input
-          v-model="data.currentPassword"
-          :label="t('field.password.label')"
-          type="password"
-          autocomplete="current-password"
-          :rules="[
-            (val?: string) => !!val || t('field.password.rule.required'),
-          ]"
-          hide-bottom-space
-          outlined
-          rounded
-          color="primary"
-          class="col-12"
-        >
-          <template #prepend>
-            <q-icon name="password" />
-          </template>
-        </q-input>
       </div>
     </div>
 
@@ -97,7 +78,7 @@ const emit = defineEmits<{
   (e: 'save', data: ProfileUpdateData): void;
 }>();
 
-const toDraft = ({ email }: Profile) => ({ email, currentPassword: '' });
+const toDraft = ({ email }: Profile) => ({ email });
 const {
   draft: data,
   isModified: draftModified,
@@ -133,10 +114,6 @@ field:
     label: 'E-Mail'
     rule:
       required: 'The e-mail is required.'
-  password:
-    label: 'Current Password'
-    rule:
-      required: 'The password is required.'
 
 action:
   save: 'Update email'
@@ -154,10 +131,6 @@ field:
     label: 'E-Mail'
     rule:
       required: 'Die E-Mail ist erforderlich.'
-  password:
-    label: 'Aktuelles Passwort'
-    rule:
-      required: 'Das Passwort ist erforderlich.'
 
 action:
   save: 'E-Mail aktualisieren'
@@ -175,10 +148,6 @@ field:
     label: 'E-mail'
     rule:
       required: 'L’e-mail est obligatoire.'
-  password:
-    label: 'Mot de passe actuel'
-    rule:
-      required: 'Le mot de passe est obligatoire.'
 
 action:
   save: 'Mettre à jour l’e-mail'
@@ -196,10 +165,6 @@ field:
     label: 'E-mail'
     rule:
       required: 'Adres e-mail jest wymagany.'
-  password:
-    label: 'Aktualne hasło'
-    rule:
-      required: 'Hasło jest wymagane.'
 
 action:
   save: 'Zaktualizuj e-mail'
@@ -217,10 +182,6 @@ field:
     label: 'E-mail'
     rule:
       required: 'E-mail je povinný.'
-  password:
-    label: 'Aktuální heslo'
-    rule:
-      required: 'Heslo je povinné.'
 
 action:
   save: 'Aktualizovat e-mail'

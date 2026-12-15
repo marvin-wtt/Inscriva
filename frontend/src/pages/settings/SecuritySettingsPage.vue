@@ -136,20 +136,20 @@ function updateProfile(data: ProfileUpdateData) {
   void profileStore.updateProfile(data);
 }
 
-function disableTotp(password: string, otp: string) {
-  void totpStore.disableTotp(password, otp);
+function disableTotp() {
+  void totpStore.disableTotp();
 }
 
 function enableTotp(otp: string) {
   void totpStore.enableTotp(otp);
 }
 
-function onSetup(password: string) {
-  void totpStore.setupTotp(password);
+function onSetup() {
+  void totpStore.setupTotp();
 }
 
-function generateRecoveryCodes(password: string, otp: string) {
-  void totpStore.generateRecoveryCodes(password, otp);
+function generateRecoveryCodes() {
+  void totpStore.generateRecoveryCodes();
 }
 
 function clearRecoveryCodes() {

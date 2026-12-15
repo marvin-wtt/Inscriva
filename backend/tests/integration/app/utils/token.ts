@@ -41,7 +41,7 @@ export const generateExpiredToken = (
 // A real session row, as a sign-in creates it; returns its bearer token.
 export const generateAccessToken = async (
   user: User,
-  options: { remember?: boolean } = {},
+  options: { remember?: boolean; authenticatedAt?: Date } = {},
 ) => {
   const token = randomBytes(32).toString('base64url');
   await prisma.session.create({
@@ -49,11 +49,18 @@ export const generateAccessToken = async (
       userId: user.id,
       tokenHash: hashSessionToken(token),
       remember: options.remember ?? false,
+      authenticatedAt: options.authenticatedAt,
     },
   });
 
   return token;
 };
+
+// A session that signed in long enough ago to need `POST /auth/confirm`
+export const generateStaleAccessToken = (user: User) =>
+  generateAccessToken(user, {
+    authenticatedAt: moment().subtract(1, 'hour').toDate(),
+  });
 
 export const hashSessionToken = (token: string) =>
   createHash('sha256').update(token).digest('hex');

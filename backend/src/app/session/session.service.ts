@@ -116,6 +116,14 @@ export class SessionService extends BaseService {
     }
   }
 
+  /** The user just proved who they are again (`recentAuth()`). */
+  async markAuthenticated(sessionId: string): Promise<void> {
+    await this.prisma.session.update({
+      where: { id: sessionId },
+      data: { authenticatedAt: new Date() },
+    });
+  }
+
   async revokeSession(sessionId: string): Promise<void> {
     await this.prisma.session.deleteMany({ where: { id: sessionId } });
   }

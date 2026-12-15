@@ -1,4 +1,4 @@
-import { auth } from '#core/auth/auth.middleware';
+import { auth, recentAuth } from '#core/auth/auth.middleware';
 import { PasskeyController } from '#app/passkey/passkey.controller';
 import { authLimiter } from '#core/rate-limit/limiters';
 import { controller } from '#core/router/bindController';
@@ -19,6 +19,7 @@ export class PasskeyRouter extends ModuleRouter {
     this.router.post(
       '/registration/options',
       authLimiter,
+      recentAuth(),
       controller(passkeyController, 'registrationOptions'),
     );
     this.router.post(
@@ -30,6 +31,7 @@ export class PasskeyRouter extends ModuleRouter {
     this.router.delete(
       '/:passkeyId',
       authLimiter,
+      recentAuth(),
       controller(passkeyController, 'destroy'),
     );
   }

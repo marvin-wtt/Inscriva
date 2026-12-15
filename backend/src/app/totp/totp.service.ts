@@ -105,6 +105,13 @@ export class TotpService extends BaseService {
    * returned once and cannot be recovered afterwards.
    */
   async generateRecoveryCodes(userId: string): Promise<string[]> {
+    if (!(await this.isTwoFactorEnabled(userId))) {
+      throw new ApiError(
+        httpStatus.BAD_REQUEST,
+        'Two factor authentication not enabled.',
+      );
+    }
+
     const codes = Array.from(
       { length: RECOVERY_CODE_COUNT },
       generateRecoveryCode,

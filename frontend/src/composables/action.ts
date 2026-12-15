@@ -1,5 +1,5 @@
 import { useNotifier } from '@/composables/notifier';
-import { asReportedError } from '@/utils/reportedError';
+import { asReportedError, isReportedError } from '@/utils/reportedError';
 
 /**
  * Which toasts an action shows. A failure is always reported:
@@ -44,7 +44,7 @@ export function useAction(storeName?: string) {
     } catch (err: unknown) {
       if (toast) {
         toast.fail(err, errorMessage);
-      } else {
+      } else if (!isReportedError(err)) {
         notifier.error(operation, err, errorMessage);
       }
       throw asReportedError(err);

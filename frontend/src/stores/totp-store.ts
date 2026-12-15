@@ -13,9 +13,9 @@ export const useTotpStore = defineStore('totp', () => {
   const data = ref<TotpData>();
   const recoveryCodes = ref<string[]>();
 
-  function setupTotp(password: string): Promise<void> {
+  function setupTotp(): Promise<void> {
     return form.submit(async () => {
-      data.value = await api.setupTotp({ password });
+      data.value = await api.setupTotp();
     });
   }
 
@@ -27,20 +27,18 @@ export const useTotpStore = defineStore('totp', () => {
     });
   }
 
-  function disableTotp(password: string, otp: string): Promise<void> {
+  function disableTotp(): Promise<void> {
     return form.submit(async () => {
-      await api.disableTotp({ password, otp });
+      await api.disableTotp();
       data.value = undefined;
       recoveryCodes.value = undefined;
       await profileStore.fetchProfile();
     });
   }
 
-  function generateRecoveryCodes(password: string, otp: string): Promise<void> {
+  function generateRecoveryCodes(): Promise<void> {
     return form.submit(async () => {
-      recoveryCodes.value = (
-        await api.generateTotpRecoveryCodes({ password, otp })
-      ).codes;
+      recoveryCodes.value = (await api.generateTotpRecoveryCodes()).codes;
     });
   }
 

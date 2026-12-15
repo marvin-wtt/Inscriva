@@ -83,6 +83,9 @@ stored hashed; the short-lived partial-auth tokens stay signed and unstored. Pin
 
 ## B. Recent-authentication step
 
+> Implemented. The confirm dialog offers only password + OTP until the passkey
+> frontend lands; the API already accepts a passkey.
+
 **Gap.** The checks before sensitive actions don't match:
 
 | Action                             | Today            |

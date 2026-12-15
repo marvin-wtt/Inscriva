@@ -3,25 +3,6 @@
     <div>
       <div class="row q-col-gutter-md">
         <q-input
-          v-model="data.currentPassword"
-          :label="t('field.currentPassword.label')"
-          type="password"
-          autocomplete="current-password"
-          :rules="[
-            (val?: string) => !!val || t('field.currentPassword.rule.required'),
-          ]"
-          hide-bottom-space
-          outlined
-          rounded
-          color="primary"
-          class="col-12"
-        >
-          <template #prepend>
-            <q-icon name="password" />
-          </template>
-        </q-input>
-
-        <q-input
           v-model="data.password"
           :label="t('field.password.label')"
           type="password"
@@ -90,7 +71,6 @@ const emit = defineEmits<{
 
 const data = ref({
   password: '',
-  currentPassword: '',
 });
 
 const confirmPassword = ref<string>();
@@ -104,10 +84,6 @@ function onSave() {
 
 <i18n lang="yaml" locale="en">
 field:
-  currentPassword:
-    label: 'Old Password'
-    rule:
-      required: 'The password is required.'
   password:
     label: 'New Password'
     rule:
@@ -125,10 +101,6 @@ action:
 
 <i18n lang="yaml" locale="de">
 field:
-  currentPassword:
-    label: 'Altes Passwort'
-    rule:
-      required: 'Das Passwort ist erforderlich.'
   password:
     label: 'Neues Passwort'
     rule:
@@ -146,10 +118,6 @@ action:
 
 <i18n lang="yaml" locale="fr">
 field:
-  currentPassword:
-    label: 'Ancien mot de passe'
-    rule:
-      required: 'Le mot de passe est obligatoire.'
   password:
     label: 'Nouveau mot de passe'
     rule:
@@ -167,10 +135,6 @@ action:
 
 <i18n lang="yaml" locale="pl">
 field:
-  currentPassword:
-    label: 'Stare hasło'
-    rule:
-      required: 'Hasło jest wymagane.'
   password:
     label: 'Nowe hasło'
     rule:
@@ -188,10 +152,6 @@ action:
 
 <i18n lang="yaml" locale="cs">
 field:
-  currentPassword:
-    label: 'Staré heslo'
-    rule:
-      required: 'Heslo je povinné.'
   password:
     label: 'Nové heslo'
     rule:

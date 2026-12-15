@@ -1,4 +1,4 @@
-import { auth } from '#core/auth/auth.middleware';
+import { auth, recentAuth } from '#core/auth/auth.middleware';
 import { ProfileController } from '#app/profile/profile.controller';
 import { controller } from '#core/router/bindController';
 import { ModuleRouter } from '#core/router/ModuleRouter';
@@ -20,6 +20,10 @@ export class ProfileRouter extends ModuleRouter {
       controller(profileController, 'deletionBlockers'),
     );
     this.router.patch('/', controller(profileController, 'update'));
-    this.router.delete('/', controller(profileController, 'destroy'));
+    this.router.delete(
+      '/',
+      recentAuth(),
+      controller(profileController, 'destroy'),
+    );
   }
 }

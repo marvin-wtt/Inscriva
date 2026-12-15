@@ -33,7 +33,6 @@ export const profileUpdateBody: UpdateBodyData[] = [
     },
     data: {
       email: 'email@example.com',
-      currentPassword: 'password',
     },
     expected: 200,
   },
@@ -44,7 +43,6 @@ export const profileUpdateBody: UpdateBodyData[] = [
     },
     data: {
       email: 'invalid-email.com',
-      currentPassword: 'password',
     },
     expected: 400,
   },
@@ -55,26 +53,6 @@ export const profileUpdateBody: UpdateBodyData[] = [
     },
     data: {
       email: null,
-      currentPassword: 'password',
-    },
-    expected: 400,
-  },
-  {
-    name: 'email: current password missing',
-    user: {},
-    data: {
-      email: 'email@example.com',
-    },
-    expected: 400,
-  },
-  {
-    name: 'email: current password invalid',
-    user: {
-      password: 'password',
-    },
-    data: {
-      email: 'email@example.com',
-      currentPassword: 'ads322#sdA',
     },
     expected: 400,
   },
@@ -86,7 +64,6 @@ export const profileUpdateBody: UpdateBodyData[] = [
     },
     data: {
       password: 'ads322#sdA',
-      currentPassword: 'password',
     },
     expected: 200,
   },
@@ -97,26 +74,6 @@ export const profileUpdateBody: UpdateBodyData[] = [
     },
     data: {
       password: null,
-      currentPassword: 'password',
-    },
-    expected: 400,
-  },
-  {
-    name: 'password: current password missing',
-    user: {},
-    data: {
-      password: 'ads322#sdA',
-    },
-    expected: 400,
-  },
-  {
-    name: 'password: current password invalid',
-    user: {
-      password: 'password',
-    },
-    data: {
-      password: 'ads322#sdA',
-      currentPassword: 'ads322#sdA',
     },
     expected: 400,
   },

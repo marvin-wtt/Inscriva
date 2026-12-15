@@ -1,12 +1,20 @@
 import { api, withCaptcha, ensureCsrfToken } from '@/services/api';
-import type { Authentication, Profile } from '@inscriva/common/entities';
+import {
+  type AuthConfirmData,
+  type Authentication,
+  type Profile,
+  RECENT_AUTH_REQUIRED,
+} from '@inscriva/common/entities';
 import csrfTokenRetry from '@/services/csrfTokenRetry';
 import { type AxiosError, type AxiosRequestConfig, isAxiosError } from 'axios';
+import { Dialog } from 'quasar';
+import { markReported } from '@/utils/reportedError';
 
 export type CustomRequestConfig = AxiosRequestConfig & {
   _skipRetry?: boolean;
   _skipAuthenticationHandler?: boolean | undefined;
   _csrfRetry?: boolean | undefined;
+  _recentAuthRetry?: boolean | undefined;
 };
 
 export type CustomAxiosError = AxiosError & {
@@ -24,6 +32,32 @@ function isCsrfError(error: AxiosError): boolean {
   const data = error.response.data as { errorCode?: unknown } | undefined;
 
   return data?.errorCode === 'EBADCSRFTOKEN';
+}
+
+function isRecentAuthError(error: AxiosError): boolean {
+  const data = error.response?.data as { errorCode?: unknown } | undefined;
+
+  return data?.errorCode === RECENT_AUTH_REQUIRED;
+}
+
+// One dialog for concurrent requests; resolves whether the user confirmed
+let pendingConfirmation: Promise<boolean> | null = null;
+
+function confirmIdentity(): Promise<boolean> {
+  pendingConfirmation ??= import('@/components/auth/ConfirmIdentityDialog.vue')
+    .then(
+      ({ default: component }) =>
+        new Promise<boolean>((resolve) => {
+          Dialog.create({ component })
+            .onOk(() => resolve(true))
+            .onCancel(() => resolve(false));
+        }),
+    )
+    .finally(() => {
+      pendingConfirmation = null;
+    });
+
+  return pendingConfirmation;
 }
 
 function installRetryInterceptors(requestCsrfToken: () => Promise<void>) {
@@ -63,6 +97,29 @@ function installRetryInterceptors(requestCsrfToken: () => Promise<void>) {
     return Promise.reject(error);
   });
 
+  // A sensitive action after a while: confirm it's the user, then send it
+  // again. Cancelling rejects quietly, as nothing went wrong.
+  api.interceptors.response.use(undefined, async (error) => {
+    if (
+      !isCustomAxiosError(error) ||
+      !isRecentAuthError(error) ||
+      error.config._recentAuthRetry
+    ) {
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      return Promise.reject(error);
+    }
+
+    if (!(await confirmIdentity())) {
+      return Promise.reject(markReported(error));
+    }
+
+    const retry: CustomRequestConfig = {
+      ...error.config,
+      _recentAuthRetry: true,
+    };
+    return api.request(retry);
+  });
+
   retryInterceptorsInstalled = true;
 }
 
@@ -93,6 +150,10 @@ export function useAuthService() {
     });
 
     return response?.data;
+  }
+
+  async function confirmAuthentication(data: AuthConfirmData): Promise<void> {
+    await api.post('auth/confirm', data);
   }
 
   async function logout(): Promise<void> {
@@ -226,6 +287,7 @@ export function useAuthService() {
   return {
     login,
     logout,
+    confirmAuthentication,
     verifyOtp,
     register,
     forgotPassword,

@@ -21,6 +21,7 @@ import { Config } from '#core/ioc/decorators';
 import { secureCookieOptions } from '#core/auth/cookie';
 import { SESSION_COOKIE } from '#app/auth/auth.cookies';
 import { SessionService } from '#app/session/session.service';
+import { isPasswordMatch } from '#core/encryption';
 
 @injectable()
 export class AuthController extends BaseController {
@@ -130,6 +131,43 @@ export class AuthController extends BaseController {
     await this.totpService.verifyTwoFactor(userId, otp);
 
     await this.sendAuthResponse(req, res, userId, remember);
+  }
+
+  async confirmOptions(req: Request, res: Response) {
+    const options = await this.passkeyService.generateConfirmationOptions(
+      req.authUserId(),
+    );
+
+    res.resource(new PasskeyOptionsResource(options));
+  }
+
+  // Lets the session pass `recentAuth()` for the next ten minutes
+  async confirm(req: Request, res: Response) {
+    const { body } = await req.validate(validator.confirm);
+    const userId = req.authUserId();
+
+    if ('response' in body) {
+      // The passkey required user verification, so it stands for both factors
+      await this.passkeyService.verifyConfirmation(userId, body.response);
+    } else {
+      const user = await this.userService.getUserByIdOrFail(userId);
+      if (!(await isPasswordMatch(body.password, user.password))) {
+        throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid password');
+      }
+
+      if (await this.totpService.isTwoFactorEnabled(userId)) {
+        if (!body.otp) {
+          throw new ApiError(httpStatus.BAD_REQUEST, 'OTP required');
+        }
+        await this.totpService.verifyTwoFactor(userId, body.otp);
+      }
+    }
+
+    if (req.authSession) {
+      await this.sessionService.markAuthenticated(req.authSession.id);
+    }
+
+    res.sendStatus(httpStatus.NO_CONTENT);
   }
 
   async sendAuthResponse(

@@ -57,7 +57,6 @@ export interface Profile {
 
 export type ProfileUpdateData = Partial<Omit<Profile, 'role'>> & {
   password?: string;
-  currentPassword?: string;
 };
 
 // Something the account is the last director, owner or administrator of;

@@ -92,7 +92,10 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
 
 ## Authentication
 
-- JWT bearer tokens; TOTP 2FA support
+- Opaque sessions (`#app/session`): the web client holds the token in an httpOnly cookie, other clients send it as
+  a bearer token. TOTP 2FA and passkeys
+- Sensitive account changes need `recentAuth()` (`#core/auth/auth.middleware`): the session signed in or passed
+  `POST /auth/confirm` within ten minutes
 - System roles: `USER`, `ADMIN`
 - Event-scoped roles: `DIRECTOR`, `COORDINATOR`, `TREASURER`, `COUNSELOR`, `VIEWER`
 - Newsletter-scoped roles: `OWNER`, `EDITOR`, `VIEWER`

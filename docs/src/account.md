@@ -7,9 +7,8 @@ settings are under _Profile menu → Account_, in three parts.
 
 - **Personal details**: your name, shown to the other members of the events,
   newsletters and organizations you work in.
-- **Email address**: used to sign in and for notifications. Changing it needs
-  your current password, and you confirm the new address with the link you're
-  sent.
+- **Email address**: used to sign in and for notifications. You confirm the new
+  address with the link you're sent.
 
 ## Security
 
@@ -33,6 +32,14 @@ use their administrator rights without it.
 
 Lost both your phone and your recovery codes? A system administrator of your
 instance can reset two-factor authentication for your account.
+
+**Signed-in devices** lists where your account is signed in right now. Sign out
+any device you don't recognize, or all of them except the one you're using.
+
+Changing your email address or password, two-factor authentication or deleting
+your account asks you to **confirm it's you** first: your password, plus a code
+from your authenticator app when two-factor authentication is on. You're not
+asked again for the next ten minutes.
 
 ## Account
 

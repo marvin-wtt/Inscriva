@@ -1,16 +1,13 @@
 import type {
   TotpData,
-  TotpSetupData,
-  TotpDisableData,
   TotpEnableData,
   TotpRecoveryCodesData,
-  TotpRecoveryCodesGenerateData,
 } from '@inscriva/common/entities';
 import { api } from '@/services/api';
 
 export function useTotpService() {
-  async function setupTotp(data: TotpSetupData): Promise<TotpData> {
-    const response = await api.post('totp/setup', data);
+  async function setupTotp(): Promise<TotpData> {
+    const response = await api.post('totp/setup');
 
     return response?.data?.data;
   }
@@ -21,16 +18,12 @@ export function useTotpService() {
     return response?.data;
   }
 
-  async function disableTotp(data: TotpDisableData): Promise<void> {
-    const response = await api.post('totp/disable', data);
-
-    return response.data?.data;
+  async function disableTotp(): Promise<void> {
+    await api.post('totp/disable');
   }
 
-  async function generateTotpRecoveryCodes(
-    data: TotpRecoveryCodesGenerateData,
-  ): Promise<TotpRecoveryCodesData> {
-    const response = await api.post('totp/recovery-codes', data);
+  async function generateTotpRecoveryCodes(): Promise<TotpRecoveryCodesData> {
+    const response = await api.post('totp/recovery-codes');
 
     return response?.data?.data;
   }

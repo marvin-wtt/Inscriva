@@ -4,8 +4,6 @@ import type {
   RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import type {
-  PasskeyDeleteData,
-  PasskeyRegistrationOptionsData,
   PasskeyRegistrationVerifyData,
   PasskeyUpdateData,
 } from '@inscriva/common/entities';
@@ -54,20 +52,10 @@ export const authenticationResponse = z.object({
   clientExtensionResults,
 }) satisfies ZodType<AuthenticationResponseJSON>;
 
-const reauthentication = z.object({
-  password: z.string(),
-  // Either a 6-digit TOTP or a longer recovery code.
-  otp: z.string().min(6).optional(),
-});
-
 const name = z.string().trim().min(1).max(255);
 
 const passkeyParams = z.object({
   passkeyId: z.string(),
-});
-
-const registrationOptions = z.object({
-  body: reauthentication satisfies ZodType<PasskeyRegistrationOptionsData>,
 });
 
 const registrationVerify = z.object({
@@ -86,11 +74,9 @@ const update = z.object({
 
 const destroy = z.object({
   params: passkeyParams,
-  body: reauthentication satisfies ZodType<PasskeyDeleteData>,
 });
 
 export default {
-  registrationOptions,
   registrationVerify,
   update,
   destroy,

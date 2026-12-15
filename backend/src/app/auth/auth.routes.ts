@@ -1,4 +1,4 @@
-import { guest } from '#core/auth/auth.middleware';
+import { auth, guest } from '#core/auth/auth.middleware';
 import {
   authLimiter,
   passkeyChallengeLimiter,
@@ -44,6 +44,18 @@ export class AuthRouter extends ModuleRouter {
       '/passkey/verify',
       authLimiter,
       controller(authController, 'loginWithPasskey'),
+    );
+    this.router.post(
+      '/confirm/options',
+      passkeyChallengeLimiter,
+      auth(),
+      controller(authController, 'confirmOptions'),
+    );
+    this.router.post(
+      '/confirm',
+      authLimiter,
+      auth(),
+      controller(authController, 'confirm'),
     );
     // No auth(): signing out of an expired session still clears its cookie
     this.router.post(

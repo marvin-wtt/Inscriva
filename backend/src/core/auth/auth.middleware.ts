@@ -2,6 +2,9 @@ import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
 import { type Request } from 'express';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
+import { RECENT_AUTH_REQUIRED } from '@inscriva/common/entities';
+
+const RECENT_AUTH_WINDOW_MS = 10 * 60 * 1000;
 
 export const authUserId = (req: Request): string | never => {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
@@ -19,6 +22,26 @@ export const auth = () => {
     if (req.isUnauthenticated()) {
       throw new ApiError(httpStatus.UNAUTHORIZED, 'Unauthenticated');
     }
+  });
+};
+
+/**
+ * Throws unless the session signed in or confirmed the user (password and
+ * second factor, or a passkey) within the last ten minutes.
+ */
+export const assertRecentAuth = (req: Request): void => {
+  const authenticatedAt = req.authSession?.authenticatedAt.getTime() ?? 0;
+
+  if (Date.now() - authenticatedAt > RECENT_AUTH_WINDOW_MS) {
+    throw new ApiError(httpStatus.FORBIDDEN, 'Please confirm it is you', {
+      code: RECENT_AUTH_REQUIRED,
+    });
+  }
+};
+
+export const recentAuth = () => {
+  return catchMiddlewareAsync((req: Request) => {
+    assertRecentAuth(req);
   });
 };
 

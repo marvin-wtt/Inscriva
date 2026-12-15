@@ -185,7 +185,89 @@ export class PasskeyService extends BaseService {
       include: { user: true },
     });
 
-    if (!passkey || !userHandleMatches(response, passkey.userId)) {
+    if (!passkey) {
+      throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
+    }
+
+    await this.verifyAssertion(response, challenge, passkey);
+
+    return passkey.user;
+  }
+
+  /**
+   * Options for a signed-in user confirming who they are (`recentAuth()`),
+   * limited to their own passkeys.
+   */
+  async generateConfirmationOptions(
+    userId: string,
+  ): Promise<PublicKeyCredentialRequestOptionsJSON> {
+    const passkeys = await this.prisma.userPasskey.findMany({
+      where: { userId },
+      select: { credentialId: true, transports: true },
+    });
+
+    if (passkeys.length === 0) {
+      throw new ApiError(httpStatus.NOT_FOUND, 'No passkeys registered');
+    }
+
+    const options = await generateAuthenticationOptions({
+      rpID: this.config.webauthn.rpId,
+      userVerification: 'required',
+      allowCredentials: passkeys.map((passkey) => ({
+        id: passkey.credentialId,
+        transports: passkey.transports ?? undefined,
+      })),
+    });
+
+    // Only the latest confirmation attempt per user stays valid.
+    await this.prisma.$transaction([
+      this.prisma.passkeyChallenge.deleteMany({
+        where: { userId, type: PasskeyChallengeType.AUTHENTICATION },
+      }),
+      this.prisma.passkeyChallenge.create({
+        data: {
+          ...this.challengeData(options.challenge),
+          type: PasskeyChallengeType.AUTHENTICATION,
+          userId,
+        },
+      }),
+    ]);
+
+    return options;
+  }
+
+  async verifyConfirmation(
+    userId: string,
+    response: AuthenticationResponseJSON,
+  ): Promise<void> {
+    const challenge = extractChallenge(response.response.clientDataJSON);
+    if (
+      !challenge ||
+      !(await this.consumeChallenge(challenge, {
+        type: PasskeyChallengeType.AUTHENTICATION,
+        userId,
+      }))
+    ) {
+      throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
+    }
+
+    const passkey = await this.prisma.userPasskey.findFirst({
+      where: { credentialId: response.id, userId },
+    });
+
+    if (!passkey) {
+      throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
+    }
+
+    await this.verifyAssertion(response, challenge, passkey);
+  }
+
+  private async verifyAssertion(
+    response: AuthenticationResponseJSON,
+    challenge: string,
+    passkey: UserPasskey,
+  ): Promise<void> {
+    if (!userHandleMatches(response, passkey.userId)) {
       throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
     }
 
@@ -217,8 +299,6 @@ export class PasskeyService extends BaseService {
         lastUsedAt: new Date(),
       },
     });
-
-    return passkey.user;
   }
 
   async getPasskeysByUserId(userId: string): Promise<UserPasskey[]> {

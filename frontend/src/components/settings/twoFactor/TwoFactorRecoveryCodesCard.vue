@@ -55,72 +55,35 @@
       </div>
     </template>
 
-    <!-- Generation form -->
-    <q-form
-      v-else
-      @submit="onGenerate"
-    >
-      <div class="q-mt-md">
-        <div class="row q-col-gutter-md">
-          <q-input
-            v-model="password"
-            :label="t('field.password.label')"
-            type="password"
-            autocomplete="current-password"
-            :rules="[
-              (val?: string) => !!val || t('field.password.rule.required'),
-            ]"
-            hide-bottom-space
-            outlined
-            rounded
-            color="primary"
-            class="col-12 col-md-6"
-          >
-            <template #prepend>
-              <q-icon name="password" />
-            </template>
-          </q-input>
-
-          <two-factor-code-input
-            v-model="code"
-            hide-bottom-space
-            outlined
-            rounded
-            color="primary"
-            class="col-12 col-md-6"
-          />
-        </div>
-
-        <q-banner
-          v-if="error"
-          dense
-          class="error-banner rounded-md q-mt-md"
-        >
-          <template #avatar>
-            <q-icon name="warning" />
-          </template>
-          {{ error }}
-        </q-banner>
-      </div>
+    <!-- Generation -->
+    <template v-else>
+      <q-banner
+        v-if="error"
+        dense
+        class="error-banner rounded-md q-mt-md"
+      >
+        <template #avatar>
+          <q-icon name="warning" />
+        </template>
+        {{ error }}
+      </q-banner>
 
       <div class="row items-center q-gutter-x-sm q-mt-md">
         <m-btn
           :label="t('action.generate')"
-          type="submit"
           color="primary"
           :loading
+          @click="emit('generate')"
         />
       </div>
-    </q-form>
+    </template>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { copyToClipboard, useQuasar } from 'quasar';
 import { exportFile } from 'quasar';
-import TwoFactorCodeInput from '@/components/settings/twoFactor/TwoFactorCodeInput.vue';
 
 const { t } = useI18n();
 const quasar = useQuasar();
@@ -132,16 +95,9 @@ const { codes, loading, error } = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'generate', password: string, otp: string): void;
+  (e: 'generate'): void;
   (e: 'done'): void;
 }>();
-
-const password = ref<string>('');
-const code = ref<string>('');
-
-function onGenerate() {
-  emit('generate', password.value, code.value.trim());
-}
 
 function codesAsText(): string {
   return (codes ?? []).join('\n');
@@ -197,11 +153,6 @@ description: 'Recovery codes let you sign in if you lose access to your
   authenticator app. Each code can be used once. Store them somewhere safe.'
 warning: "These codes are shown only once. Save them now — you won't be able to
   see them again. Any previously generated codes are no longer valid."
-field:
-  password:
-    label: 'Password'
-    rule:
-      required: 'Password is required.'
 action:
   generate: 'Generate recovery codes'
   copy: 'Copy'
@@ -219,11 +170,6 @@ description: 'Mit Wiederherstellungscodes kannst du dich anmelden, wenn du den
 warning: 'Diese Codes werden nur einmal angezeigt. Speichere sie jetzt – du
   kannst sie später nicht mehr einsehen. Zuvor generierte Codes sind nicht mehr
   gültig.'
-field:
-  password:
-    label: 'Passwort'
-    rule:
-      required: 'Passwort ist erforderlich.'
 action:
   generate: 'Wiederherstellungscodes generieren'
   copy: 'Kopieren'
@@ -242,11 +188,6 @@ description:
 warning: "Ces codes ne sont affichés qu'une seule fois. Enregistrez-les
   maintenant : vous ne pourrez plus les voir. Les codes générés précédemment ne
   sont plus valides."
-field:
-  password:
-    label: 'Mot de passe'
-    rule:
-      required: 'Le mot de passe est requis.'
 action:
   generate: 'Générer des codes de récupération'
   copy: 'Copier'
@@ -263,11 +204,6 @@ description: 'Kody odzyskiwania umożliwiają logowanie, jeśli utracisz dostęp
   bezpiecznym miejscu.'
 warning: 'Te kody są wyświetlane tylko raz. Zapisz je teraz — nie będziesz mógł
   ich ponownie zobaczyć. Wcześniej wygenerowane kody nie są już ważne.'
-field:
-  password:
-    label: 'Hasło'
-    rule:
-      required: 'Hasło jest wymagane.'
 action:
   generate: 'Generuj kody odzyskiwania'
   copy: 'Kopiuj'
@@ -284,11 +220,6 @@ description: 'Kódy pro obnovení vám umožní přihlásit se, pokud ztratíte 
   bezpečné místo.'
 warning: 'Tyto kódy se zobrazí pouze jednou. Uložte si je nyní — později je již
   neuvidíte. Dříve vygenerované kódy již nejsou platné.'
-field:
-  password:
-    label: 'Heslo'
-    rule:
-      required: 'Heslo je povinné.'
 action:
   generate: 'Vygenerovat kódy pro obnovení'
   copy: 'Kopírovat'

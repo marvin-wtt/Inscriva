@@ -1,7 +1,7 @@
 # Passkeys as an additional login
 
 > Status: backend implemented on `feat/passkey` (phases 1, 2 and 4 unit +
-> integration); frontend, E2E and the open fixes below are not. Part of the wider
+> integration), open fixes included; frontend and E2E are not. Part of the wider
 > [auth security plan](auth-security.md).
 
 Users can register passkeys (WebAuthn credentials) from their security settings
@@ -10,7 +10,7 @@ registration, reset-password and setup are unchanged.
 
 ## Open fixes (review of 15.12.2026)
 
-1–6 are done; 7 waits for the recent-auth step.
+All done.
 
 1. **Done.** **Stale imports.** `@camp-registration/common`, `#utils/*` and
    `#middlewares/*` were renamed on `main` (`@inscriva/common`, `#core/...`);
@@ -29,7 +29,7 @@ registration, reset-password and setup are unchanged.
 6. **Done.** **Config correct by design.** Refuse to boot when `WEBAUTHN_RP_ID` is not the
    host or a registrable suffix of every `WEBAUTHN_ORIGINS` entry, or when a
    production origin is not `https:`.
-7. **Re-authentication** for add/delete moves to the shared recent-auth step
+7. **Done.** **Re-authentication** for add/delete moves to the shared recent-auth step
    ([auth security plan](auth-security.md#b-recent-authentication-step)), so a
    passkey can confirm a passkey change instead of only password + OTP.
 

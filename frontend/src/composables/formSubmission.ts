@@ -1,5 +1,6 @@
 import { readonly, ref } from 'vue';
 import { useErrorExtractor } from '@/composables/errorText';
+import { isReportedError } from '@/utils/reportedError';
 
 /**
  * A form's submit, whose failure the form shows inline rather than as a
@@ -17,7 +18,8 @@ export function useFormSubmission() {
     try {
       await fn();
     } catch (err: unknown) {
-      error.value = extractErrorText(err);
+      // Already handled, e.g. a confirmation the user cancelled
+      error.value = isReportedError(err) ? null : extractErrorText(err);
     } finally {
       isLoading.value = false;
     }

@@ -14,12 +14,6 @@ export interface Passkey {
  */
 export type PasskeyCeremonyJSON = Record<string, unknown>;
 
-export interface PasskeyRegistrationOptionsData {
-  password: string;
-  /** Required when two-factor authentication is enabled. */
-  otp?: string;
-}
-
 export interface PasskeyRegistrationVerifyData {
   response: PasskeyCeremonyJSON;
   name: string;
@@ -27,12 +21,6 @@ export interface PasskeyRegistrationVerifyData {
 
 export interface PasskeyUpdateData {
   name: string;
-}
-
-export interface PasskeyDeleteData {
-  password: string;
-  /** Required when two-factor authentication is enabled. */
-  otp?: string;
 }
 
 export interface PasskeyLoginData {

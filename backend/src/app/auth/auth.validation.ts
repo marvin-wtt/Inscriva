@@ -1,6 +1,10 @@
 import { z, type ZodType } from 'zod';
 import { PasswordSchema } from '#core/validation/helper';
-import type { LoginData, PasskeyLoginData } from '@inscriva/common/entities';
+import type {
+  AuthConfirmData,
+  LoginData,
+  PasskeyLoginData,
+} from '@inscriva/common/entities';
 import { authenticationResponse } from '#app/passkey/passkey.validation';
 
 const register = z.object({
@@ -34,6 +38,17 @@ const loginWithPasskey = z.object({
   }) satisfies ZodType<PasskeyLoginData>,
 });
 
+const confirm = z.object({
+  body: z.union([
+    z.object({
+      password: z.string(),
+      // Either a 6-digit TOTP or a longer recovery code.
+      otp: z.string().min(6).optional(),
+    }),
+    z.object({ response: authenticationResponse }),
+  ]) satisfies ZodType<AuthConfirmData>,
+});
+
 const forgotPassword = z.object({
   body: z.object({
     email: z.email(),
@@ -65,6 +80,7 @@ export default {
   login,
   verifyOTP,
   loginWithPasskey,
+  confirm,
   forgotPassword,
   resetPassword,
   verifyEmail,

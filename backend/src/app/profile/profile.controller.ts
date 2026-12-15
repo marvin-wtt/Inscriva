@@ -4,11 +4,10 @@ import { AuthService } from '#app/auth/auth.service';
 import httpStatus from 'http-status';
 import { ProfileResource } from './profile.resource.js';
 import validator from './profile.validation.js';
-import ApiError from '#core/router/ApiError';
 import { type Request, type Response } from 'express';
 import { VerifyEmailMessage } from '#app/auth/auth.messages';
 import { BaseController } from '#core/base/BaseController';
-import { isPasswordMatch } from '#core/encryption';
+import { assertRecentAuth } from '#core/auth/auth.middleware';
 import { inject, injectable } from 'inversify';
 import { SESSION_COOKIE } from '#app/auth/auth.cookies';
 import { secureCookieOptions } from '#core/auth/cookie';
@@ -40,18 +39,13 @@ export class ProfileController extends BaseController {
 
   async update(req: Request, res: Response) {
     const {
-      body: { name, email, password, currentPassword, locale },
+      body: { name, email, password, locale },
     } = await req.validate(validator.update);
     const userId = req.authUserId();
 
-    // Verify currentPassword matches
-    if (currentPassword) {
-      const user = await this.userService.getUserByIdOrFail(userId);
-      const match = await isPasswordMatch(currentPassword, user.password);
-
-      if (!match) {
-        throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid password');
-      }
+    // How the account signs in; name and locale don't need it
+    if (email !== undefined || password !== undefined) {
+      assertRecentAuth(req);
     }
 
     // Mark email as unverified if it is updated
@@ -64,7 +58,7 @@ export class ProfileController extends BaseController {
       emailVerified,
     });
 
-    // Sign out every other device; this one just proved the password
+    // Sign out every other device; this one just confirmed it's the user
     if (password || email) {
       await this.authService.revokeAllUserTokens(userId, req.authSession?.id);
     }
