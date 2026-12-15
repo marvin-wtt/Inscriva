@@ -21,6 +21,9 @@ model User {
   role                      Role      @default(USER)
   locale                    String    @default("en-GB") @db.VarChar(5)
   locked                    Boolean   @default(false)
+  /// Password sign-in failures since the last success; past a threshold they lock password sign-in for a growing delay.
+  failedLoginAttempts       Int       @default(0) @map("failed_login_attempts")
+  loginLockedUntil          DateTime? @map("login_locked_until")
   lastSeen                  DateTime? @map("last_seen")
   /// When a role first let the user in without a second factor; the grace period runs from here.
   secondFactorRequiredSince DateTime? @map("second_factor_required_since")
@@ -86,6 +89,8 @@ model UserTwoFactor {
   confirmedAt    DateTime? @map("confirmed_at")
   failedAttempts Int       @default(0) @map("failed_attempts")
   lockedUntil    DateTime? @map("locked_until")
+  /// Time step of the last accepted code; a code is accepted only once.
+  lastUsedStep   Int?      @map("last_used_step")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime? @updatedAt @map("updated_at")
 

@@ -4,6 +4,7 @@ import type { Content } from '#core/mail/mail.types';
 import { generateWebUrl } from '#utils/url';
 import { resolveActionCardText } from '#core/mail/actionCardText';
 import type {
+  ActionCardProps,
   VerifyEmailProps,
   ResetPasswordProps,
   LocalContext,
@@ -100,6 +101,39 @@ export class ResetPasswordMessage extends UserMessage<{
         accidental: t('text.accidental'),
         url,
       } satisfies LocalContext<ResetPasswordProps>,
+    };
+  }
+}
+
+// Sent instead of an error when someone registers with a taken address, so
+// the form never tells who has an account.
+export class AccountExistsMessage extends UserMessage<{ user: User }> {
+  static readonly type = 'auth:account-exists';
+
+  protected getTranslationOptions() {
+    return {
+      namespace: 'auth',
+      keyPrefix: 'email.accountExists',
+    };
+  }
+
+  protected subject() {
+    const t = this.getT();
+
+    return t('subject');
+  }
+
+  protected content(): Content {
+    const t = this.getT();
+    const url = generateWebUrl('login', {}, { email: this.payload.user.email });
+
+    return {
+      template: 'action-card',
+      context: {
+        ...resolveActionCardText(t),
+        accidental: t('text.accidental'),
+        url,
+      } satisfies LocalContext<ActionCardProps>,
     };
   }
 }

@@ -85,7 +85,7 @@ export class TotpService extends BaseService {
   async validateTOTP(userId: string, token: string) {
     const twoFactor = await this.getTwoFactorOrFail(userId);
 
-    if (!this.isValidTOTP(twoFactor.secret, token)) {
+    if (!(await this.acceptTOTP(twoFactor, token))) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid TOTP');
     }
 
@@ -169,7 +169,7 @@ export class TotpService extends BaseService {
     // A 6-digit numeric value is a TOTP token; anything else is treated as a
     // recovery code.
     const valid = /^\d{6}$/.test(normalized)
-      ? this.isValidTOTP(twoFactor.secret, normalized)
+      ? await this.acceptTOTP(twoFactor, normalized)
       : await this.consumeRecoveryCode(userId, normalized);
 
     if (!valid) {
@@ -197,7 +197,30 @@ export class TotpService extends BaseService {
     return twoFactor;
   }
 
-  private isValidTOTP(storedSecret: string, token: string): boolean {
+  /** Valid and not accepted before: each code works once (RFC 6238 §5.2). */
+  private async acceptTOTP(
+    twoFactor: UserTwoFactor,
+    token: string,
+  ): Promise<boolean> {
+    const step = this.totpStep(twoFactor.secret, token);
+    if (step === null) {
+      return false;
+    }
+
+    // Conditional, so two requests racing with one code can't both pass
+    const { count } = await this.prisma.userTwoFactor.updateMany({
+      where: {
+        userId: twoFactor.userId,
+        OR: [{ lastUsedStep: null }, { lastUsedStep: { lt: step } }],
+      },
+      data: { lastUsedStep: step },
+    });
+
+    return count > 0;
+  }
+
+  // The time step the token belongs to, or null if it isn't valid
+  private totpStep(storedSecret: string, token: string): number | null {
     const secret = decryptTotpSecret(
       storedSecret,
       this.config.totp.recoveryCodeSecret,
@@ -209,8 +232,9 @@ export class TotpService extends BaseService {
       period: 30,
     });
 
-    // Validate the token
-    return totp.validate({ token, window: 1 }) !== null;
+    const delta = totp.validate({ token, window: 1 });
+
+    return delta === null ? null : totp.counter() + delta;
   }
 
   private async registerFailedAttempt(twoFactor: UserTwoFactor): Promise<void> {

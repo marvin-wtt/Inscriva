@@ -140,25 +140,36 @@ describe('/api/v1/auth', async () => {
       expect(userCount).toBe(0);
     });
 
-    it('should respond with a `400` status code if the email is already used', async () => {
+    it('should answer as for a new account and mail the owner if the email is already used', async () => {
       await UserFactory.create({
         email: 'test@email.net',
         name: 'test',
         password: '',
       });
 
-      await request()
+      const { body } = await request()
         .post('/api/v1/auth/register')
         .send({
           name: 'testuser',
           email: 'test@email.net',
           password: 'Password1',
         })
+        .expect(201);
+
+      expect(body).toMatchObject({ name: 'testuser', email: 'test@email.net' });
+      expect(await prisma.user.count()).toBe(1);
+      expectEmailTo('test@email.net', 'test');
+    });
+
+    it('should refuse a password built from the name or email address', async () => {
+      await request()
+        .post('/api/v1/auth/register')
+        .send({
+          name: 'Marlene Smith',
+          email: 'marlene@email.net',
+          password: 'marlene-2026',
+        })
         .expect(400);
-
-      const userCount = await prisma.user.count();
-
-      expect(userCount).toBe(1);
     });
 
     it('should ignore the role in request body if set', async () => {

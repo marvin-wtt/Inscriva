@@ -4,11 +4,25 @@ import { TokenService } from '#app/token/token.service';
 import ApiError from '#core/router/ApiError';
 import { TokenType } from '#generated/prisma/client.js';
 import { SessionService } from '#app/session/session.service';
-import { isPasswordMatch, passwordNeedsRehash } from '#core/encryption';
+import {
+  isPasswordMatch,
+  passwordNeedsRehash,
+  simulatePasswordMatch,
+} from '#core/encryption';
 import { BaseService } from '#core/base/BaseService';
 import { inject, injectable } from 'inversify';
 import { PasskeyService } from '#app/passkey/passkey.service';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
+
+// Per-account throttling: the IP limiter does little against credential
+// stuffing spread over many addresses. Past the free attempts, each failure
+// locks password sign-in for twice as long, up to an hour.
+const FREE_LOGIN_ATTEMPTS = 5;
+const LOGIN_BASE_DELAY_MS = 60 * 1000;
+const LOGIN_MAX_DELAY_MS = 60 * 60 * 1000;
+
+const invalidCredentials = () =>
+  new ApiError(httpStatus.BAD_REQUEST, 'Incorrect email or password.');
 
 @injectable()
 export class AuthService extends BaseService {
@@ -24,11 +38,25 @@ export class AuthService extends BaseService {
   async loginWithEmailPassword(email: string, password: string) {
     const user = await this.userService.getUserByEmail(email);
 
-    if (!user || !(await isPasswordMatch(password, user.password))) {
+    if (!user) {
+      await simulatePasswordMatch(password);
+      throw invalidCredentials();
+    }
+
+    if (user.loginLockedUntil && user.loginLockedUntil > new Date()) {
       throw new ApiError(
-        httpStatus.BAD_REQUEST,
-        'Incorrect email or password.',
+        httpStatus.TOO_MANY_REQUESTS,
+        'Too many failed sign-in attempts. Try again later.',
       );
+    }
+
+    if (!(await isPasswordMatch(password, user.password))) {
+      await this.registerFailedLogin(user.id);
+      throw invalidCredentials();
+    }
+
+    if (user.failedLoginAttempts > 0 || user.loginLockedUntil) {
+      await this.userService.clearFailedLogins(user.id);
     }
 
     if (passwordNeedsRehash(user.password)) {
@@ -82,8 +110,24 @@ export class AuthService extends BaseService {
       password,
       emailVerified: true,
     });
+    await this.userService.clearFailedLogins(user.id);
 
     await this.revokeAllUserTokens(user.id);
+  }
+
+  private async registerFailedLogin(userId: string): Promise<void> {
+    const failures = await this.userService.countFailedLogin(userId);
+
+    const excess = failures - FREE_LOGIN_ATTEMPTS;
+    if (excess < 0) {
+      return;
+    }
+
+    const delay = Math.min(
+      LOGIN_BASE_DELAY_MS * 2 ** excess,
+      LOGIN_MAX_DELAY_MS,
+    );
+    await this.userService.lockLogin(userId, new Date(Date.now() + delay));
   }
 
   /**

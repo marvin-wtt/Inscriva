@@ -3,7 +3,8 @@ import { APP_LOCALES, COUNTRY_LOCALES } from '@inscriva/common/locales';
 import { SUPPORTED_CURRENCIES, untranslated } from '@inscriva/common/utils';
 import { z, type ZodType } from 'zod';
 
-export const PasswordSchema = z.string().min(8).max(72);
+// argon2 has no 72-byte limit; 128 caps the hashing work
+export const PasswordSchema = z.string().min(8).max(128);
 
 // eslint-disable-next-line security/detect-unsafe-regex
 export const LocaleSchema = z.string().regex(/^[a-z]{2}(?:[_-][A-Z]{2})?$/);

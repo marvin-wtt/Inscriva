@@ -1,5 +1,22 @@
 export default {
   email: {
+    accountExists: {
+      subject: 'Tu as déjà un compte',
+      preview: 'Quelqu’un a essayé de créer un compte avec cette adresse.',
+      text: {
+        title: 'Tu as déjà un compte',
+        information:
+          'Quelqu’un a essayé de créer un nouveau compte avec cette adresse e-mail. Tu en as déjà un : connecte-toi, ou réinitialise ton mot de passe si tu l’as oublié.',
+        button: 'Se connecter',
+        accidental:
+          'Ce n’était pas toi ? Ignore simplement cet e-mail. Rien n’a changé.',
+      },
+      footer: {
+        cause:
+          '$t(email:footer.cause) quelqu’un a essayé de créer un compte avec cette adresse.',
+      },
+    },
+
     resetPassword: {
       subject: 'Réinitialise ton mot de passe',
       preview:

@@ -1,5 +1,21 @@
 export default {
   email: {
+    accountExists: {
+      subject: 'You already have an account',
+      preview: 'Someone tried to create an account with this address.',
+      text: {
+        title: 'You already have an account',
+        information:
+          'Someone tried to create a new account with this email address. You already have one: sign in, or reset your password if you forgot it.',
+        button: 'Sign in',
+        accidental: 'Wasn’t you? Just ignore this email. Nothing changed.',
+      },
+      footer: {
+        cause:
+          '$t(email:footer.cause) someone tried to create an account with this address.',
+      },
+    },
+
     resetPassword: {
       subject: 'Reset your password',
       preview: 'Choose a new password to get back into your account.',

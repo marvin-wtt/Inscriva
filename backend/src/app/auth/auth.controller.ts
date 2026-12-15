@@ -12,6 +12,7 @@ import { PasskeyService } from '#app/passkey/passkey.service';
 import { PasskeyOptionsResource } from '#app/passkey/passkey.resource';
 import type { User } from '#generated/prisma/client.js';
 import {
+  AccountExistsMessage,
   ResetPasswordMessage,
   VerifyEmailMessage,
 } from '#app/auth/auth.messages';
@@ -21,7 +22,7 @@ import { Config } from '#core/ioc/decorators';
 import { secureCookieOptions } from '#core/auth/cookie';
 import { SESSION_COOKIE } from '#app/auth/auth.cookies';
 import { SessionService } from '#app/session/session.service';
-import { isPasswordMatch } from '#core/encryption';
+import { isPasswordMatch, simulatePasswordMatch } from '#core/encryption';
 import { PASSKEY_REQUIRED } from '@inscriva/common/entities';
 
 @injectable()
@@ -43,6 +44,16 @@ export class AuthController extends BaseController {
       body: { name, email, password },
     } = await req.validate(validator.register);
     const locale = req.preferredLocale();
+
+    const existing = await this.userService.getUserByEmail(email);
+    if (existing) {
+      // The same answer, and about as slow, as for a new account; the owner
+      // learns of it by email instead
+      await simulatePasswordMatch(password);
+      await AccountExistsMessage.enqueue({ user: existing });
+      res.status(httpStatus.CREATED).json({ name, email, locale });
+      return;
+    }
 
     const user = await this.userService.createUser({
       name,

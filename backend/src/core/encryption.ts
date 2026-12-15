@@ -22,6 +22,14 @@ export const isPasswordMatch = async (
   return argon2.verify(userPassword, password);
 };
 
+let dummyHash: Promise<string> | undefined;
+
+/** The work of a real check, so an unknown account answers just as slowly. */
+export async function simulatePasswordMatch(password: string): Promise<void> {
+  dummyHash ??= encryptPassword(randomBytes(16).toString('hex'));
+  await argon2.verify(await dummyHash, password);
+}
+
 export function passwordNeedsRehash(userPassword: string): boolean {
   return isPasswordBcrypt(userPassword);
 }

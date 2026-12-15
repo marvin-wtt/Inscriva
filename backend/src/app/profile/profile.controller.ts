@@ -11,6 +11,11 @@ import { assertRecentAuth } from '#core/auth/auth.middleware';
 import { inject, injectable } from 'inversify';
 import { SESSION_COOKIE } from '#app/auth/auth.cookies';
 import { secureCookieOptions } from '#core/auth/cookie';
+import ApiError from '#core/router/ApiError';
+import {
+  isPasswordFromContext,
+  PASSWORD_FROM_CONTEXT_MESSAGE,
+} from '#core/validation/password';
 
 @injectable()
 export class ProfileController extends BaseController {
@@ -46,6 +51,20 @@ export class ProfileController extends BaseController {
     // How the account signs in; name and locale don't need it
     if (email !== undefined || password !== undefined) {
       assertRecentAuth(req);
+    }
+
+    if (password) {
+      const current = await this.userService.getUserByIdOrFail(userId);
+      const context = {
+        email: email ?? current.email,
+        name: name ?? current.name,
+      };
+      if (isPasswordFromContext(password, context)) {
+        throw new ApiError(
+          httpStatus.BAD_REQUEST,
+          PASSWORD_FROM_CONTEXT_MESSAGE,
+        );
+      }
     }
 
     // Mark email as unverified if it is updated

@@ -1,5 +1,6 @@
 import { z, type ZodType } from 'zod';
 import { PasswordSchema } from '#core/validation/helper';
+import { refinePasswordContext } from '#core/validation/password';
 import type {
   AuthConfirmData,
   LoginData,
@@ -8,11 +9,13 @@ import type {
 import { authenticationResponse } from '#app/passkey/passkey.validation';
 
 const register = z.object({
-  body: z.object({
-    name: z.string(),
-    email: z.email(),
-    password: PasswordSchema,
-  }),
+  body: z
+    .object({
+      name: z.string(),
+      email: z.email(),
+      password: PasswordSchema,
+    })
+    .superRefine(refinePasswordContext),
 });
 
 const login = z.object({
@@ -56,11 +59,13 @@ const forgotPassword = z.object({
 });
 
 const resetPassword = z.object({
-  body: z.object({
-    token: z.string(),
-    email: z.email(),
-    password: PasswordSchema,
-  }),
+  body: z
+    .object({
+      token: z.string(),
+      email: z.email(),
+      password: PasswordSchema,
+    })
+    .superRefine(refinePasswordContext),
 });
 
 const verifyEmail = z.object({

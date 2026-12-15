@@ -176,6 +176,15 @@ organization role.
   user's name or the app name. A blocklist of common passwords is left open
   until there is a well-known package for it
 
+> Implemented. Password sign-in locks for one minute after five failures,
+> doubling with each further failure up to an hour (`User.failedLoginAttempts`,
+> `loginLockedUntil`); a successful sign-in or password reset clears it. The
+> lock answers 429, which tells that an account exists — accepted, as the
+> attacker needs five guesses per address and passkey sign-in stays open.
+> Registering a taken address mails its owner (`AccountExistsMessage`). The
+> context check runs in the validation of every body with a new password, and
+> in the profile controller against the stored name and email.
+
 ## F. Account changes and notifications
 
 - **Email change** applies only after the new address is confirmed; the old

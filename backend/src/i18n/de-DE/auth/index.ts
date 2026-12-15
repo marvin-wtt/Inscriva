@@ -1,5 +1,22 @@
 export default {
   email: {
+    accountExists: {
+      subject: 'Du hast bereits ein Konto',
+      preview: 'Jemand wollte mit dieser Adresse ein Konto erstellen.',
+      text: {
+        title: 'Du hast bereits ein Konto',
+        information:
+          'Jemand wollte mit dieser E-Mail-Adresse ein neues Konto erstellen. Du hast schon eins: Melde dich an oder setze dein Passwort zurück, falls du es vergessen hast.',
+        button: 'Anmelden',
+        accidental:
+          'Das warst nicht du? Ignoriere diese E-Mail einfach. Es hat sich nichts geändert.',
+      },
+      footer: {
+        cause:
+          '$t(email:footer.cause) jemand mit dieser Adresse ein Konto erstellen wollte.',
+      },
+    },
+
     resetPassword: {
       subject: 'Setze dein Passwort zurück',
       preview: 'Wähle ein neues Passwort, um wieder Zugriff zu bekommen.',
