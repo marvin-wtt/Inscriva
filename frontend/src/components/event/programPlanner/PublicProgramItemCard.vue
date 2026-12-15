@@ -27,7 +27,7 @@
       v-if="item.description"
       class="text-caption text-grey-7"
     >
-      {{ to(item.description) }}
+      <linkified-text :text="to(item.description)" />
     </div>
   </div>
 </template>
@@ -35,6 +35,7 @@
 <script lang="ts" setup>
 import type { PublicProgramItem } from '@inscriva/common/entities';
 import { useObjectTranslation } from '@/composables/objectTranslation';
+import LinkifiedText from '@/components/common/LinkifiedText.vue';
 import PlanLetterIcon from '@/components/event/programPlanner/PlanLetterIcon.vue';
 import { DEFAULT_PROGRAM_ITEM_COLOR } from '@/utils/programItem';
 

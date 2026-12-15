@@ -34,31 +34,31 @@ const parts = computed<Part[]>(() => {
 
 // A render function, so no template whitespace leaks between the parts.
 const LinkifiedParts = () =>
-  h(
-    'span',
-    parts.value.map((part) =>
-      part.href
-        ? h(
-            'a',
-            {
-              href: part.href,
-              target: '_blank',
-              rel: 'noopener noreferrer nofollow',
-            },
-            part.text,
-          )
-        : part.text,
-    ),
+  parts.value.map((part) =>
+    part.href
+      ? h(
+          'a',
+          {
+            href: part.href,
+            target: '_blank',
+            rel: 'noopener noreferrer nofollow',
+          },
+          part.text,
+        )
+      : part.text,
   );
 </script>
 
 <template>
-  <linkified-parts />
+  <span class="linkified-text"><linkified-parts /></span>
 </template>
 
 <style scoped>
-a {
+/* Links from a render function carry no scope id. */
+.linkified-text :deep(a) {
   color: var(--md3-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
   overflow-wrap: anywhere;
 }
 </style>

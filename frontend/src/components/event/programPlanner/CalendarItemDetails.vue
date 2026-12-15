@@ -101,7 +101,10 @@
         />
         <div class="col">
           <div class="item-details__label">{{ t('label.description') }}</div>
-          <div class="item-details__notes">{{ to(item.description) }}</div>
+          <linkified-text
+            :text="to(item.description)"
+            class="item-details__notes block"
+          />
         </div>
       </div>
 
@@ -116,7 +119,10 @@
         />
         <div class="col">
           <div class="item-details__label">{{ t('label.notes') }}</div>
-          <div class="item-details__notes">{{ to(item.notes) }}</div>
+          <linkified-text
+            :text="to(item.notes)"
+            class="item-details__notes block"
+          />
         </div>
       </div>
     </div>
@@ -185,6 +191,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { RouteLocationRaw } from 'vue-router';
 import { useObjectTranslation } from '@/composables/objectTranslation';
+import LinkifiedText from '@/components/common/LinkifiedText.vue';
 import { formatMinutesAsTime, parseTimeToMinutes } from '@/utils/date';
 import {
   DEFAULT_PROGRAM_ITEM_COLOR,
@@ -303,6 +310,11 @@ const timeCell = computed<{ label: string; value: string } | null>(() => {
 
     width: min(400px, 92vw);
     padding: 16px 16px 0;
+
+    // Desktop has room for longer descriptions and notes
+    @media (min-width: 1024px) {
+      width: 480px;
+    }
   }
 
   &--sheet {
