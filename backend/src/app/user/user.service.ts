@@ -2,9 +2,10 @@ import type { Prisma, User } from '#generated/prisma/client.js';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
 import { encryptPassword } from '#core/encryption';
-import type {
-  AccountDeletionBlocker,
-  UserUpdateData,
+import {
+  type AccountDeletionBlocker,
+  EMAIL_TAKEN,
+  type UserUpdateData,
 } from '@inscriva/common/entities';
 import { BaseService } from '#core/base/BaseService';
 import { EventService } from '#app/event/event.service';
@@ -242,7 +243,9 @@ export class UserService extends BaseService {
       const user = await this.getUserByEmail(data.email);
 
       if (user && user.id !== userId) {
-        throw new ApiError(httpStatus.BAD_REQUEST, 'Email already taken');
+        throw new ApiError(httpStatus.BAD_REQUEST, 'Email already taken', {
+          code: EMAIL_TAKEN,
+        });
       }
     }
 

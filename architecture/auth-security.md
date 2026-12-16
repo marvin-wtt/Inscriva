@@ -183,7 +183,9 @@ account needs a strong second factor.
 > `#core/rate-limit`, in the limiters' store), so an unknown address locks just
 > like an existing one and the 429 reveals nothing. Passkey sign-in stays open
 > during a lock. Turned off with the other limiters by `RATE_LIMIT_DISABLED`.
-> Registering a taken address mails its owner (`AccountExistsMessage`). The
+> Registering a taken address mails its owner (`AccountExistsMessage`); an
+> email change to one is accepted and refused only on confirmation, which
+> only the inbox's owner sees (`EMAIL_TAKEN`). The
 > context check runs in the validation of every body with a new password, and
 > in the profile controller against the stored name and email.
 

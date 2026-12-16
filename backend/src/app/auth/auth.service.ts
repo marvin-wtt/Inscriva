@@ -124,12 +124,11 @@ export class AuthService extends BaseService {
     await this.revokeAllUserTokens(user.id);
   }
 
-  /** The address changes only once the new one is confirmed. */
+  /**
+   * The address changes only once the new one is confirmed. Whether another
+   * account uses it is checked then, so the answer here reveals nothing.
+   */
   async requestEmailChange(user: User, email: string): Promise<void> {
-    if (await this.userService.getUserByEmail(email)) {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'Email already taken');
-    }
-
     const token = await this.tokenService.generateChangeEmailToken(
       user.id,
       email,
