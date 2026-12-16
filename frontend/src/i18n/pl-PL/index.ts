@@ -37,6 +37,8 @@ export default {
   },
 
   service: {
+    passwordTooCommon:
+      'To hasło jest jednym z najczęściej używanych i łatwo je odgadnąć. Wybierz inne.',
     internal: 'Błąd wewnętrzny',
     invalidParams: 'Nieprawidłowe parametry.',
     notLoaded: 'Dane nie zostały jeszcze załadowane. Spróbuj ponownie.',

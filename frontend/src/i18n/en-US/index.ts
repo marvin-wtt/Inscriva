@@ -39,6 +39,8 @@ export default {
   },
 
   service: {
+    passwordTooCommon:
+      'This password is one of the most commonly used and easy to guess. Choose another one.',
     internal: 'Internal error',
     invalidParams: 'Invalid parameter(s).',
     notLoaded: 'The data is not loaded yet. Please try again.',

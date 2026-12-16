@@ -40,6 +40,8 @@ export default {
   },
 
   service: {
+    passwordTooCommon:
+      'Ce mot de passe fait partie des plus utilisés et se devine facilement. Choisissez-en un autre.',
     internal: 'Erreur interne',
     invalidParams: 'Paramètre(s) invalide(s).',
     notLoaded: 'Les données ne sont pas encore chargées. Veuillez réessayer.',

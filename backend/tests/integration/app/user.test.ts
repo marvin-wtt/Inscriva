@@ -129,7 +129,7 @@ describe('/api/v1/users/', () => {
         .send({
           name: 'NewName',
           email: 'test@email.com',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
           locale: 'en-US',
           role: 'USER',
           locked: false,
@@ -161,7 +161,7 @@ describe('/api/v1/users/', () => {
         .send({
           name: 'NewName',
           email: 'test@email.com',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
           locale: 'en-US',
           role: 'USER',
           locked: false,
@@ -176,7 +176,7 @@ describe('/api/v1/users/', () => {
         .send({
           name: 'NewName',
           email: 'test@email.com',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
           locale: 'en-US',
           role: 'USER',
           locked: false,
@@ -343,7 +343,7 @@ describe('/api/v1/users/', () => {
         await request()
           .patch(`/api/v1/users/${user.id}`)
           .send({
-            password: 'Password123',
+            password: 'Lantern-Harbor-413',
           })
           .auth(accessToken, { type: 'bearer' })
           .expect(200);

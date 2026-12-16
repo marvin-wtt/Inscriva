@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import config from '#config/index';
-import { isPasswordFromContext } from '#core/validation/password';
+import {
+  isCommonPassword,
+  isPasswordFromContext,
+} from '#core/validation/password';
 
 const context = { email: 'marlene.smith@example.com', name: 'Marlene Smith' };
 
@@ -28,5 +31,16 @@ describe('isPasswordFromContext', () => {
         email: 'li@x.io',
       }),
     ).toBe(false);
+  });
+});
+
+describe('isCommonPassword', () => {
+  it('refuses a listed password in any case', () => {
+    expect(isCommonPassword('password1')).toBe(true);
+    expect(isCommonPassword('PassWord1')).toBe(true);
+  });
+
+  it('accepts an unlisted password', () => {
+    expect(isCommonPassword('correct horse battery staple')).toBe(false);
   });
 });

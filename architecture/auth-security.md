@@ -172,8 +172,9 @@ account needs a strong second factor.
   Following NIST SP 800-63B: 8 to 128 characters (the 72-character maximum is a
   bcrypt leftover; passwords are hashed with argon2), no composition rules, and
   no passwords built from the context: the email address, its local part, the
-  user's name or the app name. A blocklist of common passwords is left open
-  until there is a well-known package for it
+  user's name or the app name. New passwords on the NCSC's list of the 100,000
+  most used ones (from SecLists, bundled in `backend/resources`) are refused,
+  ignoring case; existing ones still sign in
 
 > Implemented. Password sign-in locks for one minute after five failures,
 > doubling with each further failure up to an hour (`User.failedLoginAttempts`,

@@ -5,12 +5,22 @@ import { z, type ZodType } from 'zod';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
+  PASSWORD_TOO_COMMON,
 } from '@inscriva/common/domain/password';
+import {
+  isCommonPassword,
+  PASSWORD_TOO_COMMON_MESSAGE,
+} from '#core/validation/password';
 
+/** A new password; signing in takes any string. */
 export const PasswordSchema = z
   .string()
   .min(PASSWORD_MIN_LENGTH)
-  .max(PASSWORD_MAX_LENGTH);
+  .max(PASSWORD_MAX_LENGTH)
+  .refine((password) => !isCommonPassword(password), {
+    error: PASSWORD_TOO_COMMON_MESSAGE,
+    params: { errorCode: PASSWORD_TOO_COMMON },
+  });
 
 // eslint-disable-next-line security/detect-unsafe-regex
 export const LocaleSchema = z.string().regex(/^[a-z]{2}(?:[_-][A-Z]{2})?$/);

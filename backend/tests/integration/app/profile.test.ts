@@ -229,7 +229,7 @@ describe('/api/v1/profile', () => {
         user: { connect: { id: user.id } },
       });
 
-      const data = { password: 'Password1234' };
+      const data = { password: 'Lantern-Harbor-4142' };
 
       await request()
         .patch(`/api/v1/profile/`)
@@ -280,7 +280,7 @@ describe('/api/v1/profile', () => {
       await request()
         .patch(`/api/v1/profile/`)
         .auth(accessToken, { type: 'bearer' })
-        .send({ password: 'Password1234' })
+        .send({ password: 'Lantern-Harbor-4142' })
         .expect(403);
     });
 
@@ -303,7 +303,7 @@ describe('/api/v1/profile', () => {
       const accessToken = await generateAccessToken(user);
 
       const data = {
-        password: 'Password1234',
+        password: 'Lantern-Harbor-4142',
       };
 
       await request()

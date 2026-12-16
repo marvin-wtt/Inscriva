@@ -1,3 +1,4 @@
+import { PASSWORD_TOO_COMMON } from '@inscriva/common/domain/password';
 import { beforeEach, describe, expect, it } from 'vitest';
 import argon2 from 'argon2';
 import prisma from '../utils/prisma.js';
@@ -41,9 +42,23 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(201);
+    });
+
+    it('should refuse a commonly used password', async () => {
+      const { body } = await request()
+        .post('/api/v1/auth/register')
+        .send({
+          name: 'testuser',
+          email: 'test@email.net',
+          password: 'Password1',
+        })
+        .expect(400);
+
+      expect(body.errorCode).toBe(PASSWORD_TOO_COMMON);
+      expect(await prisma.user.count()).toBe(0);
     });
 
     it('should respond with the user profile when successful', async () => {
@@ -52,7 +67,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(201);
 
@@ -79,7 +94,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(201);
 
@@ -96,7 +111,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(201);
 
@@ -115,7 +130,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test(at)email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(400);
 
@@ -150,7 +165,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(201);
 
@@ -176,7 +191,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
           role: 'ADMIN',
         })
         .expect(201);
@@ -194,7 +209,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         name: 'testuser',
         email: 'test@email.net',
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       await request().post('/api/v1/auth/register').send(data).expect(201);
@@ -213,7 +228,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(201);
 
@@ -226,7 +241,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         name: 'testuser',
         email: 'test@email.net',
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       const { body } = await request()
@@ -242,7 +257,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         name: 'testuser',
         email: 'test@email.net',
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       const { body } = await request()
@@ -257,7 +272,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         name: 'testuser',
         email: 'test@email.net',
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       await request().post('/api/v1/auth/register').send(data).expect(201);
@@ -1082,7 +1097,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: context.token,
         email: context.user.email,
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       await request()
@@ -1097,7 +1112,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: context.token,
         email: context.user.email,
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       await request()
@@ -1119,7 +1134,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: context.token,
         email: context.user.email,
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       await request()
@@ -1141,7 +1156,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: 'SomeInvalidToken',
         email: context.user.email,
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       await request()
@@ -1156,7 +1171,7 @@ describe('/api/v1/auth', async () => {
           expired: true,
         }),
         email: context.user.email,
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       await request()
@@ -1182,7 +1197,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: context.token,
         email: 'invalid@email.net',
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       await request()

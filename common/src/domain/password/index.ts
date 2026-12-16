@@ -8,6 +8,9 @@ export const PASSWORD_MIN_LENGTH = 8;
 // argon2 has no 72-byte limit; 128 caps the hashing work
 export const PASSWORD_MAX_LENGTH = 128;
 
+/** The error code of a new password found on the common password list. */
+export const PASSWORD_TOO_COMMON = 'PASSWORD_TOO_COMMON';
+
 // Shorter words would reject too much by chance.
 const MIN_WORD_LENGTH = 4;
 

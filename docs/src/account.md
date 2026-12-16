@@ -13,8 +13,9 @@ settings are under _Profile menu → Account_, in three parts.
 
 ## Security
 
-- **Password**: choose one you don't use anywhere else. Forgotten it? Use
-  _Forgot password_ on the sign-in page.
+- **Password**: choose one you don't use anywhere else. Commonly used
+  passwords, such as `password1` or `qwertzuiop`, are refused. Forgotten it?
+  Use _Forgot password_ on the sign-in page.
 - **Passkeys**: sign in with your fingerprint, face or screen lock instead of
   your password and a code. Add one with _Add a passkey_; after you sign in
   with your password, some browsers save one for you. A passkey synced through
