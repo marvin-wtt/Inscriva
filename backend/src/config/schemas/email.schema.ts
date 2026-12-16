@@ -21,6 +21,21 @@ export const EmailEnvSchema = z.object({
   EMAIL_ADMIN: z
     .email()
     .describe('The email to send operational notifications to.'),
+  EMAIL_RATE_LIMIT: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      'Most emails sent per EMAIL_RATE_LIMIT_WINDOW, for a provider with a ' +
+        'sending limit; the rest wait. Unset sends without a limit.',
+    ),
+  EMAIL_RATE_LIMIT_WINDOW: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(60)
+    .describe('Minutes EMAIL_RATE_LIMIT counts over.'),
   SMTP_HOST: z
     .string()
     .default('localhost')

@@ -52,10 +52,8 @@ export class MailService {
         completed: 0,
         failed: 1000 * 60 * 60 * 24 * 14,
       },
-      limit: {
-        max: 49,
-        duration: 1000 * 60 * 30, // 30 minutes
-      },
+      // The provider's sending limit, if any; priorities pick what goes first
+      limit: config.email.rateLimit,
     });
   }
 

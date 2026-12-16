@@ -10,7 +10,7 @@ import {
 } from '#core/queue/Queue.js';
 
 type InternalJob<P> = Job<P> & {
-  priority: number; // default 100
+  priority: number; // default 1
   stalledCount: number;
   /** When it last became PENDING. */
   readyAt: Date;
@@ -435,8 +435,10 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
   }
 
   private normalizePriority(priority?: number): number {
+    // As the database driver's column default and BullMQ, which run
+    // jobs without a priority first
     if (priority == null || !Number.isFinite(priority)) {
-      return 100;
+      return 1;
     }
 
     // 1 is highest; avoid 0/negative

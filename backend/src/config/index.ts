@@ -235,6 +235,12 @@ const config = {
     replyTo: env.EMAIL_REPLY_TO,
     envelopeFrom: env.EMAIL_ENVELOPE_FROM ?? env.EMAIL_FROM,
     admin: env.EMAIL_ADMIN,
+    rateLimit: env.EMAIL_RATE_LIMIT
+      ? {
+          max: env.EMAIL_RATE_LIMIT,
+          duration: env.EMAIL_RATE_LIMIT_WINDOW * 60 * 1000,
+        }
+      : undefined,
     smtp: {
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,

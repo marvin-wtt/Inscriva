@@ -60,26 +60,28 @@ is over, however active. "Remember me" selects the longer pair.
 
 See [Email](./email).
 
-| Variable                     | Default      | Description                                                               |
-| ---------------------------- | ------------ | ------------------------------------------------------------------------- |
-| `EMAIL_DRIVER`               | `smtp`       | `smtp`, `mailjet` or `noop` (send nothing).                               |
-| **`EMAIL_FROM`**             |              | Sender of every email.                                                    |
-| **`EMAIL_ADMIN`**            |              | Receives the feedback users send from the app.                            |
-| `EMAIL_REPLY_TO`             |              | Where replies go, if not to `EMAIL_FROM`.                                 |
-| `EMAIL_ENVELOPE_FROM`        | `EMAIL_FROM` | Envelope sender (return path) for bounce reports.                         |
-| `SMTP_HOST`                  | `localhost`  | SMTP server.                                                              |
-| `SMTP_PORT`                  | `587`        | SMTP port.                                                                |
-| `SMTP_SECURE`                | by port      | TLS from the start. `true` on port 465, otherwise `false` (STARTTLS).     |
-| `SMTP_USERNAME`              |              | SMTP user.                                                                |
-| `SMTP_PASSWORD`              |              | SMTP password.                                                            |
-| `EMAIL_BOUNCE_IMAP_HOST`     |              | IMAP server of the bounce mailbox. Unset disables reading bounce reports. |
-| `EMAIL_BOUNCE_IMAP_PORT`     | `993`        | IMAP port.                                                                |
-| `EMAIL_BOUNCE_IMAP_SECURE`   | `true`       | TLS for IMAP.                                                             |
-| `EMAIL_BOUNCE_IMAP_USERNAME` |              | IMAP user.                                                                |
-| `EMAIL_BOUNCE_IMAP_PASSWORD` |              | IMAP password.                                                            |
-| `MAILJET_API_KEY`            |              | Required with `EMAIL_DRIVER=mailjet`.                                     |
-| `MAILJET_API_SECRET`         |              | Required with `EMAIL_DRIVER=mailjet`.                                     |
-| `MAILJET_WEBHOOK_SECRET`     |              | Secret path segment of the bounce webhook. Unset disables it.             |
+| Variable                     | Default      | Description                                                                                                                              |
+| ---------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `EMAIL_DRIVER`               | `smtp`       | `smtp`, `mailjet` or `noop` (send nothing).                                                                                              |
+| **`EMAIL_FROM`**             |              | Sender of every email.                                                                                                                   |
+| **`EMAIL_ADMIN`**            |              | Receives the feedback users send from the app.                                                                                           |
+| `EMAIL_REPLY_TO`             |              | Where replies go, if not to `EMAIL_FROM`.                                                                                                |
+| `EMAIL_ENVELOPE_FROM`        | `EMAIL_FROM` | Envelope sender (return path) for bounce reports.                                                                                        |
+| `EMAIL_RATE_LIMIT`           |              | Most emails sent per window, for a provider that limits sending. Unset: no limit. Sign-in and account emails go first, newsletters last. |
+| `EMAIL_RATE_LIMIT_WINDOW`    | `60`         | Minutes `EMAIL_RATE_LIMIT` counts over.                                                                                                  |
+| `SMTP_HOST`                  | `localhost`  | SMTP server.                                                                                                                             |
+| `SMTP_PORT`                  | `587`        | SMTP port.                                                                                                                               |
+| `SMTP_SECURE`                | by port      | TLS from the start. `true` on port 465, otherwise `false` (STARTTLS).                                                                    |
+| `SMTP_USERNAME`              |              | SMTP user.                                                                                                                               |
+| `SMTP_PASSWORD`              |              | SMTP password.                                                                                                                           |
+| `EMAIL_BOUNCE_IMAP_HOST`     |              | IMAP server of the bounce mailbox. Unset disables reading bounce reports.                                                                |
+| `EMAIL_BOUNCE_IMAP_PORT`     | `993`        | IMAP port.                                                                                                                               |
+| `EMAIL_BOUNCE_IMAP_SECURE`   | `true`       | TLS for IMAP.                                                                                                                            |
+| `EMAIL_BOUNCE_IMAP_USERNAME` |              | IMAP user.                                                                                                                               |
+| `EMAIL_BOUNCE_IMAP_PASSWORD` |              | IMAP password.                                                                                                                           |
+| `MAILJET_API_KEY`            |              | Required with `EMAIL_DRIVER=mailjet`.                                                                                                    |
+| `MAILJET_API_SECRET`         |              | Required with `EMAIL_DRIVER=mailjet`.                                                                                                    |
+| `MAILJET_WEBHOOK_SECRET`     |              | Secret path segment of the bounce webhook. Unset disables it.                                                                            |
 
 ## Storage
 

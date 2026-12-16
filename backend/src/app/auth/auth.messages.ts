@@ -1,5 +1,5 @@
 import type { User } from '#generated/prisma/client';
-import { MailBase } from '#core/mail/mail.base';
+import { MailBase, MailQueuePriority } from '#core/mail/mail.base';
 import type { Content } from '#core/mail/mail.types';
 import { generateWebUrl } from '#utils/url';
 import { resolveActionCardText } from '#core/mail/actionCardText';
@@ -11,6 +11,8 @@ import type {
 } from '#views/emails/types';
 
 abstract class UserMessage<T extends { user: User }> extends MailBase<T> {
+  static readonly queuePriority: number = MailQueuePriority.account;
+
   protected to() {
     return {
       name: this.payload.user.name,
@@ -145,6 +147,7 @@ export class ConfirmEmailChangeMessage extends MailBase<{
   token: string;
 }> {
   static readonly type = 'auth:confirm-email-change';
+  static readonly queuePriority: number = MailQueuePriority.account;
 
   protected to() {
     return { name: this.payload.user.name, address: this.payload.email };

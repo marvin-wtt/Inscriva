@@ -21,6 +21,18 @@ import logger from '#core/logger';
 import { MailableRegistry } from '#core/mail/mail.registry';
 import { resolve } from '#core/ioc/container';
 
+/**
+ * Queue order, 1 first. Every mail sets one, so the order doesn't depend on
+ * how a queue driver treats jobs without a priority.
+ */
+export const MailQueuePriority = {
+  /** Someone is waiting for it to sign in or set up their account. */
+  account: 1,
+  normal: 5,
+  /** Sent to many at once; must not hold up the rest. */
+  bulk: 10,
+} as const;
+
 export interface MailableCtor<P> {
   new (payload: P): MailBase<P>;
   readonly type: string;
@@ -230,8 +242,11 @@ export abstract class MailBase<P> {
     return;
   }
 
+  /** Where the mail queues; see {@link MailQueuePriority}. */
+  static readonly queuePriority: number = MailQueuePriority.normal;
+
   static jobOptions(): JobOptions | undefined {
-    return undefined;
+    return { priority: this.queuePriority };
   }
 
   static async enqueue<P>(this: MailableCtor<P>, payload: P): Promise<void> {
