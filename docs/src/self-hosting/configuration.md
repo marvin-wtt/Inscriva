@@ -56,6 +56,16 @@ is over, however active. "Remember me" selects the longer pair.
 | `TOKEN_EXPIRATION_RESET_PASSWORD` | `10`    | Minutes a password reset link stays valid.                |
 | `TOKEN_EXPIRATION_VERIFY_EMAIL`   | `10`    | Minutes an email verification link stays valid.           |
 
+## Passkeys
+
+Passkeys work without configuration: they are bound to the host of `APP_URL`.
+
+| Variable           | Default             | Description                                                                                                                                                                     |
+| ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WEBAUTHN_RP_ID`   | host of `APP_URL`   | The domain passkeys are bound to, such as `example.org` to use them on its subdomains too. Changing it later makes every registered passkey stop working.                       |
+| `WEBAUTHN_RP_NAME` | `APP_NAME`          | The name shown in the browser's passkey prompts.                                                                                                                                |
+| `WEBAUTHN_ORIGINS` | origin of `APP_URL` | Comma-separated origins the app is served from, when that is not only `APP_URL`. Each must be on `WEBAUTHN_RP_ID` or a subdomain of it, and use https (http only on localhost). |
+
 ## Email
 
 See [Email](./email).
