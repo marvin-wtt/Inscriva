@@ -16,7 +16,11 @@
         :title="t('section.password.title')"
         :summary="t('section.password.hint')"
       >
-        <password-settings-card @save="updateProfile" />
+        <password-settings-card
+          :name="profileStore.user?.name"
+          :email="profileStore.user?.email"
+          @save="updateProfile"
+        />
       </settings-section>
 
       <settings-section

@@ -74,6 +74,7 @@ export const NON_INDEXED_PATHS = [
   '/reset-password',
   '/verify-email',
   '/verify-otp',
+  '/secure-account',
   '/management',
   '/administration',
   '/settings',

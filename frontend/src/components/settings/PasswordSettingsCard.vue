@@ -1,50 +1,14 @@
 <template>
   <q-form @submit="onSave">
-    <div>
-      <div class="row q-col-gutter-md">
-        <q-input
+    <div class="row">
+      <div class="col-12 col-md-6">
+        <password-input
           v-model="data.password"
           :label="t('field.password.label')"
-          type="password"
-          autocomplete="new-password"
-          :rules="[
-            (val?: string) => !!val || t('field.password.rule.required'),
-            (val: string) =>
-              val.length > 7 || t('field.password.rule.minlength'),
-          ]"
-          lazy-rules
-          hide-bottom-space
-          outlined
-          rounded
-          color="primary"
-          class="col-12 col-md-6"
-        >
-          <template #prepend>
-            <q-icon name="password" />
-          </template>
-        </q-input>
-
-        <q-input
-          v-model="confirmPassword"
-          :label="t('field.confirmPassword.label')"
-          type="password"
-          autocomplete="new-password"
-          :rules="[
-            (val?: string) => !!val || t('field.confirmPassword.rule.required'),
-            (val: string) =>
-              val === data.password || t('field.confirmPassword.rule.match'),
-          ]"
-          lazy-rules
-          hide-bottom-space
-          outlined
-          rounded
-          color="primary"
-          class="col-12 col-md-6"
-        >
-          <template #prepend>
-            <q-icon name="password" />
-          </template>
-        </q-input>
+          :name
+          :email
+          policy
+        />
       </div>
     </div>
 
@@ -62,6 +26,13 @@
 import { useI18n } from 'vue-i18n';
 import type { ProfileUpdateData } from '@inscriva/common/entities';
 import { ref } from 'vue';
+import PasswordInput from '@/components/auth/PasswordInput.vue';
+
+const { name, email } = defineProps<{
+  /** The account's, which the new password must not contain */
+  name?: string | undefined;
+  email?: string | undefined;
+}>();
 
 const { t } = useI18n();
 
@@ -73,27 +44,15 @@ const data = ref({
   password: '',
 });
 
-const confirmPassword = ref<string>();
-
 function onSave() {
   emit('save', data.value);
 }
 </script>
 
-<style scoped></style>
-
 <i18n lang="yaml" locale="en">
 field:
   password:
     label: 'New Password'
-    rule:
-      required: 'The password is required.'
-      minlength: 'The password must be at least 8 characters.'
-  confirmPassword:
-    label: 'Confirm Password'
-    rule:
-      required: 'The password is required.'
-      match: 'The password does not match.'
 
 action:
   save: 'Update password'
@@ -103,14 +62,6 @@ action:
 field:
   password:
     label: 'Neues Passwort'
-    rule:
-      required: 'Das Passwort ist erforderlich.'
-      minlength: 'Das Passwort muss mindestens 8 Zeichen lang sein.'
-  confirmPassword:
-    label: 'Passwort bestätigen'
-    rule:
-      required: 'Das Passwort ist erforderlich.'
-      match: 'Die Passwörter stimmen nicht überein.'
 
 action:
   save: 'Passwort aktualisieren'
@@ -120,14 +71,6 @@ action:
 field:
   password:
     label: 'Nouveau mot de passe'
-    rule:
-      required: 'Le mot de passe est obligatoire.'
-      minlength: 'Le mot de passe doit contenir au moins 8 caractères.'
-  confirmPassword:
-    label: 'Confirmer le mot de passe'
-    rule:
-      required: 'Le mot de passe est obligatoire.'
-      match: 'Les mots de passe ne correspondent pas.'
 
 action:
   save: 'Mettre à jour le mot de passe'
@@ -137,14 +80,6 @@ action:
 field:
   password:
     label: 'Nowe hasło'
-    rule:
-      required: 'Hasło jest wymagane.'
-      minlength: 'Hasło musi mieć co najmniej 8 znaków.'
-  confirmPassword:
-    label: 'Potwierdź hasło'
-    rule:
-      required: 'Hasło jest wymagane.'
-      match: 'Hasła nie są zgodne.'
 
 action:
   save: 'Zaktualizuj hasło'
@@ -154,14 +89,6 @@ action:
 field:
   password:
     label: 'Nové heslo'
-    rule:
-      required: 'Heslo je povinné.'
-      minlength: 'Heslo musí mít alespoň 8 znaků.'
-  confirmPassword:
-    label: 'Potvrďte heslo'
-    rule:
-      required: 'Heslo je povinné.'
-      match: 'Hesla se neshodují.'
 
 action:
   save: 'Aktualizovat heslo'

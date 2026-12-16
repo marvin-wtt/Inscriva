@@ -9,8 +9,6 @@ export default {
   'forgot-password': {
     error:
       'Beim Zurücksetzen deines Passworts ist ein Fehler aufgetreten. Bitte versuche es erneut.',
-    success:
-      'Überprüfe deine E-Mails auf den Link zum Zurücksetzen des Passworts.',
   },
   'reset-password': {
     error:

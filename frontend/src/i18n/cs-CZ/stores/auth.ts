@@ -7,8 +7,6 @@ export default {
   },
   'forgot-password': {
     error: 'Při resetování hesla došlo k chybě. Zkuste to prosím znovu.',
-    success:
-      'Zkontrolujte svůj e-mail, kde najdete odkaz pro resetování hesla.',
   },
   'reset-password': {
     error: 'Při resetování hesla došlo k chybě. Zkuste to prosím znovu.',

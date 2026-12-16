@@ -1,7 +1,6 @@
 <template>
   <general-layout
     :navigation-items="items"
-    second-factor-optional
     :title="t('title')"
   >
     <template #toolbar>
@@ -10,13 +9,6 @@
 
     <template #navigation>
       <workspace-switcher rail />
-    </template>
-
-    <template
-      v-if="administratorNeedsTwoFactor"
-      #default
-    >
-      <second-factor-required admin />
     </template>
   </general-layout>
 </template>
@@ -28,14 +20,10 @@ import GeneralLayout from '@/components/layout/GeneralLayout.vue';
 import WorkspaceSwitcher from '@/components/layout/WorkspaceSwitcher.vue';
 import { computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth-store';
-import { useProfileStore } from '@/stores/profile-store';
-import { storeToRefs } from 'pinia';
-import SecondFactorRequired from '@/components/auth/SecondFactorRequired.vue';
 
 const { t } = useI18n();
 
 const authStore = useAuthStore();
-const { administratorNeedsTwoFactor } = storeToRefs(useProfileStore());
 
 onMounted(async () => {
   await authStore.init();

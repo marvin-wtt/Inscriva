@@ -1,73 +1,29 @@
 <template>
-  <q-page class="row justify-center content-center">
-    <q-card
-      class="auth-card col-xs-12 col-sm-8 col-md-6 col-lg-4"
-      :flat="quasar.screen.lt.sm"
-    >
-      <div class="auth-card-header">
-        <q-avatar
-          icon="mark_email_unread"
-          color="white"
-          text-color="primary"
-          size="64px"
-          class="auth-card-avatar"
-        />
-      </div>
-
-      <q-form
-        class="column no-wrap"
-        @submit="sendVerificationEmail"
-      >
-        <q-card-section
-          class="text-h5 text-weight-bold text-center q-pt-xl q-pb-xs"
-        >
-          {{ t('title') }}
-        </q-card-section>
-
-        <q-card-section
-          class="text-subtitle2 text-center text-grey-7 q-pt-none q-pb-sm"
-        >
-          {{ t('description') }}
-        </q-card-section>
-
-        <q-card-actions class="q-px-md q-pb-none">
-          <q-btn
-            :label="
-              countdown > 0
-                ? t('action.resendIn', { time: countdown })
-                : t('action.resend')
-            "
-            type="submit"
-            :loading
-            :disabled="countdown > 0"
-            color="primary"
-            size="lg"
-            class="full-width"
-            rounded
-          />
-        </q-card-actions>
-
-        <q-card-section
-          v-if="error"
-          class="text-negative text-center text-bold q-py-sm"
-        >
-          {{ error }}
-        </q-card-section>
-
-        <q-card-section class="text-center q-pt-sm q-pb-lg">
-          <q-btn
-            color="primary"
-            size="lg"
-            class="full-width"
-            :label="t('action.login')"
-            :to="{ name: 'login' }"
-            rounded
-            outline
-          />
-        </q-card-section>
-      </q-form>
-    </q-card>
-  </q-page>
+  <auth-panel
+    icon="mark_email_unread"
+    :title="t('title')"
+    :description="t('description')"
+    :back="{ name: 'login' }"
+    :error
+    @submit="sendVerificationEmail"
+  >
+    <template #actions>
+      <m-btn
+        :label="
+          countdown > 0
+            ? t('action.resendIn', { time: countdown })
+            : t('action.resend')
+        "
+        type="submit"
+        :loading
+        :disable="countdown > 0"
+        color="primary"
+        size="lg"
+        rounded
+        tonal
+      />
+    </template>
+  </auth-panel>
 </template>
 
 <script lang="ts" setup>
@@ -75,9 +31,8 @@ import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/stores/auth-store';
 import { storeToRefs } from 'pinia';
-import { useQuasar } from 'quasar';
+import AuthPanel from '@/components/auth/AuthPanel.vue';
 
-const quasar = useQuasar();
 const { t } = useI18n();
 
 const authStore = useAuthStore();

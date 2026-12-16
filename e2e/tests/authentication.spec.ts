@@ -128,9 +128,6 @@ test.describe('Authentication', () => {
       await registrationForm.getByTestId('name').fill('Test User');
       await registrationForm.getByTestId('email').fill('test@example.com');
       await registrationForm.getByTestId('password').fill('Password123#');
-      await registrationForm
-        .getByTestId('confirm-password')
-        .fill('Password123#');
 
       const registerResponse = page.waitForResponse(
         (resp) =>
@@ -172,7 +169,7 @@ test.describe('Authentication', () => {
       await loginForm.getByTestId('submit').click();
 
       // A new account sets up its second factor before anything else
-      await expect(page).toHaveURL(/\/management\/events$/);
+      await expect(page).toHaveURL(/\/secure-account(\?|$)/);
       await expect(page.getByTestId('second-factor-required')).toBeVisible();
     });
   });
@@ -191,8 +188,8 @@ test.describe('Authentication', () => {
       );
       await forgotPasswordForm.getByTestId('submit').click();
       expect((await forgotPasswordResponse).status()).toBe(204);
-      // Let the SPA's redirect settle, or Firefox aborts the `goto` below.
-      await expect(page).toHaveURL(/\/login$/);
+      // Let the SPA settle, or Firefox aborts the `goto` below.
+      await expect(page.getByTestId('forgot-password-sent')).toBeVisible();
 
       const email = await waitForMessageBySentTo('john@example.com');
       // See above: clear pending SPA requests so `setContent` can settle.
@@ -206,9 +203,6 @@ test.describe('Authentication', () => {
 
       const resetPasswordForm = page.getByTestId('reset-password-form');
       await resetPasswordForm.getByTestId('password').fill('NewPassword123#');
-      await resetPasswordForm
-        .getByTestId('confirm-password')
-        .fill('NewPassword123#');
 
       const resetPasswordResponse = page.waitForResponse(
         (resp) =>

@@ -7,8 +7,6 @@ export default {
   },
   'forgot-password': {
     error: 'Wystąpił błąd podczas resetowania hasła. Spróbuj ponownie.',
-    success:
-      'Sprawdź swoją skrzynkę e-mail, aby znaleźć link do resetowania hasła.',
   },
   'reset-password': {
     error: 'Wystąpił błąd podczas resetowania hasła. Spróbuj ponownie.',

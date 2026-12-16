@@ -50,6 +50,7 @@
     "./domain/*": "./dist/domain/*/index.js",
     "./locales": "./dist/locales.js",
     "./permissions": "./dist/permissions/index.js",
+    "./password": "./dist/password/index.js",
     "./privacy": "./dist/privacy/index.js",
     "./realtime": "./dist/realtime/index.js",
     "./routes": "./dist/routes/index.js",

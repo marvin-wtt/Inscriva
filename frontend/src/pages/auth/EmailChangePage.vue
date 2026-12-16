@@ -1,29 +1,11 @@
 <template>
-  <q-page class="row justify-center content-center">
-    <q-card
-      class="auth-card col-xs-12 col-sm-8 col-md-6 col-lg-4"
-      :flat="quasar.screen.lt.sm"
-    >
-      <div class="auth-card-header">
-        <q-avatar
-          :icon="action === 'confirm' ? 'mark_email_read' : 'restore'"
-          color="white"
-          text-color="primary"
-          size="64px"
-          class="auth-card-avatar"
-        />
-      </div>
-
-      <q-card-section
-        class="text-h5 text-weight-bold text-center q-pt-xl q-pb-xs"
-      >
-        {{ t(`${action}.title`) }}
-      </q-card-section>
-
-      <q-card-section
-        class="text-body2 text-center text-on-surface-variant q-pt-none q-pb-sm"
-        data-test="email-change-message"
-      >
+  <auth-panel
+    :icon="action === 'confirm' ? 'mark_email_read' : 'restore'"
+    :title="t(`${action}.title`)"
+    :error="form.error.value ? t('invalid') : null"
+  >
+    <template #description>
+      <span data-test="email-change-message">
         <q-spinner
           v-if="action === 'confirm' && form.isLoading.value"
           color="primary"
@@ -33,52 +15,38 @@
         <template v-else-if="!form.error.value">
           {{ t(`${action}.description`) }}
         </template>
-      </q-card-section>
+      </span>
+    </template>
 
-      <q-card-section
-        v-if="form.error.value"
-        class="text-negative text-center text-bold q-py-sm"
-        data-test="error"
-      >
-        {{ t('invalid') }}
-      </q-card-section>
-
-      <q-card-actions
+    <template #actions>
+      <m-btn
         v-if="action === 'revert' && !done"
-        class="q-px-md q-pb-none"
-      >
-        <m-btn
-          :label="t('revert.action')"
-          :loading="form.isLoading.value"
-          :disable="!token"
-          color="error"
-          size="lg"
-          class="full-width"
-          rounded
-          data-test="email-change-revert"
-          @click="run"
-        />
-      </q-card-actions>
-
-      <q-card-section class="text-center q-pt-sm q-pb-lg">
-        <m-btn
-          :label="t('login')"
-          :to="{ name: 'login' }"
-          color="primary"
-          size="lg"
-          class="full-width"
-          rounded
-          outline
-        />
-      </q-card-section>
-    </q-card>
-  </q-page>
+        :label="t('revert.action')"
+        :loading="form.isLoading.value"
+        :disable="!token"
+        color="error"
+        size="lg"
+        rounded
+        unelevated
+        data-test="email-change-revert"
+        @click="run"
+      />
+      <m-btn
+        :label="t('login')"
+        :to="{ name: 'login' }"
+        color="primary"
+        size="lg"
+        rounded
+        outline
+      />
+    </template>
+  </auth-panel>
 </template>
 
 <script lang="ts" setup>
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useQuasar } from 'quasar';
+import AuthPanel from '@/components/auth/AuthPanel.vue';
 import { useRoute } from 'vue-router';
 import { useAPIService } from '@/services/APIService';
 import { useFormSubmission } from '@/composables/formSubmission';
@@ -88,7 +56,6 @@ const { action } = defineProps<{
   action: 'confirm' | 'revert';
 }>();
 
-const quasar = useQuasar();
 const { t } = useI18n();
 const route = useRoute();
 const api = useAPIService();

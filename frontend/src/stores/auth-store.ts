@@ -7,7 +7,10 @@ import type {
 import { usePasskeyStore } from '@/stores/passkey-store';
 import { isPasskeyCeremonyCancelled, startAuthentication } from '@/lib/passkey';
 import { useRoute, useRouter } from 'vue-router';
-import type { RouteLocationRaw } from 'vue-router';
+import type {
+  RouteLocationNormalizedGeneric,
+  RouteLocationRaw,
+} from 'vue-router';
 import { useAuthBus } from '@/composables/bus';
 import { useFormSubmission } from '@/composables/formSubmission';
 import { useAction } from '@/composables/action';
@@ -18,7 +21,7 @@ import { createInitialAdmin } from '@/services/SetupService';
 import { isCustomAxiosError } from '@/services/AuthService';
 import { isAxiosError } from 'axios';
 import { createRetryScheduler } from '@/utils/retryScheduler';
-import { computed, readonly, ref } from 'vue';
+import { computed, readonly, ref, watch } from 'vue';
 
 // 'unknown' until the first session check settles, or while the server can't
 // answer.
@@ -52,12 +55,26 @@ export const useAuthStore = defineStore('auth', () => {
   // Only a confirmed logout blocks navigation; while 'unknown', the layout's
   // init() decides once the session state is known.
   router.beforeEach((to) => {
-    if (!to.meta.auth || status.value !== 'unauthenticated') {
+    if (!to.meta.auth) {
       return;
     }
-
-    return buildLoginRoute(to.fullPath);
+    if (status.value === 'unauthenticated') {
+      return buildLoginRoute(to.fullPath);
+    }
+    if (needsSecondFactor(to)) {
+      return buildSecureAccountRoute(to.fullPath);
+    }
   });
+
+  // The profile often arrives after the first navigation
+  watch(
+    () => needsSecondFactor(route),
+    (needed) => {
+      if (needed) {
+        void router.replace(buildSecureAccountRoute(route.fullPath));
+      }
+    },
+  );
 
   // An API request failed with 401: the session ended
   apiService.setOnUnauthenticated(() => {
@@ -92,6 +109,24 @@ export const useAuthStore = defineStore('auth', () => {
         origin: encodeURIComponent(origin),
       },
       replace: false,
+    };
+  }
+
+  // Every account sets up a second factor before anything else
+  function needsSecondFactor(to: RouteLocationNormalizedGeneric): boolean {
+    return (
+      !!to.meta.auth &&
+      !to.meta.secondFactorOptional &&
+      profileStore.secondFactorSetupRequired
+    );
+  }
+
+  function buildSecureAccountRoute(origin: string) {
+    return {
+      name: 'secure-account',
+      query: {
+        origin: encodeURIComponent(origin),
+      },
     };
   }
 
@@ -331,11 +366,9 @@ export const useAuthStore = defineStore('auth', () => {
     return outcome;
   }
 
+  // The page confirms the request itself, so this neither toasts nor navigates
   async function forgotPassword(email: string) {
-    await run('forgot-password', () => apiService.forgotPassword(email), {
-      feedback: 'result',
-    });
-    await router.push({ name: 'login' });
+    await run('forgot-password', () => apiService.forgotPassword(email));
   }
 
   async function resetPassword(password: string) {

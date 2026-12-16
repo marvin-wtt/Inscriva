@@ -55,15 +55,11 @@ export const useProfileStore = defineStore('profile', () => {
     () => profile.data.value?.role === 'ADMIN' && hasSecondFactor.value,
   );
 
-  const administratorNeedsTwoFactor = computed<boolean>(
-    () => profile.data.value?.role === 'ADMIN' && !hasSecondFactor.value,
-  );
-
   // Grants run out without a server round trip; re-check twice a minute.
   const now = ref(Date.now());
   setInterval(() => (now.value = Date.now()), 30_000);
 
-  // Everything past account settings waits for it
+  // Everything but account settings waits for it (see the auth store)
   const secondFactorSetupRequired = computed<boolean>(
     () => !!profile.data.value && !hasSecondFactor.value,
   );
@@ -111,7 +107,6 @@ export const useProfileStore = defineStore('profile', () => {
   return {
     user: profile.data,
     administrator,
-    administratorNeedsTwoFactor,
     hasSecondFactor,
     secondFactorSetupRequired,
     adminAccess,

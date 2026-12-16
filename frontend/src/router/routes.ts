@@ -4,6 +4,8 @@ import type { PermissionRequirement } from '@/composables/scopePermissions';
 declare module 'vue-router' {
   interface RouteMeta {
     auth?: boolean;
+    /** Open to a signed-in account without a second factor, to set one up. */
+    secondFactorOptional?: boolean;
     /** Needed to open an event page; EventManagementLayout redirects without it. */
     eventPermission?: PermissionRequirement<'event'>;
   }
@@ -174,6 +176,21 @@ const routes: RouteRecordRaw[] = [
         name: 'verify-otp',
         path: '',
         component: () => import('@/pages/auth/VerifyOtpPage.vue'),
+      },
+    ],
+  },
+  {
+    path: '/secure-account',
+    component: () => import('@/layouts/AuthenticationLayout.vue'),
+    meta: {
+      auth: true,
+      secondFactorOptional: true,
+    },
+    children: [
+      {
+        name: 'secure-account',
+        path: '',
+        component: () => import('@/pages/auth/SecureAccountPage.vue'),
       },
     ],
   },
@@ -491,6 +508,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/layouts/AccountSettingsLayout.vue'),
     meta: {
       auth: true,
+      secondFactorOptional: true,
     },
     children: [
       {
