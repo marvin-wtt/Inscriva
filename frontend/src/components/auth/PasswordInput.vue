@@ -58,7 +58,7 @@ import {
   isPasswordFromContext,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
-} from '@inscriva/common/password';
+} from '@inscriva/common/domain/password';
 import { appName } from '@/utils/appName';
 
 defineOptions({ inheritAttrs: false });

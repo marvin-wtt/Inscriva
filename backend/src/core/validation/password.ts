@@ -3,7 +3,7 @@ import config from '#config';
 import {
   isPasswordFromContext as isFromContext,
   type PasswordContext,
-} from '@inscriva/common/password';
+} from '@inscriva/common/domain/password';
 
 export type { PasswordContext };
 
