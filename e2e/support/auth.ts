@@ -41,7 +41,7 @@ export async function signIn(
   await loginForm.getByTestId('password').fill(password);
   await loginForm.getByTestId('submit').click();
 
-  await expect(page).toHaveURL(/\/verify-otp$/);
+  await expect(page).toHaveURL(/\/verify-otp(\?.*)?$/);
   await enterTotp(page, email);
   await expect(page).toHaveURL(/\/management\/events$/);
 }

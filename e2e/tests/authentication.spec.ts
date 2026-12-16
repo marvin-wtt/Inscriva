@@ -22,7 +22,7 @@ test.describe('Authentication', () => {
       // Every account has a second factor
       expect((await loginResponse).status()).toBe(403);
 
-      await expect(page).toHaveURL(/\/verify-otp$/);
+      await expect(page).toHaveURL(/\/verify-otp(\?.*)?$/);
       await enterTotp(page, 'john@example.com');
       await expect(page).toHaveURL(/\/management\/events$/);
     });
@@ -62,7 +62,7 @@ test.describe('Authentication', () => {
       await loginForm.getByTestId('submit').click();
       expect((await loginResponse).status()).toBe(403);
 
-      await expect(page).toHaveURL(/\/verify-otp$/);
+      await expect(page).toHaveURL(/\/verify-otp(\?.*)?$/);
 
       const totpForm = page.getByTestId('totp-form');
       const totp = await generateTotp(SEED_TOTP_SECRET);
@@ -99,7 +99,7 @@ test.describe('Authentication', () => {
       await loginForm.getByTestId('submit').click();
       expect((await loginResponse).status()).toBe(403);
 
-      await expect(page).toHaveURL(/\/verify-otp$/);
+      await expect(page).toHaveURL(/\/verify-otp(\?.*)?$/);
 
       const totpForm = page.getByTestId('totp-form');
       await totpForm
@@ -226,7 +226,7 @@ test.describe('Authentication', () => {
       await loginForm.getByTestId('submit').click();
       expect((await loginResponse).status()).toBe(403);
 
-      await expect(page).toHaveURL(/\/verify-otp$/);
+      await expect(page).toHaveURL(/\/verify-otp(\?.*)?$/);
       await enterTotp(page, 'john@example.com');
       await expect(page).toHaveURL(/\/management\/events$/);
     });

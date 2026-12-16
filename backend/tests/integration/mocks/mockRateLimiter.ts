@@ -5,14 +5,8 @@ vi.mock('#core/rate-limit/limiters', () => {
 
   return {
     authLimiter: passThrough,
-    refreshLimiter: passThrough,
+    passkeyChallengeLimiter: passThrough,
     generalLimiter: passThrough,
     staticLimiter: passThrough,
-    default: {
-      authLimiter: passThrough,
-      refreshLimiter: passThrough,
-      generalLimiter: passThrough,
-      staticLimiter: passThrough,
-    },
   };
 });
