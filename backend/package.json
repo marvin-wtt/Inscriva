@@ -53,6 +53,7 @@
     "db:studio": "prisma studio",
     "files:encrypt": "tsx prisma/scripts/encrypt-files.ts encrypt",
     "files:decrypt": "tsx prisma/scripts/encrypt-files.ts decrypt",
+    "totp": "tsx prisma/scripts/totp-codes.ts",
     "secrets:generate": "node ./scripts/generate-secrets.mjs",
     "typecheck": "tsc -p ./tsconfig.test.json",
     "test": "dotenv run -f .env.test -- vitest -c ./vitest.config.ts",
