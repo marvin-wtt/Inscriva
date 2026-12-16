@@ -245,11 +245,12 @@ import { useI18n } from 'vue-i18n';
 import { computed } from 'vue';
 import { initials as nameInitials } from '@/utils/initials';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
-import { useQuasar, type QSelectOption, type QMenuProps } from 'quasar';
+import { useQuasar, type QMenuProps } from 'quasar';
 import type { Profile } from '@inscriva/common/entities';
 import { useProfileStore } from '@/stores/profile-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { docsUrl } from '@/utils/docsUrl';
+import { APP_LANGUAGES, sameLanguage } from '@/utils/appLocale';
 
 const profileStore = useProfileStore();
 const authStore = useAuthStore();
@@ -264,13 +265,7 @@ const { hideLanguage = false } = defineProps<{
   hideLanguage?: boolean;
 }>();
 
-const locales = computed<QSelectOption[]>(() => [
-  { label: 'Deutsch', value: 'de-DE' },
-  { label: 'Français', value: 'fr-FR' },
-  { label: 'English', value: 'en-GB' },
-  { label: 'Polski', value: 'pl-PL' },
-  { label: 'Česky', value: 'cs-CZ' },
-]);
+const locales = APP_LANGUAGES;
 
 const profile = computed<Profile | undefined>(() => {
   return profileStore.user;
@@ -313,11 +308,6 @@ const languageMenuAnchor = computed<Pick<QMenuProps, 'anchor' | 'self'>>(() => {
     ? { anchor: 'top end', self: 'top start' }
     : { anchor: 'bottom end', self: 'top end' };
 });
-
-// `en-US` stays active for US browsers, so English matches either variant.
-function sameLanguage(a: string, b: string): boolean {
-  return a.split('-')[0] === b.split('-')[0];
-}
 
 function updateLocale(value: string) {
   locale.value = value;

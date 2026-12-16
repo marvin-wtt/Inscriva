@@ -1,72 +1,53 @@
 <template>
-  <div>
-    <div class="text-body2 text-on-surface-variant q-mb-md">
-      {{ t('description') }}
-    </div>
-
-    <q-list
-      separator
-      data-test="session-list"
+  <settings-group
+    :title="t('title')"
+    :description="t('description')"
+    data-test="session-list"
+  >
+    <settings-row
+      v-for="session in devices"
+      :key="session.id"
+      :icon="session.icon"
+      :label="session.label"
+      :caption="
+        t('lastActive', { date: d(session.lastUsedAt, 'dateTime') }) +
+        ' · ' +
+        t('signedIn', { date: d(session.startedAt, 'date') })
+      "
+      data-test="session"
     >
-      <q-item
-        v-for="session in devices"
-        :key="session.id"
-        class="q-px-none"
-        data-test="session"
-      >
-        <q-item-section avatar>
-          <q-icon :name="session.icon" />
-        </q-item-section>
+      <template #side>
+        <q-chip
+          v-if="session.current"
+          dense
+          class="q-ma-none"
+          color="primary-container"
+          text-color="on-primary-container"
+          :label="t('current')"
+        />
+        <m-btn
+          v-else
+          :label="t('action.signOut')"
+          color="primary"
+          text
+          :disable="loading"
+          data-test="session-sign-out"
+          @click="emit('signOut', session.id)"
+        />
+      </template>
+    </settings-row>
 
-        <q-item-section>
-          <q-item-label>{{ session.label }}</q-item-label>
-          <q-item-label caption>
-            {{ t('lastActive', { date: d(session.lastUsedAt, 'dateTime') }) }}
-          </q-item-label>
-          <q-item-label caption>
-            {{ t('signedIn', { date: d(session.startedAt, 'date') }) }}
-          </q-item-label>
-        </q-item-section>
-
-        <q-item-section side>
-          <q-chip
-            v-if="session.current"
-            dense
-            square
-            class="q-ma-none"
-            color="primary-container"
-            text-color="on-primary-container"
-            :label="t('current')"
-          />
-          <m-btn
-            v-else
-            :label="t('action.signOut')"
-            color="primary"
-            text
-            rounded
-            :disable="loading"
-            data-test="session-sign-out"
-            @click="emit('signOut', session.id)"
-          />
-        </q-item-section>
-      </q-item>
-    </q-list>
-
-    <div
+    <settings-row
       v-if="hasOthers"
-      class="row q-mt-md"
-    >
-      <m-btn
-        :label="t('action.signOutOthers')"
-        color="error"
-        tonal
-        rounded
-        :loading
-        data-test="session-sign-out-others"
-        @click="emit('signOutOthers')"
-      />
-    </div>
-  </div>
+      icon="logout"
+      :label="t('action.signOutOthers')"
+      danger
+      clickable
+      :disable="loading"
+      data-test="session-sign-out-others"
+      @click="emit('signOutOthers')"
+    />
+  </settings-group>
 </template>
 
 <script lang="ts" setup>
@@ -74,6 +55,8 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { parseUserAgent } from '@/utils/userAgent';
 import type { UserSession } from '@inscriva/common/entities';
+import SettingsGroup from '@/components/settings/SettingsGroup.vue';
+import SettingsRow from '@/components/settings/SettingsRow.vue';
 
 const { t, d } = useI18n();
 
@@ -119,6 +102,7 @@ function describeDevice(session: UserSession) {
 </script>
 
 <i18n lang="yaml" locale="en">
+title: 'Signed-in devices'
 description: 'Devices and apps currently signed in to your account. Sign out any you do not recognise.'
 browserOn: '{browser} on {os}'
 unknownDevice: 'Unknown device'
@@ -131,6 +115,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="de">
+title: 'Angemeldete Geräte'
 description: 'Geräte und Apps, die gerade bei deinem Konto angemeldet sind. Melde alle ab, die du nicht kennst.'
 browserOn: '{browser} auf {os}'
 unknownDevice: 'Unbekanntes Gerät'
@@ -143,6 +128,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+title: 'Appareils connectés'
 description: 'Appareils et applications actuellement connectés à votre compte. Déconnectez ceux que vous ne reconnaissez pas.'
 browserOn: '{browser} sur {os}'
 unknownDevice: 'Appareil inconnu'
@@ -155,6 +141,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+title: 'Zalogowane urządzenia'
 description: 'Urządzenia i aplikacje zalogowane obecnie na Twoje konto. Wyloguj te, których nie rozpoznajesz.'
 browserOn: '{browser} w systemie {os}'
 unknownDevice: 'Nieznane urządzenie'
@@ -167,6 +154,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+title: 'Přihlášená zařízení'
 description: 'Zařízení a aplikace, které jsou právě přihlášené k vašemu účtu. Odhlaste ta, která nepoznáváte.'
 browserOn: '{browser} v systému {os}'
 unknownDevice: 'Neznámé zařízení'

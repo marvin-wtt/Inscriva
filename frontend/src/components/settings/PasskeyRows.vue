@@ -1,90 +1,63 @@
 <template>
-  <div>
-    <div class="text-body2 text-on-surface-variant q-mb-md">
-      {{ t('description') }}
-    </div>
+  <!-- The passkey rows of a settings group, ending in "Add a passkey". -->
+  <settings-row
+    v-for="passkey in passkeys"
+    :key="passkey.id"
+    :icon="passkey.backedUp ? 'cloud_done' : 'key'"
+    :label="passkey.name"
+    :caption="caption(passkey)"
+    data-test="passkey"
+  >
+    <template #side>
+      <div class="row no-wrap">
+        <m-btn
+          icon="edit"
+          color="on-surface-variant"
+          flat
+          round
+          :aria-label="t('action.rename')"
+          data-test="passkey-rename"
+          @click="onRename(passkey)"
+        />
+        <m-btn
+          icon="delete"
+          color="error"
+          flat
+          round
+          :aria-label="t('action.remove')"
+          data-test="passkey-remove"
+          @click="onRemove(passkey)"
+        />
+      </div>
+    </template>
+  </settings-row>
 
-    <q-list
-      v-if="passkeys.length > 0"
-      separator
-      data-test="passkey-list"
+  <settings-row
+    v-if="supported"
+    icon="add"
+    :label="t('action.add')"
+    :caption="t('addCaption')"
+    accent
+    clickable
+    :disable="loading"
+    data-test="passkey-add"
+    @click="emit('add')"
+  >
+    <template
+      v-if="loading"
+      #side
     >
-      <q-item
-        v-for="passkey in passkeys"
-        :key="passkey.id"
-        class="q-px-none"
-        data-test="passkey"
-      >
-        <q-item-section avatar>
-          <q-icon name="key" />
-        </q-item-section>
-
-        <q-item-section>
-          <q-item-label>{{ passkey.name }}</q-item-label>
-          <q-item-label caption>
-            <q-icon
-              :name="passkey.backedUp ? 'cloud_done' : 'smartphone'"
-              size="xs"
-            />
-            {{ passkey.backedUp ? t('synced') : t('deviceOnly') }}
-          </q-item-label>
-          <q-item-label caption>
-            {{
-              passkey.lastUsedAt
-                ? t('lastUsed', { date: d(passkey.lastUsedAt, 'dateTime') })
-                : t('neverUsed')
-            }}
-            ·
-            {{ t('added', { date: d(passkey.createdAt, 'date') }) }}
-          </q-item-label>
-        </q-item-section>
-
-        <q-item-section side>
-          <div class="row no-wrap">
-            <m-btn
-              icon="edit"
-              color="primary"
-              text
-              round
-              :aria-label="t('action.rename')"
-              data-test="passkey-rename"
-              @click="onRename(passkey)"
-            />
-            <m-btn
-              icon="delete"
-              color="error"
-              text
-              round
-              :aria-label="t('action.remove')"
-              data-test="passkey-remove"
-              @click="onRemove(passkey)"
-            />
-          </div>
-        </q-item-section>
-      </q-item>
-    </q-list>
-
-    <div
-      v-if="supported"
-      class="row q-mt-md"
-    >
-      <m-btn
-        :label="t('action.add')"
-        icon="add"
+      <q-spinner
         color="primary"
-        rounded
-        :loading
-        data-test="passkey-add"
-        @click="emit('add')"
+        size="20px"
       />
-    </div>
-    <div
-      v-else
-      class="text-body2 text-on-surface-variant q-mt-md"
-    >
-      {{ t('unsupported') }}
-    </div>
-  </div>
+    </template>
+  </settings-row>
+  <settings-row
+    v-else
+    icon="block"
+    :label="t('unsupported')"
+  />
 </template>
 
 <script lang="ts" setup>
@@ -92,6 +65,7 @@ import { useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import type { Passkey } from '@inscriva/common/entities';
 import { passkeysSupported } from '@/lib/passkey';
+import SettingsRow from '@/components/settings/SettingsRow.vue';
 
 const { t, d } = useI18n();
 const quasar = useQuasar();
@@ -108,6 +82,15 @@ const emit = defineEmits<{
 }>();
 
 const supported = passkeysSupported();
+
+function caption(passkey: Passkey): string {
+  return [
+    passkey.backedUp ? t('synced') : t('deviceOnly'),
+    passkey.lastUsedAt
+      ? t('lastUsed', { date: d(passkey.lastUsedAt, 'dateTime') })
+      : t('neverUsed'),
+  ].join(' · ');
+}
 
 const cancel = {
   label: t('action.cancel'),
@@ -161,12 +144,11 @@ function onRemove(passkey: Passkey) {
 </script>
 
 <i18n lang="yaml" locale="en">
-description: 'Sign in with your fingerprint, face or screen lock instead of your password and a code. A passkey on your phone also works on your computer: choose “use a phone” when signing in and scan the QR code.'
+addCaption: 'Sign in with your fingerprint, face or screen lock.'
 synced: 'Synced across your devices'
 deviceOnly: 'Only on this device'
 lastUsed: 'Last used {date}'
 neverUsed: 'Not used yet'
-added: 'added {date}'
 unsupported: 'This browser doesn’t support passkeys.'
 rename:
   title: 'Rename passkey'
@@ -182,12 +164,11 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="de">
-description: 'Melde dich mit Fingerabdruck, Gesicht oder Bildschirmsperre an statt mit Passwort und Code. Ein Passkey auf deinem Handy funktioniert auch am Computer: Wähle bei der Anmeldung „Handy verwenden“ und scanne den QR-Code.'
+addCaption: 'Melde dich mit Fingerabdruck, Gesicht oder Bildschirmsperre an.'
 synced: 'Auf deinen Geräten synchronisiert'
 deviceOnly: 'Nur auf diesem Gerät'
 lastUsed: 'Zuletzt verwendet {date}'
 neverUsed: 'Noch nicht verwendet'
-added: 'hinzugefügt am {date}'
 unsupported: 'Dieser Browser unterstützt keine Passkeys.'
 rename:
   title: 'Passkey umbenennen'
@@ -203,12 +184,11 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-description: 'Connectez-vous avec votre empreinte, votre visage ou le verrouillage de l’écran au lieu du mot de passe et d’un code. Une clé d’accès sur votre téléphone fonctionne aussi sur votre ordinateur : choisissez « utiliser un téléphone » lors de la connexion et scannez le code QR.'
+addCaption: 'Connectez-vous avec votre empreinte, votre visage ou le verrouillage de l’écran.'
 synced: 'Synchronisée sur vos appareils'
 deviceOnly: 'Uniquement sur cet appareil'
 lastUsed: 'Dernière utilisation {date}'
 neverUsed: 'Pas encore utilisée'
-added: 'ajoutée le {date}'
 unsupported: 'Ce navigateur ne prend pas en charge les clés d’accès.'
 rename:
   title: 'Renommer la clé d’accès'
@@ -224,12 +204,11 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-description: 'Loguj się odciskiem palca, twarzą lub blokadą ekranu zamiast hasłem i kodem. Klucz dostępu na telefonie działa też na komputerze: przy logowaniu wybierz „użyj telefonu” i zeskanuj kod QR.'
+addCaption: 'Loguj się odciskiem palca, twarzą lub blokadą ekranu.'
 synced: 'Synchronizowany między urządzeniami'
 deviceOnly: 'Tylko na tym urządzeniu'
 lastUsed: 'Ostatnio użyty {date}'
 neverUsed: 'Jeszcze nie użyty'
-added: 'dodany {date}'
 unsupported: 'Ta przeglądarka nie obsługuje kluczy dostępu.'
 rename:
   title: 'Zmień nazwę klucza dostępu'
@@ -245,12 +224,11 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-description: 'Přihlaste se otiskem prstu, obličejem nebo zámkem obrazovky místo hesla a kódu. Přístupový klíč v telefonu funguje i na počítači: při přihlášení zvolte „použít telefon“ a naskenujte QR kód.'
+addCaption: 'Přihlaste se otiskem prstu, obličejem nebo zámkem obrazovky.'
 synced: 'Synchronizováno mezi zařízeními'
 deviceOnly: 'Pouze na tomto zařízení'
 lastUsed: 'Naposledy použito {date}'
 neverUsed: 'Zatím nepoužito'
-added: 'přidáno {date}'
 unsupported: 'Tento prohlížeč nepodporuje přístupové klíče.'
 rename:
   title: 'Přejmenovat přístupový klíč'

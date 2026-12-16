@@ -20,3 +20,17 @@ export function appLocaleFor(browserLocale: string | undefined): string {
 
   return LANGUAGE_LOCALES[language] ?? 'en-GB';
 }
+
+/** The languages the app is translated into, each named in itself. */
+export const APP_LANGUAGES = [
+  { label: 'Deutsch', value: 'de-DE' },
+  { label: 'Français', value: 'fr-FR' },
+  { label: 'English', value: 'en-GB' },
+  { label: 'Polski', value: 'pl-PL' },
+  { label: 'Česky', value: 'cs-CZ' },
+] as const;
+
+// `en-US` stays active for US browsers, so English matches either variant.
+export function sameLanguage(a: string, b: string): boolean {
+  return a.split('-')[0]?.toLowerCase() === b.split('-')[0]?.toLowerCase();
+}

@@ -514,10 +514,11 @@ const routes: RouteRecordRaw[] = [
         path: 'security',
         component: () => import('@/pages/settings/SecuritySettingsPage.vue'),
       },
+      // Folded into the profile page; kept for old links.
       {
         name: 'settings.account',
         path: 'account',
-        component: () => import('@/pages/settings/AccountSettingsPage.vue'),
+        redirect: { name: 'settings.profile' },
       },
     ],
   },

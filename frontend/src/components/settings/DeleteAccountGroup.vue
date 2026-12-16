@@ -1,82 +1,63 @@
 <template>
-  <danger-card icon="delete_forever">
-    <div class="text-subtitle1 text-weight-medium text-error">
-      {{ t('title') }}
-    </div>
-    <div class="text-body2 text-on-surface-variant q-mt-xs">
-      {{ t('disclaimer.description') }}
-    </div>
-
-    <template #body>
-      <div
-        v-if="blocked"
-        class="blockers rounded-md q-pa-md q-mb-md"
-        data-test="account-deletion-blockers"
-      >
-        <div class="row items-center no-wrap q-gutter-xs">
-          <q-icon
-            name="block"
-            size="18px"
-          />
-          <span class="text-body2 text-weight-medium">
-            {{ t('blockers.title') }}
-          </span>
-        </div>
-        <div class="text-body2 q-mt-xs">
-          {{ t('blockers.description') }}
-        </div>
-        <ul class="blockers__list text-body2 q-mt-sm">
+  <settings-group
+    :title="t('title')"
+    :description="t('disclaimer.description')"
+    danger
+  >
+    <q-item class="consequences">
+      <q-item-section>
+        <ul class="text-body2 text-on-surface-variant q-my-none">
           <li
-            v-for="blocker in blockers"
-            :key="`${blocker.type}-${blocker.id}`"
+            v-for="key in consequences"
+            :key="key"
           >
-            <router-link :to="blockerRoute(blocker)">
-              {{ blocker.type === 'event' ? to(blocker.name) : blocker.name }}
-            </router-link>
-            <span class="blockers__kind"
-              >· {{ t(`blockers.${blocker.type}`) }}</span
-            >
+            {{ t(`disclaimer.${key}`) }}
           </li>
         </ul>
-      </div>
+      </q-item-section>
+    </q-item>
 
-      <ul class="consequences text-body2 text-on-surface-variant">
-        <li
-          v-for="key in consequences"
-          :key="key"
-        >
+    <template v-if="blocked">
+      <q-item
+        class="blockers"
+        data-test="account-deletion-blockers"
+      >
+        <q-item-section avatar>
           <q-icon
-            name="remove"
-            size="16px"
-            class="consequences__bullet"
+            name="block"
+            color="error"
           />
-          <span>{{ t(`disclaimer.${key}`) }}</span>
-        </li>
-      </ul>
-
-      <div class="irreversible row items-center no-wrap q-gutter-xs">
-        <q-icon
-          name="error_outline"
-          size="16px"
-        />
-        <span class="text-body2 text-weight-medium">
-          {{ t('disclaimer.irreversible') }}
-        </span>
-      </div>
-    </template>
-
-    <template #actions>
-      <m-btn
-        :label="t('action.delete')"
-        icon="delete_forever"
-        tonal
-        error
-        :disable="blocked"
-        data-test="account-delete"
-        @click="emit('delete')"
+        </q-item-section>
+        <q-item-section>
+          <q-item-label class="text-weight-medium">
+            {{ t('blockers.title') }}
+          </q-item-label>
+          <q-item-label caption>
+            {{ t('blockers.description') }}
+          </q-item-label>
+        </q-item-section>
+      </q-item>
+      <settings-row
+        v-for="blocker in blockers"
+        :key="`${blocker.type}-${blocker.id}`"
+        :icon="BLOCKER_ICONS[blocker.type]"
+        :label="blocker.type === 'event' ? to(blocker.name) : blocker.name"
+        :caption="t(`blockers.${blocker.type}`)"
+        :to="blockerRoute(blocker)"
       />
     </template>
-  </danger-card>
+
+    <settings-row
+      icon="delete_forever"
+      :label="t('action.delete')"
+      :caption="t('disclaimer.irreversible')"
+      danger
+      clickable
+      :disable="blocked"
+      data-test="account-delete"
+      @click="emit('delete')"
+    />
+  </settings-group>
 </template>
 
 <script lang="ts" setup>
@@ -84,7 +65,8 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { AccountDeletionBlocker } from '@inscriva/common/entities';
 import type { RouteLocationRaw } from 'vue-router';
-import DangerCard from '@/components/common/DangerCard.vue';
+import SettingsGroup from '@/components/settings/SettingsGroup.vue';
+import SettingsRow from '@/components/settings/SettingsRow.vue';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 
 const { t } = useI18n();
@@ -98,6 +80,12 @@ const { blockers } = defineProps<{
 const emit = defineEmits<{
   (e: 'delete'): void;
 }>();
+
+const BLOCKER_ICONS: Record<AccountDeletionBlocker['type'], string> = {
+  event: 'event',
+  newsletter: 'campaign',
+  organization: 'corporate_fare',
+};
 
 const blocked = computed(() => !!blockers && blockers.length > 0);
 
@@ -130,50 +118,17 @@ const consequences = [
 </script>
 
 <style lang="scss" scoped>
-.consequences {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.consequences,
+.blockers {
+  padding: 12px 20px;
+}
 
-  li {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-  }
+.consequences ul {
+  padding-left: 1.25rem;
 
   li + li {
     margin-top: 4px;
   }
-
-  &__bullet {
-    flex: 0 0 auto;
-    margin-top: 2px;
-    opacity: 0.6;
-  }
-}
-
-.blockers {
-  background: var(--md3-warning-container);
-  color: var(--md3-on-warning-container);
-
-  &__list {
-    margin: 0;
-    padding-left: 20px;
-  }
-
-  &__kind {
-    opacity: 0.7;
-  }
-
-  a {
-    color: inherit;
-    font-weight: 500;
-  }
-}
-
-.irreversible {
-  margin-top: 12px;
-  color: var(--md3-error);
 }
 </style>
 
