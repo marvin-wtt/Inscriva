@@ -75,11 +75,11 @@ export const fixtures: EmailFixture[] = [
     template: 'verify-email',
     subject: 'Confirm your email address',
     context: {
-      preview: 'One click and your account is ready.',
+      preview: 'Confirm your address to finish setting up your account.',
       reason: 'You are receiving this email because you created an account.',
       title: 'Confirm your email address',
       information:
-        'One last step: confirm that this address is yours. You can sign in right after.',
+        'Thanks for creating an account. Please confirm your email address to finish setting it up. You can sign in right after.',
       button: 'Confirm email address',
       accidental: 'Didn’t create an account? Just ignore this email.',
       url,

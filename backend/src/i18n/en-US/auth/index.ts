@@ -2,11 +2,11 @@ export default {
   email: {
     confirmEmailChange: {
       subject: 'Confirm your new email address',
-      preview: 'One click and your account uses this address.',
+      preview: 'Confirm your new address to start using it.',
       text: {
         title: 'Confirm your new email address',
         information:
-          'Confirm that {{email}} is yours. Your account switches to it once you do.',
+          'You asked to change the email address of your account to {{email}}. Please confirm it so your account can switch to this address.',
         button: 'Confirm email address',
         accidental:
           'Didn’t ask for this? Just ignore this email. Nothing changes.',
@@ -98,11 +98,11 @@ export default {
 
     verifyEmail: {
       subject: 'Confirm your email address',
-      preview: 'One click and your account is ready.',
+      preview: 'Confirm your address to finish setting up your account.',
       text: {
         title: 'Confirm your email address',
         information:
-          'One last step: confirm that this address is yours. You can sign in right after.',
+          'Thanks for creating an account. Please confirm your email address to finish setting it up. You can sign in right after.',
         button: 'Confirm email address',
         accidental: 'Didn’t create an account? Just ignore this email.',
       },

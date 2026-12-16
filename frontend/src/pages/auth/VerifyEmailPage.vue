@@ -72,46 +72,41 @@ async function sendVerificationEmail() {
 </script>
 
 <i18n lang="yaml" locale="en">
-title: 'Verify your email'
-description: 'We have sent a verification email to your email address. Please click on the link in the email to verify your account.'
+title: 'Check your inbox'
+description: 'We sent you a link to confirm your email address. Open it and you can sign in right after. Nothing arrived? Check your spam folder or send it again.'
 action:
-  login: 'Login'
-  resend: 'Resend'
-  resendIn: 'Resend in {time}s'
+  resend: 'Send again'
+  resendIn: 'Send again in {time}s'
 </i18n>
 
 <i18n lang="yaml" locale="de">
-title: 'E-Mail bestätigen'
-description: 'Wir haben eine Bestätigungs-E-Mail an deine Adresse gesendet. Bitte klicke auf den Link, um dein Konto zu verifizieren.'
+title: 'Schau in dein Postfach'
+description: 'Wir haben dir einen Link geschickt, mit dem du deine E-Mail-Adresse bestätigst. Öffne ihn, danach kannst du dich direkt anmelden. Nichts angekommen? Schau in deinen Spam-Ordner oder lass ihn dir erneut senden.'
 action:
-  login: 'Anmelden'
   resend: 'Erneut senden'
   resendIn: 'Erneut senden in {time}s'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-title: 'Vérifiez votre adresse e-mail'
-description: 'Nous vous avons envoyé un e-mail de vérification à votre adresse. Veuillez cliquer sur le lien pour vérifier votre compte.'
+title: 'Consulte ta boîte mail'
+description: 'Nous t’avons envoyé un lien pour confirmer ton adresse e-mail. Ouvre-le et tu pourras te connecter juste après. Rien reçu ? Vérifie tes spams ou renvoie-le.'
 action:
-  login: 'Connexion'
   resend: 'Renvoyer'
   resendIn: 'Renvoyer dans {time}s'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-title: 'Potwierdź adres e-mail'
-description: 'Wysłaliśmy wiadomość potwierdzającą na Twój adres e-mail. Kliknij w link, aby zweryfikować swoje konto.'
+title: 'Sprawdź skrzynkę'
+description: 'Wysłaliśmy Ci link do potwierdzenia adresu e-mail. Otwórz go, a zaraz potem możesz się zalogować. Nic nie dotarło? Sprawdź folder spam lub wyślij link ponownie.'
 action:
-  login: 'Zaloguj się'
   resend: 'Wyślij ponownie'
   resendIn: 'Wyślij ponownie za {time}s'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-title: 'Potvrďte e-mail'
-description: 'Odeslali jsme potvrzovací e-mail na vaši adresu. Klikněte na odkaz pro ověření vašeho účtu.'
+title: 'Mrkni do schránky'
+description: 'Poslali jsme ti odkaz pro potvrzení e-mailové adresy. Otevři ho a hned potom se můžeš přihlásit. Nic nepřišlo? Zkontroluj složku se spamem nebo si ho pošli znovu.'
 action:
-  login: 'Přihlásit se'
-  resend: 'Znovu odeslat'
-  resendIn: 'Znovu odeslat za {time}s'
+  resend: 'Poslat znovu'
+  resendIn: 'Poslat znovu za {time}s'
 </i18n>

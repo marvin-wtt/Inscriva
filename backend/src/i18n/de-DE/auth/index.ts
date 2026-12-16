@@ -2,11 +2,11 @@ export default {
   email: {
     confirmEmailChange: {
       subject: 'Bestätige deine neue E-Mail-Adresse',
-      preview: 'Ein Klick, und dein Konto nutzt diese Adresse.',
+      preview: 'Bestätige deine neue Adresse, um sie zu verwenden.',
       text: {
         title: 'Bestätige deine neue E-Mail-Adresse',
         information:
-          'Bestätige, dass {{email}} dir gehört. Danach wechselt dein Konto zu dieser Adresse.',
+          'Du möchtest die E-Mail-Adresse deines Kontos in {{email}} ändern. Bitte bestätige sie, damit dein Konto zu dieser Adresse wechseln kann.',
         button: 'E-Mail-Adresse bestätigen',
         accidental:
           'Hast du das nicht angefordert? Ignoriere diese E-Mail einfach. Es ändert sich nichts.',
@@ -99,11 +99,11 @@ export default {
 
     verifyEmail: {
       subject: 'Bestätige deine E-Mail-Adresse',
-      preview: 'Ein Klick und dein Konto ist startklar.',
+      preview: 'Bestätige deine Adresse, um dein Konto fertig einzurichten.',
       text: {
         title: 'Bestätige deine E-Mail-Adresse',
         information:
-          'Nur noch ein Schritt: Bestätige, dass diese Adresse dir gehört. Danach kannst du dich direkt anmelden.',
+          'Danke, dass du ein Konto erstellt hast. Bitte bestätige deine E-Mail-Adresse, um es fertig einzurichten. Danach kannst du dich direkt anmelden.',
         button: 'E-Mail-Adresse bestätigen',
         accidental:
           'Du hast kein Konto erstellt? Dann ignoriere diese E-Mail einfach.',

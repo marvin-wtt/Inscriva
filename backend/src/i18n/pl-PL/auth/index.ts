@@ -2,11 +2,11 @@ export default {
   email: {
     confirmEmailChange: {
       subject: 'Potwierdź nowy adres e-mail',
-      preview: 'Jedno kliknięcie i Twoje konto używa tego adresu.',
+      preview: 'Potwierdź nowy adres, aby zacząć go używać.',
       text: {
         title: 'Potwierdź nowy adres e-mail',
         information:
-          'Potwierdź, że {{email}} należy do Ciebie. Potem Twoje konto przejdzie na ten adres.',
+          'Poprosiłeś(-aś) o zmianę adresu e-mail konta na {{email}}. Potwierdź go, aby Twoje konto mogło przejść na ten adres.',
         button: 'Potwierdź adres e-mail',
         accidental:
           'To nie Ty? Po prostu zignoruj tę wiadomość. Nic się nie zmieni.',
@@ -99,11 +99,11 @@ export default {
 
     verifyEmail: {
       subject: 'Potwierdź swój adres e-mail',
-      preview: 'Jedno kliknięcie i Twoje konto jest gotowe.',
+      preview: 'Potwierdź swój adres, aby dokończyć zakładanie konta.',
       text: {
         title: 'Potwierdź swój adres e-mail',
         information:
-          'Ostatni krok: potwierdź, że ten adres należy do Ciebie. Zaraz potem możesz się zalogować.',
+          'Dziękujemy za założenie konta. Potwierdź swój adres e-mail, aby dokończyć jego konfigurację. Zaraz potem możesz się zalogować.',
         button: 'Potwierdź adres e-mail',
         accidental: 'Nie zakładasz konta? Po prostu zignoruj tę wiadomość.',
       },

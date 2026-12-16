@@ -2,11 +2,11 @@ export default {
   email: {
     confirmEmailChange: {
       subject: 'Potvrď svou novou e-mailovou adresu',
-      preview: 'Jedno kliknutí a tvůj účet používá tuto adresu.',
+      preview: 'Potvrď svou novou adresu a začni ji používat.',
       text: {
         title: 'Potvrď svou novou e-mailovou adresu',
         information:
-          'Potvrď, že {{email}} patří tobě. Pak tvůj účet přejde na tuto adresu.',
+          'Požádal(a) jsi o změnu e-mailové adresy svého účtu na {{email}}. Potvrď ji, aby tvůj účet mohl přejít na tuto adresu.',
         button: 'Potvrdit e-mailovou adresu',
         accidental:
           'Nežádal(a) jsi o to? Jednoduše tento e-mail ignoruj. Nic se nezmění.',
@@ -98,11 +98,11 @@ export default {
 
     verifyEmail: {
       subject: 'Potvrď svou e-mailovou adresu',
-      preview: 'Jedno kliknutí a tvůj účet je připravený.',
+      preview: 'Potvrď svou adresu a dokonči nastavení účtu.',
       text: {
         title: 'Potvrď svou e-mailovou adresu',
         information:
-          'Poslední krok: potvrď, že tato adresa patří tobě. Hned potom se můžeš přihlásit.',
+          'Díky, že sis vytvořil(a) účet. Potvrď prosím svou e-mailovou adresu a dokonči jeho nastavení. Hned potom se můžeš přihlásit.',
         button: 'Potvrdit e-mailovou adresu',
         accidental: 'Nezakládal(a) jsi účet? Jednoduše tento e-mail ignoruj.',
       },
