@@ -79,10 +79,6 @@ ALTER TABLE `sessions` ADD CONSTRAINT `sessions_user_id_foreign` FOREIGN KEY (`u
 ALTER TABLE `user_two_factor` MODIFY `secret` VARCHAR(128) NOT NULL,
     ADD COLUMN `last_used_step` INTEGER NULL;
 
--- AlterTable
-ALTER TABLE `users` ADD COLUMN `failed_login_attempts` INTEGER NOT NULL DEFAULT 0,
-    ADD COLUMN `login_locked_until` DATETIME(3) NULL;
-
 -- Recovery codes belong to the user, so passkey users get them too
 ALTER TABLE `two_factor_recovery_codes` DROP FOREIGN KEY `two_factor_recovery_codes_user_id_foreign`;
 

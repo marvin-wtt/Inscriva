@@ -1,8 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import * as OTPAuth from 'otpauth';
 import { UserFactory } from '../../../prisma/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
 
 const TOTP_SECRET = new OTPAuth.Secret().base32;
 
@@ -20,33 +20,48 @@ const login = (email: string, password: string) =>
     .send({ email, password, remember: false });
 
 describe('password sign-in throttling', () => {
+  const failTimes = async (email: string, times: number) => {
+    for (let i = 0; i < times; i++) {
+      await login(email, 'wrong-password').expect(400);
+    }
+  };
+
   it('should lock password sign-in after repeated failures', async () => {
     const user = await UserFactory.create({ password: 'password' });
 
-    for (let i = 0; i < 5; i++) {
-      await login(user.email, 'wrong-password').expect(400);
-    }
+    await failTimes(user.email, 5);
 
     // Even the right password waits until the lock ends
+    await login(user.email, 'password').expect(429);
+  });
+
+  it('should count the address however it is written', async () => {
+    const user = await UserFactory.create({ password: 'password' });
+
+    await failTimes(user.email.toUpperCase(), 5);
+
     await login(user.email, 'password').expect(429);
   });
 
   it('should reset the failures after a successful sign-in', async () => {
     const user = await UserFactory.create({ password: 'password' });
 
-    for (let i = 0; i < 4; i++) {
-      await login(user.email, 'wrong-password').expect(400);
-    }
+    await failTimes(user.email, 4);
     await login(user.email, 'password').expect(200);
+    await failTimes(user.email, 4);
 
-    const updated = await prisma.user.findUniqueOrThrow({
-      where: { id: user.id },
-    });
-    expect(updated.failedLoginAttempts).toBe(0);
+    await login(user.email, 'password').expect(200);
   });
 
-  it('should answer an unknown email like a wrong password', async () => {
-    await login('nobody@example.com', 'password').expect(400);
+  it('should lock an unknown address like an existing one', async () => {
+    const email = `nobody-${randomUUID()}@example.com`;
+
+    await failTimes(email, 5);
+
+    const { body } = await login(email, 'password').expect(429);
+    expect(body.message).toBe(
+      'Too many failed sign-in attempts. Try again later.',
+    );
   });
 });
 

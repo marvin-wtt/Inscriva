@@ -296,31 +296,6 @@ export class UserService extends BaseService {
     return this.accountLifecycle.deletionBlockers(userId);
   }
 
-  /** Counts a failed password sign-in; returns the failures so far. */
-  async countFailedLogin(userId: string): Promise<number> {
-    const { failedLoginAttempts } = await this.prisma.user.update({
-      where: { id: userId },
-      data: { failedLoginAttempts: { increment: 1 } },
-      select: { failedLoginAttempts: true },
-    });
-
-    return failedLoginAttempts;
-  }
-
-  async lockLogin(userId: string, until: Date): Promise<void> {
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { loginLockedUntil: until },
-    });
-  }
-
-  async clearFailedLogins(userId: string): Promise<void> {
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { failedLoginAttempts: 0, loginLockedUntil: null },
-    });
-  }
-
   /** For a user who lost their second factor: TOTP and passkeys alike. */
   async resetTwoFactorById(userId: string) {
     await this.prisma.$transaction([

@@ -161,9 +161,8 @@ account needs a strong second factor.
 
 ## E. Login hardening
 
-- **Per-account throttling for password login**, with growing delays, like TOTP.
-  The IP limiter (15 failures/minute) does little against distributed
-  credential stuffing
+- **Per-address throttling for password login**. The IP limiter (15
+  failures/minute) does little against distributed credential stuffing
 - **No timing difference for unknown emails:** verify against a dummy argon2
   hash when the user doesn't exist
 - **No enumeration on register:** for a taken email, return the normal response
@@ -178,11 +177,12 @@ account needs a strong second factor.
   most used ones (from SecLists, bundled in `backend/resources`) are refused,
   ignoring case; existing ones still sign in
 
-> Implemented. Password sign-in locks for one minute after five failures,
-> doubling with each further failure up to an hour (`User.failedLoginAttempts`,
-> `loginLockedUntil`); a successful sign-in or password reset clears it. The
-> lock answers 429, which tells that an account exists — accepted, as the
-> attacker needs five guesses per address and passkey sign-in stays open.
+> Implemented. Five failed password sign-ins for an address lock it for the
+> rest of a 15-minute window; a successful sign-in or password reset clears it.
+> The failures are counted per address, not per user (`AttemptLimit` in
+> `#core/rate-limit`, in the limiters' store), so an unknown address locks just
+> like an existing one and the 429 reveals nothing. Passkey sign-in stays open
+> during a lock. Turned off with the other limiters by `RATE_LIMIT_DISABLED`.
 > Registering a taken address mails its owner (`AccountExistsMessage`). The
 > context check runs in the validation of every body with a new password, and
 > in the profile controller against the stored name and email.
