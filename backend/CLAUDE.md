@@ -96,11 +96,14 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
   a bearer token. TOTP 2FA and passkeys
 - Emailed links (`TokenService`) carry random tokens stored only as their SHA-256; recovery codes
   (`#app/recoveryCode`) stand in for any second factor and exist while the user has one
+- The two sign-in step tokens (TOTP step, resend verification) are the only JWTs left, signed with `JWT_SECRET` —
+  see `architecture/auth-security.md`, A
 - Sensitive account changes need `recentAuth()` (`#core/auth/auth.middleware`): the session signed in or passed
   `POST /auth/confirm` within ten minutes, with the user's second factor if they have one
 - Every route behind `auth()` needs a session with a second factor (`#core/auth/second-factor`); only the account
-  routes a user needs to set one up pass `auth({ secondFactor: 'optional' })`. The scoped guards check it too, for
-  routes without `auth()`
+  routes a user needs to set one up pass `auth({ secondFactor: 'setup' })`, which still refuses a user who has one
+  but signed in without it. Those reach only `auth({ secondFactor: 'confirm' })`: `GET /profile` and
+  `/auth/confirm`. The scoped guards check it too, for routes without `auth()`
 - System roles: `USER`, `ADMIN`
 - Event-scoped roles: `DIRECTOR`, `COORDINATOR`, `TREASURER`, `COUNSELOR`, `VIEWER`
 - Newsletter-scoped roles: `OWNER`, `EDITOR`, `VIEWER`

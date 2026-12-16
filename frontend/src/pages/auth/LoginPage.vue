@@ -219,7 +219,7 @@ onMounted(async () => {
 
   // Offer passkeys in the email field's autofill; waits until one is picked
   if (await passkeyAutofillSupported()) {
-    void authStore.loginWithPasskey(remember.value, true);
+    void authStore.loginWithPasskey(remember, true);
   }
 });
 

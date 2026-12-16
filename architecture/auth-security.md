@@ -130,8 +130,10 @@ account needs a strong second factor.
   a passkey created automatically ([passkeys](passkeys.md), phase 3)
 - **Enforced by `auth()`** on every route, so a new route is covered without
   thinking about it. Only what it takes to set one up opts out with
-  `auth({ secondFactor: 'optional' })`: profile, TOTP, passkeys, sessions and
-  `POST /auth/confirm`. The frontend shows the setup screen on every page but
+  `auth({ secondFactor: 'setup' })`: profile, TOTP, passkeys, recovery codes
+  and sessions. A user who has one but signed in with the password alone gets
+  less: `auth({ secondFactor: 'confirm' })` lets them reach only `GET /profile`
+  and `/auth/confirm`. The frontend shows the setup screen on every page but
   account settings
 - **No grace period**, for new and existing accounts alike: the setup comes
   right after the next sign-in, in one go. A grace period (30 days from the

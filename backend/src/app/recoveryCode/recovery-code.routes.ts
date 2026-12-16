@@ -15,7 +15,7 @@ export class RecoveryCodeRouter extends ModuleRouter {
 
     this.router.use(authLimiter);
     // Part of setting up a second factor
-    this.router.use(auth({ secondFactor: 'optional' }));
+    this.router.use(auth({ secondFactor: 'setup' }));
 
     this.router.post(
       '/',

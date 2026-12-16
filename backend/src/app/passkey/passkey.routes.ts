@@ -13,7 +13,7 @@ export class PasskeyRouter extends ModuleRouter {
   protected defineRoutes() {
     const passkeyController = resolve(PasskeyController);
 
-    this.router.use(auth({ secondFactor: 'optional' }));
+    this.router.use(auth({ secondFactor: 'setup' }));
 
     this.router.get('/', controller(passkeyController, 'index'));
     this.router.post(

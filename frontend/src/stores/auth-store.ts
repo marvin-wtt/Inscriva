@@ -21,7 +21,14 @@ import { createInitialAdmin } from '@/services/SetupService';
 import { isCustomAxiosError } from '@/services/AuthService';
 import { isAxiosError } from 'axios';
 import { createRetryScheduler } from '@/utils/retryScheduler';
-import { computed, readonly, ref, watch } from 'vue';
+import {
+  computed,
+  type MaybeRefOrGetter,
+  readonly,
+  ref,
+  toValue,
+  watch,
+} from 'vue';
 
 // 'unknown' until the first session check settles, or while the server can't
 // answer.
@@ -173,9 +180,10 @@ export const useAuthStore = defineStore('auth', () => {
   /**
    * @param autofill offer passkeys in the email field's autofill instead of
    *   opening the browser's prompt; waits until the user picks one
+   * @param remember read once a passkey is picked, which may be much later
    */
   async function loginWithPasskey(
-    remember: boolean,
+    remember: MaybeRefOrGetter<boolean>,
     autofill = false,
   ): Promise<void> {
     let response: PasskeyCeremonyJSON;
@@ -199,13 +207,14 @@ export const useAuthStore = defineStore('auth', () => {
       return;
     }
 
+    const stay = toValue(remember);
     await form.submit(async () => {
       try {
-        const result = await apiService.loginWithPasskey(response, remember);
+        const result = await apiService.loginWithPasskey(response, stay);
 
         await handleAuthentication(result);
       } catch (error) {
-        await continuePartialAuth(error, remember);
+        await continuePartialAuth(error, stay);
       }
     });
   }

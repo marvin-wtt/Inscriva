@@ -55,10 +55,19 @@ export class RecoveryCodeService extends BaseService {
   }
 
   // With the last factor gone, the codes would stand in for nothing
-  async discardWithoutSecondFactor(userId: string): Promise<void> {
-    if (!(await this.hasSecondFactor(userId))) {
-      await this.prisma.twoFactorRecoveryCode.deleteMany({ where: { userId } });
+  async secondFactorRemoved(userId: string): Promise<void> {
+    if (await this.hasSecondFactor(userId)) {
+      return;
     }
+
+    await this.prisma.$transaction([
+      this.prisma.twoFactorRecoveryCode.deleteMany({ where: { userId } }),
+      // Nor can a session still count as having passed one
+      this.prisma.session.updateMany({
+        where: { userId },
+        data: { secondFactor: false },
+      }),
+    ]);
   }
 
   private async hasSecondFactor(userId: string): Promise<boolean> {

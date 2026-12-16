@@ -343,7 +343,7 @@ export class PasskeyService extends BaseService {
     if (count === 0) {
       throw new ApiError(httpStatus.NOT_FOUND, 'Passkey not found');
     }
-    await this.recoveryCodeService.discardWithoutSecondFactor(userId);
+    await this.recoveryCodeService.secondFactorRemoved(userId);
   }
 
   async purgeExpiredChallenges(): Promise<number> {

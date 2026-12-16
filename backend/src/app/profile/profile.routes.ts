@@ -12,16 +12,25 @@ export class ProfileRouter extends ModuleRouter {
   protected defineRoutes() {
     const profileController = resolve(ProfileController);
 
-    this.router.use(auth({ secondFactor: 'optional' }));
-
-    this.router.get('/', controller(profileController, 'show'));
+    // Read while confirming, to offer the user's second factors
+    this.router.get(
+      '/',
+      auth({ secondFactor: 'confirm' }),
+      controller(profileController, 'show'),
+    );
     this.router.get(
       '/deletion-blockers',
+      auth({ secondFactor: 'setup' }),
       controller(profileController, 'deletionBlockers'),
     );
-    this.router.patch('/', controller(profileController, 'update'));
+    this.router.patch(
+      '/',
+      auth({ secondFactor: 'setup' }),
+      controller(profileController, 'update'),
+    );
     this.router.delete(
       '/',
+      auth({ secondFactor: 'setup' }),
       recentAuth(),
       controller(profileController, 'destroy'),
     );

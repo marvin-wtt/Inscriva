@@ -86,16 +86,21 @@ export class TotpService extends BaseService {
   async validateTOTP(userId: string, token: string) {
     const twoFactor = await this.getTwoFactorOrFail(userId);
 
+    // Once confirmed, codes are checked only by verifyTwoFactor, which locks out
+    if (twoFactor.confirmedAt) {
+      throw new ApiError(
+        httpStatus.BAD_REQUEST,
+        'Two factor authentication already enabled.',
+      );
+    }
+
     if (!(await this.acceptTOTP(twoFactor, token))) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid TOTP');
     }
 
-    // Enable 2FA after validation
     await this.prisma.userTwoFactor.update({
       where: { userId },
-      data: {
-        confirmedAt: twoFactor.confirmedAt ?? new Date(),
-      },
+      data: { confirmedAt: new Date() },
     });
   }
 
@@ -103,7 +108,7 @@ export class TotpService extends BaseService {
     await this.prisma.userTwoFactor.deleteMany({
       where: { userId },
     });
-    await this.recoveryCodeService.discardWithoutSecondFactor(userId);
+    await this.recoveryCodeService.secondFactorRemoved(userId);
   }
 
   /**

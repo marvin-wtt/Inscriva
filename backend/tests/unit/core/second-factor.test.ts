@@ -52,7 +52,21 @@ describe('auth', () => {
 
   it('lets account routes through to set one up', async () => {
     await expect(
-      runAuth(fakeReq({}), { secondFactor: 'optional' }),
+      runAuth(fakeReq({}), { secondFactor: 'setup' }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('keeps a user who has one but did not use it off account routes', async () => {
+    await expect(
+      runAuth(fakeReq({ _count: { passkeys: 1 } }), { secondFactor: 'setup' }),
+    ).resolves.toMatchObject({ statusCode: 403 });
+  });
+
+  it('lets that user through to confirm with it', async () => {
+    await expect(
+      runAuth(fakeReq({ _count: { passkeys: 1 } }), {
+        secondFactor: 'confirm',
+      }),
     ).resolves.toBeUndefined();
   });
 });

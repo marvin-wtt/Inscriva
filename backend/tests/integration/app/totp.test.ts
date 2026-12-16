@@ -128,6 +128,24 @@ describe('/api/v1/totp/', () => {
         .expect(400);
     });
 
+    it('should not accept codes once 2fa is enabled', async () => {
+      const user = await createTwoFactorUser();
+      const accessToken = await generateAccessToken(user, {
+        secondFactor: false,
+      });
+
+      await request()
+        .post('/api/v1/totp/enable')
+        .auth(accessToken, { type: 'bearer' })
+        .send({ otp: generateTOTP() })
+        .expect(403);
+
+      const session = await prisma.session.findFirstOrThrow({
+        where: { userId: user.id },
+      });
+      expect(session.secondFactor).toBe(false);
+    });
+
     it('should respond with a `400` status code when secret is missing', async () => {
       const user = await UserFactory.create();
       const accessToken = await generateAccessToken(user);
@@ -175,6 +193,47 @@ describe('/api/v1/totp/', () => {
         where: { userId: user.id },
       });
       expect(codes).toHaveLength(0);
+    });
+
+    it('should take the second factor from sessions when it was the last one', async () => {
+      const user = await createTwoFactorUser();
+      const accessToken = await generateAccessToken(user);
+      await generateAccessToken(user);
+
+      await request()
+        .post('/api/v1/totp/disable')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(204);
+
+      const sessions = await prisma.session.findMany({
+        where: { userId: user.id, secondFactor: true },
+      });
+      expect(sessions).toHaveLength(0);
+    });
+
+    it('should keep sessions verified while a passkey remains', async () => {
+      const user = await createTwoFactorUser();
+      await prisma.userPasskey.create({
+        data: {
+          userId: user.id,
+          credentialId: `credential-${user.id}`,
+          publicKey: Buffer.from('key'),
+          deviceType: 'multiDevice',
+          backedUp: true,
+          name: 'Phone',
+        },
+      });
+      const accessToken = await generateAccessToken(user);
+
+      await request()
+        .post('/api/v1/totp/disable')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(204);
+
+      const session = await prisma.session.findFirstOrThrow({
+        where: { userId: user.id },
+      });
+      expect(session.secondFactor).toBe(true);
     });
 
     it('should require a recent sign-in or confirmation', async () => {

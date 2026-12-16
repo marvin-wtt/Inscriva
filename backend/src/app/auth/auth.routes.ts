@@ -48,13 +48,13 @@ export class AuthRouter extends ModuleRouter {
     this.router.post(
       '/confirm/options',
       passkeyChallengeLimiter,
-      auth({ secondFactor: 'optional' }),
+      auth({ secondFactor: 'confirm' }),
       controller(authController, 'confirmOptions'),
     );
     this.router.post(
       '/confirm',
       authLimiter,
-      auth({ secondFactor: 'optional' }),
+      auth({ secondFactor: 'confirm' }),
       controller(authController, 'confirm'),
     );
     // No auth(): signing out of an expired session still clears its cookie

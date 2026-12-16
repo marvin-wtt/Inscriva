@@ -179,19 +179,29 @@ describe('second factor', () => {
       expect(body.errorCode).toBe('PASSKEY_REQUIRED');
     });
 
-    it('should not count a fresh sign-in without the user’s second factor', async () => {
+    it('should keep account settings closed to a password alone from a user with a passkey', async () => {
       const user = await UserFactory.create({ password: 'password' });
       await addPasskey(user.id);
       const accessToken = await generateAccessToken(user, {
         secondFactor: false,
       });
+      await generateAccessToken(user);
 
+      await request()
+        .get('/api/v1/profile')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
       const { body } = await request()
+        .delete('/api/v1/sessions')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(403);
+      await request()
         .post('/api/v1/passkeys/registration/options')
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      expect(body.errorCode).toBe('RECENT_AUTH_REQUIRED');
+      expect(body.errorCode).toBe('SECOND_FACTOR_REQUIRED');
+      expect(await sessionsOf(user.id)).toHaveLength(2);
     });
   });
 

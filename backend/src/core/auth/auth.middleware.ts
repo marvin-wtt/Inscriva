@@ -4,6 +4,7 @@ import { type Request } from 'express';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
 import { RECENT_AUTH_REQUIRED } from '@inscriva/common/entities';
 import {
+  type SecondFactorStatus,
   secondFactorError,
   secondFactorStatus,
   sessionHasSecondFactor,
@@ -25,11 +26,22 @@ export const authUserId = (req: Request): string | never => {
 
 interface AuthOptions {
   /**
-   * `optional` for what a user needs to set up or confirm a second factor:
-   * the profile, account security and sessions.
+   * Which sessions without a second factor pass:
+   * - `setup`: a user who has none yet, on the account routes to set one up
+   * - `confirm`: also a user who has one but didn't sign in with it, on the
+   *   routes to confirm with it; nothing else, as the password alone got them here
    */
-  secondFactor?: 'required' | 'optional';
+  secondFactor?: 'required' | 'setup' | 'confirm';
 }
+
+const passes: Record<
+  NonNullable<AuthOptions['secondFactor']>,
+  SecondFactorStatus[]
+> = {
+  required: ['ok'],
+  setup: ['ok', 'setup'],
+  confirm: ['ok', 'setup', 'confirm'],
+};
 
 export const auth = ({ secondFactor = 'required' }: AuthOptions = {}) => {
   return catchMiddlewareAsync((req: Request) => {
@@ -38,7 +50,7 @@ export const auth = ({ secondFactor = 'required' }: AuthOptions = {}) => {
     }
 
     const status = secondFactorStatus(req);
-    if (status !== 'ok' && secondFactor === 'required') {
+    if (status !== 'ok' && !passes[secondFactor].includes(status)) {
       throw secondFactorError(status);
     }
   });
