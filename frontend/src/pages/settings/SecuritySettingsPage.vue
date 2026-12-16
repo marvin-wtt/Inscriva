@@ -31,7 +31,6 @@
         <passkeys-settings-card
           :passkeys="passkeys ?? []"
           :loading="passkeysLoading"
-          :keep-last="!enabled && passkeys?.length === 1"
           @add="addPasskey"
           @rename="renamePasskey"
           @remove="removePasskey"
@@ -67,7 +66,6 @@
           <two-factor-disable-card
             :loading
             :error
-            :last="passkeys?.length === 0"
             @disable="disableTotp"
           />
 

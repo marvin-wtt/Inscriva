@@ -17,7 +17,6 @@ import { type AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { BaseService } from '#core/base/BaseService';
-import { keepSecondFactor } from '#core/auth/second-factor';
 import { injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators.js';
 import { createHash } from 'node:crypto';
@@ -332,11 +331,9 @@ export class PasskeyService extends BaseService {
   }
 
   async deletePasskey(userId: string, passkeyId: string): Promise<void> {
-    const { count } = await this.transaction((tx) =>
-      keepSecondFactor(tx, userId, () =>
-        tx.userPasskey.deleteMany({ where: { id: passkeyId, userId } }),
-      ),
-    );
+    const { count } = await this.prisma.userPasskey.deleteMany({
+      where: { id: passkeyId, userId },
+    });
 
     if (count === 0) {
       throw new ApiError(httpStatus.NOT_FOUND, 'Passkey not found');

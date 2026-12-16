@@ -6,7 +6,6 @@ import { type AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { BaseService } from '#core/base/BaseService';
-import { keepSecondFactor } from '#core/auth/second-factor';
 import { injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators.js';
 
@@ -100,12 +99,10 @@ export class TotpService extends BaseService {
   }
 
   async disableTOTP(userId: string) {
-    await this.transaction((tx) =>
-      keepSecondFactor(tx, userId, () =>
-        // Recovery codes are removed by the cascade
-        tx.userTwoFactor.deleteMany({ where: { userId } }),
-      ),
-    );
+    // Recovery codes are removed by the cascade
+    await this.prisma.userTwoFactor.deleteMany({
+      where: { userId },
+    });
   }
 
   /**

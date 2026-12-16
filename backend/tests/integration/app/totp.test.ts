@@ -154,21 +154,8 @@ describe('/api/v1/totp/', () => {
   });
 
   describe('POST /api/v1/totp/disable', () => {
-    const addPasskey = (userId: string) =>
-      prisma.userPasskey.create({
-        data: {
-          userId,
-          credentialId: 'credential-1',
-          publicKey: Buffer.from('key'),
-          deviceType: 'multiDevice',
-          backedUp: true,
-          name: 'Phone',
-        },
-      });
-
     it('should respond with a `204` status code', async () => {
       const user = await createTwoFactorUser();
-      await addPasskey(user.id);
       await prisma.twoFactorRecoveryCode.create({
         data: { userId: user.id, code: hashRecoveryCode('ABCDE12345') },
       });
@@ -188,29 +175,6 @@ describe('/api/v1/totp/', () => {
         where: { userId: user.id },
       });
       expect(codes).toHaveLength(0);
-    });
-
-    it('should refuse to remove the last second factor', async () => {
-      const user = await createTwoFactorUser();
-
-      const { body } = await request()
-        .post('/api/v1/totp/disable')
-        .auth(await generateAccessToken(user), { type: 'bearer' })
-        .expect(409);
-
-      expect(body.errorCode).toBe('LAST_SECOND_FACTOR');
-      expect(
-        await prisma.userTwoFactor.count({ where: { userId: user.id } }),
-      ).toBe(1);
-    });
-
-    it('should cancel an unconfirmed setup', async () => {
-      const user = await createTwoFactorUser(false);
-
-      await request()
-        .post('/api/v1/totp/disable')
-        .auth(await generateAccessToken(user), { type: 'bearer' })
-        .expect(204);
     });
 
     it('should require a recent sign-in or confirmation', async () => {

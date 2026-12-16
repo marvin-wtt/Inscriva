@@ -56,7 +56,6 @@
               text
               round
               :aria-label="t('action.remove')"
-              :disable="keepLast"
               data-test="passkey-remove"
               @click="onRemove(passkey)"
             />
@@ -64,14 +63,6 @@
         </q-item-section>
       </q-item>
     </q-list>
-
-    <div
-      v-if="keepLast"
-      class="text-body2 text-on-surface-variant q-mt-sm"
-      data-test="passkey-remove-last"
-    >
-      {{ t('last') }}
-    </div>
 
     <div
       v-if="supported"
@@ -105,11 +96,9 @@ import { passkeysSupported } from '@/lib/passkey';
 const { t, d } = useI18n();
 const quasar = useQuasar();
 
-const { passkeys, loading, keepLast } = defineProps<{
+const { passkeys, loading } = defineProps<{
   passkeys: Passkey[];
   loading?: boolean;
-  // The only passkey is the user's only second factor
-  keepLast?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -179,7 +168,6 @@ lastUsed: 'Last used {date}'
 neverUsed: 'Not used yet'
 added: 'added {date}'
 unsupported: 'This browser doesn’t support passkeys.'
-last: 'Add another passkey or an authenticator app before removing this one. Your account always needs a second factor.'
 rename:
   title: 'Rename passkey'
 remove:
@@ -201,7 +189,6 @@ lastUsed: 'Zuletzt verwendet {date}'
 neverUsed: 'Noch nicht verwendet'
 added: 'hinzugefügt am {date}'
 unsupported: 'Dieser Browser unterstützt keine Passkeys.'
-last: 'Füge einen weiteren Passkey oder eine Authenticator-App hinzu, bevor du diesen entfernst. Dein Konto braucht immer einen zweiten Faktor.'
 rename:
   title: 'Passkey umbenennen'
 remove:
@@ -223,7 +210,6 @@ lastUsed: 'Dernière utilisation {date}'
 neverUsed: 'Pas encore utilisée'
 added: 'ajoutée le {date}'
 unsupported: 'Ce navigateur ne prend pas en charge les clés d’accès.'
-last: 'Ajoutez une autre clé d’accès ou une application d’authentification avant de supprimer celle-ci. Votre compte a toujours besoin d’un second facteur.'
 rename:
   title: 'Renommer la clé d’accès'
 remove:
@@ -245,7 +231,6 @@ lastUsed: 'Ostatnio użyty {date}'
 neverUsed: 'Jeszcze nie użyty'
 added: 'dodany {date}'
 unsupported: 'Ta przeglądarka nie obsługuje kluczy dostępu.'
-last: 'Dodaj inny klucz dostępu lub aplikację uwierzytelniającą, zanim usuniesz ten. Twoje konto zawsze potrzebuje drugiego składnika.'
 rename:
   title: 'Zmień nazwę klucza dostępu'
 remove:
@@ -267,7 +252,6 @@ lastUsed: 'Naposledy použito {date}'
 neverUsed: 'Zatím nepoužito'
 added: 'přidáno {date}'
 unsupported: 'Tento prohlížeč nepodporuje přístupové klíče.'
-last: 'Než tento odeberete, přidejte další přístupový klíč nebo ověřovací aplikaci. Váš účet vždy potřebuje druhý faktor.'
 rename:
   title: 'Přejmenovat přístupový klíč'
 remove:
