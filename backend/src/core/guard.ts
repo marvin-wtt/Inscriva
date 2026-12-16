@@ -4,7 +4,6 @@ import httpStatus from 'http-status';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
 import {
   secondFactorError,
-  secondFactorMissing,
   secondFactorStatus,
   sessionHasSecondFactor,
 } from '#core/auth/second-factor';
@@ -119,14 +118,11 @@ export const guard = (guardFn: GuardFn = admin) => {
       throw new ApiError(httpStatus.UNAUTHORIZED, 'Unauthenticated');
     }
 
-    // Tells the user why their role didn't apply, so the client can ask for
-    // the second factor or its setup instead of showing a bare 403.
-    const missing =
-      secondFactorMissing(req) ??
-      (hasAdminRole(req) ? secondFactorStatus(req) : 'ok');
-
-    if (missing !== 'ok') {
-      throw secondFactorError(missing);
+    // Without a second factor this session reaches nothing past account
+    // settings, so the client asks for it instead of showing a bare 403.
+    const status = secondFactorStatus(req);
+    if (status !== 'ok') {
+      throw secondFactorError(status);
     }
 
     if (adminAccessMissing.has(req)) {

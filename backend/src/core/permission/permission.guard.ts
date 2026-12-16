@@ -8,10 +8,7 @@ import { PERMISSION_SCOPES } from '@inscriva/common/permissions';
 import { admin, type GuardFn, markAdminAccessRequired } from '#core/guard';
 import { activeAdminAccess } from '#core/permission/admin-access';
 import { type ModelKey, ownsBoundModel } from '#core/permission/ownership';
-import {
-  markSecondFactorMissing,
-  secondFactorStatus,
-} from '#core/auth/second-factor';
+import { secondFactorStatus } from '#core/auth/second-factor';
 
 /**
  * How one scope turns a request into a permission set. Registered by the module
@@ -112,13 +109,7 @@ function withSecondFactor(
   req: Request,
   access: Exclude<ScopeAccess, null>,
 ): ScopeAccess {
-  const status = secondFactorStatus(req);
-  if (status === 'ok') {
-    return access;
-  }
-
-  markSecondFactorMissing(req, status);
-  return null;
+  return secondFactorStatus(req) === 'ok' ? access : null;
 }
 
 interface ScopedOptions {

@@ -7,7 +7,6 @@ import {
   markAdminAccessRequired,
 } from '#core/guard';
 import ApiError from '#core/router/ApiError';
-import { markSecondFactorMissing } from '#core/auth/second-factor';
 import {
   SECOND_FACTOR_REQUIRED,
   SECOND_FACTOR_SETUP_REQUIRED,
@@ -92,16 +91,15 @@ describe('guard', () => {
   });
 
   it.each([
-    ['confirm', SECOND_FACTOR_REQUIRED],
-    ['setup', SECOND_FACTOR_SETUP_REQUIRED],
+    ['confirm', withTwoFactor, SECOND_FACTOR_REQUIRED],
+    ['setup', null, SECOND_FACTOR_SETUP_REQUIRED],
   ] as const)(
-    'tells a role holder why their role did not apply (%s)',
-    async (status, code) => {
-      const req = fakeReq({ role: 'USER' }, false);
-      const result = await runGuard(req, () => {
-        markSecondFactorMissing(req, status);
-        return false;
-      });
+    'asks a session without a second factor for it (%s)',
+    async (_status, twoFactor, code) => {
+      const result = await runGuard(
+        fakeReq({ role: 'USER', twoFactor }, false),
+        () => false,
+      );
 
       expect(result).toMatchObject({ statusCode: 403, code });
     },

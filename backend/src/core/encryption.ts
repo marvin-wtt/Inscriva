@@ -71,7 +71,10 @@ export function decrypt(value: string, key: Buffer): string {
   }
   const [, iv, tag, ciphertext] = parts as [string, string, string, string];
 
-  const decipher = createDecipheriv(CIPHER, key, Buffer.from(iv, 'base64url'));
+  // Pinned, or a truncated tag would be accepted
+  const decipher = createDecipheriv(CIPHER, key, Buffer.from(iv, 'base64url'), {
+    authTagLength: 16,
+  });
   decipher.setAuthTag(Buffer.from(tag, 'base64url'));
 
   return Buffer.concat([
