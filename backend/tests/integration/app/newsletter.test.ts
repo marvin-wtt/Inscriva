@@ -12,6 +12,8 @@ import { ulid } from 'ulidx';
 import type { NewsletterManagerRole } from '@inscriva/common/permissions';
 
 const BASE = '/api/v1/newsletters';
+const PROFILE_BASE = '/api/v1/profile/newsletters';
+const ADMIN_BASE = '/api/v1/admin/newsletters';
 
 /** Fixed id — the suite truncates between tests. Crockford base32 only. */
 const NEWSLETTER_ORGANIZATION_ID = '01K9ATF1H9KD1K6H12F3YK8NWZ';
@@ -52,14 +54,14 @@ const createNewsletterWithRole = async (role: NewsletterManagerRole) => {
 };
 
 describe(BASE, () => {
-  describe(`GET ${BASE}`, () => {
+  describe('GET /api/v1/profile/newsletters and /api/v1/admin/newsletters', () => {
     it('should respond with `200` and only the newsletters managed by the user', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       // Another newsletter not managed by this user
       await NewsletterFactory.create();
 
       const { body } = await request()
-        .get(BASE)
+        .get(PROFILE_BASE)
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
@@ -72,7 +74,7 @@ describe(BASE, () => {
       const accessToken = await generateAccessToken(user);
 
       const { body } = await request()
-        .get(BASE)
+        .get(PROFILE_BASE)
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
@@ -88,25 +90,25 @@ describe(BASE, () => {
       await NewsletterFactory.create();
 
       const { body } = await request()
-        .get(`${BASE}?view=all`)
+        .get(ADMIN_BASE)
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
       expect(body.data).toHaveLength(1);
     });
 
-    it('should respond with `403` when requesting view=all', async () => {
+    it('should respond with `403` when a regular user requests every newsletter', async () => {
       const user = await UserFactory.create();
       const accessToken = await generateAccessToken(user);
 
       await request()
-        .get(`${BASE}?view=all`)
+        .get(ADMIN_BASE)
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
     });
 
     it('should respond with `401` when unauthenticated', async () => {
-      await request().get(BASE).expect(401);
+      await request().get(PROFILE_BASE).expect(401);
     });
   });
 

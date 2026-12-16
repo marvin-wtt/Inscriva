@@ -2,10 +2,8 @@ import { ModuleRouter } from '#core/router/ModuleRouter';
 import { EventController } from '#app/event/event.controller';
 import { EventService } from './event.service.js';
 import { auth } from '#core/auth/auth.middleware';
-import { secondFactorStatus } from '#core/auth/second-factor';
-import { admin, and, guard, or } from '#core/guard';
+import { and, guard } from '#core/guard';
 import { eventManagerSubscriber } from '#app/eventManager/event-manager.guard';
-import type { EventQuery } from '@inscriva/common/entities';
 import { controller } from '#core/router/bindController';
 import { realtimeStream } from '#app/realtime/realtime.stream';
 import { resolve } from '#core/ioc/container';
@@ -26,23 +24,9 @@ export class EventRouter extends ModuleRouter {
   protected defineRoutes() {
     const eventController: EventController = resolve(EventController);
 
-    this.router.get(
-      '/',
-      // `view=all` is the moderation list: metadata only, no grant needed.
-      // `view=assigned` lists the user's own events, unlisted ones included,
-      // so it needs the second factor like every route behind `auth()`.
-      guard(
-        or(admin, (req) => {
-          const view = (req.query as EventQuery).view;
-          return (
-            view !== 'all' &&
-            (view !== 'assigned' ||
-              (req.isAuthenticated() && secondFactorStatus(req) === 'ok'))
-          );
-        }),
-      ),
-      controller(eventController, 'index'),
-    );
+    // The public directory. Listed events only; the user's own are under
+    // `/profile/events`, every event under `/admin/events`.
+    this.router.get('/', controller(eventController, 'index'));
 
     // `eventViewGuard` is shared with the link-preview route in
     // `event-meta.routes.ts`. Read the warning on `eventPubliclyVisible` before
@@ -98,5 +82,31 @@ export class EventRouter extends ModuleRouter {
       guard(hasEventPermission('event.delete')),
       controller(eventController, 'destroy'),
     );
+  }
+}
+
+/** The events the user manages, unlisted ones included. */
+export class AssignedEventRouter extends ModuleRouter {
+  protected registerBindings() {
+    // Lists only
+  }
+
+  protected defineRoutes() {
+    const eventController = resolve(EventController);
+
+    this.router.get('/', auth(), controller(eventController, 'assigned'));
+  }
+}
+
+/** Every event, for moderation: metadata only, so no event grant is needed. */
+export class AdminEventRouter extends ModuleRouter {
+  protected registerBindings() {
+    // Lists only
+  }
+
+  protected defineRoutes() {
+    const eventController = resolve(EventController);
+
+    this.router.get('/', auth(), guard(), controller(eventController, 'all'));
   }
 }

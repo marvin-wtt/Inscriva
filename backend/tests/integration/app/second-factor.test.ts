@@ -112,7 +112,7 @@ describe('second factor', () => {
       expect(body.errorCode).toBe('SECOND_FACTOR_SETUP_REQUIRED');
 
       await request()
-        .get('/api/v1/events?view=assigned')
+        .get('/api/v1/profile/events')
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
     });

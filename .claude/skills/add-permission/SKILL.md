@@ -60,7 +60,7 @@ to personal data** — registrations, subscribers, `newsletter.messages.*`. Test
 assert both sets' exact contents.
 
 An implicit grant carries no manager record, so the entity never appears under
-`GET /camps?view=assigned`. If you add one, add the matching
+`GET /profile/events`. If you add one, add the matching
 `GET /organizations/:id/...` listing too, or the permission is unreachable outside
 a direct link.
 

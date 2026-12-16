@@ -65,8 +65,6 @@ export interface OrganizationReviewData {
 }
 
 export interface OrganizationQuery {
-  view?: 'all' | 'assigned';
-
   cursor?: string;
   limit?: number;
   sortBy?: 'name' | 'createdAt' | 'submittedAt' | 'verificationStatus';

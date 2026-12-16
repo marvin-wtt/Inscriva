@@ -187,8 +187,7 @@ async function fetchOrganizations(search?: string): Promise<Organization[]> {
   try {
     const needle = search?.trim();
 
-    return await api.fetchOrganizations({
-      view: 'all',
+    return await api.fetchAllOrganizations({
       ...(needle ? { name: needle } : {}),
       sortBy: 'name',
       sortType: 'asc',

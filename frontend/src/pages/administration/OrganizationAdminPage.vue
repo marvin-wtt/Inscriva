@@ -125,10 +125,9 @@ const {
   storeName: 'organization',
   sortBy: 'submittedAt',
   descending: true,
-  fetch: (query) => api.fetchOrganizationsPaginated(query),
+  fetch: (query) => api.fetchAllOrganizationsPaginated(query),
   buildQuery: ({ cursor, limit, sortBy, sortType, search }) =>
     ({
-      view: 'all',
       cursor,
       limit,
       sortBy,

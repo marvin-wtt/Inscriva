@@ -7,7 +7,11 @@ import type {
 import type { ScopedPermissions } from '@inscriva/common/permissions';
 import type { ScopeResolvers } from '#core/permission/permission.guard';
 import { SETTING_KEYS } from '@inscriva/common/settings';
-import { EventRouter } from '#app/event/event.routes';
+import {
+  AdminEventRouter,
+  AssignedEventRouter,
+  EventRouter,
+} from '#app/event/event.routes';
 import { registerFileGuard } from '#app/file/file.guard';
 import { eventFileGuards, eventScopeResolver } from '#app/event/event.guard';
 import { EventFilesRouter } from '#app/event/event-files.routes';
@@ -49,6 +53,8 @@ export class EventModule implements AppModule {
 
     router.useRouter('/events/:eventId/files', new EventFilesRouter());
     router.useRouter('/events', new EventRouter());
+    router.useRouter('/profile/events', new AssignedEventRouter());
+    router.useRouter('/admin/events', new AdminEventRouter());
   }
 
   registerWebRoutes(router: AppRouter): void {

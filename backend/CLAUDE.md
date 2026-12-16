@@ -156,7 +156,7 @@ export interface PermissionScopes {
   - A record route opts in by naming the model:
     `hasEventPermission('event.<resource>.edit', { own: '<model>' })`. Without `own`,
     a `:own` grant never passes; a model that isn't bound or declares no owners throws.
-  - A list takes `?view=all|own` (default `own`), like `GET /events?view=assigned`:
+  - A list takes `?view=all|own` (default `own`):
     `hasEventView(p)` lets `all` through only on the full grant, and the handler
     filters `own` with `ownedWhere(model, userId)`.
   - Resources expose `owned: ownedByRequester(model, data)`; the frontend's
@@ -266,7 +266,7 @@ Events and newsletters are owned by an `Organization`, moderated by system admin
   `NewsletterManagerService.getManagerPermissions()`. **Never extend either constant to personal data** — registrations
   for events, subscribers for newsletters — nor to `newsletter.messages.*`; tests assert both sets' exact contents.
 - Those implicit grants carry no manager record, so the owning entities never appear under
-  `GET /events?view=assigned` or `GET /newsletters`. `GET /organizations/:id/events` and
+  `GET /profile/events` or `GET /profile/newsletters`. `GET /organizations/:id/events` and
   `GET /organizations/:id/newsletters` exist to make them reachable — add the matching listing whenever a new implicit
   grant is introduced, or the permission is unreachable outside a direct link.
 

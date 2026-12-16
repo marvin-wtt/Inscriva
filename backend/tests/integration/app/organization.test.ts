@@ -13,6 +13,8 @@ import type { OrganizationRole } from '@inscriva/common/permissions';
 import type { OrganizationVerificationStatus } from '@inscriva/common/entities';
 
 const BASE = '/api/v1/organizations';
+const PROFILE_BASE = '/api/v1/profile/organizations';
+const ADMIN_BASE = '/api/v1/admin/organizations';
 
 const validBody = () => ({
   name: 'Youth Adventures',
@@ -39,14 +41,14 @@ const createOrganizationWithRole = async (
 };
 
 describe(BASE, () => {
-  describe(`GET ${BASE}`, () => {
+  describe('GET /api/v1/profile/organizations and /api/v1/admin/organizations', () => {
     it('should respond with `200` and only the organizations the user belongs to', async () => {
       const { accessToken, organization } =
         await createOrganizationWithRole('ADMIN');
       await OrganizationFactory.create();
 
       const { body } = await request()
-        .get(BASE)
+        .get(PROFILE_BASE)
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
@@ -54,12 +56,12 @@ describe(BASE, () => {
       expect(body.data[0].id).toBe(organization.id);
     });
 
-    it('should respond with `403` when a regular user requests view=all', async () => {
+    it('should respond with `403` when a regular user requests the moderation queue', async () => {
       const user = await UserFactory.create();
       const accessToken = await generateAccessToken(user);
 
       await request()
-        .get(`${BASE}?view=all`)
+        .get(ADMIN_BASE)
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
     });
@@ -71,7 +73,7 @@ describe(BASE, () => {
       await OrganizationFactory.create();
 
       const { body } = await request()
-        .get(`${BASE}?view=all`)
+        .get(ADMIN_BASE)
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
@@ -87,7 +89,7 @@ describe(BASE, () => {
       await OrganizationFactory.create({ verificationStatus: 'VERIFIED' });
 
       const { body } = await request()
-        .get(`${BASE}?view=all&status=PENDING`)
+        .get(`${ADMIN_BASE}?status=PENDING`)
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 

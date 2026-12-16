@@ -234,10 +234,9 @@ const {
   sortBy: 'startAt',
   descending: true,
   watchSources: [statusFilter, listedFilter],
-  fetch: (query) => api.fetchEventsPaginated(query),
+  fetch: (query) => api.fetchAllEventsPaginated(query),
   buildQuery: ({ cursor, limit, sortBy, sortType, search }) =>
     ({
-      view: 'all',
       cursor,
       limit,
       sortBy,

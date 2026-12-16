@@ -141,7 +141,7 @@ export const scoped = <S extends PermissionScope>(
 /**
  * Guards a list on the view it requests: `?view=all` needs the full grant,
  * `own` (the default) is also open to a `:own` grant. The handler filters on
- * the validated view, like `GET /events?view=assigned`.
+ * the validated view.
  */
 export const scopedView = <S extends PermissionScope>(
   scope: S,

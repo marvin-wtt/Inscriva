@@ -42,42 +42,52 @@ const show = z.object({
   }),
 });
 
+const listQuery = z
+  .object({
+    // Filter
+    name: z.string(),
+    startAt: z.iso.datetime(),
+    endAt: z.iso.datetime(),
+    age: z.coerce.number(),
+    // `?country=de,fr`. A repeated parameter is accepted too, but comma form
+    // is the documented one: Express 5's default query parser does not decode
+    // the `country[]=` shape an array serializer would produce.
+    country: z
+      .union([z.string(), z.array(z.string())])
+      .transform((value) =>
+        (Array.isArray(value) ? value : value.split(',')).map((code) =>
+          code.trim().toLowerCase(),
+        ),
+      )
+      .pipe(z.array(z.string().length(2)).nonempty()),
+    status: z.enum(['open', 'upcoming', 'closed']),
+    // Options
+    cursor: z.ulid(),
+    limit: z.coerce.number().int().positive().max(100),
+    sortBy: z.enum([
+      'startAt',
+      'endAt',
+      'minAge',
+      'maxAge',
+      'listed',
+      'createdAt',
+    ]),
+    sortType: z.enum(['asc', 'desc']),
+  })
+  .partial();
+
+export type EventListQuery = z.infer<typeof listQuery>;
+
+// The public directory: listed events only, so there is nothing to filter on.
 const index = z.object({
-  query: z
-    .object({
-      // Filter
-      name: z.string(),
-      startAt: z.iso.datetime(),
-      endAt: z.iso.datetime(),
-      age: z.coerce.number(),
-      // `?country=de,fr`. A repeated parameter is accepted too, but comma form
-      // is the documented one: Express 5's default query parser does not decode
-      // the `country[]=` shape an array serializer would produce.
-      country: z
-        .union([z.string(), z.array(z.string())])
-        .transform((value) =>
-          (Array.isArray(value) ? value : value.split(',')).map((code) =>
-            code.trim().toLowerCase(),
-          ),
-        )
-        .pipe(z.array(z.string().length(2)).nonempty()),
-      listed: z.stringbool(),
-      status: z.enum(['open', 'upcoming', 'closed']),
-      view: z.enum(['all', 'assigned']),
-      // Options
-      cursor: z.ulid(),
-      limit: z.coerce.number().int().positive().max(100),
-      sortBy: z.enum([
-        'startAt',
-        'endAt',
-        'minAge',
-        'maxAge',
-        'listed',
-        'createdAt',
-      ]),
-      sortType: z.enum(['asc', 'desc']),
-    })
-    .partial() satisfies ZodType<EventQuery>,
+  query: listQuery satisfies ZodType<EventQuery>,
+});
+
+// The user's own events and the administrators' list, unlisted ones included.
+const managedIndex = z.object({
+  query: listQuery.extend({
+    listed: z.stringbool().optional(),
+  }) satisfies ZodType<EventQuery>,
 });
 
 function validateRecordKeys(
@@ -355,6 +365,7 @@ const destroy = z.object({
 export default {
   show,
   index,
+  managedIndex,
   store,
   update,
   updateOrganization,

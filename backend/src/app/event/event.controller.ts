@@ -5,7 +5,7 @@ import { RegistrationService } from '#app/registration/registration.service';
 import { TableTemplateService } from '#app/tableTemplate/table-template.service';
 import httpStatus from 'http-status';
 import { presetSeed } from '#app/event/presets/index.js';
-import validator from './event.validation.js';
+import validator, { type EventListQuery } from './event.validation.js';
 import type { Request, Response } from 'express';
 import { BaseController } from '#core/base/BaseController';
 import { MessageTemplateService } from '#app/messageTemplate/message-template.service';
@@ -52,14 +52,33 @@ export class EventController extends BaseController {
   async index(req: Request, res: Response) {
     const { query } = await req.validate(validator.index);
 
-    const showUnlisted = query.view === 'all' || query.view === 'assigned';
+    await this.respondWithEvents(res, query, { listed: true });
+  }
 
+  async assigned(req: Request, res: Response) {
+    const { query } = await req.validate(validator.managedIndex);
+
+    await this.respondWithEvents(res, query, {
+      managerUserId: req.authUserId(),
+      listed: query.listed,
+    });
+  }
+
+  async all(req: Request, res: Response) {
+    const { query } = await req.validate(validator.managedIndex);
+
+    await this.respondWithEvents(res, query, { listed: query.listed });
+  }
+
+  private async respondWithEvents(
+    res: Response,
+    query: EventListQuery,
+    scope: { managerUserId?: string; listed?: boolean },
+  ) {
     const { events, nextCursor, limit, total } =
       await this.eventService.queryEvents(
         {
-          managerUserId:
-            query.view === 'assigned' ? req.authUserId() : undefined,
-          listed: showUnlisted ? query.listed : true,
+          ...scope,
           name: query.name,
           country: query.country,
           age: query.age,

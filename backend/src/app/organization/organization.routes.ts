@@ -1,12 +1,11 @@
 import { auth } from '#core/auth/auth.middleware';
-import { admin, guard, or } from '#core/guard';
+import { guard } from '#core/guard';
 import { ModuleRouter } from '#core/router/ModuleRouter';
 import { controller } from '#core/router/bindController';
 import { resolve } from '#core/ioc/container';
 import { OrganizationController } from './organization.controller.js';
 import { OrganizationService } from './organization.service.js';
 import { organizationMember } from './organization.guard.js';
-import type { OrganizationQuery } from '@inscriva/common/entities';
 
 export class OrganizationRouter extends ModuleRouter {
   protected registerBindings() {
@@ -20,15 +19,6 @@ export class OrganizationRouter extends ModuleRouter {
     const organizationController = resolve(OrganizationController);
 
     this.router.use(auth());
-
-    // `view=all` is the moderation queue, for system administrators only.
-    this.router.get(
-      '/',
-      guard(
-        or(admin, (req) => (req.query as OrganizationQuery).view !== 'all'),
-      ),
-      controller(organizationController, 'index'),
-    );
 
     // Any authenticated user may found an organization. It starts as a draft,
     // is submitted once its privacy notice is published, and cannot publish
@@ -77,6 +67,41 @@ export class OrganizationRouter extends ModuleRouter {
       '/:organizationId/verification',
       guard(),
       controller(organizationController, 'review'),
+    );
+  }
+}
+
+/** The organizations the user is a member of. */
+export class AssignedOrganizationRouter extends ModuleRouter {
+  protected registerBindings() {
+    // Lists only
+  }
+
+  protected defineRoutes() {
+    const organizationController = resolve(OrganizationController);
+
+    this.router.get(
+      '/',
+      auth(),
+      controller(organizationController, 'assigned'),
+    );
+  }
+}
+
+/** Every organization: the moderation queue. */
+export class AdminOrganizationRouter extends ModuleRouter {
+  protected registerBindings() {
+    // Lists only
+  }
+
+  protected defineRoutes() {
+    const organizationController = resolve(OrganizationController);
+
+    this.router.get(
+      '/',
+      auth(),
+      guard(),
+      controller(organizationController, 'all'),
     );
   }
 }

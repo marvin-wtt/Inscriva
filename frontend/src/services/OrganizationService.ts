@@ -11,19 +11,25 @@ import type {
 } from '@inscriva/common/entities';
 
 export function useOrganizationService() {
-  async function fetchOrganizations(
+  /** The organizations the user is a member of. */
+  async function fetchAssignedOrganizations(): Promise<Organization[]> {
+    const response = await api.get('profile/organizations/');
+
+    return response?.data?.data;
+  }
+
+  /** Every organization. Administrators only. */
+  async function fetchAllOrganizations(
     params?: OrganizationQuery,
   ): Promise<Organization[]> {
-    const response = await api.get('organizations/', { params });
+    const response = await api.get('admin/organizations/', { params });
 
     return response?.data?.data;
   }
 
   /** The administrators' moderation queue; cursor-paginated for `useServerTable`. */
-  async function fetchOrganizationsPaginated(params?: OrganizationQuery) {
-    const response = await api.get('organizations/', {
-      params: { ...params, view: 'all' },
-    });
+  async function fetchAllOrganizationsPaginated(params?: OrganizationQuery) {
+    const response = await api.get('admin/organizations/', { params });
 
     return {
       data: response?.data?.data,
@@ -78,9 +84,8 @@ export function useOrganizationService() {
   }
 
   /**
-   * The organization's own events. A dedicated endpoint rather than
-   * `events?organizationId=…`, because that listing's `view=all` is restricted to
-   * system administrators.
+   * The organization's own events. A dedicated endpoint, because
+   * `GET /admin/events` is restricted to system administrators.
    */
   async function fetchOrganizationEvents(id: string): Promise<Event[]> {
     const response = await api.get(`organizations/${id}/events/`);
@@ -90,8 +95,8 @@ export function useOrganizationService() {
 
   /**
    * The organization's own newsletters. A dedicated endpoint for the same
-   * reason as the events one: `GET /newsletters` only returns newsletters the
-   * user manages directly.
+   * reason as the events one: `GET /profile/newsletters` only returns
+   * newsletters the user manages directly.
    */
   async function fetchOrganizationNewsletters(
     id: string,
@@ -125,8 +130,9 @@ export function useOrganizationService() {
   }
 
   return {
-    fetchOrganizations,
-    fetchOrganizationsPaginated,
+    fetchAssignedOrganizations,
+    fetchAllOrganizations,
+    fetchAllOrganizationsPaginated,
     fetchOrganization,
     createOrganization,
     updateOrganization,

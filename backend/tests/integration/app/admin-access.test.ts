@@ -135,7 +135,7 @@ describe('administrator access', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
       await request()
-        .get('/api/v1/organizations?view=all')
+        .get('/api/v1/admin/organizations')
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
     });

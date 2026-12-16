@@ -42,7 +42,7 @@ export class OrganizationController extends BaseController {
    *
    * Organization administrators hold `event.view` on every event their
    * organization owns, but those events carry no event-manager record, so they
-   * never appear under `GET /events?view=assigned`. Without this listing the
+   * never appear under `GET /profile/events`. Without this listing the
    * permission would be unreachable — an administrator could open a event only
    * via a direct link.
    */
@@ -70,7 +70,7 @@ export class OrganizationController extends BaseController {
    * The organization's own newsletters — the counterpart of `events`, and
    * unreachable without it for the same reason: an administrator holds
    * `newsletter.view` on them but has no newsletter-manager record, so they
-   * never appear under `GET /newsletters`.
+   * never appear under `GET /profile/newsletters`.
    */
   async newsletters(req: Request, res: Response) {
     const organization = req.modelOrFail('organization');
@@ -96,38 +96,35 @@ export class OrganizationController extends BaseController {
     );
   }
 
-  async index(req: Request, res: Response) {
-    const { query } = await req.validate(validator.index);
-    const userId = req.authUserId();
-
-    // `view=all` is the administrators' moderation queue; the route guard
-    // restricts it to them.
-    if (query?.view === 'all') {
-      const { organizations, nextCursor, limit, total } =
-        await this.organizationService.queryOrganizations(
-          { name: query.name, verificationStatus: query.status },
-          {
-            cursor: query.cursor,
-            limit: query.limit,
-            sortBy: query.sortBy,
-            sortType: query.sortType,
-          },
-        );
-
-      res.resource(
-        OrganizationResource.collection(organizations).withCursor(
-          nextCursor,
-          limit,
-          total,
-        ),
-      );
-      return;
-    }
-
+  async assigned(req: Request, res: Response) {
     const organizations =
-      await this.organizationService.getOrganizationsByUserId(userId);
+      await this.organizationService.getOrganizationsByUserId(req.authUserId());
 
     res.resource(OrganizationResource.collection(organizations));
+  }
+
+  /** The administrators' moderation queue. */
+  async all(req: Request, res: Response) {
+    const { query } = await req.validate(validator.all);
+
+    const { organizations, nextCursor, limit, total } =
+      await this.organizationService.queryOrganizations(
+        { name: query?.name, verificationStatus: query?.status },
+        {
+          cursor: query?.cursor,
+          limit: query?.limit,
+          sortBy: query?.sortBy,
+          sortType: query?.sortType,
+        },
+      );
+
+    res.resource(
+      OrganizationResource.collection(organizations).withCursor(
+        nextCursor,
+        limit,
+        total,
+      ),
+    );
   }
 
   async show(req: Request, res: Response) {

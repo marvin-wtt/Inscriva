@@ -138,6 +138,4 @@ export interface EventQuery {
   listed?: boolean;
   status?: EventRegistrationStatus;
   organizationId?: string;
-
-  view?: 'all' | 'assigned';
 }

@@ -7,10 +7,9 @@ import type {
 } from '@inscriva/common/entities';
 import { EEA_COUNTRY_CODES } from '@inscriva/common/utils';
 
-const index = z.object({
+const all = z.object({
   query: z
     .object({
-      view: z.enum(['all', 'assigned']),
       name: z.string(),
       status: z.enum(['DRAFT', 'PENDING', 'VERIFIED', 'REJECTED']),
       cursor: z.ulid(),
@@ -120,7 +119,7 @@ const review = z.object({
 });
 
 export default {
-  index,
+  all,
   show,
   store,
   update,
