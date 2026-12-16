@@ -5,17 +5,13 @@
         {{ t('description') }}
       </div>
 
-      <q-banner
-        v-if="administrator"
-        dense
-        class="warning-banner rounded-md q-mb-md"
-        data-test="admin-2fa-disable-warning"
+      <div
+        v-if="last"
+        class="text-body2 text-on-surface-variant q-mb-md"
+        data-test="totp-disable-last"
       >
-        <template #avatar>
-          <q-icon name="shield" />
-        </template>
-        {{ t('administratorWarning') }}
-      </q-banner>
+        {{ t('last') }}
+      </div>
 
       <q-banner
         v-if="error"
@@ -34,6 +30,7 @@
         :label="t('action.disable')"
         color="primary"
         :loading
+        :disable="last"
         @click="emit('disable')"
       />
     </div>
@@ -42,15 +39,14 @@
 
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
-import { storeToRefs } from 'pinia';
-import { useProfileStore } from '@/stores/profile-store';
 
 const { t } = useI18n();
-const { administrator } = storeToRefs(useProfileStore());
 
-const { loading, error } = defineProps<{
+const { loading, error, last } = defineProps<{
   loading?: boolean;
   error?: string | null;
+  // The user's only second factor, which can't be removed
+  last?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -63,17 +59,11 @@ const emit = defineEmits<{
   background: var(--md3-error-container);
   color: var(--md3-on-error-container);
 }
-
-.warning-banner {
-  background: var(--md3-warning-container);
-  color: var(--md3-on-warning-container);
-}
 </style>
 
 <i18n lang="yaml" locale="en">
 description: 'Two-factor authentication is currently active.'
-
-administratorWarning: 'You are an administrator. While two-factor authentication is disabled, your administrator rights are paused until you set it up again.'
+last: 'To turn it off, add a passkey first. Your account always needs a second factor.'
 
 action:
   disable: 'Disable 2FA'
@@ -81,8 +71,7 @@ action:
 
 <i18n lang="yaml" locale="de">
 description: 'Die Zwei-Faktor-Authentifizierung ist derzeit aktiv.'
-
-administratorWarning: 'Du bist Administrator. Solange die Zwei-Faktor-Authentifizierung deaktiviert ist, ruhen deine Administratorrechte, bis du sie wieder einrichtest.'
+last: 'Um sie auszuschalten, füge zuerst einen Passkey hinzu. Dein Konto braucht immer einen zweiten Faktor.'
 
 action:
   disable: '2FA deaktivieren'
@@ -90,8 +79,7 @@ action:
 
 <i18n lang="yaml" locale="fr">
 description: "L'authentification à deux facteurs est actuellement active."
-
-administratorWarning: "Vous êtes administrateur. Tant que l'authentification à deux facteurs est désactivée, vos droits d'administrateur sont suspendus jusqu'à ce que vous la configuriez à nouveau."
+last: 'Pour la désactiver, ajoutez d’abord une clé d’accès. Votre compte a toujours besoin d’un second facteur.'
 
 action:
   disable: 'Désactiver 2FA'
@@ -99,8 +87,7 @@ action:
 
 <i18n lang="yaml" locale="pl">
 description: 'Uwierzytelnianie dwuskładnikowe jest obecnie aktywne.'
-
-administratorWarning: 'Jesteś administratorem. Dopóki uwierzytelnianie dwuskładnikowe jest wyłączone, Twoje uprawnienia administratora są wstrzymane, aż skonfigurujesz je ponownie.'
+last: 'Aby je wyłączyć, najpierw dodaj klucz dostępu. Twoje konto zawsze potrzebuje drugiego składnika.'
 
 action:
   disable: 'Wyłącz 2FA'
@@ -108,8 +95,7 @@ action:
 
 <i18n lang="yaml" locale="cs">
 description: 'Dvoufázové ověřování je momentálně aktivní.'
-
-administratorWarning: 'Jste administrátor. Dokud je dvoufázové ověřování vypnuté, vaše administrátorská práva jsou pozastavena, dokud si ho znovu nenastavíte.'
+last: 'Chcete-li ho vypnout, nejprve přidejte přístupový klíč. Váš účet vždy potřebuje druhý faktor.'
 
 action:
   disable: 'Deaktivovat 2FA'

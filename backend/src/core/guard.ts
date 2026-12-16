@@ -5,8 +5,8 @@ import { catchMiddlewareAsync } from '#core/router/catchAsync';
 import {
   secondFactorError,
   secondFactorMissing,
+  secondFactorStatus,
   sessionHasSecondFactor,
-  userHasSecondFactor,
 } from '#core/auth/second-factor';
 
 export type GuardFn = (
@@ -68,8 +68,6 @@ export const or = (...guardFns: GuardFn[]): GuardFn => {
   };
 };
 
-export const ADMIN_TWO_FACTOR_REQUIRED = 'ADMIN_2FA_REQUIRED';
-
 const hasAdminRole = (req: Request): boolean => {
   return (
     req.user !== undefined &&
@@ -123,24 +121,12 @@ export const guard = (guardFn: GuardFn = admin) => {
 
     // Tells the user why their role didn't apply, so the client can ask for
     // the second factor or its setup instead of showing a bare 403.
-    const missing = secondFactorMissing(req);
-    const adminWithoutSecondFactor =
-      hasAdminRole(req) && !sessionHasSecondFactor(req);
+    const missing =
+      secondFactorMissing(req) ??
+      (hasAdminRole(req) ? secondFactorStatus(req) : 'ok');
 
-    if (adminWithoutSecondFactor && userHasSecondFactor(req)) {
-      throw secondFactorError('confirm');
-    }
-
-    if (missing) {
+    if (missing !== 'ok') {
       throw secondFactorError(missing);
-    }
-
-    if (adminWithoutSecondFactor) {
-      throw new ApiError(
-        httpStatus.FORBIDDEN,
-        'Administrator access requires two-factor authentication',
-        { code: ADMIN_TWO_FACTOR_REQUIRED },
-      );
     }
 
     if (adminAccessMissing.has(req)) {

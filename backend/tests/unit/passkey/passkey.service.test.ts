@@ -528,6 +528,14 @@ describe('PasskeyService', () => {
   });
 
   describe('deletePasskey', () => {
+    beforeEach(() => {
+      prismaMock.$transaction.mockImplementation((fn: unknown) =>
+        (fn as (tx: typeof prismaMock) => Promise<unknown>)(prismaMock),
+      );
+      prismaMock.userTwoFactor.count.mockResolvedValue(1);
+      prismaMock.userPasskey.count.mockResolvedValue(1);
+    });
+
     it("deletes only the user's own passkey", async () => {
       prismaMock.userPasskey.deleteMany.mockResolvedValue({ count: 1 });
 
@@ -545,6 +553,16 @@ describe('PasskeyService', () => {
         service.deletePasskey('other-user', 'passkey-1'),
         404,
       );
+    });
+
+    it('refuses to remove the last second factor', async () => {
+      prismaMock.userTwoFactor.count.mockResolvedValue(0);
+      prismaMock.userPasskey.count
+        .mockResolvedValueOnce(1)
+        .mockResolvedValueOnce(0);
+      prismaMock.userPasskey.deleteMany.mockResolvedValue({ count: 1 });
+
+      await expectApiError(service.deletePasskey(user.id, 'passkey-1'), 409);
     });
   });
 

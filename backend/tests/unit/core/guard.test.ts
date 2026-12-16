@@ -3,7 +3,6 @@ import type { NextFunction, Request, Response } from 'express';
 import {
   admin,
   ADMIN_ACCESS_REQUIRED,
-  ADMIN_TWO_FACTOR_REQUIRED,
   guard,
   markAdminAccessRequired,
 } from '#core/guard';
@@ -74,7 +73,7 @@ describe('guard', () => {
     expect(result).toBeInstanceOf(ApiError);
     expect(result).toMatchObject({
       statusCode: 403,
-      code: ADMIN_TWO_FACTOR_REQUIRED,
+      code: SECOND_FACTOR_SETUP_REQUIRED,
     });
   });
 

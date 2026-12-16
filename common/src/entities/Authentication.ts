@@ -23,6 +23,9 @@ export const SECOND_FACTOR_REQUIRED = 'SECOND_FACTOR_REQUIRED';
 /** The user has no second factor yet and must set one up first. */
 export const SECOND_FACTOR_SETUP_REQUIRED = 'SECOND_FACTOR_SETUP_REQUIRED';
 
+/** Removing the user's only second factor is refused. */
+export const LAST_SECOND_FACTOR = 'LAST_SECOND_FACTOR';
+
 /** A user with passkeys but no authenticator app confirms with a passkey. */
 export const PASSKEY_REQUIRED = 'PASSKEY_REQUIRED';
 

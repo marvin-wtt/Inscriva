@@ -342,7 +342,7 @@ describe('/api/v1/passkeys/', () => {
 
   describe('DELETE /api/v1/passkeys/:passkeyId', () => {
     it('should delete the passkey', async () => {
-      const user = await UserFactory.create({ password: 'password' });
+      const user = await createTwoFactorUser();
       const { passkey } = await registerPasskey(user);
 
       await request()
@@ -351,6 +351,19 @@ describe('/api/v1/passkeys/', () => {
         .expect(204);
 
       expect(await prisma.userPasskey.count()).toBe(0);
+    });
+
+    it('should refuse to remove the last second factor', async () => {
+      const user = await UserFactory.create({ password: 'password' });
+      const { passkey } = await registerPasskey(user);
+
+      const { body } = await request()
+        .delete(`/api/v1/passkeys/${passkey.id}`)
+        .auth(await generateAccessToken(user), { type: 'bearer' })
+        .expect(409);
+
+      expect(body.errorCode).toBe('LAST_SECOND_FACTOR');
+      expect(await prisma.userPasskey.count()).toBe(1);
     });
 
     it('should require a recent sign-in or confirmation', async () => {
