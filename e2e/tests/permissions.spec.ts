@@ -23,9 +23,10 @@ test.describe('permissions', () => {
         'Permissions do not depend on the browser',
       );
 
-      const api = trackApi(page);
-
       await signIn(page, email);
+
+      // Tracked from here: signing in answers 403 for the authenticator step
+      const api = trackApi(page);
 
       // The event's own landing page, which every manager is sent to.
       await page.goto(`/management/events/${EVENT_ID}`);

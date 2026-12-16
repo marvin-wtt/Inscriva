@@ -1082,7 +1082,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: context.token,
         email: context.user.email,
-        password: 'Test1234',
+        password: 'Password1',
       };
 
       await request()
@@ -1097,7 +1097,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: context.token,
         email: context.user.email,
-        password: 'Test1234',
+        password: 'Password1',
       };
 
       await request()
@@ -1119,7 +1119,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: context.token,
         email: context.user.email,
-        password: 'Test1234',
+        password: 'Password1',
       };
 
       await request()
@@ -1141,7 +1141,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: 'SomeInvalidToken',
         email: context.user.email,
-        password: 'Test1234',
+        password: 'Password1',
       };
 
       await request()
@@ -1156,7 +1156,7 @@ describe('/api/v1/auth', async () => {
           expired: true,
         }),
         email: context.user.email,
-        password: 'Test1234',
+        password: 'Password1',
       };
 
       await request()
@@ -1182,7 +1182,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: context.token,
         email: 'invalid@email.net',
-        password: 'Test1234',
+        password: 'Password1',
       };
 
       await request()

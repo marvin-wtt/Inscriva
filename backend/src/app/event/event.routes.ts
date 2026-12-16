@@ -2,6 +2,7 @@ import { ModuleRouter } from '#core/router/ModuleRouter';
 import { EventController } from '#app/event/event.controller';
 import { EventService } from './event.service.js';
 import { auth } from '#core/auth/auth.middleware';
+import { secondFactorStatus } from '#core/auth/second-factor';
 import { admin, and, guard, or } from '#core/guard';
 import { eventManagerSubscriber } from '#app/eventManager/event-manager.guard';
 import type { EventQuery } from '@inscriva/common/entities';
@@ -28,11 +29,15 @@ export class EventRouter extends ModuleRouter {
     this.router.get(
       '/',
       // `view=all` is the moderation list: metadata only, no grant needed.
+      // `view=assigned` lists the user's own events, unlisted ones included,
+      // so it needs the second factor like every route behind `auth()`.
       guard(
         or(admin, (req) => {
           const view = (req.query as EventQuery).view;
           return (
-            view !== 'all' && (view !== 'assigned' || req.isAuthenticated())
+            view !== 'all' &&
+            (view !== 'assigned' ||
+              (req.isAuthenticated() && secondFactorStatus(req) === 'ok'))
           );
         }),
       ),

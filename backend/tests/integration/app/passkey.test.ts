@@ -414,7 +414,7 @@ describe('/api/v1/auth/passkey/', () => {
         userHandle: user.id,
       });
 
-      expect(body.profile).toHaveProperty('id', user.id);
+      expect(body.profile).toHaveProperty('email', user.email);
       expect(body.tokens).toHaveProperty('access');
 
       const stored = await prisma.userPasskey.findUniqueOrThrow({
@@ -430,7 +430,7 @@ describe('/api/v1/auth/passkey/', () => {
 
       const { body } = await loginWithPasskey(authenticator, 200);
 
-      expect(body.profile).toHaveProperty('id', user.id);
+      expect(body.profile).toHaveProperty('email', user.email);
     });
 
     it('should respond with a partial auth when the email is not verified', async () => {

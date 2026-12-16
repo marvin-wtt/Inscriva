@@ -38,16 +38,16 @@ test.describe('Passkeys', () => {
     expect((await registered).status()).toBe(201);
     await expect(page.getByTestId('passkey')).toHaveCount(1);
 
-    // Signed out, the same browser signs in with the passkey alone
+    // Signed out, the same browser signs in with the passkey alone. The login
+    // page offers it in the email field's autofill, which the virtual
+    // authenticator answers by itself: no click needed.
     await page.context().clearCookies();
-    await page.goto('/login');
-
     const signedIn = page.waitForResponse(
       (resp) =>
         resp.url().includes('/api/v1/auth/passkey/verify') &&
         resp.request().method() === 'POST',
     );
-    await page.getByTestId('passkey-login').click();
+    await page.goto('/login');
     expect((await signedIn).status()).toBe(200);
 
     await expect(page).toHaveURL(/\/management\/events$/);
