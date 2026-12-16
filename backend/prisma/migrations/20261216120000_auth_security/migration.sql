@@ -41,11 +41,18 @@ ALTER TABLE `user_passkeys` ADD CONSTRAINT `user_passkeys_user_id_foreign` FOREI
 -- AddForeignKey
 ALTER TABLE `passkey_challenges` ADD CONSTRAINT `passkey_challenges_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Refresh tokens give way to sessions: everyone signs in once more.
-DELETE FROM `tokens` WHERE `type` IN ('ACCESS', 'REFRESH');
+-- Refresh tokens give way to sessions: everyone signs in once more. Emailed
+-- links still open stop working too: only their hash is kept from now on.
+DELETE FROM `tokens`;
 
 -- AlterTable
-ALTER TABLE `tokens` MODIFY `type` ENUM('RESET_PASSWORD', 'VERIFY_EMAIL', 'RESTRICTED_ACCESS', 'CHANGE_EMAIL') NOT NULL;
+ALTER TABLE `tokens` MODIFY `type` ENUM('RESET_PASSWORD', 'VERIFY_EMAIL', 'RESTRICTED_ACCESS', 'CHANGE_EMAIL') NOT NULL,
+    DROP COLUMN `token`,
+    ADD COLUMN `email` VARCHAR(255) NULL,
+    ADD COLUMN `token_hash` CHAR(64) NOT NULL;
+
+-- CreateIndex
+CREATE UNIQUE INDEX `tokens_token_hash_unique` ON `tokens`(`token_hash`);
 
 -- CreateTable
 CREATE TABLE `sessions` (
@@ -75,3 +82,9 @@ ALTER TABLE `user_two_factor` MODIFY `secret` VARCHAR(128) NOT NULL,
 -- AlterTable
 ALTER TABLE `users` ADD COLUMN `failed_login_attempts` INTEGER NOT NULL DEFAULT 0,
     ADD COLUMN `login_locked_until` DATETIME(3) NULL;
+
+-- Recovery codes belong to the user, so passkey users get them too
+ALTER TABLE `two_factor_recovery_codes` DROP FOREIGN KEY `two_factor_recovery_codes_user_id_foreign`;
+
+-- AddForeignKey
+ALTER TABLE `two_factor_recovery_codes` ADD CONSTRAINT `two_factor_recovery_codes_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;

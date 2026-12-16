@@ -11,11 +11,9 @@ import {
 } from '../../../prisma/factories/index.js';
 import {
   generateAccessToken,
-  generateExpiredToken,
   generateOTPToken,
-  generateResetPasswordToken,
   generateSendVerifyEmailToken,
-  generateVerifyEmailToken,
+  createEmailToken,
   hashSessionToken,
   verifyToken,
 } from './utils/token.js';
@@ -1074,18 +1072,10 @@ describe('/api/v1/auth', async () => {
       const email = 'test@email.net';
       context.user = await UserFactory.create({ email });
 
-      context.token = generateResetPasswordToken(context.user);
-
-      await TokenFactory.create({
-        user: {
-          connect: {
-            id: context.user.id,
-          },
-        },
-        token: context.token,
-        type: TokenType.RESET_PASSWORD,
-        blacklisted: false,
-      });
+      context.token = await createEmailToken(
+        context.user,
+        TokenType.RESET_PASSWORD,
+      );
     });
 
     it<ResetPasswordContext>('should respond with `204` status code when provided with valid token and email', async (context) => {
@@ -1162,7 +1152,9 @@ describe('/api/v1/auth', async () => {
 
     it<ResetPasswordContext>('should respond with `400` status code when provided with expired token', async (context) => {
       const data = {
-        token: generateExpiredToken(context.user, TokenType.RESET_PASSWORD),
+        token: await createEmailToken(context.user, TokenType.RESET_PASSWORD, {
+          expired: true,
+        }),
         email: context.user.email,
         password: 'Test1234',
       };
@@ -1270,12 +1262,7 @@ describe('/api/v1/auth', async () => {
 
   describe('POST /api/v1/auth/verify-email', () => {
     const verifyEmail = async (user: User) => {
-      const token = generateVerifyEmailToken(user);
-      await TokenFactory.create({
-        user: { connect: { id: user.id } },
-        type: TokenType.VERIFY_EMAIL,
-        token,
-      });
+      const token = await createEmailToken(user, TokenType.VERIFY_EMAIL);
 
       await request().post('/api/v1/auth/verify-email/').send({ token });
     };
@@ -1304,12 +1291,7 @@ describe('/api/v1/auth', async () => {
 
     it('should respond with `204` status code when provided with valid token', async () => {
       const user = await UserFactory.create();
-      const token = generateVerifyEmailToken(user);
-      await TokenFactory.create({
-        user: { connect: { id: user.id } },
-        type: TokenType.VERIFY_EMAIL,
-        token,
-      });
+      const token = await createEmailToken(user, TokenType.VERIFY_EMAIL);
 
       const data = {
         token,
@@ -1324,11 +1306,8 @@ describe('/api/v1/auth', async () => {
 
     it('should respond with `400` status code when token is expired', async () => {
       const user = await UserFactory.create();
-      const verifyToken = generateExpiredToken(user, TokenType.VERIFY_EMAIL);
-      await TokenFactory.create({
-        user: { connect: { id: user.id } },
-        type: TokenType.VERIFY_EMAIL,
-        token: verifyToken,
+      const verifyToken = await createEmailToken(user, TokenType.VERIFY_EMAIL, {
+        expired: true,
       });
 
       const data = {
@@ -1340,11 +1319,7 @@ describe('/api/v1/auth', async () => {
 
     it('should respond with `401` status code when token is invalid', async () => {
       const user = await UserFactory.create();
-      await TokenFactory.create({
-        user: { connect: { id: user.id } },
-        type: TokenType.VERIFY_EMAIL,
-        token: generateVerifyEmailToken(user),
-      });
+      await createEmailToken(user, TokenType.VERIFY_EMAIL);
 
       const data = {
         token: 'test123',

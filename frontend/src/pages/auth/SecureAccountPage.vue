@@ -143,11 +143,11 @@
     icon="key"
     :title="t('recovery.title')"
     :description="t('recovery.description')"
-    :error
+    :error="codesError"
     data-test="second-factor-recovery"
   >
     <div
-      v-if="!recoveryCodes && !error"
+      v-if="!recoveryCodes && !codesError"
       class="row justify-center q-py-lg"
     >
       <q-spinner
@@ -164,7 +164,7 @@
       <m-btn
         :label="t('action.continue')"
         :loading="continuing"
-        :disable="!recoveryCodes && !error"
+        :disable="!recoveryCodes && !codesError"
         color="primary"
         size="lg"
         data-test="continue"
@@ -189,6 +189,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useProfileStore } from '@/stores/profile-store';
 import { usePasskeyStore } from '@/stores/passkey-store';
 import { useTotpStore } from '@/stores/totp-store';
+import { useRecoveryCodeStore } from '@/stores/recovery-code-store';
 import { passkeysSupported } from '@/lib/passkey';
 
 const { t } = useI18n();
@@ -198,12 +199,10 @@ const profileStore = useProfileStore();
 const { hasSecondFactor, user } = storeToRefs(profileStore);
 const passkeyStore = usePasskeyStore();
 const totpStore = useTotpStore();
-const {
-  data: totp,
-  recoveryCodes,
-  isLoading: loading,
-  error,
-} = storeToRefs(totpStore);
+const { data: totp, isLoading: loading, error } = storeToRefs(totpStore);
+const recoveryCodeStore = useRecoveryCodeStore();
+const { codes: recoveryCodes, error: codesError } =
+  storeToRefs(recoveryCodeStore);
 
 // Choose a method; the app path then runs through setup and recovery codes
 const step = ref<'choose' | 'app' | 'recovery'>('choose');
@@ -217,12 +216,12 @@ const otp = ref('');
 const continuing = ref(false);
 const loggingOut = ref(false);
 
-// A passkey, or a factor added elsewhere, completes the step on its own.
-// The app path stays on the page until its recovery codes are saved.
+// A factor added elsewhere completes the step on its own. One added here
+// stays on the page until its recovery codes are saved.
 watch(
   hasSecondFactor,
   (secured) => {
-    if (secured && step.value === 'choose') {
+    if (secured && step.value === 'choose' && !adding.value) {
       void finish();
     }
   },
@@ -235,9 +234,17 @@ async function addPasskey() {
     await passkeyStore.addPasskey();
   } catch {
     // Reported by the store; a cancelled ceremony stays silent
+    return;
   } finally {
     adding.value = false;
   }
+
+  await showRecoveryCodes();
+}
+
+async function showRecoveryCodes() {
+  step.value = 'recovery';
+  await recoveryCodeStore.generate();
 }
 
 function startApp() {
@@ -254,14 +261,13 @@ async function enableApp() {
     return;
   }
 
-  step.value = 'recovery';
-  await totpStore.generateRecoveryCodes();
+  await showRecoveryCodes();
 }
 
 async function finish() {
   continuing.value = true;
   try {
-    totpStore.clearRecoveryCodes();
+    recoveryCodeStore.clear();
     await authStore.continueToOrigin();
   } finally {
     continuing.value = false;
@@ -312,7 +318,7 @@ app:
   description: 'Scan the QR code with your app, then enter the 6-digit code it shows.'
 recovery:
   title: 'Save your recovery codes'
-  description: 'If you lose your phone, each of these codes signs you in once.'
+  description: 'If you can’t use your passkey or your phone, each of these codes signs you in once.'
 action:
   enable: 'Turn on'
   other: 'Choose another method'
@@ -338,7 +344,7 @@ app:
   description: 'Scanne den QR-Code mit deiner App und gib dann den 6-stelligen Code ein, den sie anzeigt.'
 recovery:
   title: 'Speichere deine Wiederherstellungscodes'
-  description: 'Falls du dein Handy verlierst, meldet dich jeder dieser Codes einmal an.'
+  description: 'Kannst du deinen Passkey oder dein Handy nicht verwenden, meldet dich jeder dieser Codes einmal an.'
 action:
   enable: 'Aktivieren'
   other: 'Andere Methode wählen'
@@ -364,7 +370,7 @@ app:
   description: 'Scannez le code QR avec votre application, puis saisissez le code à 6 chiffres qu’elle affiche.'
 recovery:
   title: 'Enregistrez vos codes de récupération'
-  description: 'Si vous perdez votre téléphone, chacun de ces codes vous connecte une fois.'
+  description: 'Si vous ne pouvez pas utiliser votre clé d’accès ou votre téléphone, chacun de ces codes vous connecte une fois.'
 action:
   enable: 'Activer'
   other: 'Choisir une autre méthode'
@@ -390,7 +396,7 @@ app:
   description: 'Zeskanuj kod QR w aplikacji, a następnie wpisz wyświetlony 6-cyfrowy kod.'
 recovery:
   title: 'Zapisz kody odzyskiwania'
-  description: 'Jeśli zgubisz telefon, każdy z tych kodów zaloguje cię jeden raz.'
+  description: 'Jeśli nie możesz użyć klucza dostępu ani telefonu, każdy z tych kodów zaloguje cię jeden raz.'
 action:
   enable: 'Włącz'
   other: 'Wybierz inną metodę'
@@ -416,7 +422,7 @@ app:
   description: 'Naskenujte QR kód v aplikaci a zadejte 6místný kód, který zobrazí.'
 recovery:
   title: 'Uložte si kódy pro obnovení'
-  description: 'Pokud ztratíte telefon, každý z těchto kódů vás jednou přihlásí.'
+  description: 'Pokud nemůžete použít přístupový klíč ani telefon, každý z těchto kódů vás jednou přihlásí.'
 action:
   enable: 'Zapnout'
   other: 'Zvolit jinou metodu'

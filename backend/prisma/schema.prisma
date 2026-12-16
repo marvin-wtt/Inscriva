@@ -35,19 +35,20 @@ model User {
   sentNewsletterMessages        NewsletterMessage[]
   sentMessages                  Message[]
   organizationMembers           OrganizationMember[]
-  reviewedOrganizations         Organization[]        @relation("OrganizationReviewer")
+  reviewedOrganizations         Organization[]          @relation("OrganizationReviewer")
   twoFactor                     UserTwoFactor?
-  paidExpenses                  Expense[]             @relation("ExpensePaidBy")
-  createdExpenses               Expense[]             @relation("ExpenseCreatedBy")
-  receivedPayouts               Payout[]              @relation("PayoutRecipient")
-  createdPayouts                Payout[]              @relation("PayoutCreatedBy")
-  createdIncomes                Income[]              @relation("IncomeCreatedBy")
-  createdFundTransfers          FundTransfer[]        @relation("FundTransferCreatedBy")
-  createdPayments               Payment[]             @relation("PaymentCreatedBy")
-  createdPaymentRefunds         PaymentRefund[]       @relation("PaymentRefundCreatedBy")
-  postponedEventRetentionStates EventRetentionState[] @relation("EventRetentionStatePostponedBy")
+  recoveryCodes                 TwoFactorRecoveryCode[]
+  paidExpenses                  Expense[]               @relation("ExpensePaidBy")
+  createdExpenses               Expense[]               @relation("ExpenseCreatedBy")
+  receivedPayouts               Payout[]                @relation("PayoutRecipient")
+  createdPayouts                Payout[]                @relation("PayoutCreatedBy")
+  createdIncomes                Income[]                @relation("IncomeCreatedBy")
+  createdFundTransfers          FundTransfer[]          @relation("FundTransferCreatedBy")
+  createdPayments               Payment[]               @relation("PaymentCreatedBy")
+  createdPaymentRefunds         PaymentRefund[]         @relation("PaymentRefundCreatedBy")
+  postponedEventRetentionStates EventRetentionState[]   @relation("EventRetentionStatePostponedBy")
   adminAccessGrants             AdminAccessGrant[]
-  updatedEventNotes             EventNote[]           @relation("EventNoteUpdatedBy")
+  updatedEventNotes             EventNote[]             @relation("EventNoteUpdatedBy")
   passkeys                      UserPasskey[]
   passkeyChallenges             PasskeyChallenge[]
 
@@ -92,8 +93,7 @@ model UserTwoFactor {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime? @updatedAt @map("updated_at")
 
-  user          User                    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "user_two_factor_user_id_foreign")
-  recoveryCodes TwoFactorRecoveryCode[]
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "user_two_factor_user_id_foreign")
 
   @@map("user_two_factor")
 }
@@ -105,7 +105,7 @@ model TwoFactorRecoveryCode {
   usedAt    DateTime? @map("used_at")
   createdAt DateTime  @default(now()) @map("created_at")
 
-  twoFactor UserTwoFactor @relation(fields: [userId], references: [userId], onDelete: Cascade, onUpdate: Cascade, map: "two_factor_recovery_codes_user_id_foreign")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "two_factor_recovery_codes_user_id_foreign")
 
   @@index([userId], map: "two_factor_recovery_codes_user_id_index")
   @@map("two_factor_recovery_codes")
@@ -565,8 +565,11 @@ model Session {
 model Token {
   id          Int       @id @default(autoincrement())
   userId      String    @map("user_id") @db.Char(26)
-  token       String    @db.Char(255)
+  /// SHA-256 of the emailed value, which is never stored
+  tokenHash   String    @unique(map: "tokens_token_hash_unique") @map("token_hash") @db.Char(64)
   type        TokenType
+  /// The new address, for CHANGE_EMAIL
+  email       String?   @db.VarChar(255)
   expiresAt   DateTime  @map("expires_at")
   blacklisted Boolean   @default(false)
   createdAt   DateTime  @default(now()) @map("created_at")
@@ -580,9 +583,8 @@ enum TokenType {
   RESET_PASSWORD
   VERIFY_EMAIL
   RESTRICTED_ACCESS
-  /// Sent to the new address; carries it, signed
+  /// Sent to the new address
   CHANGE_EMAIL
-  /// Sent to the old address; carries it, signed
 }
 
 enum UploadStatus {

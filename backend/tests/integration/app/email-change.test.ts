@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { UserFactory } from '../../../prisma/factories/index.js';
 import { request } from '../utils/request.js';
 import { generateAccessToken } from './utils/token.js';
@@ -21,10 +21,21 @@ const requestChange = async (accessToken: string) => {
     .expect(200);
 };
 
-const storedToken = async (userId: string) => {
-  const { token } = await prisma.token.findFirstOrThrow({
-    where: { userId, type: 'CHANGE_EMAIL' },
-  });
+// Only its hash is stored, so the token comes from the confirmation mail
+const mailedToken = (address: string): string => {
+  const mail = vi
+    .mocked(mailer.sendMail)
+    .mock.calls.map(([sent]) => sent)
+    .findLast((sent) =>
+      [sent.to]
+        .flat()
+        .some((to) => (typeof to === 'string' ? to : to.address) === address),
+    );
+  const token = /token=([\w-]+)/.exec(mail?.html ?? '')?.[1];
+  if (!token) {
+    throw new Error(`No token mailed to ${address}`);
+  }
+
   return token;
 };
 
@@ -51,7 +62,7 @@ describe('email change', () => {
     const otherDevice = await generateAccessToken(user);
     await requestChange(accessToken);
 
-    await confirm(await storedToken(user.id)).expect(204);
+    await confirm(mailedToken(NEW_EMAIL)).expect(204);
 
     const changed = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -69,10 +80,10 @@ describe('email change', () => {
   it('should accept a confirmation link only once', async () => {
     const user = await UserFactory.create({ password: 'password' });
     await requestChange(await generateAccessToken(user));
-    const token = await storedToken(user.id);
+    const token = mailedToken(NEW_EMAIL);
 
     await confirm(token).expect(204);
-    await confirm(token).expect(404);
+    await confirm(token).expect(400);
   });
 
   it('should refuse an address another account uses', async () => {

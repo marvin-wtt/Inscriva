@@ -1,16 +1,13 @@
 import type { User, UserTwoFactor } from '#generated/prisma/client.js';
 import * as OTPAuth from 'otpauth';
 import { decryptTotpSecret, encryptTotpSecret } from './totp.secret.js';
-import { createHmac, randomInt } from 'node:crypto';
 import { type AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { BaseService } from '#core/base/BaseService';
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators.js';
-
-const RECOVERY_CODE_COUNT = 10;
-const RECOVERY_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+import { RecoveryCodeService } from '#app/recoveryCode/recovery-code.service';
 
 // Per-account throttling (RFC 6238 §5.2): the IP rate limiter alone still
 // allows enough guesses per day to brute-force a 6-digit code from a botnet.
@@ -19,7 +16,11 @@ const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 
 @injectable()
 export class TotpService extends BaseService {
-  constructor(@Config() private readonly config: AppConfig) {
+  constructor(
+    @Config() private readonly config: AppConfig,
+    @inject(RecoveryCodeService)
+    private readonly recoveryCodeService: RecoveryCodeService,
+  ) {
     super();
   }
 
@@ -99,47 +100,10 @@ export class TotpService extends BaseService {
   }
 
   async disableTOTP(userId: string) {
-    // Recovery codes are removed by the cascade
     await this.prisma.userTwoFactor.deleteMany({
       where: { userId },
     });
-  }
-
-  /**
-   * Generate a fresh set of single-use recovery codes for the user, replacing
-   * any existing ones. Only the hashes are stored; the plaintext codes are
-   * returned once and cannot be recovered afterwards.
-   */
-  async generateRecoveryCodes(userId: string): Promise<string[]> {
-    if (!(await this.isTwoFactorEnabled(userId))) {
-      throw new ApiError(
-        httpStatus.BAD_REQUEST,
-        'Two factor authentication not enabled.',
-      );
-    }
-
-    const codes = Array.from(
-      { length: RECOVERY_CODE_COUNT },
-      generateRecoveryCode,
-    );
-
-    const hashed = codes.map((code) =>
-      this.hashRecoveryCode(normalizeRecoveryCode(code)),
-    );
-
-    await this.prisma.$transaction([
-      this.prisma.twoFactorRecoveryCode.deleteMany({
-        where: { userId },
-      }),
-      this.prisma.twoFactorRecoveryCode.createMany({
-        data: hashed.map((code) => ({
-          userId,
-          code,
-        })),
-      }),
-    ]);
-
-    return codes;
+    await this.recoveryCodeService.discardWithoutSecondFactor(userId);
   }
 
   /**
@@ -170,7 +134,7 @@ export class TotpService extends BaseService {
     // recovery code.
     const valid = /^\d{6}$/.test(normalized)
       ? await this.acceptTOTP(twoFactor, normalized)
-      : await this.consumeRecoveryCode(userId, normalized);
+      : await this.recoveryCodeService.consume(userId, normalized);
 
     if (!valid) {
       await this.registerFailedAttempt(twoFactor);
@@ -253,46 +217,4 @@ export class TotpService extends BaseService {
       });
     }
   }
-
-  private async consumeRecoveryCode(
-    userId: string,
-    code: string,
-  ): Promise<boolean> {
-    const hashed = this.hashRecoveryCode(normalizeRecoveryCode(code));
-
-    // Single conditional update so a code cannot be consumed twice, even by
-    // concurrent requests.
-    const { count } = await this.prisma.twoFactorRecoveryCode.updateMany({
-      where: { userId, code: hashed, usedAt: null },
-      data: { usedAt: new Date() },
-    });
-
-    return count > 0;
-  }
-
-  // Recovery codes are random 50-bit values, not user-chosen passwords, so a
-  // fast keyed hash is sufficient and allows direct lookup by digest. The
-  // HMAC key lives outside the database, so a leaked table alone cannot be
-  // brute-forced.
-  private hashRecoveryCode(code: string): string {
-    return createHmac('sha256', this.config.totp.recoveryCodeSecret)
-      .update(code)
-      .digest('hex');
-  }
-}
-
-function generateRecoveryCode(): string {
-  const half = () =>
-    Array.from(
-      { length: 5 },
-      () => RECOVERY_CODE_ALPHABET[randomInt(RECOVERY_CODE_ALPHABET.length)],
-    ).join('');
-
-  return `${half()}-${half()}`;
-}
-
-function normalizeRecoveryCode(code: string): string {
-  // Strip formatting (dashes, spaces) so codes match regardless of how the
-  // user typed them.
-  return code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }

@@ -7,8 +7,8 @@ import { type Token, TokenType, type User } from '#generated/prisma/client.js';
 import { BaseService } from '#core/base/BaseService';
 import { injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators';
-
-// Long enough to notice the mail after a holiday
+import { randomBytes } from 'node:crypto';
+import { hashToken } from '#core/encryption';
 
 @injectable()
 export class TokenService extends BaseService {
@@ -35,22 +35,29 @@ export class TokenService extends BaseService {
     return jwt.sign(payload, secret, { algorithm: 'HS256' });
   }
 
-  private async saveToken(
-    token: string,
+  /**
+   * A random value for an emailed link. Only its hash is stored, so a
+   * database dump yields no working link. Replaces earlier ones of the type.
+   */
+  private async issueToken(
     userId: string,
-    expires: Moment,
     type: TokenType,
-    blacklisted = false,
-  ): Promise<Token> {
-    return this.prisma.token.create({
+    expires: Moment,
+    email?: string,
+  ): Promise<string> {
+    const token = randomBytes(32).toString('base64url');
+    await this.revokeTokens(userId, type);
+    await this.prisma.token.create({
       data: {
-        token,
+        tokenHash: hashToken(token),
         userId,
-        expiresAt: expires.toDate(),
         type,
-        blacklisted,
+        email,
+        expiresAt: expires.toDate(),
       },
     });
+
+    return token;
   }
 
   private async revokeTokens(userId: string, type?: TokenType) {
@@ -62,6 +69,7 @@ export class TokenService extends BaseService {
     });
   }
 
+  // Only for the short-lived sign-in steps, which are never stored or mailed
   private verifyToken(token: string, type: TokenType, scope?: string) {
     let payload;
     try {
@@ -98,39 +106,29 @@ export class TokenService extends BaseService {
   }
 
   async verifyDatabaseToken(token: string, type: TokenType): Promise<Token> {
-    const payload = this.verifyToken(token, type);
-
-    const userId = payload.sub;
     const tokenData = await this.prisma.token.findFirst({
       where: {
-        token,
+        tokenHash: hashToken(token),
         type,
-        userId,
         blacklisted: false,
         expiresAt: { gte: new Date() },
       },
     });
 
     if (!tokenData) {
-      throw new ApiError(httpStatus.NOT_FOUND, 'Invalid token');
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token');
     }
 
     return tokenData;
   }
 
-  async generateResetPasswordToken(
-    userId: string,
-  ): Promise<string | undefined> {
+  async generateResetPasswordToken(userId: string): Promise<string> {
     const expires = moment().add(
       this.config.jwt.resetPasswordExpirationMinutes,
       'minutes',
     );
-    const type = TokenType.RESET_PASSWORD;
-    const resetPasswordToken = this.generateToken(userId, expires, type);
-    await this.revokeTokens(userId, type);
-    await this.saveToken(resetPasswordToken, userId, expires, type);
 
-    return resetPasswordToken;
+    return this.issueToken(userId, TokenType.RESET_PASSWORD, expires);
   }
 
   async generateVerifyEmailToken(user: Pick<User, 'id'>): Promise<string> {
@@ -138,12 +136,8 @@ export class TokenService extends BaseService {
       this.config.jwt.verifyEmailExpirationMinutes,
       'minutes',
     );
-    const type = TokenType.VERIFY_EMAIL;
-    const verifyEmailToken = this.generateToken(user.id, expires, type);
-    await this.revokeTokens(user.id, type);
-    await this.saveToken(verifyEmailToken, user.id, expires, type);
 
-    return verifyEmailToken;
+    return this.issueToken(user.id, TokenType.VERIFY_EMAIL, expires);
   }
 
   /** For the new address; replaces an earlier pending change. */
@@ -152,30 +146,25 @@ export class TokenService extends BaseService {
       this.config.jwt.verifyEmailExpirationMinutes,
       'minutes',
     );
-    const type = TokenType.CHANGE_EMAIL;
-    const token = this.generateToken(userId, expires, type, { email });
-    await this.revokeTokens(userId, type);
-    await this.saveToken(token, userId, expires, type);
 
-    return token;
+    return this.issueToken(userId, TokenType.CHANGE_EMAIL, expires, email);
   }
 
   /** Verifies and consumes an email change token. */
   async consumeEmailChangeToken(
     token: string,
   ): Promise<{ userId: string; email: string }> {
-    const type = TokenType.CHANGE_EMAIL;
-    const payload: Record<string, unknown> = this.verifyToken(token, type);
-    const email = payload.email;
-    const stored = await this.verifyDatabaseToken(token, type);
-
-    if (typeof email !== 'string') {
+    const stored = await this.verifyDatabaseToken(
+      token,
+      TokenType.CHANGE_EMAIL,
+    );
+    if (stored.email === null) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token');
     }
 
     await this.prisma.token.delete({ where: { id: stored.id } });
 
-    return { userId: stored.userId, email };
+    return { userId: stored.userId, email: stored.email };
   }
 
   generateTotpToken(user: Pick<User, 'id'>) {

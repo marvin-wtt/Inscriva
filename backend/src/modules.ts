@@ -16,6 +16,7 @@ import { FeedbackModule } from '#app/feedback/feedback.module';
 import { ProfileModule } from '#app/profile/profile.module';
 import { TranslationModule } from '#app/translation/translation.module';
 import { TotpModule } from '#app/totp/totp.module';
+import { RecoveryCodeModule } from '#app/recoveryCode/recovery-code.module';
 import { PasskeyModule } from '#app/passkey/passkey.module';
 import { UserModule } from '#app/user/user.module';
 import { SetupModule } from '#app/setup/setup.module';
@@ -92,6 +93,7 @@ export const createAppModules = (): AppModule[] => [
   new AuthModule(),
   new SetupModule(),
   new TotpModule(),
+  new RecoveryCodeModule(),
   new PasskeyModule(),
   new ProfileModule(),
   new FileModule(),

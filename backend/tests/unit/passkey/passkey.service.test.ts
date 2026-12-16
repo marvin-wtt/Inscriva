@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockReset } from 'vitest-mock-extended';
+import { mock, mockReset } from 'vitest-mock-extended';
+import type { RecoveryCodeService } from '#app/recoveryCode/recovery-code.service';
 import type {
   AuthenticationResponseJSON,
   RegistrationResponseJSON,
@@ -150,7 +151,7 @@ async function expectApiError(promise: Promise<unknown>, statusCode: number) {
 }
 
 describe('PasskeyService', () => {
-  const service = new PasskeyService(config);
+  const service = new PasskeyService(config, mock<RecoveryCodeService>());
 
   beforeEach(() => {
     mockReset(prismaMock);

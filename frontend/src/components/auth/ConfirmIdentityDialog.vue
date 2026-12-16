@@ -69,6 +69,36 @@
             color="primary"
           />
 
+          <q-input
+            v-else-if="useRecoveryCode"
+            v-model="otp"
+            :label="t('recovery.label')"
+            :rules="[(val?: string) => !!val || t('recovery.required')]"
+            hide-bottom-space
+            outlined
+            rounded
+            color="primary"
+            data-test="confirm-identity-recovery-code"
+          >
+            <template #prepend>
+              <q-icon name="vpn_key" />
+            </template>
+          </q-input>
+
+          <div
+            v-if="!passwordAccepted"
+            class="text-center"
+          >
+            <m-btn
+              :label="t('recovery.use')"
+              color="primary"
+              text
+              rounded
+              data-test="confirm-identity-use-recovery-code"
+              @click="useRecoveryCode = true"
+            />
+          </div>
+
           <q-banner
             v-if="form.error.value"
             dense
@@ -130,6 +160,8 @@ const form = useFormSubmission();
 
 const password = ref<string>('');
 const otp = ref<string>('');
+// For a user with only passkeys who can't use one: password + recovery code
+const useRecoveryCode = ref<boolean>(false);
 
 const passkeyAvailable = computed<boolean>(
   () => (profileStore.user?.passkeyCount ?? 0) > 0 && passkeysSupported(),
@@ -137,10 +169,16 @@ const passkeyAvailable = computed<boolean>(
 
 // A password alone must not stand in for the user's passkey
 const passwordAccepted = computed<boolean>(
-  () => twoFactorEnabled.value || (profileStore.user?.passkeyCount ?? 0) === 0,
+  () =>
+    twoFactorEnabled.value ||
+    useRecoveryCode.value ||
+    (profileStore.user?.passkeyCount ?? 0) === 0,
 );
 
 const message = computed<string>(() => {
+  if (useRecoveryCode.value && !twoFactorEnabled.value) {
+    return t('recovery.message');
+  }
   if (!passwordAccepted.value) {
     return passkeyAvailable.value
       ? t('message.passkey')
@@ -173,7 +211,9 @@ function onSubmit() {
   void form.submit(async () => {
     await api.confirmAuthentication({
       password: password.value,
-      ...(twoFactorEnabled.value && { otp: otp.value.trim() }),
+      ...((twoFactorEnabled.value || useRecoveryCode.value) && {
+        otp: otp.value.trim(),
+      }),
     });
     onDialogOK();
   });
@@ -209,6 +249,11 @@ action:
   passkey: 'Use a passkey'
   cancel: 'Cancel'
   confirm: 'Continue'
+recovery:
+  use: 'Use a recovery code instead'
+  message: 'Enter your password and one of your recovery codes to continue.'
+  label: 'Recovery code'
+  required: 'The recovery code is required.'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -228,6 +273,11 @@ action:
   passkey: 'Passkey verwenden'
   cancel: 'Abbrechen'
   confirm: 'Weiter'
+recovery:
+  use: 'Stattdessen einen Wiederherstellungscode verwenden'
+  message: 'Gib dein Passwort und einen deiner Wiederherstellungscodes ein, um fortzufahren.'
+  label: 'Wiederherstellungscode'
+  required: 'Der Wiederherstellungscode ist erforderlich.'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -247,6 +297,11 @@ action:
   passkey: 'Utiliser une clé d’accès'
   cancel: 'Annuler'
   confirm: 'Continuer'
+recovery:
+  use: 'Utiliser plutôt un code de récupération'
+  message: 'Saisissez votre mot de passe et l’un de vos codes de récupération pour continuer.'
+  label: 'Code de récupération'
+  required: 'Le code de récupération est obligatoire.'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -266,6 +321,11 @@ action:
   passkey: 'Użyj klucza dostępu'
   cancel: 'Anuluj'
   confirm: 'Dalej'
+recovery:
+  use: 'Użyj zamiast tego kodu odzyskiwania'
+  message: 'Wpisz hasło i jeden z kodów odzyskiwania, aby kontynuować.'
+  label: 'Kod odzyskiwania'
+  required: 'Kod odzyskiwania jest wymagany.'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -285,4 +345,9 @@ action:
   passkey: 'Použít přístupový klíč'
   cancel: 'Zrušit'
   confirm: 'Pokračovat'
+recovery:
+  use: 'Použít místo toho kód pro obnovení'
+  message: 'Pro pokračování zadejte heslo a jeden ze svých kódů pro obnovení.'
+  label: 'Kód pro obnovení'
+  required: 'Kód pro obnovení je povinný.'
 </i18n>

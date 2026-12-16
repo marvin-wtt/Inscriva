@@ -5,7 +5,8 @@ import httpStatus from 'http-status';
 import { BaseService } from '#core/base/BaseService';
 import { injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators.js';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { hashToken } from '#core/encryption';
 
 const TOKEN_BYTES = 32;
 // `lastUsedAt` only needs minute precision, so most requests skip the write.
@@ -209,6 +210,3 @@ export class SessionService extends BaseService {
 
 // Tokens are 256 random bits, so a fast unsalted hash is enough: there is
 // nothing to guess, only a database copy to make useless.
-function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
-}

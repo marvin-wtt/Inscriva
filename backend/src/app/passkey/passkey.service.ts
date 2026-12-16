@@ -17,7 +17,8 @@ import { type AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { BaseService } from '#core/base/BaseService';
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
+import { RecoveryCodeService } from '#app/recoveryCode/recovery-code.service';
 import { Config } from '#core/ioc/decorators.js';
 import { createHash } from 'node:crypto';
 
@@ -30,7 +31,11 @@ const INVALID_PASSKEY = 'Invalid passkey';
 
 @injectable()
 export class PasskeyService extends BaseService {
-  constructor(@Config() private readonly config: AppConfig) {
+  constructor(
+    @Config() private readonly config: AppConfig,
+    @inject(RecoveryCodeService)
+    private readonly recoveryCodeService: RecoveryCodeService,
+  ) {
     super();
   }
 
@@ -338,6 +343,7 @@ export class PasskeyService extends BaseService {
     if (count === 0) {
       throw new ApiError(httpStatus.NOT_FOUND, 'Passkey not found');
     }
+    await this.recoveryCodeService.discardWithoutSecondFactor(userId);
   }
 
   async purgeExpiredChallenges(): Promise<number> {

@@ -27,6 +27,7 @@ export class ProfileResource extends JsonResource<
       role: this.data.role,
       twoFactorEnabled: this.data.twoFactor?.confirmedAt != null,
       passkeyCount: this.data._count.passkeys,
+      recoveryCodeCount: this.data._count.recoveryCodes,
       locale: this.data.locale,
       eventAccess: this.buildEventAccess(),
       newsletterAccess: this.buildNewsletterAccess(),

@@ -1,8 +1,4 @@
-import type {
-  TotpData,
-  TotpEnableData,
-  TotpRecoveryCodesData,
-} from '@inscriva/common/entities';
+import type { TotpData, TotpEnableData } from '@inscriva/common/entities';
 import { api } from '@/services/api';
 
 export function useTotpService() {
@@ -22,16 +18,9 @@ export function useTotpService() {
     await api.post('totp/disable');
   }
 
-  async function generateTotpRecoveryCodes(): Promise<TotpRecoveryCodesData> {
-    const response = await api.post('totp/recovery-codes');
-
-    return response?.data?.data;
-  }
-
   return {
     setupTotp,
     enableTotp,
     disableTotp,
-    generateTotpRecoveryCodes,
   };
 }

@@ -7,6 +7,7 @@ export interface TotpEnableData {
   otp: string;
 }
 
-export interface TotpRecoveryCodesData {
+/** Shown once; each signs in once in place of a passkey or the app. */
+export interface RecoveryCodesData {
   codes: string[];
 }

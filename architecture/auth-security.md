@@ -24,8 +24,9 @@ a data breach. Each section names the gap in today's code, then the change.
 
 ## A. Opaque sessions instead of JWT access + refresh tokens
 
-> Implemented, except the emailed tokens (last paragraph), which still are
-> JWTs stored in plain text. The `scope` and `clientId` fields come with G.
+> Implemented. Emailed links carry 32 random bytes; `tokens.token_hash` keeps
+> their SHA-256, and a change of address keeps the new one in `tokens.email`.
+> The `scope` and `clientId` fields come with G.
 
 **Gap.** `core/passport.ts` verifies the access JWT's signature and expiry, then
 loads the user by `sub`. No access-token record exists, so after logout, lock or
@@ -83,8 +84,8 @@ stored hashed; the short-lived partial-auth tokens stay signed and unstored. Pin
 
 ## B. Recent-authentication step
 
-> Implemented. The confirm dialog offers only password + OTP until the passkey
-> frontend lands; the API already accepts a passkey.
+> Implemented. The confirm dialog offers a passkey, the password with a code
+> from the app, or the password with a recovery code.
 
 **Gap.** The checks before sensitive actions don't match:
 
@@ -150,9 +151,11 @@ account needs a strong second factor.
 > `POST /auth/confirm` also demand the factor when the user has one: a password
 > alone could otherwise add an attacker's passkey.
 >
-> Open: a lost passkey that was saved automatically leaves a passkey-only user
-> needing the administrator reset; consider counting only passkeys used for a
-> sign-in, or offering recovery codes with passkeys.
+> Recovery codes belong to the user, not the app: the first passkey or app
+> comes with ten of them, and they go with the last factor. A passkey-only user
+> who signed in with the password confirms with a recovery code in place of
+> the passkey. Codes are 50 random bits, so only the IP limiter throttles them;
+> the app's six-digit codes keep their per-account lock.
 
 ## E. Login hardening
 

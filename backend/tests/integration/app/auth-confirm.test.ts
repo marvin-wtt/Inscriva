@@ -160,6 +160,35 @@ describe('POST /api/v1/auth/confirm', () => {
       await sensitiveAction(accessToken).expect(400); // 2FA already on
     });
 
+    it('should refuse a password alone', async () => {
+      const user = await UserFactory.create({ password: 'password' });
+      await registerPasskey(user);
+
+      const { body } = await confirm(await generateStaleAccessToken(user), {
+        password: 'password',
+      }).expect(400);
+
+      expect(body.errorCode).toBe('PASSKEY_REQUIRED');
+    });
+
+    it('should accept a password and a recovery code in its place', async () => {
+      const user = await UserFactory.create({ password: 'password' });
+      await registerPasskey(user);
+      await prisma.twoFactorRecoveryCode.create({
+        data: { userId: user.id, code: hashRecoveryCode('ABCDE12345') },
+      });
+      const accessToken = await generateStaleAccessToken(user);
+
+      await confirm(accessToken, {
+        password: 'password',
+        otp: 'ABCDE-12345',
+      }).expect(204);
+      await confirm(accessToken, {
+        password: 'password',
+        otp: 'ABCDE-12345',
+      }).expect(400);
+    });
+
     it("should respond with a `401` status code for another user's passkey", async () => {
       const user = await UserFactory.create();
       await registerPasskey(user);

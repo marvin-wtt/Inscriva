@@ -81,15 +81,17 @@
           </template>
         </settings-row>
 
+        <settings-row
+          v-if="protectedAccount"
+          icon="pin"
+          :label="t('recovery.label')"
+          :caption="t('recovery.caption')"
+          clickable
+          data-test="recovery-codes-row"
+          @click="showRecoveryCodes"
+        />
+
         <template v-if="totpEnabled">
-          <settings-row
-            icon="pin"
-            :label="t('recovery.label')"
-            :caption="t('recovery.caption')"
-            clickable
-            data-test="recovery-codes-row"
-            @click="showRecoveryCodes"
-          />
           <settings-row
             icon="phonelink_erase"
             :label="t('app.disable')"
@@ -184,8 +186,11 @@ function setUpTotp() {
   }
 }
 
-function showRecoveryCodes() {
-  quasar.dialog({ component: RecoveryCodesDialog });
+function showRecoveryCodes(generate = false) {
+  quasar.dialog({
+    component: RecoveryCodesDialog,
+    componentProps: { generate },
+  });
 }
 
 function disableTotp() {
@@ -210,8 +215,18 @@ async function turnOffTotp() {
   }
 }
 
-function addPasskey() {
-  void passkeyStore.addPasskey();
+async function addPasskey() {
+  try {
+    await passkeyStore.addPasskey();
+  } catch {
+    // Reported by the store; a cancelled ceremony stays silent
+    return;
+  }
+
+  // The first factor gets its codes; later ones keep the saved codes
+  if (user.value?.recoveryCodeCount === 0) {
+    showRecoveryCodes(true);
+  }
 }
 
 function renamePasskey(passkeyId: string, name: string) {
@@ -276,11 +291,11 @@ app:
   disable: 'Turn off authenticator app'
 recovery:
   label: 'Recovery codes'
-  caption: 'For when you have no access to your app'
+  caption: 'For when you can’t use your passkey or app'
 disable:
   title: 'Turn off the authenticator app?'
-  message: 'You can then no longer sign in with a code from your app, nor with your recovery codes.'
-  lastFactor: 'It is the only second factor of your account: you will have to set up a passkey or an app again before you can continue using it.'
+  message: 'You can then no longer sign in with a code from your app.'
+  lastFactor: 'It is the only second factor of your account: your recovery codes stop working too, and you will have to set up a passkey or an app again before you can continue using it.'
   confirm: 'Turn off'
 </i18n>
 
@@ -307,11 +322,11 @@ app:
   disable: 'Authenticator-App ausschalten'
 recovery:
   label: 'Wiederherstellungscodes'
-  caption: 'Falls du keinen Zugriff auf deine App hast'
+  caption: 'Falls du deinen Passkey oder deine App nicht verwenden kannst'
 disable:
   title: 'Authenticator-App ausschalten?'
-  message: 'Du kannst dich dann weder mit einem Code aus deiner App noch mit deinen Wiederherstellungscodes anmelden.'
-  lastFactor: 'Sie ist der einzige zweite Faktor deines Kontos: Du musst erst wieder einen Passkey oder eine App einrichten, bevor du es weiter nutzen kannst.'
+  message: 'Du kannst dich dann nicht mehr mit einem Code aus deiner App anmelden.'
+  lastFactor: 'Sie ist der einzige zweite Faktor deines Kontos: Auch deine Wiederherstellungscodes funktionieren dann nicht mehr, und du musst erst wieder einen Passkey oder eine App einrichten, bevor du es weiter nutzen kannst.'
   confirm: 'Ausschalten'
 </i18n>
 
@@ -338,11 +353,11 @@ app:
   disable: 'Désactiver l’application d’authentification'
 recovery:
   label: 'Codes de récupération'
-  caption: 'Si vous n’avez plus accès à votre application'
+  caption: 'Si vous ne pouvez pas utiliser votre clé d’accès ou votre application'
 disable:
   title: 'Désactiver l’application d’authentification ?'
-  message: 'Vous ne pourrez alors plus vous connecter avec un code de votre application ni avec vos codes de récupération.'
-  lastFactor: 'C’est le seul second facteur de votre compte : vous devrez configurer à nouveau une clé d’accès ou une application avant de pouvoir continuer à l’utiliser.'
+  message: 'Vous ne pourrez alors plus vous connecter avec un code de votre application.'
+  lastFactor: 'C’est le seul second facteur de votre compte : vos codes de récupération ne fonctionneront plus non plus, et vous devrez configurer à nouveau une clé d’accès ou une application avant de pouvoir continuer à l’utiliser.'
   confirm: 'Désactiver'
 </i18n>
 
@@ -369,11 +384,11 @@ app:
   disable: 'Wyłącz aplikację uwierzytelniającą'
 recovery:
   label: 'Kody odzyskiwania'
-  caption: 'Gdy nie masz dostępu do aplikacji'
+  caption: 'Gdy nie możesz użyć klucza dostępu ani aplikacji'
 disable:
   title: 'Wyłączyć aplikację uwierzytelniającą?'
-  message: 'Nie zalogujesz się wtedy ani kodem z aplikacji, ani kodami odzyskiwania.'
-  lastFactor: 'To jedyny drugi składnik Twojego konta: zanim będziesz mógł dalej z niego korzystać, musisz ponownie skonfigurować klucz dostępu lub aplikację.'
+  message: 'Nie zalogujesz się wtedy kodem z aplikacji.'
+  lastFactor: 'To jedyny drugi składnik Twojego konta: kody odzyskiwania też przestaną działać, a zanim będziesz mógł dalej z niego korzystać, musisz ponownie skonfigurować klucz dostępu lub aplikację.'
   confirm: 'Wyłącz'
 </i18n>
 
@@ -400,10 +415,10 @@ app:
   disable: 'Vypnout ověřovací aplikaci'
 recovery:
   label: 'Kódy pro obnovení'
-  caption: 'Pro případ, že nemáte přístup k aplikaci'
+  caption: 'Pro případ, že nemůžete použít přístupový klíč ani aplikaci'
 disable:
   title: 'Vypnout ověřovací aplikaci?'
-  message: 'Pak se už nepřihlásíte kódem z aplikace ani kódy pro obnovení.'
-  lastFactor: 'Je to jediný druhý faktor vašeho účtu: než ho budete moci dál používat, musíte znovu nastavit přístupový klíč nebo aplikaci.'
+  message: 'Pak se už nepřihlásíte kódem z aplikace.'
+  lastFactor: 'Je to jediný druhý faktor vašeho účtu: přestanou fungovat i kódy pro obnovení a než ho budete moci dál používat, musíte znovu nastavit přístupový klíč nebo aplikaci.'
   confirm: 'Vypnout'
 </i18n>

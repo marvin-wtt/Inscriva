@@ -47,7 +47,8 @@ export const usePasskeyStore = defineStore('passkey', () => {
       },
       { apply: upsertById },
     );
-    void profileStore.fetchProfile();
+    // Awaited: callers read the new factor and recovery code count
+    await profileStore.fetchProfile();
   }
 
   async function renamePasskey(passkeyId: string, name: string) {

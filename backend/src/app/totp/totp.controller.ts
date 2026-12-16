@@ -2,7 +2,7 @@ import { UserService } from '#app/user/user.service';
 import { TotpService } from './totp.service.js';
 import httpStatus from 'http-status';
 import validator from './totp.validation.js';
-import { TotpResource, TotpRecoveryCodesResource } from './totp.resource.js';
+import { TotpResource } from './totp.resource.js';
 import { type Request, type Response } from 'express';
 import { BaseController } from '#core/base/BaseController';
 import { inject, injectable } from 'inversify';
@@ -52,14 +52,6 @@ export class TotPController extends BaseController {
     await this.notify(userId, 'twoFactorDisabled');
 
     res.status(httpStatus.NO_CONTENT).end();
-  }
-
-  async generateRecoveryCodes(req: Request, res: Response) {
-    const userId = req.authUserId();
-    const codes = await this.totpService.generateRecoveryCodes(userId);
-    await this.notify(userId, 'recoveryCodesRegenerated');
-
-    res.resource(new TotpRecoveryCodesResource(codes));
   }
 
   private async notify(userId: string, notice: SecurityNotice) {

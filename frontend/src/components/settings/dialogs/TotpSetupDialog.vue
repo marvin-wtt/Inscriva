@@ -43,7 +43,7 @@
       </template>
 
       <div
-        v-else-if="!recoveryCodes"
+        v-else-if="!recoveryCodes && !error"
         class="row justify-center q-py-lg"
       >
         <q-spinner
@@ -52,7 +52,7 @@
         />
       </div>
       <recovery-code-list
-        v-else
+        v-else-if="recoveryCodes"
         :codes="recoveryCodes"
       />
 
@@ -78,7 +78,7 @@
         <m-btn
           :label="step === 'scan' ? t('action.enable') : t('action.done')"
           :loading
-          :disable="step === 'scan' ? !totp : !recoveryCodes"
+          :disable="step === 'scan' ? !totp : !recoveryCodes && !error"
           type="submit"
           color="primary"
           data-test="totp-submit"
@@ -89,7 +89,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useDialogPluginComponent } from 'quasar';
 import { useI18n } from 'vue-i18n';
@@ -99,6 +99,7 @@ import OtpInput from '@/components/auth/OtpInput.vue';
 import TotpSecret from '@/components/settings/twoFactor/TotpSecret.vue';
 import RecoveryCodeList from '@/components/settings/twoFactor/RecoveryCodeList.vue';
 import { useTotpStore } from '@/stores/totp-store';
+import { useRecoveryCodeStore } from '@/stores/recovery-code-store';
 import { useProfileStore } from '@/stores/profile-store';
 
 defineEmits([...useDialogPluginComponent.emits]);
@@ -109,15 +110,18 @@ const { t } = useI18n();
 
 const profileStore = useProfileStore();
 const totpStore = useTotpStore();
-const {
-  data: totp,
-  recoveryCodes,
-  isLoading: loading,
-  error,
-} = storeToRefs(totpStore);
+const recoveryCodeStore = useRecoveryCodeStore();
+const { data: totp } = storeToRefs(totpStore);
+const { codes: recoveryCodes } = storeToRefs(recoveryCodeStore);
 
 const step = ref<'scan' | 'codes'>('scan');
 const otp = ref('');
+
+const store = computed(() =>
+  step.value === 'scan' ? totpStore : recoveryCodeStore,
+);
+const loading = computed<boolean>(() => store.value.isLoading);
+const error = computed(() => store.value.error);
 
 if (!totp.value) {
   void totpStore.setupTotp();
@@ -125,7 +129,7 @@ if (!totp.value) {
 
 async function onSubmit() {
   if (step.value === 'codes') {
-    totpStore.clearRecoveryCodes();
+    recoveryCodeStore.clear();
     onDialogOK();
     return;
   }
@@ -135,13 +139,19 @@ async function onSubmit() {
     return;
   }
 
+  // Codes saved for a passkey stay valid; only a first factor gets new ones
+  if (profileStore.user.recoveryCodeCount > 0) {
+    onDialogOK();
+    return;
+  }
+
   step.value = 'codes';
-  await totpStore.generateRecoveryCodes();
+  await recoveryCodeStore.generate();
 }
 
 // Once enabled, closing only skips saving the codes; the app stays on.
 function onCancel() {
-  totpStore.clearRecoveryCodes();
+  recoveryCodeStore.clear();
   if (step.value === 'codes') {
     onDialogOK();
   } else {

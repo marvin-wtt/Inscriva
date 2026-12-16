@@ -48,6 +48,8 @@ export interface Profile {
   role: 'USER' | 'ADMIN';
   twoFactorEnabled: boolean;
   passkeyCount: number;
+  /** Unused recovery codes */
+  recoveryCodeCount: number;
   locale: string;
   eventAccess: EventAccess[];
   newsletterAccess: NewsletterAccess[];

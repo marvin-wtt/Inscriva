@@ -27,10 +27,5 @@ export class TotpRouter extends ModuleRouter {
       recentAuth(),
       controller(totpController, 'disable'),
     );
-    this.router.post(
-      '/recovery-codes',
-      recentAuth(),
-      controller(totpController, 'generateRecoveryCodes'),
-    );
   }
 }

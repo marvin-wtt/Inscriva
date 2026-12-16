@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   OrganizationFactory,
-  TokenFactory,
   UserFactory,
 } from '../../../prisma/factories/index.js';
-import {
-  generateAccessToken,
-  generateVerifyEmailToken,
-} from './utils/token.js';
+import { generateAccessToken, createEmailToken } from './utils/token.js';
 import { TokenType } from '#generated/prisma/client.js';
 import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
@@ -307,12 +303,7 @@ describe('organization members', () => {
         email: 'newcomer@example.com',
         emailVerified: false,
       });
-      const token = generateVerifyEmailToken(newcomer);
-      await TokenFactory.create({
-        user: { connect: { id: newcomer.id } },
-        type: TokenType.VERIFY_EMAIL,
-        token,
-      });
+      const token = await createEmailToken(newcomer, TokenType.VERIFY_EMAIL);
 
       await request()
         .post('/api/v1/auth/verify-email')

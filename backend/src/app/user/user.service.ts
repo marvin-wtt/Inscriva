@@ -19,7 +19,12 @@ const profileAccessInclude = () =>
     eventRoles: true,
     newsletterManagers: true,
     twoFactor: { select: { confirmedAt: true } },
-    _count: { select: { passkeys: true } },
+    _count: {
+      select: {
+        passkeys: true,
+        recoveryCodes: { where: { usedAt: null } },
+      },
+    },
     organizationMembers: {
       include: {
         organization: {
@@ -319,8 +324,8 @@ export class UserService extends BaseService {
   /** For a user who lost their second factor: TOTP and passkeys alike. */
   async resetTwoFactorById(userId: string) {
     await this.prisma.$transaction([
-      // Recovery codes are removed by the cascade
       this.prisma.userTwoFactor.deleteMany({ where: { userId } }),
+      this.prisma.twoFactorRecoveryCode.deleteMany({ where: { userId } }),
       this.prisma.userPasskey.deleteMany({ where: { userId } }),
       this.prisma.session.updateMany({
         where: { userId },

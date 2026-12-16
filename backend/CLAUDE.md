@@ -94,6 +94,8 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
 
 - Opaque sessions (`#app/session`): the web client holds the token in an httpOnly cookie, other clients send it as
   a bearer token. TOTP 2FA and passkeys
+- Emailed links (`TokenService`) carry random tokens stored only as their SHA-256; recovery codes
+  (`#app/recoveryCode`) stand in for any second factor and exist while the user has one
 - Sensitive account changes need `recentAuth()` (`#core/auth/auth.middleware`): the session signed in or passed
   `POST /auth/confirm` within ten minutes, with the user's second factor if they have one
 - Every route behind `auth()` needs a session with a second factor (`#core/auth/second-factor`); only the account

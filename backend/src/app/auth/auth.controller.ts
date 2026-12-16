@@ -22,6 +22,7 @@ import { Config } from '#core/ioc/decorators';
 import { secureCookieOptions } from '#core/auth/cookie';
 import { SESSION_COOKIE } from '#app/auth/auth.cookies';
 import { SessionService } from '#app/session/session.service';
+import { RecoveryCodeService } from '#app/recoveryCode/recovery-code.service';
 import { isPasswordMatch, simulatePasswordMatch } from '#core/encryption';
 import { PASSKEY_REQUIRED } from '@inscriva/common/entities';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
@@ -36,6 +37,8 @@ export class AuthController extends BaseController {
     @inject(TotpService) private readonly totpService: TotpService,
     @inject(PasskeyService) private readonly passkeyService: PasskeyService,
     @inject(SessionService) private readonly sessionService: SessionService,
+    @inject(RecoveryCodeService)
+    private readonly recoveryCodeService: RecoveryCodeService,
   ) {
     super();
   }
@@ -218,14 +221,21 @@ export class AuthController extends BaseController {
       return true;
     }
 
-    // A password alone must not stand in for the user's second factor
-    if (hasPasskeys) {
+    if (!hasPasskeys) {
+      return false;
+    }
+
+    // A password alone must not stand in for the passkey; a recovery code may
+    if (!otp) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Passkey required', {
         code: PASSKEY_REQUIRED,
       });
     }
+    if (!(await this.recoveryCodeService.consume(userId, otp))) {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid recovery code');
+    }
 
-    return false;
+    return true;
   }
 
   async sendAuthResponse(
@@ -298,15 +308,8 @@ export class AuthController extends BaseController {
       return;
     }
 
-    const resetPasswordToken =
-      await this.tokenService.generateResetPasswordToken(user.id);
-
-    if (resetPasswordToken !== undefined) {
-      await ResetPasswordMessage.send({
-        user,
-        token: resetPasswordToken,
-      });
-    }
+    const token = await this.tokenService.generateResetPasswordToken(user.id);
+    await ResetPasswordMessage.send({ user, token });
 
     res.sendStatus(httpStatus.NO_CONTENT);
   }

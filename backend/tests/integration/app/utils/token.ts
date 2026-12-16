@@ -83,10 +83,24 @@ export const generateSendVerifyEmailToken = (user: User) => {
   });
 };
 
-export const generateResetPasswordToken = (user: User) => {
-  return generateToken(user, TokenType.RESET_PASSWORD);
-};
+// An emailed link's token, stored hashed like the app does; returns the value
+// the link carries.
+export const createEmailToken = async (
+  user: User,
+  type: TokenType,
+  { expired = false }: { expired?: boolean } = {},
+) => {
+  const token = randomBytes(32).toString('base64url');
+  await prisma.token.create({
+    data: {
+      userId: user.id,
+      tokenHash: hashSessionToken(token),
+      type,
+      expiresAt: moment()
+        .add(expired ? -1 : 1, 'hour')
+        .toDate(),
+    },
+  });
 
-export const generateVerifyEmailToken = (user: User) => {
-  return generateToken(user, TokenType.VERIFY_EMAIL);
+  return token;
 };

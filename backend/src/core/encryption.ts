@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import argon2 from 'argon2';
 import {
   createCipheriv,
+  createHash,
   createDecipheriv,
   hkdfSync,
   randomBytes,
@@ -28,6 +29,11 @@ let dummyHash: Promise<string> | undefined;
 export async function simulatePasswordMatch(password: string): Promise<void> {
   dummyHash ??= encryptPassword(randomBytes(16).toString('hex'));
   await argon2.verify(await dummyHash, password);
+}
+
+/** For random tokens, which need no slow hash: stored so it can be looked up. */
+export function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
 }
 
 export function passwordNeedsRehash(userPassword: string): boolean {

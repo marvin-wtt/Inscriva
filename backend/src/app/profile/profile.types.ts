@@ -21,6 +21,6 @@ export interface ProfileUser extends Omit<User, 'password'> {
   newsletterManagers: NewsletterManager[];
   organizationMembers: ProfileOrganizationMembership[];
   twoFactor?: { confirmedAt: Date | null } | null;
-  _count: { passkeys: number };
+  _count: { passkeys: number; recoveryCodes: number };
   adminAccessGrants: AdminAccessGrant[];
 }

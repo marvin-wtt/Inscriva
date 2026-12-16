@@ -186,10 +186,13 @@ exist.
 
 1. ~~Schema + service + unit tests~~, ~~routes/controller + integration tests~~
 2. ~~Open fixes 1–6 above~~
-3. Recent-auth step (fix 7), shared with the auth security plan
-4. Frontend: settings, then login
-5. Notification email on passkey added/removed, through the mail queue
-6. E2E, i18n polish, user docs page
+3. ~~Recent-auth step (fix 7), shared with the auth security plan~~
+4. ~~Frontend: settings, then login~~
+5. ~~Notification email on passkey added/removed, through the mail queue~~
+6. ~~E2E, i18n polish, user docs page~~
+
+All done. Recovery codes cover passkeys too ([auth security](auth-security.md),
+D).
 
 The login button can stay hidden until a user has a passkey, so each phase can
 ship on its own.
