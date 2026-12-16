@@ -17,22 +17,6 @@ export default {
       },
     },
 
-    emailChangeRequested: {
-      subject: 'Deine E-Mail-Adresse wird geändert',
-      preview: 'Jemand möchte dein Konto auf eine neue Adresse umstellen.',
-      text: {
-        title: 'Deine E-Mail-Adresse wird geändert',
-        information:
-          'Für dein Konto wurde ein Wechsel der E-Mail-Adresse zu {{email}} angefordert. Er gilt, sobald diese Adresse bestätigt ist. Warst du das nicht, mach ihn rückgängig: Wir behalten diese Adresse, melden alle Geräte ab und schicken dir einen Link für ein neues Passwort.',
-        button: 'Änderung rückgängig machen',
-        accidental: 'Warst du das? Dann musst du nichts tun.',
-      },
-      footer: {
-        cause:
-          '$t(email:footer.cause) die E-Mail-Adresse deines Kontos geändert wird.',
-      },
-    },
-
     securityNotice: {
       button: 'Passwort zurücksetzen',
       accidental:
@@ -68,6 +52,14 @@ export default {
         subject: 'Ein Passkey wurde entfernt',
         information:
           'Von deinem Konto wurde ein Passkey entfernt. Warst du das, musst du nichts tun.',
+      },
+      emailChanged: {
+        subject: 'Deine E-Mail-Adresse wurde geändert',
+        information:
+          'Die E-Mail-Adresse deines Kontos wurde zu {{email}} geändert, E-Mails kommen also nicht mehr hier an. Warst du das, musst du nichts tun.',
+        button: 'Anmelden',
+        accidental:
+          'Warst du das nicht? Wende dich sofort an einen Administrator: Ein Passwort-Reset ginge jetzt an die neue Adresse.',
       },
     },
 

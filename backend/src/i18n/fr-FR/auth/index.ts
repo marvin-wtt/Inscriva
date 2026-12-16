@@ -17,23 +17,6 @@ export default {
       },
     },
 
-    emailChangeRequested: {
-      subject: 'Ton adresse e-mail va changer',
-      preview:
-        'Quelqu’un a demandé à passer ton compte à une nouvelle adresse.',
-      text: {
-        title: 'Ton adresse e-mail va changer',
-        information:
-          'Ton compte a demandé à passer à l’adresse {{email}}. Le changement s’applique dès que cette adresse est confirmée. Si ce n’était pas toi, annule-le : on garde cette adresse, on déconnecte tous les appareils et on t’envoie un lien pour choisir un nouveau mot de passe.',
-        button: 'Annuler le changement',
-        accidental: 'C’était toi ? Alors il n’y a rien à faire.',
-      },
-      footer: {
-        cause:
-          '$t(email:footer.cause) l’adresse e-mail de ton compte est en train de changer.',
-      },
-    },
-
     securityNotice: {
       button: 'Réinitialiser le mot de passe',
       accidental:
@@ -69,6 +52,14 @@ export default {
         subject: 'Une clé d’accès a été supprimée',
         information:
           'Une clé d’accès a été supprimée de ton compte. Si c’était toi, il n’y a rien à faire.',
+      },
+      emailChanged: {
+        subject: 'Ton adresse e-mail a été modifiée',
+        information:
+          'L’adresse e-mail de ton compte a été remplacée par {{email}}, les e-mails n’arrivent donc plus ici. Si c’était toi, il n’y a rien à faire.',
+        button: 'Se connecter',
+        accidental:
+          'Ce n’était pas toi ? Contacte tout de suite un administrateur : une réinitialisation du mot de passe irait désormais à la nouvelle adresse.',
       },
     },
 

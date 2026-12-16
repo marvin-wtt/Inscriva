@@ -40,3 +40,38 @@ ALTER TABLE `user_passkeys` ADD CONSTRAINT `user_passkeys_user_id_foreign` FOREI
 
 -- AddForeignKey
 ALTER TABLE `passkey_challenges` ADD CONSTRAINT `passkey_challenges_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Refresh tokens give way to sessions: everyone signs in once more.
+DELETE FROM `tokens` WHERE `type` IN ('ACCESS', 'REFRESH');
+
+-- AlterTable
+ALTER TABLE `tokens` MODIFY `type` ENUM('RESET_PASSWORD', 'VERIFY_EMAIL', 'RESTRICTED_ACCESS', 'CHANGE_EMAIL') NOT NULL;
+
+-- CreateTable
+CREATE TABLE `sessions` (
+    `id` CHAR(26) NOT NULL,
+    `user_id` CHAR(26) NOT NULL,
+    `token_hash` CHAR(64) NOT NULL,
+    `remember` BOOLEAN NOT NULL,
+    `user_agent` VARCHAR(255) NULL,
+    `started_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `last_used_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `authenticated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `second_factor` BOOLEAN NOT NULL DEFAULT false,
+
+    UNIQUE INDEX `sessions_id_unique`(`id`),
+    UNIQUE INDEX `sessions_token_hash_unique`(`token_hash`),
+    INDEX `sessions_user_id_index`(`user_id`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- AddForeignKey
+ALTER TABLE `sessions` ADD CONSTRAINT `sessions_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AlterTable
+ALTER TABLE `user_two_factor` MODIFY `secret` VARCHAR(128) NOT NULL,
+    ADD COLUMN `last_used_step` INTEGER NULL;
+
+-- AlterTable
+ALTER TABLE `users` ADD COLUMN `failed_login_attempts` INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN `login_locked_until` DATETIME(3) NULL;

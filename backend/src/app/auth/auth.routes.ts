@@ -92,11 +92,6 @@ export class AuthRouter extends ModuleRouter {
       authLimiter,
       controller(authController, 'confirmEmailChange'),
     );
-    this.router.post(
-      '/email-change/revert',
-      authLimiter,
-      controller(authController, 'revertEmailChange'),
-    );
     this.router.get(
       '/csrf-token',
       authLimiter,

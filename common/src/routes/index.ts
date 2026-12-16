@@ -15,7 +15,6 @@ export const webRoutes = {
   'reset-password': '/reset-password',
   'forgot-password': '/forgot-password',
   'email-change.confirm': '/email-change/confirm',
-  'email-change.revert': '/email-change/revert',
   'settings.security': '/settings/security',
   'newsletter.confirm': '/newsletters/confirm/:token',
   'newsletter.unsubscribe': '/newsletters/unsubscribe/:token',

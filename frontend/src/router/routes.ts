@@ -158,13 +158,6 @@ const routes: RouteRecordRaw[] = [
         name: 'email-change.confirm',
         path: 'confirm',
         component: () => import('@/pages/auth/EmailChangePage.vue'),
-        props: { action: 'confirm' },
-      },
-      {
-        name: 'email-change.revert',
-        path: 'revert',
-        component: () => import('@/pages/auth/EmailChangePage.vue'),
-        props: { action: 'revert' },
       },
     ],
   },

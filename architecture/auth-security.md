@@ -184,18 +184,17 @@ account needs a strong second factor.
 ## F. Account changes and notifications
 
 - **Email change** applies only after the new address is confirmed; the old
-  address gets a notice with a link to undo it and sign out everywhere
+  address then gets a notice
 - **Security notification emails** through the mail queue, always on: password
-  changed, email change requested, TOTP enabled/disabled, recovery codes
+  changed, email changed, TOTP enabled/disabled, recovery codes
   regenerated, passkey added or removed
 
 > Implemented. The new address travels signed inside the `CHANGE_EMAIL`
-> token, so nothing is stored until it is confirmed. The undo token
-> (`REVERT_EMAIL_CHANGE`, seven days) carries the old address; earlier ones stay
-> valid so A → B → C still lets A undo. Undoing voids every emailed link,
-> signs out everywhere and mails a password reset. It doesn't remove passkeys
-> or TOTP an attacker may have added; the notice emails tell the user about
-> those. Notices: `SecurityNoticeMessage` with one variant per event.
+> token, so nothing is stored until it is confirmed. Notices:
+> `SecurityNoticeMessage` with one variant per event. There is no undo link:
+> changing the address takes the password and the second factor, so whoever
+> did it could add their own factor too, and an undo wouldn't remove it. A
+> hijacked account is recovered by an administrator resetting two-factor.
 
 Not planned: emails or email codes per sign-in or per new device. Without a
 long-lived device cookie every sign-in without "remember me" looks new, so they

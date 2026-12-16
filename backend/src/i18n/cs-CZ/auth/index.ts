@@ -17,21 +17,6 @@ export default {
       },
     },
 
-    emailChangeRequested: {
-      subject: 'Tvoje e-mailová adresa se mění',
-      preview: 'Někdo požádal o převedení tvého účtu na novou adresu.',
-      text: {
-        title: 'Tvoje e-mailová adresa se mění',
-        information:
-          'Pro tvůj účet byla vyžádána změna e-mailové adresy na {{email}}. Změna platí, jakmile bude tato adresa potvrzena. Pokud jsi to nebyl(a) ty, vrať ji zpět: ponecháme tuto adresu, odhlásíme všechna zařízení a pošleme ti odkaz na nové heslo.',
-        button: 'Vrátit změnu',
-        accidental: 'Byl(a) jsi to ty? Pak nemusíš nic dělat.',
-      },
-      footer: {
-        cause: '$t(email:footer.cause) se mění e-mailová adresa tvého účtu.',
-      },
-    },
-
     securityNotice: {
       button: 'Obnovit heslo',
       accidental:
@@ -67,6 +52,14 @@ export default {
         subject: 'Byl odebrán přístupový klíč',
         information:
           'Z tvého účtu byl odebrán přístupový klíč. Pokud jsi to byl(a) ty, nemusíš nic dělat.',
+      },
+      emailChanged: {
+        subject: 'Tvoje e-mailová adresa byla změněna',
+        information:
+          'E-mailová adresa tvého účtu byla změněna na {{email}}, e-maily sem už proto chodit nebudou. Pokud jsi to byl(a) ty, nemusíš nic dělat.',
+        button: 'Přihlásit se',
+        accidental:
+          'Nebyl(a) jsi to ty? Hned kontaktuj administrátora: obnovení hesla by teď šlo na novou adresu.',
       },
     },
 

@@ -17,22 +17,6 @@ export default {
       },
     },
 
-    emailChangeRequested: {
-      subject: 'Twój adres e-mail jest zmieniany',
-      preview: 'Ktoś poprosił o przeniesienie Twojego konta na nowy adres.',
-      text: {
-        title: 'Twój adres e-mail jest zmieniany',
-        information:
-          'Dla Twojego konta zażądano zmiany adresu e-mail na {{email}}. Zmiana nastąpi po potwierdzeniu tego adresu. Jeśli to nie Ty, cofnij ją: zachowamy ten adres, wylogujemy wszystkie urządzenia i wyślemy Ci link do ustawienia nowego hasła.',
-        button: 'Cofnij zmianę',
-        accidental: 'To Ty? W takim razie nic nie musisz robić.',
-      },
-      footer: {
-        cause:
-          '$t(email:footer.cause) adres e-mail Twojego konta jest zmieniany.',
-      },
-    },
-
     securityNotice: {
       button: 'Zresetuj hasło',
       accidental:
@@ -68,6 +52,14 @@ export default {
         subject: 'Usunięto klucz dostępu',
         information:
           'Z Twojego konta usunięto klucz dostępu. Jeśli to Ty, nic nie musisz robić.',
+      },
+      emailChanged: {
+        subject: 'Twój adres e-mail został zmieniony',
+        information:
+          'Adres e-mail Twojego konta zmieniono na {{email}}, więc wiadomości nie będą już tu przychodzić. Jeśli to Ty, nic nie musisz robić.',
+        button: 'Zaloguj się',
+        accidental:
+          'To nie Ty? Natychmiast skontaktuj się z administratorem: reset hasła trafiłby teraz na nowy adres.',
       },
     },
 

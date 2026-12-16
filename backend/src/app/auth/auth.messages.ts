@@ -181,53 +181,21 @@ export class ConfirmEmailChangeMessage extends MailBase<{
   }
 }
 
-// Sent to the old address, with a link that undoes the change
-export class EmailChangeRequestedMessage extends UserMessage<{
-  user: User;
-  email: string;
-  token: string;
-}> {
-  static readonly type = 'auth:email-change-requested';
-
-  protected getTranslationOptions() {
-    return { namespace: 'auth', keyPrefix: 'email.emailChangeRequested' };
-  }
-
-  protected subject() {
-    return this.getT()('subject');
-  }
-
-  protected content(): Content {
-    const t = this.getT();
-    const url = generateWebUrl(
-      'email-change.revert',
-      {},
-      { token: this.payload.token },
-    );
-
-    return {
-      template: 'action-card',
-      context: {
-        ...resolveActionCardText(t, { email: this.payload.email }),
-        accidental: t('text.accidental'),
-        url,
-      } satisfies LocalContext<ActionCardProps>,
-    };
-  }
-}
-
 export type SecurityNotice =
   | 'passwordChanged'
   | 'twoFactorEnabled'
   | 'twoFactorDisabled'
   | 'recoveryCodesRegenerated'
   | 'passkeyAdded'
-  | 'passkeyRemoved';
+  | 'passkeyRemoved'
+  | 'emailChanged';
 
 // Always sent, so a takeover doesn't go unnoticed
 export class SecurityNoticeMessage extends UserMessage<{
   user: User;
   notice: SecurityNotice;
+  /** The new address, for `emailChanged` */
+  email?: string;
 }> {
   static readonly type = 'auth:security-notice';
 
@@ -241,18 +209,26 @@ export class SecurityNoticeMessage extends UserMessage<{
 
   protected content(): Content {
     const t = this.getT();
-    const { notice } = this.payload;
+    const { notice, email } = this.payload;
+    const information = t(`${notice}.information`, { email });
+    // A reset link would go to the new address
+    const url =
+      notice === 'emailChanged'
+        ? generateWebUrl('login', {})
+        : generateWebUrl('forgot-password', {});
 
     return {
       template: 'action-card',
       context: {
-        preview: t(`${notice}.information`),
+        preview: information,
         title: t(`${notice}.subject`),
-        information: t(`${notice}.information`),
-        button: t('button'),
-        accidental: t('accidental'),
+        information,
+        button: t(`${notice}.button`, { defaultValue: t('button') }),
+        accidental: t(`${notice}.accidental`, {
+          defaultValue: t('accidental'),
+        }),
         reason: t('cause'),
-        url: generateWebUrl('forgot-password', {}),
+        url,
       } satisfies LocalContext<ActionCardProps>,
     };
   }

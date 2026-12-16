@@ -17,8 +17,8 @@ All done.
    `#middlewares/*` were renamed on `main` (`@inscriva/common`, `#core/...`);
    the backend typecheck fails.
 2. **Done.** **Migration order.** `20261104120000_add_user_passkeys` sorts before
-   migrations already on `main`. Unreleased, so recreate it with a current
-   timestamp.
+   migrations already on `main`. Unreleased, so it was folded into the branch's
+   single `20261216120000_auth_security` migration.
 3. **Done.** **Unthrottled login challenges.** `authLimiter` skips successful requests and
    `POST /auth/passkey/options` always succeeds, so every anonymous call writes a
    row unchecked. Give it a limiter that counts every request, and bind login

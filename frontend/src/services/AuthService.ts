@@ -225,10 +225,6 @@ export function useAuthService() {
     await api.post('auth/email-change/confirm', { token });
   }
 
-  async function revertEmailChange(token: string): Promise<void> {
-    await api.post('auth/email-change/revert', { token });
-  }
-
   async function sendEmailVerify(token: string): Promise<void> {
     await api.post('auth/send-verification-email', {
       token,
@@ -307,7 +303,6 @@ export function useAuthService() {
     resetPassword,
     verifyEmail,
     confirmEmailChange,
-    revertEmailChange,
     sendEmailVerify,
     fetchSession,
     setOnUnauthenticated,

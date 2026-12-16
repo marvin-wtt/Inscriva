@@ -17,22 +17,6 @@ export default {
       },
     },
 
-    emailChangeRequested: {
-      subject: 'Your email address is being changed',
-      preview: 'Someone asked to move your account to a new address.',
-      text: {
-        title: 'Your email address is being changed',
-        information:
-          'Your account asked to switch its email address to {{email}}. It switches once that address is confirmed. If this wasn’t you, undo it: we’ll keep this address, sign out every device and send you a link to choose a new password.',
-        button: 'Undo the change',
-        accidental: 'Was it you? Then there’s nothing to do.',
-      },
-      footer: {
-        cause:
-          '$t(email:footer.cause) the email address of your account is being changed.',
-      },
-    },
-
     securityNotice: {
       button: 'Reset your password',
       accidental:
@@ -68,6 +52,14 @@ export default {
         subject: 'A passkey was removed',
         information:
           'A passkey was removed from your account. If this was you, there’s nothing to do.',
+      },
+      emailChanged: {
+        subject: 'Your email address was changed',
+        information:
+          'The email address of your account was changed to {{email}}, so emails no longer come here. If this was you, there’s nothing to do.',
+        button: 'Sign in',
+        accidental:
+          'Wasn’t you? Contact an administrator right away: a password reset would now go to the new address.',
       },
     },
 

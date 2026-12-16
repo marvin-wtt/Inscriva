@@ -9,7 +9,6 @@ import { injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators';
 
 // Long enough to notice the mail after a holiday
-const REVERT_EMAIL_CHANGE_DAYS = 7;
 
 @injectable()
 export class TokenService extends BaseService {
@@ -161,24 +160,11 @@ export class TokenService extends BaseService {
     return token;
   }
 
-  /**
-   * For the old address. Earlier ones stay valid: after A → B → C, the owner
-   * of A still needs theirs.
-   */
-  async generateRevertEmailChangeToken(userId: string, email: string) {
-    const expires = moment().add(REVERT_EMAIL_CHANGE_DAYS, 'days');
-    const type = TokenType.REVERT_EMAIL_CHANGE;
-    const token = this.generateToken(userId, expires, type, { email });
-    await this.saveToken(token, userId, expires, type);
-
-    return token;
-  }
-
   /** Verifies and consumes an email change token. */
   async consumeEmailChangeToken(
     token: string,
-    type: 'CHANGE_EMAIL' | 'REVERT_EMAIL_CHANGE',
   ): Promise<{ userId: string; email: string }> {
+    const type = TokenType.CHANGE_EMAIL;
     const payload: Record<string, unknown> = this.verifyToken(token, type);
     const email = payload.email;
     const stored = await this.verifyDatabaseToken(token, type);

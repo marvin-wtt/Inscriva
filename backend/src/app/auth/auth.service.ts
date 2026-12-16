@@ -14,8 +14,6 @@ import { inject, injectable } from 'inversify';
 import { PasskeyService } from '#app/passkey/passkey.service';
 import {
   ConfirmEmailChangeMessage,
-  EmailChangeRequestedMessage,
-  ResetPasswordMessage,
   SecurityNoticeMessage,
 } from '#app/auth/auth.messages';
 import type { User } from '#generated/prisma/client.js';
@@ -141,75 +139,41 @@ export class AuthService extends BaseService {
     await this.userService.lockLogin(userId, new Date(Date.now() + delay));
   }
 
-  /**
-   * The address changes only once the new one is confirmed; the old one
-   * gets a link to undo it.
-   */
+  /** The address changes only once the new one is confirmed. */
   async requestEmailChange(user: User, email: string): Promise<void> {
     if (await this.userService.getUserByEmail(email)) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Email already taken');
     }
 
-    const changeToken = await this.tokenService.generateChangeEmailToken(
+    const token = await this.tokenService.generateChangeEmailToken(
       user.id,
       email,
     );
-    const revertToken = await this.tokenService.generateRevertEmailChangeToken(
-      user.id,
-      user.email,
-    );
-
-    await ConfirmEmailChangeMessage.enqueue({
-      user,
-      email,
-      token: changeToken,
-    });
-    await EmailChangeRequestedMessage.enqueue({
-      user,
-      email,
-      token: revertToken,
-    });
+    await ConfirmEmailChangeMessage.enqueue({ user, email, token });
   }
 
-  /** Other devices are signed out; the one confirming, if any, stays. */
+  /**
+   * Other devices are signed out; the one confirming, if any, stays. The old
+   * address is told, in case it wasn't the owner.
+   */
   async confirmEmailChange(
     token: string,
     currentSessionId?: string,
   ): Promise<void> {
-    const { userId, email } = await this.tokenService.consumeEmailChangeToken(
-      token,
-      'CHANGE_EMAIL',
-    );
+    const { userId, email } =
+      await this.tokenService.consumeEmailChangeToken(token);
+    const previous = await this.userService.getUserByIdOrFail(userId);
 
     await this.userService.updateUserById(userId, {
       email,
       emailVerified: true,
     });
     await this.sessionService.revokeUserSessions(userId, currentSessionId);
-  }
-
-  /**
-   * Restores the old address, signs out everywhere, voids every emailed link
-   * (a pending change too) and mails a link for a new password: whoever made
-   * the change knew it.
-   */
-  async revertEmailChange(token: string): Promise<void> {
-    const { userId, email } = await this.tokenService.consumeEmailChangeToken(
-      token,
-      'REVERT_EMAIL_CHANGE',
-    );
-
-    const user = await this.userService.updateUserById(userId, {
+    await SecurityNoticeMessage.enqueue({
+      user: previous,
+      notice: 'emailChanged',
       email,
-      emailVerified: true,
     });
-    await this.revokeAllUserTokens(userId);
-
-    const resetToken =
-      await this.tokenService.generateResetPasswordToken(userId);
-    if (resetToken) {
-      await ResetPasswordMessage.enqueue({ user, token: resetToken });
-    }
   }
 
   /**

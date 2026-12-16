@@ -21,21 +21,15 @@ const requestChange = async (accessToken: string) => {
     .expect(200);
 };
 
-const storedToken = async (
-  userId: string,
-  type: 'CHANGE_EMAIL' | 'REVERT_EMAIL_CHANGE',
-) => {
+const storedToken = async (userId: string) => {
   const { token } = await prisma.token.findFirstOrThrow({
-    where: { userId, type },
+    where: { userId, type: 'CHANGE_EMAIL' },
   });
   return token;
 };
 
 const confirm = (token: string) =>
   request().post('/api/v1/auth/email-change/confirm').send({ token });
-
-const revert = (token: string) =>
-  request().post('/api/v1/auth/email-change/revert').send({ token });
 
 describe('email change', () => {
   it('should keep the address until the new one is confirmed', async () => {
@@ -49,7 +43,6 @@ describe('email change', () => {
     });
     expect(unchanged.email).toBe(user.email);
     expectMailTo(NEW_EMAIL);
-    expectMailTo(user.email);
   });
 
   it('should switch to the new address once confirmed', async () => {
@@ -58,7 +51,7 @@ describe('email change', () => {
     const otherDevice = await generateAccessToken(user);
     await requestChange(accessToken);
 
-    await confirm(await storedToken(user.id, 'CHANGE_EMAIL')).expect(204);
+    await confirm(await storedToken(user.id)).expect(204);
 
     const changed = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -69,48 +62,17 @@ describe('email change', () => {
       .get('/api/v1/profile/')
       .auth(otherDevice, { type: 'bearer' })
       .expect(401);
+    // The old address is told, in case it wasn't the owner
+    expectMailTo(user.email);
   });
 
   it('should accept a confirmation link only once', async () => {
     const user = await UserFactory.create({ password: 'password' });
     await requestChange(await generateAccessToken(user));
-    const token = await storedToken(user.id, 'CHANGE_EMAIL');
+    const token = await storedToken(user.id);
 
     await confirm(token).expect(204);
     await confirm(token).expect(404);
-  });
-
-  it('should restore the old address and sign out everywhere when undone', async () => {
-    const user = await UserFactory.create({ password: 'password' });
-    const accessToken = await generateAccessToken(user);
-    await requestChange(accessToken);
-    await confirm(await storedToken(user.id, 'CHANGE_EMAIL')).expect(204);
-
-    await revert(await storedToken(user.id, 'REVERT_EMAIL_CHANGE')).expect(204);
-
-    const restored = await prisma.user.findUniqueOrThrow({
-      where: { id: user.id },
-    });
-    expect(restored.email).toBe(user.email);
-    await request()
-      .get('/api/v1/profile/')
-      .auth(accessToken, { type: 'bearer' })
-      .expect(401);
-    expect(
-      await prisma.token.count({
-        where: { userId: user.id, type: 'RESET_PASSWORD', blacklisted: false },
-      }),
-    ).toBe(1);
-  });
-
-  it('should void a pending change when undone before it is confirmed', async () => {
-    const user = await UserFactory.create({ password: 'password' });
-    await requestChange(await generateAccessToken(user));
-    const changeToken = await storedToken(user.id, 'CHANGE_EMAIL');
-
-    await revert(await storedToken(user.id, 'REVERT_EMAIL_CHANGE')).expect(204);
-
-    await confirm(changeToken).expect(404);
   });
 
   it('should refuse an address another account uses', async () => {

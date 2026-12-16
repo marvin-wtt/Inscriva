@@ -24,6 +24,7 @@ import { SESSION_COOKIE } from '#app/auth/auth.cookies';
 import { SessionService } from '#app/session/session.service';
 import { isPasswordMatch, simulatePasswordMatch } from '#core/encryption';
 import { PASSKEY_REQUIRED } from '@inscriva/common/entities';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 
 @injectable()
 export class AuthController extends BaseController {
@@ -155,18 +156,6 @@ export class AuthController extends BaseController {
     res.sendStatus(httpStatus.NO_CONTENT);
   }
 
-  async revertEmailChange(req: Request, res: Response) {
-    const {
-      body: { token },
-    } = await req.validate(validator.emailChange);
-
-    await this.authService.revertEmailChange(token);
-
-    // This device is signed out too
-    res.clearCookie(SESSION_COOKIE, secureCookieOptions());
-    res.sendStatus(httpStatus.NO_CONTENT);
-  }
-
   async confirmOptions(req: Request, res: Response) {
     const options = await this.passkeyService.generateConfirmationOptions(
       req.authUserId(),
@@ -180,30 +169,10 @@ export class AuthController extends BaseController {
     const { body } = await req.validate(validator.confirm);
     const userId = req.authUserId();
 
-    let secondFactor = true;
-    if ('response' in body) {
-      // The passkey required user verification, so it stands for both factors
-      await this.passkeyService.verifyConfirmation(userId, body.response);
-    } else {
-      const user = await this.userService.getUserByIdOrFail(userId);
-      if (!(await isPasswordMatch(body.password, user.password))) {
-        throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid password');
-      }
-
-      if (await this.totpService.isTwoFactorEnabled(userId)) {
-        if (!body.otp) {
-          throw new ApiError(httpStatus.BAD_REQUEST, 'OTP required');
-        }
-        await this.totpService.verifyTwoFactor(userId, body.otp);
-      } else if (await this.passkeyService.hasPasskeys(userId)) {
-        // A password alone must not stand in for the user's second factor
-        throw new ApiError(httpStatus.BAD_REQUEST, 'Passkey required', {
-          code: PASSKEY_REQUIRED,
-        });
-      } else {
-        secondFactor = false;
-      }
-    }
+    const secondFactor =
+      'response' in body
+        ? await this.confirmWithPasskey(userId, body.response)
+        : await this.confirmWithPassword(userId, body.password, body.otp);
 
     if (req.authSession) {
       await this.sessionService.markAuthenticated(
@@ -213,6 +182,50 @@ export class AuthController extends BaseController {
     }
 
     res.sendStatus(httpStatus.NO_CONTENT);
+  }
+
+  // The passkey required user verification, so it stands for both factors
+  private async confirmWithPasskey(
+    userId: string,
+    response: AuthenticationResponseJSON,
+  ): Promise<true> {
+    await this.passkeyService.verifyConfirmation(userId, response);
+    return true;
+  }
+
+  /** Returns whether the user's second factor was used. */
+  private async confirmWithPassword(
+    userId: string,
+    password: string,
+    otp?: string,
+  ): Promise<boolean> {
+    const user = await this.userService.getUserByIdOrFail(userId);
+    const passwordMatches = await isPasswordMatch(password, user.password);
+    if (!passwordMatches) {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid password');
+    }
+
+    const [totpEnabled, hasPasskeys] = await Promise.all([
+      this.totpService.isTwoFactorEnabled(userId),
+      this.passkeyService.hasPasskeys(userId),
+    ]);
+
+    if (totpEnabled) {
+      if (!otp) {
+        throw new ApiError(httpStatus.BAD_REQUEST, 'OTP required');
+      }
+      await this.totpService.verifyTwoFactor(userId, otp);
+      return true;
+    }
+
+    // A password alone must not stand in for the user's second factor
+    if (hasPasskeys) {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Passkey required', {
+        code: PASSKEY_REQUIRED,
+      });
+    }
+
+    return false;
   }
 
   async sendAuthResponse(
@@ -240,16 +253,12 @@ export class AuthController extends BaseController {
           remember ? { expires: this.sessionService.endsAt(session) } : {},
         ),
       );
-      res.json(authResource({ user }));
+      res.json(authResource(user));
       return;
     }
 
-    res.json(
-      authResource({
-        user,
-        access: { token, expires: this.sessionService.expiresAt(session) },
-      }),
-    );
+    const expires = this.sessionService.expiresAt(session).toISOString();
+    res.json(authResource(user, { token, expires }));
   }
 
   sendEmailNotVerifiedResponse(res: Response, user: User) {
