@@ -1,4 +1,3 @@
-import jwt from 'jsonwebtoken';
 import moment, { type Moment } from 'moment';
 import httpStatus from 'http-status';
 import type { AppConfig } from '#config';
@@ -16,28 +15,9 @@ export class TokenService extends BaseService {
     super();
   }
 
-  private generateToken(
-    userId: string,
-    expires: Moment,
-    type: TokenType,
-    extra?: object,
-  ): string {
-    const secret = this.config.jwt.secret;
-
-    const payload = {
-      sub: userId,
-      iat: moment().unix(),
-      exp: expires.unix(),
-      type,
-      ...extra,
-    };
-
-    return jwt.sign(payload, secret, { algorithm: 'HS256' });
-  }
-
   /**
-   * A random value for an emailed link. Only its hash is stored, so a
-   * database dump yields no working link. Replaces earlier ones of the type.
+   * A random value for a link or sign-in step. Only its hash is stored, so a
+   * database dump yields no working token. Replaces earlier ones of the type.
    */
   private async issueToken(
     userId: string,
@@ -69,42 +49,6 @@ export class TokenService extends BaseService {
     });
   }
 
-  // Only for the short-lived sign-in steps, which are never stored or mailed
-  private verifyToken(token: string, type: TokenType, scope?: string) {
-    let payload;
-    try {
-      // token expiry is checked here
-      payload = jwt.verify(token, this.config.jwt.secret, {
-        algorithms: ['HS256'],
-      });
-    } catch (ignored) {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token');
-    }
-
-    /* c8 ignore next 3 */
-    if (typeof payload === 'string') {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token');
-    }
-
-    /* c8 ignore next 3 */
-    if (payload.sub === undefined || typeof payload.sub !== 'string') {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token sub');
-    }
-
-    if (payload.type !== type) {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token type');
-    }
-
-    if (scope !== undefined && payload.scope !== scope) {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token type');
-    }
-
-    return {
-      ...payload,
-      userId: payload.sub,
-    };
-  }
-
   async verifyDatabaseToken(token: string, type: TokenType): Promise<Token> {
     const tokenData = await this.prisma.token.findFirst({
       where: {
@@ -124,7 +68,7 @@ export class TokenService extends BaseService {
 
   async generateResetPasswordToken(userId: string): Promise<string> {
     const expires = moment().add(
-      this.config.jwt.resetPasswordExpirationMinutes,
+      this.config.tokens.resetPasswordExpirationMinutes,
       'minutes',
     );
 
@@ -133,7 +77,7 @@ export class TokenService extends BaseService {
 
   async generateVerifyEmailToken(user: Pick<User, 'id'>): Promise<string> {
     const expires = moment().add(
-      this.config.jwt.verifyEmailExpirationMinutes,
+      this.config.tokens.verifyEmailExpirationMinutes,
       'minutes',
     );
 
@@ -143,7 +87,7 @@ export class TokenService extends BaseService {
   /** For the new address; replaces an earlier pending change. */
   async generateChangeEmailToken(userId: string, email: string) {
     const expires = moment().add(
-      this.config.jwt.verifyEmailExpirationMinutes,
+      this.config.tokens.verifyEmailExpirationMinutes,
       'minutes',
     );
 
@@ -167,30 +111,53 @@ export class TokenService extends BaseService {
     return { userId: stored.userId, email: stored.email };
   }
 
-  generateTotpToken(user: Pick<User, 'id'>) {
-    const expires = moment().add(5, 'minutes');
-    return this.generateToken(user.id, expires, TokenType.RESTRICTED_ACCESS, {
-      scope: 'OTP',
-    });
-  }
+  // The sign-in steps: five minutes, for the browser that passed the step before
 
-  generateSendVerifyEmailToken(user: Pick<User, 'id'>) {
-    const expires = moment().add(5, 'minutes');
-    return this.generateToken(user.id, expires, TokenType.RESTRICTED_ACCESS, {
-      scope: 'SEND_VERIFY_EMAIL',
-    });
-  }
-
-  verifyTotpToken(token: string) {
-    return this.verifyToken(token, TokenType.RESTRICTED_ACCESS, 'OTP');
-  }
-
-  verifySendVerifyEmailToken(token: string) {
-    return this.verifyToken(
-      token,
-      TokenType.RESTRICTED_ACCESS,
-      'SEND_VERIFY_EMAIL',
+  async generateTotpToken(user: Pick<User, 'id'>): Promise<string> {
+    return this.issueToken(
+      user.id,
+      TokenType.TOTP_STEP,
+      moment().add(5, 'minutes'),
     );
+  }
+
+  /** Stays valid after a wrong code; use {@link consumeTotpToken} on success. */
+  async verifyTotpToken(token: string): Promise<{ userId: string }> {
+    const { userId } = await this.verifyDatabaseToken(
+      token,
+      TokenType.TOTP_STEP,
+    );
+
+    return { userId };
+  }
+
+  /** Once the code was accepted; a second sign-in with it fails. */
+  async consumeTotpToken(token: string): Promise<void> {
+    const { count } = await this.prisma.token.deleteMany({
+      where: { tokenHash: hashToken(token), type: TokenType.TOTP_STEP },
+    });
+
+    if (count === 0) {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token');
+    }
+  }
+
+  // Not consumed: the page lets the user send the mail again
+  async generateSendVerifyEmailToken(user: Pick<User, 'id'>): Promise<string> {
+    return this.issueToken(
+      user.id,
+      TokenType.RESEND_VERIFICATION,
+      moment().add(5, 'minutes'),
+    );
+  }
+
+  async verifySendVerifyEmailToken(token: string): Promise<{ userId: string }> {
+    const { userId } = await this.verifyDatabaseToken(
+      token,
+      TokenType.RESEND_VERIFICATION,
+    );
+
+    return { userId };
   }
 
   async blacklistTokens(userId: string): Promise<void> {

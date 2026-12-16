@@ -59,8 +59,8 @@ every setting.
 
 ## 3. Generate the secrets
 
-Inscriva needs three secrets for signing sessions and protecting two-factor
-recovery codes, plus a key that encrypts uploaded files. The image generates
+Inscriva needs two secrets, for protecting forms and two-factor recovery
+codes, plus a key that encrypts uploaded files. The image generates
 them:
 
 ```bash
@@ -68,7 +68,7 @@ docker run --rm ghcr.io/marvin-wtt/inscriva:1.7 \
   node scripts/generate-secrets.mjs >> .env
 ```
 
-This appends `JWT_SECRET`, `CSRF_SECRET`, `TOTP_RECOVERY_CODE_SECRET` and
+This appends `CSRF_SECRET`, `TOTP_RECOVERY_CODE_SECRET` and
 `STORAGE_ENCRYPTION_KEYS` to `.env`.
 
 ::: danger Back up `.env` now

@@ -66,7 +66,8 @@ const update = z.object({
       role: RoleSchema,
       locale: LocaleSchema.optional(),
       locked: z.boolean(),
-      emailVerified: z.boolean(),
+      // Only the user can verify an address, by confirming a link sent there
+      emailVerified: z.literal(false),
     })
     .partial() satisfies ZodType<UserUpdateData>,
 });

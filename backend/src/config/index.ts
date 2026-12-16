@@ -217,8 +217,7 @@ const config = {
   database: {
     url: env.DATABASE_URL,
   },
-  jwt: {
-    secret: env.JWT_SECRET,
+  tokens: {
     resetPasswordExpirationMinutes: env.TOKEN_EXPIRATION_RESET_PASSWORD,
     verifyEmailExpirationMinutes: env.TOKEN_EXPIRATION_VERIFY_EMAIL,
   },

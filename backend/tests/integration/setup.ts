@@ -8,6 +8,7 @@ import { JobScheduler } from '#core/scheduler/JobScheduler';
 import config from '#config/index';
 import { mockMailer } from './mocks/mockMailer.js';
 import { bootOnce } from './utils/app.js';
+import { resetAttemptLimits } from '#core/rate-limit/attempt-limit';
 
 export { app } from './utils/app.js';
 
@@ -19,6 +20,7 @@ beforeEach(async () => {
   mockMailer();
 
   await resetDb();
+  await resetAttemptLimits();
   // This worker's own directories — see `worker-env.ts`.
   await clearDirectory(config.storage.tmpDir);
   await clearDirectory(config.storage.uploadDir);

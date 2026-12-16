@@ -1,5 +1,6 @@
 import httpStatus from 'http-status';
-import { AuthService } from './auth.service.js';
+import { addressKey, AuthService } from './auth.service.js';
+import { AttemptLimit } from '#core/rate-limit/attempt-limit';
 import { UserService } from '#app/user/user.service';
 import { TokenService } from '#app/token/token.service';
 import { type Request, type Response } from 'express';
@@ -23,9 +24,16 @@ import { secureCookieOptions } from '#core/auth/cookie';
 import { SESSION_COOKIE } from '#app/auth/auth.cookies';
 import { SessionService } from '#app/session/session.service';
 import { RecoveryCodeService } from '#app/recoveryCode/recovery-code.service';
-import { isPasswordMatch, simulatePasswordMatch } from '#core/encryption';
+import { simulatePasswordMatch } from '#core/encryption';
 import { PASSKEY_REQUIRED } from '@inscriva/common/entities';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
+
+// Registering a taken address mails its owner; once an hour, so it can't be
+// used to flood their inbox
+const accountExistsNotices = new AttemptLimit('AccountExists', {
+  limit: 1,
+  windowMs: 60 * 60 * 1000,
+});
 
 @injectable()
 export class AuthController extends BaseController {
@@ -54,7 +62,9 @@ export class AuthController extends BaseController {
       // The same answer, and about as slow, as for a new account; the owner
       // learns of it by email instead
       await simulatePasswordMatch(password);
-      await AccountExistsMessage.enqueue({ user: existing });
+      if (await accountExistsNotices.allow(addressKey(email))) {
+        await AccountExistsMessage.enqueue({ user: existing });
+      }
       res.status(httpStatus.CREATED).json({ name, email, locale });
       return;
     }
@@ -89,7 +99,7 @@ export class AuthController extends BaseController {
 
     // Check if totp is required
     if (await this.totpService.isTwoFactorEnabled(user.id)) {
-      const token = this.tokenService.generateTotpToken(user);
+      const token = await this.tokenService.generateTotpToken(user);
       // Set auth header
       res.setHeader(
         'WWW-Authenticate',
@@ -97,12 +107,6 @@ export class AuthController extends BaseController {
       );
 
       this.sendPartialAuthResponse(res, token, 'TOTP_REQUIRED');
-      return;
-    }
-
-    // Check if email is required
-    if (!user.emailVerified) {
-      this.sendEmailNotVerifiedResponse(res, user);
       return;
     }
 
@@ -129,11 +133,6 @@ export class AuthController extends BaseController {
 
     // No TOTP step: the passkey required user verification (PIN or
     // biometric), so it already is a second factor.
-    if (!user.emailVerified) {
-      this.sendEmailNotVerifiedResponse(res, user);
-      return;
-    }
-
     await this.sendAuthResponse(req, res, user.id, remember, true);
   }
 
@@ -142,9 +141,10 @@ export class AuthController extends BaseController {
       body: { otp, token, remember },
     } = await req.validate(validator.verifyOTP);
 
-    const { userId } = this.tokenService.verifyTotpToken(token);
+    const { userId } = await this.tokenService.verifyTotpToken(token);
     await this.userService.getUserByIdOrFail(userId);
     await this.totpService.verifyTwoFactor(userId, otp);
+    await this.tokenService.consumeTotpToken(token);
 
     await this.sendAuthResponse(req, res, userId, remember, true);
   }
@@ -203,10 +203,7 @@ export class AuthController extends BaseController {
     otp?: string,
   ): Promise<boolean> {
     const user = await this.userService.getUserByIdOrFail(userId);
-    const passwordMatches = await isPasswordMatch(password, user.password);
-    if (!passwordMatches) {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid password');
-    }
+    await this.authService.verifyPassword(user, password);
 
     const [totpEnabled, hasPasskeys] = await Promise.all([
       this.totpService.isTwoFactorEnabled(userId),
@@ -245,6 +242,14 @@ export class AuthController extends BaseController {
     remember: boolean,
     secondFactor: boolean,
   ) {
+    // Every sign-in ends here, so none gets past an unverified address:
+    // invitations bind to it
+    const account = await this.userService.getUserByIdOrFail(userId);
+    if (!account.emailVerified) {
+      await this.sendEmailNotVerifiedResponse(res, account);
+      return;
+    }
+
     const user =
       await this.userService.updateUserLastSeenByIdWithEvents(userId);
 
@@ -271,8 +276,8 @@ export class AuthController extends BaseController {
     res.json(authResource(user, { token, expires }));
   }
 
-  sendEmailNotVerifiedResponse(res: Response, user: User) {
-    const token = this.tokenService.generateSendVerifyEmailToken(user);
+  async sendEmailNotVerifiedResponse(res: Response, user: User) {
+    const token = await this.tokenService.generateSendVerifyEmailToken(user);
 
     this.sendPartialAuthResponse(res, token, 'EMAIL_NOT_VERIFIED');
   }
@@ -309,7 +314,7 @@ export class AuthController extends BaseController {
     }
 
     const token = await this.tokenService.generateResetPasswordToken(user.id);
-    await ResetPasswordMessage.send({ user, token });
+    await ResetPasswordMessage.enqueue({ user, token });
 
     res.sendStatus(httpStatus.NO_CONTENT);
   }
@@ -329,7 +334,8 @@ export class AuthController extends BaseController {
       body: { token },
     } = await req.validate(validator.sendEmailVerification);
 
-    const { userId } = this.tokenService.verifySendVerifyEmailToken(token);
+    const { userId } =
+      await this.tokenService.verifySendVerifyEmailToken(token);
     const user = await this.userService.getUserByIdOrFail(userId);
 
     if (user.emailVerified) {

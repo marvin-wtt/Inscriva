@@ -22,14 +22,17 @@ import type { User } from '#generated/prisma/client.js';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 
 // Per address, as the IP limiter does little against guesses spread over many
-// IPs. Counted alike whether an account exists, so a lock reveals nothing.
+// IPs. Counted alike whether an account exists, so a lock reveals nothing, and
+// shared by every password check of the account.
 const loginAttempts = new AttemptLimit('Login', {
   limit: 5,
   windowMs: 15 * 60 * 1000,
   message: 'Too many failed sign-in attempts. Try again later.',
 });
 
-const loginKey = (email: string) => hashToken(email.trim().toLowerCase());
+/** One key per address however it is written, without storing the address. */
+export const addressKey = (email: string) =>
+  hashToken(email.trim().toLowerCase());
 
 const invalidCredentials = () =>
   new ApiError(httpStatus.BAD_REQUEST, 'Incorrect email or password.');
@@ -46,19 +49,17 @@ export class AuthService extends BaseService {
   }
 
   async loginWithEmailPassword(email: string, password: string) {
-    const key = loginKey(email);
-    await loginAttempts.assertAllowed(key);
+    const key = addressKey(email);
+    await loginAttempts.attempt(key);
 
     const user = await this.userService.getUserByEmail(email);
 
     if (!user) {
       await simulatePasswordMatch(password);
-      await loginAttempts.registerFailure(key);
       throw invalidCredentials();
     }
 
     if (!(await isPasswordMatch(password, user.password))) {
-      await loginAttempts.registerFailure(key);
       throw invalidCredentials();
     }
 
@@ -73,6 +74,18 @@ export class AuthService extends BaseService {
     }
 
     return user;
+  }
+
+  /** For a signed-in user confirming who they are. */
+  async verifyPassword(user: User, password: string): Promise<void> {
+    const key = addressKey(user.email);
+    await loginAttempts.attempt(key);
+
+    if (!(await isPasswordMatch(password, user.password))) {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid password');
+    }
+
+    await loginAttempts.reset(key);
   }
 
   async loginWithPasskey(
@@ -115,7 +128,7 @@ export class AuthService extends BaseService {
       password,
       emailVerified: true,
     });
-    await loginAttempts.reset(loginKey(user.email));
+    await loginAttempts.reset(addressKey(user.email));
     await SecurityNoticeMessage.enqueue({
       user: updated,
       notice: 'passwordChanged',
@@ -137,8 +150,9 @@ export class AuthService extends BaseService {
   }
 
   /**
-   * Other devices are signed out; the one confirming, if any, stays. The old
-   * address is told, in case it wasn't the owner.
+   * Other devices are signed out and links mailed to the old address void;
+   * the device confirming, if any, stays. The old address is told, in case it
+   * wasn't the owner.
    */
   async confirmEmailChange(
     token: string,
@@ -152,7 +166,7 @@ export class AuthService extends BaseService {
       email,
       emailVerified: true,
     });
-    await this.sessionService.revokeUserSessions(userId, currentSessionId);
+    await this.revokeAllUserTokens(userId, currentSessionId);
     await SecurityNoticeMessage.enqueue({
       user: previous,
       notice: 'emailChanged',

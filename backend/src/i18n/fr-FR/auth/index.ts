@@ -6,7 +6,7 @@ export default {
       text: {
         title: 'Confirme ta nouvelle adresse e-mail',
         information:
-          'Tu as demandé à remplacer l’adresse e-mail de ton compte par {{email}}. Confirme-la pour que ton compte passe à cette adresse.',
+          'L’adresse e-mail de ton compte doit être remplacée par {{email}}. Confirme-la pour que ton compte passe à cette adresse.',
         button: 'Confirmer l’adresse e-mail',
         accidental:
           'Tu n’as rien demandé ? Ignore simplement cet e-mail. Rien ne change.',

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 export const AuthEnvSchema = z.object({
-  JWT_SECRET: z.string().describe('JWT secret key').readonly(),
   TOTP_RECOVERY_CODE_SECRET: z
     .string()
     .describe('HMAC key for hashing two-factor recovery codes')

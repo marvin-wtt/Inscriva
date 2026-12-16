@@ -6,7 +6,7 @@ export default {
       text: {
         title: 'Potwierdź nowy adres e-mail',
         information:
-          'Poprosiłeś(-aś) o zmianę adresu e-mail konta na {{email}}. Potwierdź go, aby Twoje konto mogło przejść na ten adres.',
+          'Adres e-mail Twojego konta ma zostać zmieniony na {{email}}. Potwierdź go, aby Twoje konto mogło przejść na ten adres.',
         button: 'Potwierdź adres e-mail',
         accidental:
           'To nie Ty? Po prostu zignoruj tę wiadomość. Nic się nie zmieni.',

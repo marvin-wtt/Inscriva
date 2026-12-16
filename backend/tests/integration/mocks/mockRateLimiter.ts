@@ -10,3 +10,11 @@ vi.mock('#core/rate-limit/limiters', () => {
     staticLimiter: passThrough,
   };
 });
+
+// The attempt limits stay real, but count in this worker only: Redis would
+// share the counts with other workers and earlier runs
+vi.mock('#core/rate-limit/redis-store', async () => {
+  const { MemoryStore } = await import('express-rate-limit');
+
+  return { redisStore: () => new MemoryStore() };
+});

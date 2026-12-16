@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { EventFactory, UserFactory } from '../../../prisma/factories/index.js';
 import { EMAIL_TAKEN } from '@inscriva/common/entities';
 import { request } from '../utils/request.js';
-import { generateAccessToken } from './utils/token.js';
+import { createEmailToken, generateAccessToken } from './utils/token.js';
+import { TokenType } from '#generated/prisma/client.js';
 import prisma from '../utils/prisma.js';
-import { mailer } from '../utils/mail.js';
+import { mailedToken, mailer } from '../utils/mail.js';
 
 const NEW_EMAIL = 'new-address@example.com';
 
@@ -20,24 +21,6 @@ const requestChange = async (accessToken: string) => {
     .auth(accessToken, { type: 'bearer' })
     .send({ email: NEW_EMAIL })
     .expect(200);
-};
-
-// Only its hash is stored, so the token comes from the confirmation mail
-const mailedToken = (address: string): string => {
-  const mail = vi
-    .mocked(mailer.sendMail)
-    .mock.calls.map(([sent]) => sent)
-    .findLast((sent) =>
-      [sent.to]
-        .flat()
-        .some((to) => (typeof to === 'string' ? to : to.address) === address),
-    );
-  const token = /token=([\w-]+)/.exec(mail?.html ?? '')?.[1];
-  if (!token) {
-    throw new Error(`No token mailed to ${address}`);
-  }
-
-  return token;
 };
 
 const confirm = (token: string) =>
@@ -76,6 +59,23 @@ describe('email change', () => {
       .expect(401);
     // The old address is told, in case it wasn't the owner
     expectMailTo(user.email);
+  });
+
+  it('should void links mailed to the old address', async () => {
+    const user = await UserFactory.create({ password: 'password' });
+    const resetToken = await createEmailToken(user, TokenType.RESET_PASSWORD);
+    await requestChange(await generateAccessToken(user));
+
+    await confirm(mailedToken(NEW_EMAIL)).expect(204);
+
+    await request()
+      .post('/api/v1/auth/reset-password/')
+      .send({
+        token: resetToken,
+        email: NEW_EMAIL,
+        password: 'Lantern-Harbor-41',
+      })
+      .expect(400);
   });
 
   it('should accept a confirmation link only once', async () => {

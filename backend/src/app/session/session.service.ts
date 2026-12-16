@@ -59,7 +59,7 @@ export class SessionService extends BaseService {
 
   /**
    * The live session a token belongs to, or null. An expired session is
-   * deleted on the spot; a locked user's sessions are refused.
+   * deleted on the spot; a locked or unverified user's sessions are refused.
    */
   async authenticate(token: string): Promise<SessionWithUser | null> {
     const session = await this.prisma.session.findUnique({
@@ -77,7 +77,8 @@ export class SessionService extends BaseService {
       return null;
     }
 
-    if (session.user.locked) {
+    // Nor may an address that became unverified keep its sessions
+    if (session.user.locked || !session.user.emailVerified) {
       return null;
     }
 

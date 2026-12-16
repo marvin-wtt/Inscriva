@@ -6,16 +6,27 @@ import ApiError from '#core/router/ApiError';
 import { redisStore } from '#core/rate-limit/redis-store';
 
 interface AttemptLimitPolicy {
-  /** Failures allowed per key within the window. */
+  /** Attempts allowed per key within the window, until one succeeds. */
   limit: number;
   windowMs: number;
-  message: string;
+  /** For the 429 that `attempt` throws. */
+  message?: string;
+}
+
+const limits = new Set<AttemptLimit>();
+
+/** Forgets every count; for tests, which share one process. */
+export async function resetAttemptLimits(): Promise<void> {
+  for (const limit of limits) {
+    await limit.resetAll();
+  }
 }
 
 /**
- * Failed attempts per key, counted by the caller: for failures only the
- * handler can tell apart, unlike a limiter's per-request middleware. Shares the
- * limiters' stores, so it is shared between instances whenever they are.
+ * Attempts per key, counted by the caller and cleared on success: for what
+ * only the handler can tell succeeded, unlike a limiter's per-request
+ * middleware. Shares the limiters' stores, so it is shared between instances
+ * whenever they are.
  */
 export class AttemptLimit {
   private readonly store: Store;
@@ -26,27 +37,45 @@ export class AttemptLimit {
   ) {
     this.store =
       config.rateLimit.store === 'redis' ? redisStore(name) : new MemoryStore();
-    void this.store.init?.({ windowMs: policy.windowMs } as Options);
+    // A store that can't start lets requests through, like any other outage
+    void Promise.resolve(
+      this.store.init?.({ windowMs: policy.windowMs } as Options),
+    ).catch((err: unknown) => {
+      logger.error({ err }, 'Attempt limit store failed to start');
+    });
+    limits.add(this);
   }
 
-  /** Throws a 429 once the key has used up its failures. */
-  async assertAllowed(key: string): Promise<void> {
-    const info = await this.attempt(() => this.store.get?.(key));
-    if (info && info.totalHits >= this.policy.limit) {
-      throw new ApiError(httpStatus.TOO_MANY_REQUESTS, this.policy.message);
+  /**
+   * Counts an attempt before it is checked, so concurrent ones can't all slip
+   * under the limit; throws a 429 past it. Call `reset` when it succeeds.
+   */
+  async attempt(key: string): Promise<void> {
+    if (!(await this.allow(key))) {
+      throw new ApiError(
+        httpStatus.TOO_MANY_REQUESTS,
+        this.policy.message ?? 'Too many attempts. Try again later.',
+      );
     }
   }
 
-  async registerFailure(key: string): Promise<void> {
-    await this.attempt(() => this.store.increment(key));
+  /** Like `attempt`, for a caller that must not tell when it was refused. */
+  async allow(key: string): Promise<boolean> {
+    const hits = await this.run(() => this.store.increment(key));
+
+    return !hits || hits.totalHits <= this.policy.limit;
   }
 
   async reset(key: string): Promise<void> {
-    await this.attempt(() => this.store.resetKey(key));
+    await this.run(() => this.store.resetKey(key));
+  }
+
+  async resetAll(): Promise<void> {
+    await this.store.resetAll?.();
   }
 
   // As the limiters do: off when disabled, and a store outage lets requests through
-  private async attempt<T>(
+  private async run<T>(
     operation: () => T | Promise<T>,
   ): Promise<T | undefined> {
     if (config.rateLimit.disabled) {

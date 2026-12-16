@@ -6,7 +6,7 @@ export default {
       text: {
         title: 'Confirm your new email address',
         information:
-          'You asked to change the email address of your account to {{email}}. Please confirm it so your account can switch to this address.',
+          'The email address of your account is to change to {{email}}. Please confirm it so your account can switch to this address.',
         button: 'Confirm email address',
         accidental:
           'Didn’t ask for this? Just ignore this email. Nothing changes.',

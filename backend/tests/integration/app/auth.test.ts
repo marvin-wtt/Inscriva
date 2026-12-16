@@ -16,7 +16,7 @@ import {
   generateSendVerifyEmailToken,
   createEmailToken,
   hashSessionToken,
-  verifyToken,
+  findStoredToken,
 } from './utils/token.js';
 import { request } from '../utils/request.js';
 import { hashRecoveryCode } from './utils/recoveryCode.js';
@@ -171,6 +171,28 @@ describe('/api/v1/auth', async () => {
 
       expect(body).toMatchObject({ name: 'testuser', email: 'test@email.net' });
       expect(await prisma.user.count()).toBe(1);
+      expectEmailTo('test@email.net', 'test');
+    });
+
+    it('should mail the owner of a taken address only once an hour', async () => {
+      await UserFactory.create({
+        email: 'test@email.net',
+        name: 'test',
+        password: '',
+      });
+      const register = () =>
+        request()
+          .post('/api/v1/auth/register')
+          .send({
+            name: 'testuser',
+            email: 'test@email.net',
+            password: 'Lantern-Harbor-41',
+          })
+          .expect(201);
+
+      await register();
+      await register();
+
       expectEmailTo('test@email.net', 'test');
     });
 
@@ -471,10 +493,8 @@ describe('/api/v1/auth', async () => {
 
       expect(body).toHaveProperty('token');
 
-      const tokenData = verifyToken(body.token);
-      expect(tokenData).toBeDefined();
-      expect(tokenData['type']).toBe('RESTRICTED_ACCESS');
-      expect(tokenData['scope']).toBe('OTP');
+      const stored = await findStoredToken(body.token);
+      expect(stored?.type).toBe(TokenType.TOTP_STEP);
 
       expect(headers).toHaveProperty('www-authenticate');
 
@@ -500,10 +520,8 @@ describe('/api/v1/auth', async () => {
 
       expect(body).toHaveProperty('token');
 
-      const tokenData = verifyToken(body.token);
-      expect(tokenData).toBeDefined();
-      expect(tokenData['type']).toBe('RESTRICTED_ACCESS');
-      expect(tokenData['scope']).toBe('SEND_VERIFY_EMAIL');
+      const stored = await findStoredToken(body.token);
+      expect(stored?.type).toBe(TokenType.RESEND_VERIFICATION);
 
       expect(body).toHaveProperty('status', 'PARTIAL_AUTH');
       expect(body).toHaveProperty('partialAuthType', 'EMAIL_NOT_VERIFIED');
@@ -645,7 +663,7 @@ describe('/api/v1/auth', async () => {
     it('should respond with a `200` status code when totp is correct', async () => {
       const user = await createUser();
       const totp = generateTOTP();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       await request()
         .post('/api/v1/auth/verify-otp')
@@ -660,7 +678,7 @@ describe('/api/v1/auth', async () => {
       it('should set the session cookie for the web client', async () => {
         const user = await createUser();
         const totp = generateTOTP();
-        const token = generateOTPToken(user);
+        const token = await generateOTPToken(user);
 
         const { token: csrfToken, cookies: csrfCookies } = await fetchCsrf();
 
@@ -682,7 +700,7 @@ describe('/api/v1/auth', async () => {
       it('should remember the session when remember is set', async () => {
         const user = await createUser();
         const totp = generateTOTP();
-        const token = generateOTPToken(user);
+        const token = await generateOTPToken(user);
 
         const { body } = await request()
           .post('/api/v1/auth/verify-otp')
@@ -705,7 +723,7 @@ describe('/api/v1/auth', async () => {
 
     it('should respond with a `400` status code when totp is invalid', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       await request()
         .post('/api/v1/auth/verify-otp')
@@ -733,7 +751,7 @@ describe('/api/v1/auth', async () => {
 
     it('should accept a valid recovery code and consume it', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       // Stored hashes use the normalized (dash-stripped, upper-cased) form.
       const recoveryCode = await prisma.twoFactorRecoveryCode.create({
@@ -760,7 +778,7 @@ describe('/api/v1/auth', async () => {
 
     it('should reject an already used recovery code', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       await prisma.twoFactorRecoveryCode.create({
         data: {
@@ -781,7 +799,7 @@ describe('/api/v1/auth', async () => {
 
     it('should reject an unknown recovery code', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       await request()
         .post('/api/v1/auth/verify-otp')
@@ -794,7 +812,7 @@ describe('/api/v1/auth', async () => {
 
     it('should lock the second factor after too many failed attempts', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       for (let i = 0; i < 5; i++) {
         await request()
@@ -824,7 +842,7 @@ describe('/api/v1/auth', async () => {
 
     it('should reset the failed attempt counter on success', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       for (let i = 0; i < 4; i++) {
         await request()
@@ -852,7 +870,7 @@ describe('/api/v1/auth', async () => {
 
     it('should accept a correct code after the lock has expired', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       await prisma.userTwoFactor.update({
         where: { userId: user.id },
@@ -1212,7 +1230,7 @@ describe('/api/v1/auth', async () => {
       const user = await UserFactory.create({
         emailVerified: false,
       });
-      const token = generateSendVerifyEmailToken(user);
+      const token = await generateSendVerifyEmailToken(user);
 
       await request()
         .post(`/api/v1/auth/send-verification-email/`)
@@ -1236,7 +1254,7 @@ describe('/api/v1/auth', async () => {
       const user = await UserFactory.create({
         emailVerified: false,
       });
-      const token = generateSendVerifyEmailToken(user);
+      const token = await generateSendVerifyEmailToken(user);
       // Delete user to simulate expired token
       await prisma.user.delete({
         where: { id: user.id },
@@ -1252,7 +1270,7 @@ describe('/api/v1/auth', async () => {
       const user = await UserFactory.create({
         emailVerified: true,
       });
-      const token = generateSendVerifyEmailToken(user);
+      const token = await generateSendVerifyEmailToken(user);
 
       await request()
         .post(`/api/v1/auth/send-verification-email/`)
@@ -1264,7 +1282,7 @@ describe('/api/v1/auth', async () => {
       const user = await UserFactory.create({
         emailVerified: false,
       });
-      const token = generateSendVerifyEmailToken(user);
+      const token = await generateSendVerifyEmailToken(user);
 
       await request()
         .post(`/api/v1/auth/send-verification-email/`)

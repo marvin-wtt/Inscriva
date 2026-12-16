@@ -30,6 +30,7 @@
           <q-input
             v-model="data.email"
             :label="t('input.email.label')"
+            :hint="t('input.email.hint')"
             type="email"
             :rules="[
               (val: string) => val.length > 0 || t('input.email.rule.required'),
@@ -146,6 +147,7 @@ action:
 input:
   email:
     label: 'Email'
+    hint: 'A new address applies once the user confirms it from there.'
     rule:
       required: 'Email is required'
   name:
@@ -176,6 +178,7 @@ action:
 input:
   email:
     label: 'E-Mail'
+    hint: 'Eine neue Adresse gilt erst, wenn die Person sie von dort aus bestätigt.'
     rule:
       required: 'E-Mail ist erforderlich'
   name:
@@ -206,6 +209,7 @@ action:
 input:
   email:
     label: 'E-mail'
+    hint: 'Une nouvelle adresse ne s’applique qu’une fois confirmée depuis celle-ci par la personne.'
     rule:
       required: 'L’e-mail est requis'
   name:
@@ -236,6 +240,7 @@ action:
 input:
   email:
     label: 'E-mail'
+    hint: 'Nowy adres obowiązuje dopiero, gdy użytkownik potwierdzi go z tej skrzynki.'
     rule:
       required: 'E-mail jest wymagany'
   name:
@@ -266,6 +271,7 @@ action:
 input:
   email:
     label: 'E-mail'
+    hint: 'Nová adresa platí až poté, co ji uživatel z ní potvrdí.'
     rule:
       required: 'E-mail je povinný'
   name:

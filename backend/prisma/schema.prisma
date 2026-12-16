@@ -562,7 +562,7 @@ model Session {
 model Token {
   id          Int       @id @default(autoincrement())
   userId      String    @map("user_id") @db.Char(26)
-  /// SHA-256 of the emailed value, which is never stored
+  /// SHA-256 of the value, which is never stored
   tokenHash   String    @unique(map: "tokens_token_hash_unique") @map("token_hash") @db.Char(64)
   type        TokenType
   /// The new address, for CHANGE_EMAIL
@@ -579,9 +579,11 @@ model Token {
 enum TokenType {
   RESET_PASSWORD
   VERIFY_EMAIL
-  RESTRICTED_ACCESS
   /// Sent to the new address
   CHANGE_EMAIL
+  /// Sign-in steps, held by the browser that passed the step before
+  TOTP_STEP
+  RESEND_VERIFICATION
 }
 
 enum UploadStatus {

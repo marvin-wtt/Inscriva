@@ -6,7 +6,7 @@ export default {
       text: {
         title: 'Potvrď svou novou e-mailovou adresu',
         information:
-          'Požádal(a) jsi o změnu e-mailové adresy svého účtu na {{email}}. Potvrď ji, aby tvůj účet mohl přejít na tuto adresu.',
+          'E-mailová adresa tvého účtu se má změnit na {{email}}. Potvrď ji, aby tvůj účet mohl přejít na tuto adresu.',
         button: 'Potvrdit e-mailovou adresu',
         accidental:
           'Nežádal(a) jsi o to? Jednoduše tento e-mail ignoruj. Nic se nezmění.',

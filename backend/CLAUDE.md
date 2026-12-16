@@ -96,8 +96,8 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
   a bearer token. TOTP 2FA and passkeys
 - Emailed links (`TokenService`) carry random tokens stored only as their SHA-256; recovery codes
   (`#app/recoveryCode`) stand in for any second factor and exist while the user has one
-- The two sign-in step tokens (TOTP step, resend verification) are the only JWTs left, signed with `JWT_SECRET` —
-  see `architecture/auth-security.md`, A
+- The sign-in step tokens (TOTP step, resend verification) are stored the same way; there are no JWTs. The TOTP
+  step is consumed once its code is accepted — see `architecture/auth-security.md`, A
 - Sensitive account changes need `recentAuth()` (`#core/auth/auth.middleware`): the session signed in or passed
   `POST /auth/confirm` within ten minutes, with the user's second factor if they have one
 - Every route behind `auth()` needs a session with a second factor (`#core/auth/second-factor`); only the account

@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 //
 //   node scripts/generate-secrets.mjs >> .env
 
-const SECRET_NAMES = ['JWT_SECRET', 'CSRF_SECRET', 'TOTP_RECOVERY_CODE_SECRET'];
+const SECRET_NAMES = ['CSRF_SECRET', 'TOTP_RECOVERY_CODE_SECRET'];
 
 function generateSecret() {
   return randomBytes(32).toString('base64');

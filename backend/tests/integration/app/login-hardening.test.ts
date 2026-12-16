@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import * as OTPAuth from 'otpauth';
 import { UserFactory } from '../../../prisma/factories/index.js';
 import { request } from '../utils/request.js';
+import prisma from '../utils/prisma.js';
+import { generateAccessToken } from './utils/token.js';
+import { hashRecoveryCode } from './utils/recoveryCode.js';
 
 const TOTP_SECRET = new OTPAuth.Secret().base32;
 
@@ -63,9 +66,91 @@ describe('password sign-in throttling', () => {
       'Too many failed sign-in attempts. Try again later.',
     );
   });
+  it('should count guesses sent at once', async () => {
+    const user = await UserFactory.create({ password: 'password' });
+
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, () => login(user.email, 'wrong-password')),
+    );
+
+    const checked = responses.filter((response) => response.status === 400);
+    expect(checked.length).toBeLessThanOrEqual(5);
+  });
+
+  it('should share the limit with confirming the password', async () => {
+    const user = await UserFactory.create({ password: 'password' });
+    const accessToken = await generateAccessToken(user);
+
+    for (let i = 0; i < 5; i++) {
+      await request()
+        .post('/api/v1/auth/confirm')
+        .auth(accessToken, { type: 'bearer' })
+        .send({ password: 'wrong-password' })
+        .expect(400);
+    }
+
+    await login(user.email, 'password').expect(429);
+  });
+});
+
+describe('unverified email', () => {
+  it('should not let an authenticator code sign in an unverified address', async () => {
+    const user = await UserFactory.create({
+      password: 'password',
+      emailVerified: false,
+      twoFactor: {
+        create: { secret: TOTP_SECRET, confirmedAt: new Date() },
+      },
+    });
+
+    const { body: step } = await login(user.email, 'password').expect(403);
+    const { body } = await request()
+      .post('/api/v1/auth/verify-otp')
+      .send({ token: step.token, otp: generateTOTP(), remember: false })
+      .expect(403);
+
+    expect(body).toHaveProperty('partialAuthType', 'EMAIL_NOT_VERIFIED');
+  });
+
+  it('should end the sessions of an address that is no longer verified', async () => {
+    const user = await UserFactory.create();
+    const accessToken = await generateAccessToken(user);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { emailVerified: false },
+    });
+
+    await request()
+      .get('/api/v1/profile')
+      .auth(accessToken, { type: 'bearer' })
+      .expect(401);
+  });
 });
 
 describe('TOTP replay', () => {
+  it('should accept each sign-in step only once', async () => {
+    const user = await UserFactory.create({
+      password: 'password',
+      twoFactor: {
+        create: { secret: TOTP_SECRET, confirmedAt: new Date() },
+      },
+    });
+    await prisma.twoFactorRecoveryCode.create({
+      data: { userId: user.id, code: hashRecoveryCode('ABCDE12345') },
+    });
+
+    const { body: step } = await login(user.email, 'password').expect(403);
+    await request()
+      .post('/api/v1/auth/verify-otp')
+      .send({ token: step.token, otp: generateTOTP(), remember: false })
+      .expect(200);
+
+    await request()
+      .post('/api/v1/auth/verify-otp')
+      .send({ token: step.token, otp: 'ABCDE12345', remember: false })
+      .expect(400);
+  });
+
   it('should accept each code only once', async () => {
     const user = await UserFactory.create({
       password: 'password',

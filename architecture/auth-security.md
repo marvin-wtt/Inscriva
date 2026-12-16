@@ -77,10 +77,14 @@ query, the same cost as today's user lookup.
   "sign out" each and "sign out everywhere"
 - Deploy signs everyone out once; acceptable, noted in the release notes
 
-The purpose tokens (reset password, verify email, TOTP partial auth) stay in
-`TokenService` but follow the same rule: emailed tokens become opaque and are
-stored hashed; the short-lived partial-auth tokens stay signed and unstored. Pin
-`algorithms: ['HS256']` for those.
+The purpose tokens stay in `TokenService`, all opaque and stored hashed:
+the emailed ones (reset password, verify email, change email) and the two
+sign-in step tokens, which last 5 minutes — the TOTP step after a correct
+password (`/auth/verify-otp`), consumed once its code is accepted, and the
+resend-verification token of an unverified login
+(`/auth/send-verification-email`), which stays valid so the mail can be sent
+again. No JWT is left, and with it `JWT_SECRET` is gone: a leaked secret can no
+longer stand in for the password step.
 
 ## B. Recent-authentication step
 
@@ -181,11 +185,20 @@ account needs a strong second factor.
 > rest of a 15-minute window; a successful sign-in or password reset clears it.
 > The failures are counted per address, not per user (`AttemptLimit` in
 > `#core/rate-limit`, in the limiters' store), so an unknown address locks just
-> like an existing one and the 429 reveals nothing. Passkey sign-in stays open
-> during a lock. Turned off with the other limiters by `RATE_LIMIT_DISABLED`.
-> Registering a taken address mails its owner (`AccountExistsMessage`); an
-> email change to one is accepted and refused only on confirmation, which
-> only the inbox's owner sees (`EMAIL_TAKEN`). The
+> like an existing one and the 429 reveals nothing. Each attempt is counted
+> before the password is checked, so concurrent guesses can't slip under the
+> limit, and `POST /auth/confirm` draws on the same budget. Passkey sign-in
+> stays open during a lock. Turned off with the other limiters by
+> `RATE_LIMIT_DISABLED`.
+>
+> No session is created or accepted for an unverified address, whatever the
+> sign-in method: invitations bind to the address, so the user must have
+> proven they can read it (`sendAuthResponse`, `SessionService.authenticate`).
+> Registering a taken address mails its owner (`AccountExistsMessage`), at most
+> once an hour per address so it can't flood an inbox; an email change to one
+> is accepted and refused only on confirmation, which only the inbox's owner
+> sees (`EMAIL_TAKEN`). An administrator's change of a user's address takes the
+> same confirmation, and administrators can clear "verified" but never set it. The
 > context check runs in the validation of every body with a new password, and
 > in the profile controller against the stored name and email.
 

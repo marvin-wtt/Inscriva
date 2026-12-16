@@ -6,7 +6,7 @@ export default {
       text: {
         title: 'Bestätige deine neue E-Mail-Adresse',
         information:
-          'Du möchtest die E-Mail-Adresse deines Kontos in {{email}} ändern. Bitte bestätige sie, damit dein Konto zu dieser Adresse wechseln kann.',
+          'Die E-Mail-Adresse deines Kontos soll zu {{email}} wechseln. Bitte bestätige sie, damit dein Konto zu dieser Adresse wechseln kann.',
         button: 'E-Mail-Adresse bestätigen',
         accidental:
           'Hast du das nicht angefordert? Ignoriere diese E-Mail einfach. Es ändert sich nichts.',

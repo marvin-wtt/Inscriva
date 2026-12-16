@@ -35,7 +35,6 @@ services:
       # Required
       APP_URL: ${APP_URL:?}
       DATABASE_URL: ${DATABASE_URL:?}
-      JWT_SECRET: ${JWT_SECRET:?}
       CSRF_SECRET: ${CSRF_SECRET:?}
       TOTP_RECOVERY_CODE_SECRET: ${TOTP_RECOVERY_CODE_SECRET:?}
       EMAIL_FROM: ${EMAIL_FROM:?}

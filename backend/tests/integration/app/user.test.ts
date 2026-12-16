@@ -9,6 +9,7 @@ import {
 import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
 import { generateAccessToken } from './utils/token.js';
+import { mailedToken } from '../utils/mail.js';
 import { ulid } from 'ulidx';
 
 describe('/api/v1/users/', () => {
@@ -23,6 +24,12 @@ describe('/api/v1/users/', () => {
       accessToken,
     };
   };
+
+  const confirmEmailChange = (address: string) =>
+    request()
+      .post('/api/v1/auth/email-change/confirm')
+      .send({ token: mailedToken(address) })
+      .expect(204);
 
   const createUserWithToken = async () => {
     const user = await UserFactory.create({
@@ -193,7 +200,7 @@ describe('/api/v1/users/', () => {
           invitation: { create: InvitationFactory.build({ email }) },
         });
 
-      it('should bind pending invitations when an admin verifies the email', async () => {
+      it('should not let an admin verify an address', async () => {
         const { accessToken } = await createAdminWithToken();
         const user = await UserFactory.create({
           email: 'invited@example.com',
@@ -205,15 +212,15 @@ describe('/api/v1/users/', () => {
           .patch(`/api/v1/users/${user.id}`)
           .send({ emailVerified: true })
           .auth(accessToken, { type: 'bearer' })
-          .expect(200);
+          .expect(400);
 
         const manager = await prisma.eventManager.findUniqueOrThrow({
           where: { id: pending.id },
         });
-        expect(manager.userId).toBe(user.id);
+        expect(manager.userId).toBeNull();
       });
 
-      it('should bind pending invitations when an admin changes a verified email', async () => {
+      it('should bind pending invitations only once the user confirms the new address', async () => {
         const { accessToken } = await createAdminWithToken();
         const user = await UserFactory.create();
         const pending = await createInvitation('invited@example.com');
@@ -223,11 +230,16 @@ describe('/api/v1/users/', () => {
           .send({ email: 'invited@example.com' })
           .auth(accessToken, { type: 'bearer' })
           .expect(200);
-
-        const manager = await prisma.eventManager.findUniqueOrThrow({
+        const before = await prisma.eventManager.findUniqueOrThrow({
           where: { id: pending.id },
         });
-        expect(manager.userId).toBe(user.id);
+        await confirmEmailChange('invited@example.com');
+
+        const after = await prisma.eventManager.findUniqueOrThrow({
+          where: { id: pending.id },
+        });
+        expect(before.userId).toBeNull();
+        expect(after.userId).toBe(user.id);
       });
 
       it('should drop invitations duplicating existing access', async () => {
@@ -259,6 +271,7 @@ describe('/api/v1/users/', () => {
           .send({ email: 'invited@example.com' })
           .auth(accessToken, { type: 'bearer' })
           .expect(200);
+        await confirmEmailChange('invited@example.com');
 
         await expect(
           prisma.eventManager.count({ where: { eventId: pending.eventId } }),
@@ -306,7 +319,7 @@ describe('/api/v1/users/', () => {
         expect(body.data.name).toBe('New name');
       });
 
-      it('should update the email', async () => {
+      it('should keep the email until the user confirms the new one', async () => {
         const { accessToken } = await createAdminWithToken();
         const user = await UserFactory.create();
 
@@ -318,7 +331,21 @@ describe('/api/v1/users/', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(200);
 
-        expect(body.data.email).toBe('test@email.com');
+        expect(body.data.email).toBe(user.email);
+        expect(mailedToken('test@email.com')).toBeTruthy();
+      });
+
+      it('should let an admin clear the verification', async () => {
+        const { accessToken } = await createAdminWithToken();
+        const user = await UserFactory.create();
+
+        const { body } = await request()
+          .patch(`/api/v1/users/${user.id}`)
+          .send({ emailVerified: false })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(200);
+
+        expect(body.data.emailVerified).toBe(false);
       });
 
       it('should update the locale', async () => {
