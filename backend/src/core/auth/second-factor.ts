@@ -7,7 +7,7 @@ import {
 } from '@inscriva/common/entities';
 
 // What the session strategy loads onto `req.user`
-interface SecondFactorUser {
+export interface SecondFactorUser {
   twoFactor?: { confirmedAt: Date | null } | null;
   _count?: { passkeys: number };
 }
@@ -15,7 +15,7 @@ interface SecondFactorUser {
 const requestUser = (req: Request): SecondFactorUser | undefined => req.user;
 
 /** Confirmed TOTP or at least one passkey. */
-function hasSecondFactor(user: SecondFactorUser | undefined): boolean {
+export function hasSecondFactor(user: SecondFactorUser | undefined): boolean {
   return (
     user?.twoFactor?.confirmedAt != null || (user?._count?.passkeys ?? 0) > 0
   );

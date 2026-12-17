@@ -1,6 +1,10 @@
 import { type User, Role } from '#generated/prisma/client.js';
 import type { User as UserResourceData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
+import {
+  hasSecondFactor,
+  type SecondFactorUser,
+} from '#core/auth/second-factor';
 
 type PartialUser = Pick<
   User,
@@ -13,9 +17,8 @@ type PartialUser = Pick<
   | 'locked'
   | 'lastSeen'
   | 'createdAt'
-> & {
-  twoFactor: { confirmedAt: Date | null } | null;
-};
+> &
+  Required<SecondFactorUser>;
 
 export class UserResource extends JsonResource<PartialUser, UserResourceData> {
   transform(): UserResourceData {
@@ -26,7 +29,7 @@ export class UserResource extends JsonResource<PartialUser, UserResourceData> {
       locale: this.data.locale,
       role: convertRole(this.data.role),
       emailVerified: this.data.emailVerified,
-      twoFactorEnabled: this.data.twoFactor?.confirmedAt != null,
+      secondFactorEnabled: hasSecondFactor(this.data),
       locked: this.data.locked,
       lastSeen: this.data.lastSeen?.toISOString() ?? null,
       createdAt: this.data.createdAt.toISOString(),
