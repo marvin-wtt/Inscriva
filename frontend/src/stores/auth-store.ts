@@ -267,9 +267,14 @@ export const useAuthStore = defineStore('auth', () => {
       if (!otp) {
         throw new Error(t('service.invalidParams'));
       }
-      const result = await apiService.verifyOtp(token, otp, remember);
+      try {
+        const result = await apiService.verifyOtp(token, otp, remember);
 
-      await handleAuthentication(result, { password: true });
+        await handleAuthentication(result, { password: true });
+      } catch (error) {
+        // An unverified address is the next step, as after the password
+        await continuePartialAuth(error, remember);
+      }
     });
   }
 
