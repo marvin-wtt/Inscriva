@@ -89,6 +89,11 @@ describe('country locales', () => {
   it('should map countries to the language they write in', () => {
     expect(localeForCountry('gb')).toBe('en');
     expect(localeForCountry('CZ')).toBe('cs');
+    expect(localeForCountry('at')).toBe('de');
+  });
+
+  it('should write in English where the app does not ship the language', () => {
+    expect(localeForCountry('nl')).toBe('en');
     expect(localeForCountry('xx')).toBe('en');
   });
 

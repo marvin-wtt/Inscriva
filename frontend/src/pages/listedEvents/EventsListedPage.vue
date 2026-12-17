@@ -51,6 +51,7 @@
         v-model:start-at="startAt"
         v-model:end-at="endAt"
         v-model:sort="sort"
+        :suggested-countries="shownCountries"
         @clear="clearFilters"
       >
         <!-- Result count. `role=status` so the change is announced, not just seen. -->
@@ -178,7 +179,6 @@ import { useAPIService } from '@/services/APIService';
 import { useServerList } from '@/composables/serverList';
 import { useRouteQueryParams } from '@/composables/useRouteQueryParams';
 import {
-  EVENT_COUNTRIES,
   EVENT_SORT_OPTIONS,
   DEFAULT_EVENT_SORT,
   sortOptionOf,
@@ -186,6 +186,9 @@ import {
   type EventSortOption,
 } from '@/components/listedEvents/filters';
 import type { Event, EventQuery } from '@inscriva/common/entities';
+import { COUNTRY_CODES } from '@inscriva/common/utils';
+
+const KNOWN_COUNTRIES: ReadonlySet<string> = new Set(COUNTRY_CODES);
 
 const { t } = useI18n();
 const api = useAPIService();
@@ -287,6 +290,18 @@ watch(
   { flush: 'post' },
 );
 
+// The groups of the events on screen, most common first.
+const shownCountries = computed<string[]>(() => {
+  const counts = new Map<string, number>();
+  for (const code of events.value.flatMap((event) => event.countries)) {
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+
+  return [...counts.keys()].sort(
+    (a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0),
+  );
+});
+
 function clearFilters(): void {
   search.value = '';
   countries.value = undefined;
@@ -306,7 +321,7 @@ function parseCountries(value: string | null): string[] | undefined {
   const codes = (value ?? '')
     .split(',')
     .map((code) => code.trim().toLowerCase())
-    .filter((code) => EVENT_COUNTRIES.includes(code));
+    .filter((code) => KNOWN_COUNTRIES.has(code));
 
   return codes.length > 0 ? codes : undefined;
 }

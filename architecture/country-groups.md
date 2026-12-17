@@ -24,7 +24,9 @@ else the address's country:
 ## Terms
 
 A group is a country: the two are the same thing here, and a group is
-identified by its country code (`de`). Groups independent of countries are out
+identified by its country code (`de`). Any ISO 3166-1 country can be a group;
+its language for the event's texts is the CLDR primary one when the app ships
+it, else English (`localeForCountry`). Groups independent of countries are out
 of scope.
 
 The two words never mix. The registration's group is `group`; `country` means

@@ -10,6 +10,7 @@ import { FormSelectCache } from '@/components/event/table/tableCells/FormSelectC
 import type { TableCellRenderer } from '@/components/event/table/TableCellRenderer';
 import { valueAtPath } from '@inscriva/common/form';
 import { isoToLocalDate } from '@/utils/date';
+import { countryName } from '@/utils/countries';
 import { csvSeparatorForLocale, toCsv } from '@/utils/csv';
 import {
   stringifyCsvValue,
@@ -26,13 +27,11 @@ export interface ExportRegistrationsToCsvOptions {
 }
 
 export function useCsvExport() {
-  // eslint-disable-next-line @typescript-eslint/unbound-method
-  const { t, te, locale } = useI18n();
+  const { t, locale } = useI18n();
   const { to } = useObjectTranslation();
 
   function translateCountry(country: string): string {
-    const key = `country.${country}`;
-    return te(key) ? t(key) : country;
+    return countryName(country, locale.value);
   }
 
   function buildFilename(

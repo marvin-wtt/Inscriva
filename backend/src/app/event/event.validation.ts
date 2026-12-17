@@ -12,7 +12,10 @@ import {
   type EventOrganizationUpdateData,
   type FormJson,
 } from '@inscriva/common/entities';
-import { naiveDateTimeToUtcCarrier } from '@inscriva/common/utils';
+import {
+  COUNTRY_CODES,
+  naiveDateTimeToUtcCarrier,
+} from '@inscriva/common/utils';
 import { localesForCountries } from '@inscriva/common/locales';
 
 // A form is read through SurveyJS, which copes with any JSON object.
@@ -34,6 +37,15 @@ const timezone = z
   .refine(
     (val) => Intl.supportedValuesOf('timeZone').includes(val),
     'Must be a valid IANA timezone identifier',
+  );
+
+// Each group once: per-group values and capacity are keyed by it.
+const countries = z
+  .array(z.string().toLowerCase().pipe(z.enum(COUNTRY_CODES)))
+  .min(1)
+  .refine(
+    (codes) => new Set(codes).size === codes.length,
+    'Countries must be unique',
   );
 
 const show = z.object({
@@ -216,7 +228,7 @@ const store = z.object({
         .transform((val) => new Date(val))
         .nullable()
         .optional(),
-      countries: z.array(z.string().length(2)).min(1),
+      countries,
       name: translatable(z.string()),
       organizer: perGroupValue(z.string()),
       contactEmail: perGroupValue(z.email()),

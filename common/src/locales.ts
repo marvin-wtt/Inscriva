@@ -1,3 +1,5 @@
+import { primaryLanguage } from './utils/languages.js';
+
 /**
  * The languages the application ships content in - forms, table templates,
  * message templates and the frontend's own UI all carry a translation per
@@ -21,28 +23,17 @@ const COUNTRY_LOCALE_MAP = {
 } as const satisfies Record<string, AppLocale>;
 
 /**
- * The language each country writes in. Countries and locales only look alike
- * (`gb` → `en`, `cz` → `cs`); `translate` maps one to the other, a plain key
- * lookup doesn't.
+ * The countries older event texts were keyed by, and their language: a key of
+ * such a text (`gb`, `cz`) is matched to its locale (`en`, `cs`) when read.
  */
 export const COUNTRY_LOCALES: Readonly<Record<string, AppLocale>> =
   COUNTRY_LOCALE_MAP;
 
-/**
- * The countries an event can be created for. Each must have a language above —
- * one without would silently be written in English.
- */
-export const EVENT_COUNTRIES = [
-  'de',
-  'fr',
-  'gb',
-  'pl',
-  'cz',
-] as const satisfies readonly (keyof typeof COUNTRY_LOCALE_MAP)[];
-
-/** The app locale a country writes in, English when it has none. */
+/** The app locale a country writes in, English when the app doesn't ship its language. */
 export function localeForCountry(country: string): AppLocale {
-  return COUNTRY_LOCALES[country.toLowerCase()] ?? 'en';
+  const language = primaryLanguage(country.toLowerCase());
+
+  return APP_LOCALES.find((locale) => locale === language) ?? 'en';
 }
 
 /** The app locales an event's countries write in, in `APP_LOCALES` order. */

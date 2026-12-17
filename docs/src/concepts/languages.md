@@ -16,13 +16,10 @@ An event is written in the languages of its **countries**. An event for Germany
 and France has every text (name, form, emails) in German and French; one for
 Poland only in Polish.
 
-| Country        | Language |
-| -------------- | -------- |
-| Germany        | German   |
-| France         | French   |
-| United Kingdom | English  |
-| Poland         | Polish   |
-| Czechia        | Czech    |
+An event can be held for any country. Each country writes in its main
+language when Inscriva offers it — English, German, French, Polish or Czech —
+and in English otherwise: an event for Austria is written in German, one for
+the Netherlands in English.
 
 ::: warning An event's countries are fixed
 You choose them when creating the event, and they can't be changed afterwards.

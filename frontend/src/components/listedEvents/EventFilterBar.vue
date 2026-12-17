@@ -147,6 +147,7 @@
         class="filter-chip__body"
         aria-haspopup="true"
         data-test="events-filter-countries"
+        @click="countryDialogOpen = quasar.screen.xs"
       >
         <q-icon
           name="public"
@@ -161,6 +162,7 @@
         />
 
         <q-menu
+          v-if="!quasar.screen.xs"
           class="filter-menu"
           :offset="[0, 8]"
           no-route-dismiss
@@ -168,38 +170,15 @@
           <div class="filter-pop">
             <div class="filter-pop__title">{{ t('countries') }}</div>
 
-            <q-list class="filter-pop__list">
-              <q-item
-                v-for="code in EVENT_COUNTRIES"
-                :key="code"
-                clickable
-                class="filter-item"
-                :class="{
-                  'filter-item--selected': selectedCountries.includes(code),
-                }"
-                role="menuitemcheckbox"
-                :aria-checked="selectedCountries.includes(code)"
-                :data-test="`events-country-${code}`"
-                @click="toggleCountry(code)"
-              >
-                <q-item-section avatar>
-                  <country-icon :country="code" />
-                </q-item-section>
-                <q-item-section>{{ countryName(code, locale) }}</q-item-section>
-                <!-- A checkbox rather than a lone tick: it is the only
-                     marker on the row, so the unselected state has to show. -->
-                <q-item-section side>
-                  <q-icon
-                    :name="
-                      selectedCountries.includes(code)
-                        ? 'check_box'
-                        : 'check_box_outline_blank'
-                    "
-                    size="20px"
-                  />
-                </q-item-section>
-              </q-item>
-            </q-list>
+            <country-option-list
+              class="filter-pop__countries"
+              :countries="COUNTRY_CODES"
+              :selected="selectedCountries"
+              :suggested="suggestedCountries"
+              multiple
+              autofocus
+              @toggle="toggleCountry"
+            />
 
             <div class="filter-pop__actions">
               <m-btn
@@ -235,6 +214,16 @@
         />
       </button>
     </div>
+
+    <country-picker-dialog
+      v-if="quasar.screen.xs"
+      v-model="countryDialogOpen"
+      v-model:selected="selectedCountries"
+      :title="t('countries')"
+      :countries="COUNTRY_CODES"
+      :suggested="suggestedCountries"
+      multiple
+    />
 
     <!-- Age -->
     <div
@@ -436,13 +425,14 @@
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { date as dateUtil } from 'quasar';
-import CountryIcon from '@/components/common/localization/CountryIcon.vue';
+import { date as dateUtil, useQuasar } from 'quasar';
+import { COUNTRY_CODES } from '@inscriva/common/utils';
+import CountryOptionList from '@/components/common/inputs/country/CountryOptionList.vue';
+import CountryPickerDialog from '@/components/common/inputs/country/CountryPickerDialog.vue';
 import { countryName } from '@/utils/countries';
 import {
-  EVENT_COUNTRIES,
   EVENT_DATE_PRESETS,
   EVENT_SORT_OPTIONS,
   datePresetRange,
@@ -452,6 +442,11 @@ import {
   type EventDatePreset,
   type EventSortOption,
 } from '@/components/listedEvents/filters';
+
+const { suggestedCountries = [] } = defineProps<{
+  /** Countries likely to be looked for, such as those of the events shown. */
+  suggestedCountries?: readonly string[];
+}>();
 
 const emit = defineEmits<{
   clear: [];
@@ -467,6 +462,7 @@ const endAt = defineModel<string | undefined>('endAt');
 const sort = defineModel<EventSortOption>('sort', { required: true });
 
 const { t, locale } = useI18n();
+const quasar = useQuasar();
 
 /* ------------------------------------------------------------------ dates */
 
@@ -542,14 +538,20 @@ function formatDay(iso?: string): string | undefined {
 
 /* -------------------------------------------------------------- countries */
 
-const selectedCountries = computed<string[]>(() => countries.value ?? []);
+const selectedCountries = computed<string[]>({
+  get: () => countries.value ?? [],
+  set: (codes) => {
+    countries.value = codes.length > 0 ? codes : undefined;
+  },
+});
+
+// Phones pick from a full-screen list instead of the menu.
+const countryDialogOpen = ref(false);
 
 function toggleCountry(code: string): void {
-  const next = selectedCountries.value.includes(code)
+  selectedCountries.value = selectedCountries.value.includes(code)
     ? selectedCountries.value.filter((value) => value !== code)
     : [...selectedCountries.value, code];
-
-  countries.value = next.length > 0 ? next : undefined;
 }
 
 const countriesLabel = computed<string>(() => {
@@ -823,6 +825,11 @@ const activeCount = computed<number>(
 
   max-height: min(46vh, 320px);
   padding: 0 8px;
+}
+
+/* Room for a search and a screenful of countries; the list scrolls inside. */
+.filter-pop__countries {
+  height: min(52vh, 400px);
 }
 
 /* No actions below it, so the list supplies the sheet's bottom padding. */

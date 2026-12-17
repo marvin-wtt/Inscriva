@@ -49,13 +49,4 @@ export default {
       'Dienst vorübergehend nicht verfügbar. Bitte versuche es später erneut.',
     unknown: 'Dienst vorübergehend nicht verfügbar.',
   },
-
-  country: {
-    de: 'Deutschland',
-    fr: 'Frankreich',
-    gb: 'Vereinigtes Königreich',
-    us: 'USA',
-    pl: 'Polen',
-    cz: 'Tschechien',
-  },
 };

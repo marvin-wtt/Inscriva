@@ -175,7 +175,8 @@
                 ? t('field.countries_hint_reference')
                 : t('field.countries_hint')
             "
-            :countries="EVENT_COUNTRIES"
+            :suggested="countrySuggestions"
+            data-test="event-countries"
             :rules="[
               (val?: string[]) =>
                 (val && val.length > 0) || t('validation.countries.empty'),
@@ -514,9 +515,9 @@ import {
 } from 'quasar';
 import TimeInput from '@/components/common/inputs/TimeInput.vue';
 import EventEditStep from '@/components/event/settings/create/EventEditStep.vue';
-import CountrySelect from '@/components/common/CountrySelect.vue';
+import CountrySelect from '@/components/common/inputs/CountrySelect.vue';
 import TranslatedInput from '@/components/common/inputs/TranslatedInput.vue';
-import { EVENT_COUNTRIES, eventTextLocales } from '@/i18n/locales';
+import { eventTextLocales } from '@/i18n/locales';
 import DateRangeInput from '@/components/common/inputs/DateRangeInput.vue';
 import { computed, ref, watch } from 'vue';
 import {
@@ -596,6 +597,27 @@ const selectedOrganization = computed<Organization | undefined>(() =>
     (organization) => organization.id === data.value.organizationId,
   ),
 );
+
+// The organization's own country first, then the groups its events ran
+// before, then those of the user's other events, latest first.
+const countrySuggestions = computed<string[]>(() => {
+  const organization = selectedOrganization.value;
+  const events = [...(assignedEventsStore.data ?? [])].sort((a, b) =>
+    b.startAt.localeCompare(a.startAt),
+  );
+  const own = events.filter(
+    (event) => event.organizationId === organization?.id,
+  );
+  const others = events.filter(
+    (event) => event.organizationId !== organization?.id,
+  );
+
+  return [
+    ...(organization ? [organization.country] : []),
+    ...own.flatMap((event) => event.countries),
+    ...others.flatMap((event) => event.countries),
+  ];
+});
 
 // An unverified organization's events stay out of the public listing, however
 // they are set, so choosing to list one gets a note rather than a lock.

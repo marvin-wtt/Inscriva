@@ -262,6 +262,7 @@ import { useTranslationStore } from '@/stores/translation-store';
 import { COUNTRY_LOCALES } from '@/i18n/locales';
 import { useAddedLocales, useLanguageName } from '@/composables/addedLocales';
 import { DEFAULT_LOCALE_KEY } from '@inscriva/common/entities';
+import { countryName } from '@/utils/countries';
 
 type Translations = Record<string, string | number>;
 type ModelValueType = undefined | null | string | number | Translations;
@@ -296,12 +297,7 @@ interface Props extends Omit<
   input?: Component | undefined;
 }
 
-// Global scope for the `country.*` lookup in localeName() below — explicit
-// because this component also has its own local i18n messages (for the
-// auto-translate tooltip), which flips useI18n()'s default scope to 'local'.
-// eslint-disable-next-line @typescript-eslint/unbound-method
-const { locale, t: tGlobal, te } = useI18n({ useScope: 'global' });
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 // Availability is checked once by the store itself; see translation-store.ts.
 // `noTranslation` opts a field out on top of that — e.g. a number field can
@@ -410,8 +406,7 @@ const translatedSlots = computed<Partial<ForwardedFieldSlots>>(() => {
 const languageName = useLanguageName();
 function localeName(value: string): string {
   if (props.countries) {
-    const key = `country.${value.toLowerCase()}`;
-    return te(key) ? tGlobal(key) : value.toUpperCase();
+    return countryName(value, locale.value);
   }
 
   return languageName(value);

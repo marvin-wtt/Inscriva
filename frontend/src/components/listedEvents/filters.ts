@@ -1,7 +1,5 @@
 import type { EventQuery } from '@inscriva/common/entities';
 
-export { EVENT_COUNTRIES } from '@/i18n/locales';
-
 /**
  * Sorting is offered as single opaque values rather than a field/direction pair,
  * so the select stays one control and the URL carries one parameter.
