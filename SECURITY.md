@@ -12,7 +12,7 @@ See the [upgrade documentation](docs/src/self-hosting/upgrading.md).
 
 | Version                                          | Supported |
 | ------------------------------------------------ | --------- |
-| 1.11.0 <!-- x-release-please-version --> (latest) | ✅        |
+| 1.11.1 <!-- x-release-please-version --> (latest) | ✅        |
 | Older releases                                   | ❌        |
 | `edge` / `main`                                  | ❌        |
 
