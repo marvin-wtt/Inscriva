@@ -55,6 +55,7 @@ import RowActions, {
 import SafeDeleteDialog from '@/components/common/dialogs/SafeDeleteDialog.vue';
 import MoveOrganizationDialog from '@/components/organization/MoveOrganizationDialog.vue';
 import { useAPIService } from '@/services/APIService';
+import { useProfileStore } from '@/stores/profile-store';
 import { useServerTable } from '@/composables/serverTable';
 import { useRouter } from 'vue-router';
 import { useAdminAccessRequest } from '@/composables/adminAccess';
@@ -63,6 +64,7 @@ const { t, d } = useI18n();
 const quasar = useQuasar();
 const router = useRouter();
 const api = useAPIService();
+const profileStore = useProfileStore();
 const { ensureAdminAccess } = useAdminAccessRequest();
 
 const {
@@ -215,6 +217,8 @@ async function deleteNewsletter(id: string) {
     feedback: 'progress',
   });
   reload();
+  // The server ended the access grant with the newsletter.
+  await profileStore.fetchProfile();
 }
 </script>
 

@@ -1,6 +1,7 @@
 import type { Prisma } from '#generated/prisma/client.js';
 import { BaseService } from '#core/base/BaseService';
 import { injectable } from 'inversify';
+import { endAdminAccessTo } from '#core/permission/admin-access';
 
 // `NewsletterResource` shows the owning organization, so every read loads it.
 // `satisfies` rather than an annotation, so callers keep the two selected
@@ -125,6 +126,9 @@ export class NewsletterService extends BaseService {
   }
 
   async deleteNewsletter(id: string) {
-    return this.prisma.newsletter.delete({ where: { id } });
+    await this.transaction(async (tx) => {
+      await tx.newsletter.delete({ where: { id } });
+      await endAdminAccessTo('newsletter', id);
+    });
   }
 }

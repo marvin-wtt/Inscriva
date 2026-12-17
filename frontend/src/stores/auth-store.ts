@@ -46,6 +46,9 @@ export const useAuthStore = defineStore('auth', () => {
   const route = useRoute();
   const bus = useAuthBus();
   const profileStore = useProfileStore();
+  // Created here, in a component's setup: its first use comes after an await,
+  // where useI18n() would throw and leave Pinia with an empty store
+  const passkeyStore = usePasskeyStore();
   const { t } = useI18n({ useScope: 'global' });
   // The auth forms show their failures inline; other actions as toasts.
   const form = useFormSubmission();
@@ -288,7 +291,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     if (password) {
       // The browser may save a passkey for next time without asking
-      void usePasskeyStore().registerAutomatically();
+      void passkeyStore.registerAutomatically();
     }
   }
 
