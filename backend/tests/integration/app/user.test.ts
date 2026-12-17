@@ -27,7 +27,7 @@ describe('/api/v1/users/', () => {
 
   const confirmEmailChange = (address: string) =>
     request()
-      .post('/api/v1/auth/email-change/confirm')
+      .post('/api/v1/auth/confirm-email-change')
       .send({ token: mailedToken(address) })
       .expect(204);
 

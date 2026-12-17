@@ -24,7 +24,7 @@ const requestChange = async (accessToken: string) => {
 };
 
 const confirm = (token: string) =>
-  request().post('/api/v1/auth/email-change/confirm').send({ token });
+  request().post('/api/v1/auth/confirm-email-change').send({ token });
 
 describe('email change', () => {
   it('should keep the address until the new one is confirmed', async () => {

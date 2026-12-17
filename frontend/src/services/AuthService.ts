@@ -222,7 +222,7 @@ export function useAuthService() {
   }
 
   async function confirmEmailChange(token: string): Promise<void> {
-    await api.post('auth/email-change/confirm', { token });
+    await api.post('auth/confirm-email-change', { token });
   }
 
   async function sendEmailVerify(token: string): Promise<void> {

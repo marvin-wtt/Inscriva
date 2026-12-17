@@ -88,7 +88,7 @@ export class AuthRouter extends ModuleRouter {
     );
     // No auth(): the link may open in another browser
     this.router.post(
-      '/email-change/confirm',
+      '/confirm-email-change',
       authLimiter,
       controller(authController, 'confirmEmailChange'),
     );

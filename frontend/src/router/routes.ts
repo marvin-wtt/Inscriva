@@ -151,12 +151,12 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
-    path: '/email-change',
+    path: '/confirm-email-change',
     component: () => import('@/layouts/AuthenticationLayout.vue'),
     children: [
       {
-        name: 'email-change.confirm',
-        path: 'confirm',
+        name: 'confirm-email-change',
+        path: '',
         component: () => import('@/pages/auth/EmailChangePage.vue'),
       },
     ],

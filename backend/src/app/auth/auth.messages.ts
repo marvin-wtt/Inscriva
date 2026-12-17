@@ -188,7 +188,7 @@ export class ConfirmEmailChangeMessage extends MailBase<{
   protected content(): Content {
     const t = this.getT();
     const url = generateWebUrl(
-      'email-change.confirm',
+      'confirm-email-change',
       {},
       { token: this.payload.token },
     );
