@@ -72,15 +72,19 @@
         alt=""
       />
     </template>
+    <!-- Quasar flattens every option into one list of siblings, so each needs
+         a key of its own; the v-if branches would otherwise all share one. -->
     <template #option="scope">
       <q-item-label
         v-if="scope.opt.header"
+        :key="scope.index"
         header
       >
         {{ scope.opt.label }}
       </q-item-label>
       <q-item
         v-else
+        :key="scope.index"
         v-bind="scope.itemProps"
         :data-test="`country-option-${scope.opt.value}`"
       >
