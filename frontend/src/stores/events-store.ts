@@ -48,6 +48,8 @@ export const useEventsStore = defineStore('events', () => {
   async function deleteEntry(id: string): Promise<void> {
     await run('delete', () => api.deleteEvent(id), { feedback: 'progress' });
     bus.emit('delete', id);
+    // Drops the event's role and any administrator access from the profile.
+    await profileStore.fetchProfile();
   }
 
   return {

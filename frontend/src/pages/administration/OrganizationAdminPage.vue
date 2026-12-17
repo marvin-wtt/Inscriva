@@ -88,6 +88,7 @@ import OrganizationReviewDialog, {
 } from '@/components/organization/OrganizationReviewDialog.vue';
 import SafeDeleteDialog from '@/components/common/dialogs/SafeDeleteDialog.vue';
 import { useAPIService } from '@/services/APIService';
+import { useProfileStore } from '@/stores/profile-store';
 import { useAdminAccessRequest } from '@/composables/adminAccess';
 import { useServerTable } from '@/composables/serverTable';
 import { useAction } from '@/composables/action';
@@ -103,6 +104,7 @@ const { t, d, locale } = useI18n();
 const quasar = useQuasar();
 const router = useRouter();
 const api = useAPIService();
+const profileStore = useProfileStore();
 const { ensureAdminAccess } = useAdminAccessRequest();
 // Each call passes its own error message instead of the store's wording.
 const pageAction = useAction();
@@ -303,7 +305,11 @@ async function onDelete(organization: Organization) {
     .onOk(() => {
       void run('delete', () => api.deleteOrganization(organization.id), {
         feedback: 'progress',
-      }).then(() => reload());
+      }).then(() => {
+        reload();
+        // The server ended the access grant with the organization.
+        return profileStore.fetchProfile();
+      });
     });
 }
 

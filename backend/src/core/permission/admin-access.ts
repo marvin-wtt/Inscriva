@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import type { PermissionScope } from '@inscriva/common/permissions';
 import prisma from '#core/database/database.client';
+import { currentTransaction } from '#core/database/transaction';
 
 export interface ActiveAdminAccess {
   id: string;
@@ -51,4 +52,16 @@ export function activeAdminAccess(
   }
 
   return entry;
+}
+
+/** Ends the open grants on a subject that is being deleted. */
+export async function endAdminAccessTo(
+  scope: PermissionScope,
+  scopeId: string,
+): Promise<void> {
+  const now = new Date();
+  await (currentTransaction() ?? prisma).adminAccessGrant.updateMany({
+    where: { scope, scopeId, endedAt: null, expiresAt: { gt: now } },
+    data: { endedAt: now },
+  });
 }
