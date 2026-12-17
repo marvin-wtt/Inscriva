@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { generateTotp } from './totp';
 
 /** Every seeded account shares it (`backend/prisma/seeders/ids.ts`). */
@@ -11,7 +11,21 @@ const STEP_MS = 30_000;
 const usedSteps = new WeakMap<Page, Map<string, number>>();
 
 /** Types the authenticator code on the verify-otp page. */
-export async function enterTotp(page: Page, email: string): Promise<void> {
+export async function enterTotp(
+  page: Page,
+  email: string,
+  secret = SEED_TOTP_SECRET,
+): Promise<void> {
+  await submitTotp(page, page.getByTestId('totp-form'), email, secret);
+}
+
+/** Types the current code into a form's `totp` input and submits it. */
+export async function submitTotp(
+  page: Page,
+  form: Locator,
+  email: string,
+  secret: string,
+): Promise<void> {
   const steps = usedSteps.get(page) ?? new Map<string, number>();
   usedSteps.set(page, steps);
 
@@ -20,13 +34,12 @@ export async function enterTotp(page: Page, email: string): Promise<void> {
   }
   steps.set(email, Math.floor(Date.now() / STEP_MS));
 
-  const totpForm = page.getByTestId('totp-form');
-  await totpForm
+  await form
     .getByTestId('totp')
     .locator('input')
     .first()
-    .pressSequentially(await generateTotp(SEED_TOTP_SECRET));
-  await totpForm.getByTestId('submit').click();
+    .pressSequentially(await generateTotp(secret));
+  await form.getByTestId('submit').click();
 }
 
 /** Signs a seeded account in with password and authenticator code. */

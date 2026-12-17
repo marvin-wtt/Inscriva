@@ -1,22 +1,6 @@
-import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { signIn } from '../support/auth';
-
-// Chromium's virtual authenticator stands in for Touch ID / Windows Hello
-async function addVirtualAuthenticator(page: Page) {
-  const client = await page.context().newCDPSession(page);
-  await client.send('WebAuthn.enable');
-  await client.send('WebAuthn.addVirtualAuthenticator', {
-    options: {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-}
+import { addVirtualAuthenticator } from '../support/passkey';
 
 test.describe('Passkeys', () => {
   test.skip(
