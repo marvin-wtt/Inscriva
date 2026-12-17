@@ -424,6 +424,40 @@ describe('administrator access', () => {
     });
   });
 
+  describe('deleting the subject', () => {
+    it.each([
+      ['event', 'events', () => EventFactory.create()],
+      ['newsletter', 'newsletters', () => NewsletterFactory.create()],
+      ['organization', 'organizations', () => OrganizationFactory.create()],
+    ] as const)(
+      'ends the grants on a deleted %s',
+      async (scope, path, create) => {
+        const subject = await create();
+        const { user, accessToken } = await createAdmin();
+        const grant = await AdminAccessGrantFactory.create({
+          userId: user.id,
+          scope,
+          scopeId: subject.id,
+        });
+
+        await request()
+          .delete(`/api/v1/${path}/${subject.id}`)
+          .auth(accessToken, { type: 'bearer' })
+          .expect(204);
+
+        const { body } = await request()
+          .get('/api/v1/profile')
+          .auth(accessToken, { type: 'bearer' })
+          .expect(200);
+        expect(body.data.adminAccess).toEqual([]);
+        const ended = await prisma.adminAccessGrant.findUnique({
+          where: { id: grant.id },
+        });
+        expect(ended?.endedAt).not.toBeNull();
+      },
+    );
+  });
+
   describe('GET /api/v1/profile', () => {
     it('lists the active grants', async () => {
       const event = await EventFactory.create();

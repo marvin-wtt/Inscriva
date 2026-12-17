@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { isNotFoundError, useAPIService } from '@/services/APIService';
+import { useProfileStore } from '@/stores/profile-store';
 import { useCollection } from '@/composables/resource';
 import { removeById, replaceById, upsertById } from '@/utils/collection';
 import type {
@@ -11,6 +12,7 @@ import type {
 /** The newsletters the signed-in user manages. */
 export const useNewsletterStore = defineStore('newsletter', () => {
   const api = useAPIService();
+  const profileStore = useProfileStore();
   const newsletters = useCollection<Newsletter>({
     name: 'newsletter',
     fetch: () => api.fetchAssignedNewsletters(),
@@ -67,6 +69,7 @@ export const useNewsletterStore = defineStore('newsletter', () => {
       feedback: 'progress',
       apply: (list) => removeById(list, id),
     });
+    await profileStore.fetchProfile();
   }
 
   return {

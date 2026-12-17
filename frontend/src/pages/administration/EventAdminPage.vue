@@ -185,6 +185,7 @@ import { useObjectTranslation } from '@/composables/objectTranslation';
 import { useAdminAccessRequest } from '@/composables/adminAccess';
 import { useRouter } from 'vue-router';
 import { useAPIService } from '@/services/APIService';
+import { useProfileStore } from '@/stores/profile-store';
 import { useServerTable } from '@/composables/serverTable';
 import TranslationTd from '@/components/administration/events/TranslationTd.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
@@ -205,6 +206,7 @@ const quasar = useQuasar();
 const router = useRouter();
 const routeQuery = useRouteQueryParams();
 const api = useAPIService();
+const profileStore = useProfileStore();
 
 const statusFilter = ref<EventRegistrationStatus | null>(
   routeQuery.getEnumQueryParam<EventRegistrationStatus>('status', [
@@ -630,6 +632,8 @@ async function deleteEvent(id: string) {
   }
   await run('delete', () => api.deleteEvent(id), { feedback: 'progress' });
   reload();
+  // The server ended the access grant with the event.
+  await profileStore.fetchProfile();
 }
 </script>
 
