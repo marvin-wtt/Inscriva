@@ -33,7 +33,6 @@ export interface NewsletterOrganizationUpdateData {
 }
 
 export interface NewsletterQuery {
-  view?: 'all' | 'assigned';
   cursor?: string;
   limit?: number;
   sortBy?: 'name' | 'createdAt' | 'updatedAt';

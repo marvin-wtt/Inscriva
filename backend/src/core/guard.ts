@@ -2,6 +2,11 @@ import type { Request } from 'express';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
+import {
+  secondFactorError,
+  secondFactorStatus,
+  sessionHasSecondFactor,
+} from '#core/auth/second-factor';
 
 export type GuardFn = (
   req: Request,
@@ -62,8 +67,6 @@ export const or = (...guardFns: GuardFn[]): GuardFn => {
   };
 };
 
-export const ADMIN_TWO_FACTOR_REQUIRED = 'ADMIN_2FA_REQUIRED';
-
 const hasAdminRole = (req: Request): boolean => {
   return (
     req.user !== undefined &&
@@ -73,24 +76,10 @@ const hasAdminRole = (req: Request): boolean => {
   );
 };
 
-// `req.user` is loaded with `twoFactor.confirmedAt` by the JWT strategy.
-const hasTwoFactor = (req: Request): boolean => {
-  const twoFactor: unknown =
-    req.user !== undefined && 'twoFactor' in req.user
-      ? req.user.twoFactor
-      : null;
-
-  return (
-    typeof twoFactor === 'object' &&
-    twoFactor !== null &&
-    'confirmedAt' in twoFactor &&
-    twoFactor.confirmedAt != null
-  );
-};
-
-// The administrator role grants nothing without two-factor authentication.
+// The administrator role grants nothing without a second factor, used by
+// this session.
 export const admin = (req: Request): boolean => {
-  return hasAdminRole(req) && hasTwoFactor(req);
+  return hasAdminRole(req) && sessionHasSecondFactor(req);
 };
 
 export const ADMIN_ACCESS_REQUIRED = 'ADMIN_ACCESS_REQUIRED';
@@ -129,14 +118,11 @@ export const guard = (guardFn: GuardFn = admin) => {
       throw new ApiError(httpStatus.UNAUTHORIZED, 'Unauthenticated');
     }
 
-    // Tells an administrator why their role didn't apply, so the client can
-    // send them to the setup instead of showing a bare 403.
-    if (hasAdminRole(req) && !hasTwoFactor(req)) {
-      throw new ApiError(
-        httpStatus.FORBIDDEN,
-        'Administrator access requires two-factor authentication',
-        { code: ADMIN_TWO_FACTOR_REQUIRED },
-      );
+    // Without a second factor this session reaches nothing past account
+    // settings, so the client asks for it instead of showing a bare 403.
+    const status = secondFactorStatus(req);
+    if (status !== 'ok') {
+      throw secondFactorError(status);
     }
 
     if (adminAccessMissing.has(req)) {

@@ -240,9 +240,8 @@ const {
   // but `exactOptionalPropertyTypes` rejects an explicit `undefined`.
   buildQuery: ({ cursor, limit, sortBy, sortType, search }) =>
     ({
-      // The public directory is open, listed events only — pinned, not a filter.
+      // The public directory shows open events only — pinned, not a filter.
       status: 'open',
-      listed: true,
       cursor,
       limit,
       sortBy,

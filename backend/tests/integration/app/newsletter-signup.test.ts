@@ -203,7 +203,7 @@ describe('newsletter public sign-up', () => {
         },
         managers: { create: { userId: user.id, role: 'OWNER' } },
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const { body: before } = await request()
         .get(`${BASE}/${newsletter.id}`)
@@ -231,7 +231,7 @@ describe('newsletter public sign-up', () => {
       await request()
         .patch(`${BASE}/${newsletter.id}`)
         .send({ publicSignup: true })
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .expect(403);
     });
   });

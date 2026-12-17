@@ -47,6 +47,9 @@ export interface Profile {
   name: string;
   role: 'USER' | 'ADMIN';
   twoFactorEnabled: boolean;
+  passkeyCount: number;
+  /** Unused recovery codes */
+  recoveryCodeCount: number;
   locale: string;
   eventAccess: EventAccess[];
   newsletterAccess: NewsletterAccess[];
@@ -57,7 +60,6 @@ export interface Profile {
 
 export type ProfileUpdateData = Partial<Omit<Profile, 'role'>> & {
   password?: string;
-  currentPassword?: string;
 };
 
 // Something the account is the last director, owner or administrator of;

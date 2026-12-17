@@ -144,7 +144,7 @@ describe('/api/v1/events/:eventId/events (SSE)', () => {
       role,
     });
 
-    return { user, manager, accessToken: generateAccessToken(user) };
+    return { user, manager, accessToken: await generateAccessToken(user) };
   };
 
   it('rejects users who are not event members', async () => {
@@ -155,7 +155,7 @@ describe('/api/v1/events/:eventId/events (SSE)', () => {
     const client = await openStream(
       port,
       event.id,
-      generateAccessToken(outsider),
+      await generateAccessToken(outsider),
     );
 
     expect(client.status).toBe(403);
@@ -166,7 +166,11 @@ describe('/api/v1/events/:eventId/events (SSE)', () => {
     const event = await EventFactory.create();
     const admin = await UserFactory.create({ role: 'ADMIN' });
 
-    const client = await openStream(port, event.id, generateAccessToken(admin));
+    const client = await openStream(
+      port,
+      event.id,
+      await generateAccessToken(admin),
+    );
 
     expect(client.status).toBe(403);
   });
@@ -188,7 +192,7 @@ describe('/api/v1/events/:eventId/events (SSE)', () => {
     const adminStream = await openStream(
       port,
       event.id,
-      generateAccessToken(admin),
+      await generateAccessToken(admin),
     );
     expect(adminStream.status).toBe(200);
 

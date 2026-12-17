@@ -15,36 +15,35 @@ export class NewsletterController extends BaseController {
     super();
   }
 
-  async index(req: Request, res: Response) {
-    const { query } = await req.validate(validator.index);
-    const userId = req.authUserId();
-
-    if (query?.view === 'all') {
-      const { newsletters, nextCursor, limit, total } =
-        await this.newsletterService.queryNewsletters(
-          { name: query.name },
-          {
-            cursor: query.cursor,
-            limit: query.limit,
-            sortBy: query.sortBy,
-            sortType: query.sortType,
-          },
-        );
-
-      res.resource(
-        NewsletterResource.collection(newsletters).withCursor(
-          nextCursor,
-          limit,
-          total,
-        ),
-      );
-      return;
-    }
-
-    const newsletters =
-      await this.newsletterService.getNewslettersByUserId(userId);
+  async assigned(req: Request, res: Response) {
+    const newsletters = await this.newsletterService.getNewslettersByUserId(
+      req.authUserId(),
+    );
 
     res.resource(NewsletterResource.collection(newsletters));
+  }
+
+  async all(req: Request, res: Response) {
+    const { query } = await req.validate(validator.all);
+
+    const { newsletters, nextCursor, limit, total } =
+      await this.newsletterService.queryNewsletters(
+        { name: query?.name },
+        {
+          cursor: query?.cursor,
+          limit: query?.limit,
+          sortBy: query?.sortBy,
+          sortType: query?.sortType,
+        },
+      );
+
+    res.resource(
+      NewsletterResource.collection(newsletters).withCursor(
+        nextCursor,
+        limit,
+        total,
+      ),
+    );
   }
 
   async show(req: Request, res: Response) {

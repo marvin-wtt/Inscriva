@@ -23,6 +23,7 @@ const fakeAdminReq = (eventId = 'event-1'): Request =>
       role: 'ADMIN',
       twoFactor: { confirmedAt: new Date() },
     },
+    authSession: { secondFactor: true },
   }) as unknown as Request;
 
 beforeEach(() => {

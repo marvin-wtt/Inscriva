@@ -1,13 +1,21 @@
 import { api, withCaptcha, ensureCsrfToken } from '@/services/api';
-import type { AuthTokens, Authentication } from '@inscriva/common/entities';
-import authRefreshToken from '@/services/authRefreshToken';
+import {
+  type AuthConfirmData,
+  type Authentication,
+  type Profile,
+  RECENT_AUTH_REQUIRED,
+  SECOND_FACTOR_REQUIRED,
+} from '@inscriva/common/entities';
 import csrfTokenRetry from '@/services/csrfTokenRetry';
 import { type AxiosError, type AxiosRequestConfig, isAxiosError } from 'axios';
+import { Dialog } from 'quasar';
+import { markReported } from '@/utils/reportedError';
 
 export type CustomRequestConfig = AxiosRequestConfig & {
   _skipRetry?: boolean;
   _skipAuthenticationHandler?: boolean | undefined;
   _csrfRetry?: boolean | undefined;
+  _recentAuthRetry?: boolean | undefined;
 };
 
 export type CustomAxiosError = AxiosError & {
@@ -16,8 +24,6 @@ export type CustomAxiosError = AxiosError & {
 
 let retryInterceptorsInstalled = false;
 let onUnauthenticated: (() => unknown) | undefined = undefined;
-let onTokenRefresh: ((tokens: AuthTokens) => void) | undefined = undefined;
-let ongoingRefresh: Promise<AuthTokens> | null = null;
 
 function isCsrfError(error: AxiosError): boolean {
   if (error.response?.status !== 403) {
@@ -29,19 +35,40 @@ function isCsrfError(error: AxiosError): boolean {
   return data?.errorCode === 'EBADCSRFTOKEN';
 }
 
-function installRetryInterceptors(
-  refreshTokens: () => Promise<AuthTokens>,
-  requestCsrfToken: () => Promise<void>,
-) {
+// Both are answered by confirming with the second factor
+function isConfirmationError(error: AxiosError): boolean {
+  const data = error.response?.data as { errorCode?: unknown } | undefined;
+
+  return (
+    data?.errorCode === RECENT_AUTH_REQUIRED ||
+    data?.errorCode === SECOND_FACTOR_REQUIRED
+  );
+}
+
+// One dialog for concurrent requests; resolves whether the user confirmed
+let pendingConfirmation: Promise<boolean> | null = null;
+
+function confirmIdentity(): Promise<boolean> {
+  pendingConfirmation ??= import('@/components/auth/ConfirmIdentityDialog.vue')
+    .then(
+      ({ default: component }) =>
+        new Promise<boolean>((resolve) => {
+          Dialog.create({ component })
+            .onOk(() => resolve(true))
+            .onCancel(() => resolve(false));
+        }),
+    )
+    .finally(() => {
+      pendingConfirmation = null;
+    });
+
+  return pendingConfirmation;
+}
+
+function installRetryInterceptors(requestCsrfToken: () => Promise<void>) {
   if (retryInterceptorsInstalled) {
     return;
   }
-
-  // Retry failed requests after fetching a new refresh token
-  authRefreshToken(api, {
-    handleTokenRefresh: refreshTokens,
-    shouldIntercept: (error) => error.response?.status === 401,
-  });
 
   // Retry failed requests after fetching a new CSRF token
   csrfTokenRetry(api, {
@@ -49,7 +76,8 @@ function installRetryInterceptors(
     shouldIntercept: isCsrfError,
   });
 
-  // Invoke the registered unauthenticated handler on 401. Installed once here
+  // A 401 means the session ended: there is nothing to refresh. Invoke the
+  // registered unauthenticated handler. Installed once here
   // (not per `useAuthService()` call) so the interceptor doesn't accumulate on
   // the shared `api` instance every time a component resolves the service.
   // Interceptors are reversed for some reason. https://github.com/axios/axios/issues/1663
@@ -74,6 +102,29 @@ function installRetryInterceptors(
     return Promise.reject(error);
   });
 
+  // A sensitive action after a while: confirm it's the user, then send it
+  // again. Cancelling rejects quietly, as nothing went wrong.
+  api.interceptors.response.use(undefined, async (error) => {
+    if (
+      !isCustomAxiosError(error) ||
+      !isConfirmationError(error) ||
+      error.config._recentAuthRetry
+    ) {
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      return Promise.reject(error);
+    }
+
+    if (!(await confirmIdentity())) {
+      return Promise.reject(markReported(error));
+    }
+
+    const retry: CustomRequestConfig = {
+      ...error.config,
+      _recentAuthRetry: true,
+    };
+    return api.request(retry);
+  });
+
   retryInterceptorsInstalled = true;
 }
 
@@ -90,7 +141,7 @@ export const isCustomAxiosError = (
 };
 
 export function useAuthService() {
-  installRetryInterceptors(refreshTokens, requestCsrfToken);
+  installRetryInterceptors(requestCsrfToken);
 
   async function login(
     email: string,
@@ -106,44 +157,24 @@ export function useAuthService() {
     return response?.data;
   }
 
+  async function confirmAuthentication(data: AuthConfirmData): Promise<void> {
+    await api.post('auth/confirm', data);
+  }
+
   async function logout(): Promise<void> {
     const response = await api.post('auth/logout');
 
     return response?.data;
   }
 
-  // Shared across every caller (proactive timer, SSE-resume, and the 401
-  // retry interceptor) so a tab regaining focus never fires more than one
-  // concurrent refresh — the backend's refresh tokens are single-use, so a
-  // second concurrent call would be rejected and could wrongly look like an
-  // expired session.
-  async function refreshTokens(): Promise<AuthTokens> {
-    if (ongoingRefresh) {
-      return ongoingRefresh;
-    }
-
-    ongoingRefresh = doRefreshTokens().finally(() => {
-      ongoingRefresh = null;
-    });
-
-    return ongoingRefresh;
-  }
-
-  async function doRefreshTokens(): Promise<AuthTokens> {
-    await requestCsrfToken();
-
-    const response = await api.post('auth/refresh-tokens', undefined, {
-      _skipRetry: true,
+  // The profile doubles as the session check. A 401 here is the answer, not
+  // a reason to redirect, so the unauthenticated handler stays out of it.
+  async function fetchSession(): Promise<Profile> {
+    const response = await api.get('profile', {
       _skipAuthenticationHandler: true,
-      // We already primed the CSRF token above; don't let the CSRF retry
-      // interceptor re-fetch and replay this request on a 403.
-      _csrfRetry: true,
     } as CustomRequestConfig);
 
-    const tokens: AuthTokens = response?.data;
-    onTokenRefresh?.(tokens);
-
-    return tokens;
+    return response?.data?.data;
   }
 
   async function register(
@@ -190,6 +221,10 @@ export function useAuthService() {
     });
   }
 
+  async function confirmEmailChange(token: string): Promise<void> {
+    await api.post('auth/confirm-email-change', { token });
+  }
+
   async function sendEmailVerify(token: string): Promise<void> {
     await api.post('auth/send-verification-email', {
       token,
@@ -218,10 +253,6 @@ export function useAuthService() {
 
   function setOnUnauthenticated(handler: () => unknown) {
     onUnauthenticated = handler;
-  }
-
-  function setOnTokenRefresh(handler: (tokens: AuthTokens) => void) {
-    onTokenRefresh = handler;
   }
 
   interface PartialAuthResponse {
@@ -265,15 +296,16 @@ export function useAuthService() {
   return {
     login,
     logout,
+    confirmAuthentication,
     verifyOtp,
     register,
     forgotPassword,
     resetPassword,
     verifyEmail,
+    confirmEmailChange,
     sendEmailVerify,
-    refreshTokens,
+    fetchSession,
     setOnUnauthenticated,
-    setOnTokenRefresh,
     requestCsrfToken,
     extractPartialAuthResponse,
   };

@@ -4,6 +4,8 @@ import type { PermissionRequirement } from '@/composables/scopePermissions';
 declare module 'vue-router' {
   interface RouteMeta {
     auth?: boolean;
+    /** Open to a signed-in account without a second factor, to set one up. */
+    secondFactorOptional?: boolean;
     /** Needed to open an event page; EventManagementLayout redirects without it. */
     eventPermission?: PermissionRequirement<'event'>;
   }
@@ -149,6 +151,17 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    path: '/confirm-email-change',
+    component: () => import('@/layouts/AuthenticationLayout.vue'),
+    children: [
+      {
+        name: 'confirm-email-change',
+        path: '',
+        component: () => import('@/pages/auth/EmailChangePage.vue'),
+      },
+    ],
+  },
+  {
     path: '/verify-otp',
     component: () => import('@/layouts/AuthenticationLayout.vue'),
     children: [
@@ -156,6 +169,21 @@ const routes: RouteRecordRaw[] = [
         name: 'verify-otp',
         path: '',
         component: () => import('@/pages/auth/VerifyOtpPage.vue'),
+      },
+    ],
+  },
+  {
+    path: '/secure-account',
+    component: () => import('@/layouts/AuthenticationLayout.vue'),
+    meta: {
+      auth: true,
+      secondFactorOptional: true,
+    },
+    children: [
+      {
+        name: 'secure-account',
+        path: '',
+        component: () => import('@/pages/auth/SecureAccountPage.vue'),
       },
     ],
   },
@@ -473,6 +501,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/layouts/AccountSettingsLayout.vue'),
     meta: {
       auth: true,
+      secondFactorOptional: true,
     },
     children: [
       {
@@ -485,10 +514,11 @@ const routes: RouteRecordRaw[] = [
         path: 'security',
         component: () => import('@/pages/settings/SecuritySettingsPage.vue'),
       },
+      // Folded into the profile page; kept for old links.
       {
         name: 'settings.account',
         path: 'account',
-        component: () => import('@/pages/settings/AccountSettingsPage.vue'),
+        redirect: { name: 'settings.profile' },
       },
     ],
   },

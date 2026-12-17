@@ -1,5 +1,6 @@
 import { z, type ZodType } from 'zod';
 import { LocaleSchema, PasswordSchema } from '#core/validation/helper';
+import { refinePasswordContext } from '#core/validation/password';
 import type {
   UserCreateData,
   UserUpdateData,
@@ -41,14 +42,16 @@ const index = z.object({
 });
 
 const store = z.object({
-  body: z.object({
-    email: z.email(),
-    password: PasswordSchema,
-    name: z.string(),
-    role: RoleSchema.optional(),
-    locale: LocaleSchema.optional(),
-    locked: z.boolean().optional(),
-  }) satisfies ZodType<UserCreateData>,
+  body: z
+    .object({
+      email: z.email(),
+      password: PasswordSchema,
+      name: z.string(),
+      role: RoleSchema.optional(),
+      locale: LocaleSchema.optional(),
+      locked: z.boolean().optional(),
+    })
+    .superRefine(refinePasswordContext) satisfies ZodType<UserCreateData>,
 });
 
 const update = z.object({
@@ -63,7 +66,8 @@ const update = z.object({
       role: RoleSchema,
       locale: LocaleSchema.optional(),
       locked: z.boolean(),
-      emailVerified: z.boolean(),
+      // Only the user can verify an address, by confirming a link sent there
+      emailVerified: z.literal(false),
     })
     .partial() satisfies ZodType<UserUpdateData>,
 });

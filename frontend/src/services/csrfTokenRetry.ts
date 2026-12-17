@@ -21,8 +21,7 @@ interface RetryOptions {
 
 // Retries a request once after fetching a fresh CSRF token, so a rotated or
 // expired token does not surface as an error (e.g. a lost event registration).
-// Mirrors `authRefreshToken`, but replays the request with the new token header
-// instead of relying on a refreshed cookie.
+// The request is replayed with the new token header.
 // Request methods that never carry a CSRF token (and so never need priming).
 const SAFE_METHODS = new Set(['get', 'head', 'options']);
 

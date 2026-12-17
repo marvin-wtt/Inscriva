@@ -18,7 +18,7 @@ const BASE = '/api/v1/newsletters';
 
 const createNewsletterWithManager = async () => {
   const user = await UserFactory.create();
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
     managers: { create: { userId: user.id, role: 'OWNER' } },
   });
@@ -27,7 +27,7 @@ const createNewsletterWithManager = async () => {
 
 const createNewsletterWithRole = async (role: NewsletterManagerRole) => {
   const user = await UserFactory.create();
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
     managers: { create: { userId: user.id, role } },
   });
@@ -147,7 +147,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
     it('should respond with `403` when user is not a manager', async () => {
       const newsletter = await NewsletterFactory.create();
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .get(`${BASE}/${newsletter.id}/subscribers`)
@@ -157,7 +157,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
 
     it('should respond with `404` when newsletter does not exist', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .get(`${BASE}/${ulid()}/subscribers`)
@@ -309,7 +309,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
     it('should respond with `403` when user is not a manager', async () => {
       const newsletter = await NewsletterFactory.create();
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post(`${BASE}/${newsletter.id}/subscribers`)
@@ -320,7 +320,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
 
     it('should respond with `404` when newsletter does not exist', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post(`${BASE}/${ulid()}/subscribers`)
@@ -660,7 +660,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
     it('should respond with `403` when user is not a newsletter manager', async () => {
       const newsletter = await NewsletterFactory.create();
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post(`${BASE}/${newsletter.id}/subscribers/import`)
@@ -743,7 +743,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         newsletter: { connect: { id: newsletter.id } },
       });
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .delete(`${BASE}/${newsletter.id}/subscribers/${subscriber.id}`)

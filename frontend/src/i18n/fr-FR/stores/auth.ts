@@ -8,8 +8,6 @@ export default {
   'forgot-password': {
     error:
       "Une erreur s'est produite lors de la tentative de réinitialisation de votre mot de passe. Veuillez réessayer.",
-    success:
-      'Vérifiez votre boîte mail pour le lien de réinitialisation du mot de passe.',
   },
   'reset-password': {
     error:

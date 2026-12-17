@@ -21,7 +21,7 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
       role,
     });
 
-    return { event, accessToken: generateAccessToken(user) };
+    return { event, accessToken: await generateAccessToken(user) };
   };
 
   const createRegistration = (event: Event) => {
@@ -91,7 +91,7 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
 
     it('should respond with `403` when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/roommate-preferences`)

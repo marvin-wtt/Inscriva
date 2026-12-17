@@ -26,7 +26,7 @@ const organizationWithoutNotice = async (
 const adminToken = async () => {
   const admin = await UserFactory.create({ role: 'ADMIN' });
 
-  return generateAccessToken(admin);
+  return await generateAccessToken(admin);
 };
 
 const organizationAdmin = async (organizationId: string) => {
@@ -35,7 +35,7 @@ const organizationAdmin = async (organizationId: string) => {
     data: { organizationId, userId: user.id, role: 'ADMIN' },
   });
 
-  return generateAccessToken(user);
+  return await generateAccessToken(user);
 };
 
 const eventManagerToken = async (eventId: string) => {
@@ -44,7 +44,7 @@ const eventManagerToken = async (eventId: string) => {
     data: { eventId, userId: user.id, role: 'DIRECTOR' },
   });
 
-  return generateAccessToken(user);
+  return await generateAccessToken(user);
 };
 
 describe('privacy notices', () => {
@@ -84,7 +84,7 @@ describe('privacy notices', () => {
 
       await request()
         .get(`/api/v1/organizations/${organization.id}/privacy-notice`)
-        .auth(generateAccessToken(stranger), { type: 'bearer' })
+        .auth(await generateAccessToken(stranger), { type: 'bearer' })
         .expect(403);
     });
   });
@@ -605,7 +605,7 @@ describe('privacy notices', () => {
       await request()
         .put(publishUrl(organization.id))
         .send({ content: completePrivacyNoticeContent() })
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .expect(403);
     });
   });
@@ -708,7 +708,7 @@ describe('privacy notices', () => {
 
       await request()
         .get(`/api/v1/events/${event.id}/privacy-notice/addendum`)
-        .auth(generateAccessToken(stranger), { type: 'bearer' })
+        .auth(await generateAccessToken(stranger), { type: 'bearer' })
         .expect(403);
     });
   });

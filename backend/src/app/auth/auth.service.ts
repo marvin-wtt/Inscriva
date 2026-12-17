@@ -3,29 +3,67 @@ import { UserService } from '#app/user/user.service';
 import { TokenService } from '#app/token/token.service';
 import ApiError from '#core/router/ApiError';
 import { TokenType } from '#generated/prisma/client.js';
-import { isPasswordMatch, passwordNeedsRehash } from '#core/encryption';
-import type { AuthTokensResponse } from '#types/response';
+import { SessionService } from '#app/session/session.service';
+import {
+  hashToken,
+  isPasswordMatch,
+  passwordNeedsRehash,
+  simulatePasswordMatch,
+} from '#core/encryption';
+import { AttemptLimit } from '#core/rate-limit/attempt-limit';
 import { BaseService } from '#core/base/BaseService';
 import { inject, injectable } from 'inversify';
+import { PasskeyService } from '#app/passkey/passkey.service';
+import {
+  ConfirmEmailChangeMessage,
+  SecurityNoticeMessage,
+} from '#app/auth/auth.messages';
+import type { User } from '#generated/prisma/client.js';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
+
+// Per address, as the IP limiter does little against guesses spread over many
+// IPs. Counted alike whether an account exists, so a lock reveals nothing, and
+// shared by every password check of the account.
+const loginAttempts = new AttemptLimit('Login', {
+  limit: 5,
+  windowMs: 15 * 60 * 1000,
+  message: 'Too many failed sign-in attempts. Try again later.',
+});
+
+/** One key per address however it is written, without storing the address. */
+export const addressKey = (email: string) =>
+  hashToken(email.trim().toLowerCase());
+
+const invalidCredentials = () =>
+  new ApiError(httpStatus.BAD_REQUEST, 'Incorrect email or password.');
 
 @injectable()
 export class AuthService extends BaseService {
   constructor(
     @inject(UserService) private readonly userService: UserService,
     @inject(TokenService) private readonly tokenService: TokenService,
+    @inject(PasskeyService) private readonly passkeyService: PasskeyService,
+    @inject(SessionService) private readonly sessionService: SessionService,
   ) {
     super();
   }
 
   async loginWithEmailPassword(email: string, password: string) {
+    const key = addressKey(email);
+    await loginAttempts.attempt(key);
+
     const user = await this.userService.getUserByEmail(email);
 
-    if (!user || !(await isPasswordMatch(password, user.password))) {
-      throw new ApiError(
-        httpStatus.BAD_REQUEST,
-        'Incorrect email or password.',
-      );
+    if (!user) {
+      await simulatePasswordMatch(password);
+      throw invalidCredentials();
     }
+
+    if (!(await isPasswordMatch(password, user.password))) {
+      throw invalidCredentials();
+    }
+
+    await loginAttempts.reset(key);
 
     if (passwordNeedsRehash(user.password)) {
       await this.userService.updateUserById(user.id, { password });
@@ -38,38 +76,36 @@ export class AuthService extends BaseService {
     return user;
   }
 
-  async logout(refreshToken: string): Promise<void> {
-    await this.prisma.token.updateMany({
-      data: {
-        blacklisted: true,
-      },
-      where: {
-        token: refreshToken,
-        type: TokenType.REFRESH,
-      },
-    });
+  /** For a signed-in user confirming who they are. */
+  async verifyPassword(user: User, password: string): Promise<void> {
+    const key = addressKey(user.email);
+    await loginAttempts.attempt(key);
+
+    if (!(await isPasswordMatch(password, user.password))) {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid password');
+    }
+
+    await loginAttempts.reset(key);
   }
 
-  async refreshAuth(refreshToken: string): Promise<AuthTokensResponse> {
-    try {
-      const refreshTokenData = await this.tokenService.verifyDatabaseToken(
-        refreshToken,
-        TokenType.REFRESH,
-      );
-      const { id, userId } = refreshTokenData;
+  async loginWithPasskey(
+    response: AuthenticationResponseJSON,
+    sessionId: string,
+  ) {
+    const user = await this.passkeyService.verifyAuthentication(
+      response,
+      sessionId,
+    );
 
-      await this.tokenService.deleteTokenById(id);
-
-      await this.userService.updateUserLastSeenById(userId);
-
-      // Fetch user because role is required
-      const user = await this.userService.getUserByIdOrFail(userId);
-
-      return await this.tokenService.generateAuthTokens(user, true);
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (error) {
-      throw new ApiError(httpStatus.UNAUTHORIZED, 'Please authenticate');
+    if (user.locked) {
+      throw new ApiError(httpStatus.FORBIDDEN, 'Account is locked');
     }
+
+    return user;
+  }
+
+  async logout(sessionId: string): Promise<void> {
+    await this.sessionService.revokeSession(sessionId);
   }
 
   async resetPassword(
@@ -88,15 +124,62 @@ export class AuthService extends BaseService {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token');
     }
 
-    await this.userService.updateUserById(user.id, {
+    const updated = await this.userService.updateUserById(user.id, {
       password,
       emailVerified: true,
+    });
+    await loginAttempts.reset(addressKey(user.email));
+    await SecurityNoticeMessage.enqueue({
+      user: updated,
+      notice: 'passwordChanged',
     });
 
     await this.revokeAllUserTokens(user.id);
   }
 
-  async revokeAllUserTokens(userId: string) {
+  /**
+   * The address changes only once the new one is confirmed. Whether another
+   * account uses it is checked then, so the answer here reveals nothing.
+   */
+  async requestEmailChange(user: User, email: string): Promise<void> {
+    const token = await this.tokenService.generateChangeEmailToken(
+      user.id,
+      email,
+    );
+    await ConfirmEmailChangeMessage.enqueue({ user, email, token });
+  }
+
+  /**
+   * Other devices are signed out and links mailed to the old address void;
+   * the device confirming, if any, stays. The old address is told, in case it
+   * wasn't the owner.
+   */
+  async confirmEmailChange(
+    token: string,
+    currentSessionId?: string,
+  ): Promise<void> {
+    const { userId, email } =
+      await this.tokenService.consumeEmailChangeToken(token);
+    const previous = await this.userService.getUserByIdOrFail(userId);
+
+    await this.userService.updateUserById(userId, {
+      email,
+      emailVerified: true,
+    });
+    await this.revokeAllUserTokens(userId, currentSessionId);
+    await SecurityNoticeMessage.enqueue({
+      user: previous,
+      notice: 'emailChanged',
+      email,
+    });
+  }
+
+  /**
+   * Sign the user out everywhere and void their emailed links. Pass the
+   * current session to keep it, e.g. when users change their own password.
+   */
+  async revokeAllUserTokens(userId: string, exceptSessionId?: string) {
+    await this.sessionService.revokeUserSessions(userId, exceptSessionId);
     await this.tokenService.blacklistTokens(userId);
   }
 

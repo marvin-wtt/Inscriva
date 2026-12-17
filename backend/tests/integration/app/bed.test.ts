@@ -22,7 +22,7 @@ describe('/api/v1/events/:eventId/rooms/:roomId/beds', () => {
       user: { connect: { id: user.id } },
       role,
     });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return {
       event,
@@ -119,7 +119,7 @@ describe('/api/v1/events/:eventId/rooms/:roomId/beds', () => {
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const room = await createRoomWithEvent(event);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       const data = {
         name: 'Room 1',
@@ -235,7 +235,7 @@ describe('/api/v1/events/:eventId/rooms/:roomId/beds', () => {
       const event = await EventFactory.create();
       const room = await createRoomWithEvent(event);
       const bed = await createBedWithRoom(room);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       const data = {
         name: 'Updated Room',
@@ -250,7 +250,7 @@ describe('/api/v1/events/:eventId/rooms/:roomId/beds', () => {
 
     it('should respond with `403` status code when user is not event manager an resource does not exist', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       const roomId = ulid();
       const bedId = ulid();
@@ -442,7 +442,7 @@ describe('/api/v1/events/:eventId/rooms/:roomId/beds', () => {
       const event = await EventFactory.create();
       const room = await createRoomWithEvent(event);
       const bed = await createBedWithRoom(room);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .delete(`/api/v1/events/${event.id}/rooms/${room.id}/beds/${bed.id}`)

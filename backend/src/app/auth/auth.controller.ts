@@ -1,26 +1,52 @@
 import httpStatus from 'http-status';
-import { AuthService } from './auth.service.js';
+import { addressKey, AuthService } from './auth.service.js';
+import { AttemptLimit } from '#core/rate-limit/attempt-limit';
 import { UserService } from '#app/user/user.service';
 import { TokenService } from '#app/token/token.service';
 import { type Request, type Response } from 'express';
-import type { AuthTokensResponse } from '#types/response';
 import type { AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import authResource from './auth.resource.js';
 import validator from './auth.validation.js';
 import { TotpService } from '#app/totp/totp.service';
+import { PasskeyService } from '#app/passkey/passkey.service';
+import { PasskeyOptionsResource } from '#app/passkey/passkey.resource';
+import type { User } from '#generated/prisma/client.js';
 import {
+  AccountExistsMessage,
   ResetPasswordMessage,
   VerifyEmailMessage,
 } from '#app/auth/auth.messages';
 import { BaseController } from '#core/base/BaseController';
 import { inject, injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators';
-import { getStringCookie, secureCookieOptions } from '#core/auth/cookie';
-import {
-  ACCESS_TOKEN_COOKIE,
-  REFRESH_TOKEN_COOKIE,
-} from '#app/auth/auth.cookies';
+import { secureCookieOptions } from '#core/auth/cookie';
+import { SESSION_COOKIE } from '#app/auth/auth.cookies';
+import { SessionService } from '#app/session/session.service';
+import { RecoveryCodeService } from '#app/recoveryCode/recovery-code.service';
+import { simulatePasswordMatch } from '#core/encryption';
+import { PASSKEY_REQUIRED } from '@inscriva/common/entities';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
+import logger from '#core/logger';
+
+// Mails anyone can have sent to an address, sharing one budget so they can't
+// be combined to flood an inbox
+const accountMails = new AttemptLimit('AccountMail', {
+  limit: 5,
+  windowMs: 60 * 60 * 1000, // one hour
+});
+
+type SkipReason = 'limit' | 'unknown-address' | 'already-verified';
+
+// So "I never got the email" can be answered from the logs. Identified by user
+// id, or by the address's hash when there is no account: never the address.
+const logMailSkipped = (
+  mailType: string,
+  reason: SkipReason,
+  who: { userId: string } | { addressKey: string },
+) => {
+  logger.info({ mailType, reason, ...who }, 'Account mail not sent');
+};
 
 @injectable()
 export class AuthController extends BaseController {
@@ -30,6 +56,10 @@ export class AuthController extends BaseController {
     @inject(UserService) private readonly userService: UserService,
     @inject(TokenService) private readonly tokenService: TokenService,
     @inject(TotpService) private readonly totpService: TotpService,
+    @inject(PasskeyService) private readonly passkeyService: PasskeyService,
+    @inject(SessionService) private readonly sessionService: SessionService,
+    @inject(RecoveryCodeService)
+    private readonly recoveryCodeService: RecoveryCodeService,
   ) {
     super();
   }
@@ -39,6 +69,22 @@ export class AuthController extends BaseController {
       body: { name, email, password },
     } = await req.validate(validator.register);
     const locale = req.preferredLocale();
+
+    const existing = await this.userService.getUserByEmail(email);
+    if (existing) {
+      // The same answer, and about as slow, as for a new account; the owner
+      // learns of it by email instead
+      await simulatePasswordMatch(password);
+      if (await accountMails.allow(addressKey(email))) {
+        await AccountExistsMessage.enqueue({ user: existing });
+      } else {
+        logMailSkipped(AccountExistsMessage.type, 'limit', {
+          userId: existing.id,
+        });
+      }
+      res.status(httpStatus.CREATED).json({ name, email, locale });
+      return;
+    }
 
     const user = await this.userService.createUser({
       name,
@@ -70,7 +116,7 @@ export class AuthController extends BaseController {
 
     // Check if totp is required
     if (await this.totpService.isTwoFactorEnabled(user.id)) {
-      const token = this.tokenService.generateTotpToken(user);
+      const token = await this.tokenService.generateTotpToken(user);
       // Set auth header
       res.setHeader(
         'WWW-Authenticate',
@@ -81,15 +127,30 @@ export class AuthController extends BaseController {
       return;
     }
 
-    // Check if email is required
-    if (!user.emailVerified) {
-      const token = this.tokenService.generateSendVerifyEmailToken(user);
+    await this.sendAuthResponse(req, res, user.id, remember, false);
+  }
 
-      this.sendPartialAuthResponse(res, token, 'EMAIL_NOT_VERIFIED');
-      return;
-    }
+  async passkeyOptions(req: Request, res: Response) {
+    const options = await this.passkeyService.generateAuthenticationOptions(
+      req.sessionId,
+    );
 
-    await this.sendAuthResponse(req, res, user.id, remember);
+    res.resource(new PasskeyOptionsResource(options));
+  }
+
+  async loginWithPasskey(req: Request, res: Response) {
+    const {
+      body: { response, remember },
+    } = await req.validate(validator.loginWithPasskey);
+
+    const user = await this.authService.loginWithPasskey(
+      response,
+      req.sessionId,
+    );
+
+    // No TOTP step: the passkey required user verification (PIN or
+    // biometric), so it already is a second factor.
+    await this.sendAuthResponse(req, res, user.id, remember, true);
   }
 
   async verifyOTP(req: Request, res: Response) {
@@ -97,11 +158,98 @@ export class AuthController extends BaseController {
       body: { otp, token, remember },
     } = await req.validate(validator.verifyOTP);
 
-    const { userId } = this.tokenService.verifyTotpToken(token);
+    const { userId } = await this.tokenService.verifyTotpToken(token);
     await this.userService.getUserByIdOrFail(userId);
     await this.totpService.verifyTwoFactor(userId, otp);
+    await this.tokenService.consumeTotpToken(token);
 
-    await this.sendAuthResponse(req, res, userId, remember);
+    await this.sendAuthResponse(req, res, userId, remember, true);
+  }
+
+  async confirmEmailChange(req: Request, res: Response) {
+    const {
+      body: { token },
+    } = await req.validate(validator.emailChange);
+
+    await this.authService.confirmEmailChange(token, req.authSession?.id);
+
+    res.sendStatus(httpStatus.NO_CONTENT);
+  }
+
+  async confirmOptions(req: Request, res: Response) {
+    const options = await this.passkeyService.generateConfirmationOptions(
+      req.authUserId(),
+    );
+
+    res.resource(new PasskeyOptionsResource(options));
+  }
+
+  // Lets the session pass `recentAuth()` for the next ten minutes
+  async confirm(req: Request, res: Response) {
+    const { body } = await req.validate(validator.confirm);
+    const userId = req.authUserId();
+
+    const secondFactor =
+      'response' in body
+        ? await this.confirmWithPasskey(userId, body.response)
+        : await this.confirmWithPassword(userId, body.password, body.otp);
+
+    if (req.authSession) {
+      await this.sessionService.markAuthenticated(
+        req.authSession.id,
+        secondFactor,
+      );
+    }
+
+    res.sendStatus(httpStatus.NO_CONTENT);
+  }
+
+  // The passkey required user verification, so it stands for both factors
+  private async confirmWithPasskey(
+    userId: string,
+    response: AuthenticationResponseJSON,
+  ): Promise<true> {
+    await this.passkeyService.verifyConfirmation(userId, response);
+    return true;
+  }
+
+  /** Returns whether the user's second factor was used. */
+  private async confirmWithPassword(
+    userId: string,
+    password: string,
+    otp?: string,
+  ): Promise<boolean> {
+    const user = await this.userService.getUserByIdOrFail(userId);
+    await this.authService.verifyPassword(user, password);
+
+    const [totpEnabled, hasPasskeys] = await Promise.all([
+      this.totpService.isTwoFactorEnabled(userId),
+      this.passkeyService.hasPasskeys(userId),
+    ]);
+
+    if (totpEnabled) {
+      if (!otp) {
+        throw new ApiError(httpStatus.BAD_REQUEST, 'OTP required');
+      }
+      await this.totpService.verifyTwoFactor(userId, otp);
+      return true;
+    }
+
+    if (!hasPasskeys) {
+      return false;
+    }
+
+    // A password alone must not stand in for the passkey; a recovery code may
+    if (!otp) {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Passkey required', {
+        code: PASSKEY_REQUIRED,
+      });
+    }
+    if (!(await this.recoveryCodeService.consume(userId, otp))) {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid recovery code');
+    }
+
+    return true;
   }
 
   async sendAuthResponse(
@@ -109,20 +257,46 @@ export class AuthController extends BaseController {
     res: Response,
     userId: string,
     remember: boolean,
+    secondFactor: boolean,
   ) {
+    // Every sign-in ends here, so none gets past an unverified address:
+    // invitations bind to it
+    const account = await this.userService.getUserByIdOrFail(userId);
+    if (!account.emailVerified) {
+      await this.sendEmailNotVerifiedResponse(res, account);
+      return;
+    }
+
     const user =
       await this.userService.updateUserLastSeenByIdWithEvents(userId);
 
-    const tokens = await this.tokenService.generateAuthTokens(user, remember);
-
-    this.setAuthCookies(req, res, tokens);
-
-    res.json(
-      authResource({
-        user,
-        tokens,
-      }),
+    const { token, session } = await this.sessionService.createSession(
+      user.id,
+      { remember, userAgent: req.get('user-agent'), secondFactor },
     );
+
+    // The web client never sees the token: it lives in an httpOnly cookie,
+    // kept across browser restarts only with "remember me".
+    if (this.isWebClient(req)) {
+      res.cookie(
+        SESSION_COOKIE,
+        token,
+        secureCookieOptions(
+          remember ? { expires: this.sessionService.endsAt(session) } : {},
+        ),
+      );
+      res.json(authResource(user));
+      return;
+    }
+
+    const expires = this.sessionService.expiresAt(session).toISOString();
+    res.json(authResource(user, { token, expires }));
+  }
+
+  async sendEmailNotVerifiedResponse(res: Response, user: User) {
+    const token = await this.tokenService.generateSendVerifyEmailToken(user);
+
+    this.sendPartialAuthResponse(res, token, 'EMAIL_NOT_VERIFIED');
   }
 
   sendPartialAuthResponse(res: Response, token: string, type: string) {
@@ -134,42 +308,13 @@ export class AuthController extends BaseController {
   }
 
   async logout(req: Request, res: Response) {
-    const { body } = await req.validate(validator.logout);
-    const refreshToken =
-      body.refreshToken ?? this.extractCookieRefreshToken(req);
-
-    if (refreshToken) {
-      await this.authService.logout(refreshToken);
+    if (req.authSession) {
+      await this.authService.logout(req.authSession.id);
     }
 
     this.destroyAuthCookies(res);
 
     res.status(httpStatus.NO_CONTENT).send();
-  }
-
-  async refreshTokens(req: Request, res: Response) {
-    const { body } = await req.validate(validator.refreshTokens);
-
-    const refreshToken =
-      body.refreshToken ?? this.extractCookieRefreshToken(req);
-
-    if (!refreshToken) {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'Missing refresh token');
-    }
-
-    const tokens = await this.authService.refreshAuth(refreshToken);
-    // Only clear cookies for web clients — otherwise we'd destroy the cookies
-    // without `setAuthCookies` re-issuing them, logging the user out.
-    if (this.isWebClient(req)) {
-      this.destroyAuthCookies(res);
-      this.setAuthCookies(req, res, tokens);
-    }
-
-    res.json({ ...tokens });
-  }
-
-  extractCookieRefreshToken(req: Request): string | null {
-    return getStringCookie(req, REFRESH_TOKEN_COOKIE);
   }
 
   async forgotPassword(req: Request, res: Response) {
@@ -181,18 +326,19 @@ export class AuthController extends BaseController {
     if (!user) {
       // No not throw error so that it's not possible to check wherever a user
       //  exists by abusing this function.
+      logMailSkipped(ResetPasswordMessage.type, 'unknown-address', {
+        addressKey: addressKey(email),
+      });
       res.sendStatus(httpStatus.NO_CONTENT);
       return;
     }
 
-    const resetPasswordToken =
-      await this.tokenService.generateResetPasswordToken(user.id);
-
-    if (resetPasswordToken !== undefined) {
-      await ResetPasswordMessage.send({
-        user,
-        token: resetPasswordToken,
-      });
+    // Answered the same way, so it doesn't tell whether the address is known
+    if (await accountMails.allow(addressKey(user.email))) {
+      const token = await this.tokenService.generateResetPasswordToken(user.id);
+      await ResetPasswordMessage.enqueue({ user, token });
+    } else {
+      logMailSkipped(ResetPasswordMessage.type, 'limit', { userId: user.id });
     }
 
     res.sendStatus(httpStatus.NO_CONTENT);
@@ -213,11 +359,22 @@ export class AuthController extends BaseController {
       body: { token },
     } = await req.validate(validator.sendEmailVerification);
 
-    const { userId } = this.tokenService.verifySendVerifyEmailToken(token);
+    const { userId } =
+      await this.tokenService.verifySendVerifyEmailToken(token);
     const user = await this.userService.getUserByIdOrFail(userId);
 
     if (user.emailVerified) {
+      logMailSkipped(VerifyEmailMessage.type, 'already-verified', {
+        userId: user.id,
+      });
       throw new ApiError(httpStatus.BAD_REQUEST, 'Email already verified');
+    }
+    if (!(await accountMails.allow(addressKey(user.email)))) {
+      logMailSkipped(VerifyEmailMessage.type, 'limit', { userId: user.id });
+      throw new ApiError(
+        httpStatus.TOO_MANY_REQUESTS,
+        'Too many emails to this address. Try again later.',
+      );
     }
 
     const verifyEmailToken =
@@ -248,29 +405,8 @@ export class AuthController extends BaseController {
     return typeof clientType !== 'string' || clientType === 'web';
   }
 
-  setAuthCookies(req: Request, res: Response, tokens: AuthTokensResponse) {
-    if (!this.isWebClient(req)) {
-      return;
-    }
-
-    res.cookie(
-      ACCESS_TOKEN_COOKIE,
-      tokens.access.token,
-      secureCookieOptions({ expires: tokens.access.expires }),
-    );
-
-    if (tokens.refresh) {
-      res.cookie(
-        REFRESH_TOKEN_COOKIE,
-        tokens.refresh.token,
-        secureCookieOptions({ expires: tokens.refresh.expires }),
-      );
-    }
-  }
-
   destroyAuthCookies = (res: Response) => {
-    res.clearCookie(ACCESS_TOKEN_COOKIE);
-    res.clearCookie(REFRESH_TOKEN_COOKIE);
+    res.clearCookie(SESSION_COOKIE, secureCookieOptions());
   };
 
   getCsrfToken(req: Request, res: Response) {

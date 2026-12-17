@@ -1,5 +1,4 @@
-import { MailBase } from '#core/mail/mail.base';
-import type { JobOptions } from '#core/queue/Queue';
+import { MailBase, MailQueuePriority } from '#core/mail/mail.base';
 import type { MailAttachment, MailPriority } from '#core/mail/mail.types';
 import { generateApiUrl, generateWebUrl } from '#utils/url';
 import { resolve } from '#core/ioc/container';
@@ -23,9 +22,7 @@ export interface NewsletterMailPayload {
 export class NewsletterMessageMail extends MailBase<NewsletterMailPayload> {
   static readonly type = 'newsletter:send';
 
-  static jobOptions(): JobOptions {
-    return { priority: 10 };
-  }
+  static readonly queuePriority: number = MailQueuePriority.bulk;
 
   protected priority(): MailPriority {
     return 'low';

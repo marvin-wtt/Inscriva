@@ -1,3 +1,4 @@
+import { PASSWORD_TOO_COMMON } from '@inscriva/common/domain/password';
 import { beforeEach, describe, expect, it } from 'vitest';
 import argon2 from 'argon2';
 import prisma from '../utils/prisma.js';
@@ -11,22 +12,27 @@ import {
 } from '../../../prisma/factories/index.js';
 import {
   generateAccessToken,
-  generateExpiredToken,
   generateOTPToken,
-  generateRefreshToken,
-  generateResetPasswordToken,
   generateSendVerifyEmailToken,
-  generateToken,
-  generateVerifyEmailToken,
-  verifyToken,
+  createEmailToken,
+  hashSessionToken,
+  findStoredToken,
 } from './utils/token.js';
 import { request } from '../utils/request.js';
 import { hashRecoveryCode } from './utils/recoveryCode.js';
 import { randomUUID } from 'node:crypto';
 import { fetchCsrf } from '../utils/csrf.js';
 import * as OTPAuth from 'otpauth';
-import { expectEmailTo } from '../utils/mail.js';
+import { expectEmailCount, expectEmailTo } from '../utils/mail.js';
 import { wait } from '../utils/wait.js';
+
+// `__Host-auth` over HTTPS, `auth` over plain HTTP as in the tests
+const SESSION_COOKIE = /^(__Host-)?auth=/;
+
+const sessionCookie = (setCookie: unknown): string | undefined =>
+  (setCookie as string[] | undefined)?.find((cookie) =>
+    SESSION_COOKIE.test(cookie),
+  );
 
 describe('/api/v1/auth', async () => {
   describe('POST /api/v1/auth/register', () => {
@@ -36,9 +42,23 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(201);
+    });
+
+    it('should refuse a commonly used password', async () => {
+      const { body } = await request()
+        .post('/api/v1/auth/register')
+        .send({
+          name: 'testuser',
+          email: 'test@email.net',
+          password: 'Password1',
+        })
+        .expect(400);
+
+      expect(body.errorCode).toBe(PASSWORD_TOO_COMMON);
+      expect(await prisma.user.count()).toBe(0);
     });
 
     it('should respond with the user profile when successful', async () => {
@@ -47,7 +67,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(201);
 
@@ -74,7 +94,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(201);
 
@@ -91,7 +111,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(201);
 
@@ -110,7 +130,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test(at)email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(400);
 
@@ -133,25 +153,59 @@ describe('/api/v1/auth', async () => {
       expect(userCount).toBe(0);
     });
 
-    it('should respond with a `400` status code if the email is already used', async () => {
+    it('should answer as for a new account and mail the owner if the email is already used', async () => {
       await UserFactory.create({
         email: 'test@email.net',
         name: 'test',
         password: '',
       });
 
-      await request()
+      const { body } = await request()
         .post('/api/v1/auth/register')
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
+        })
+        .expect(201);
+
+      expect(body).toMatchObject({ name: 'testuser', email: 'test@email.net' });
+      expect(await prisma.user.count()).toBe(1);
+      expectEmailTo('test@email.net', 'test');
+    });
+
+    it('should mail the owner of a taken address at most five times an hour', async () => {
+      await UserFactory.create({
+        email: 'test@email.net',
+        name: 'test',
+        password: '',
+      });
+      const register = () =>
+        request()
+          .post('/api/v1/auth/register')
+          .send({
+            name: 'testuser',
+            email: 'test@email.net',
+            password: 'Lantern-Harbor-41',
+          })
+          .expect(201);
+
+      for (let i = 0; i < 6; i++) {
+        await register();
+      }
+
+      expectEmailCount(5);
+    });
+
+    it('should refuse a password built from the name or email address', async () => {
+      await request()
+        .post('/api/v1/auth/register')
+        .send({
+          name: 'Marlene Smith',
+          email: 'marlene@email.net',
+          password: 'marlene-2026',
         })
         .expect(400);
-
-      const userCount = await prisma.user.count();
-
-      expect(userCount).toBe(1);
     });
 
     it('should ignore the role in request body if set', async () => {
@@ -160,7 +214,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
           role: 'ADMIN',
         })
         .expect(201);
@@ -178,7 +232,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         name: 'testuser',
         email: 'test@email.net',
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       await request().post('/api/v1/auth/register').send(data).expect(201);
@@ -197,7 +251,7 @@ describe('/api/v1/auth', async () => {
         .send({
           name: 'testuser',
           email: 'test@email.net',
-          password: 'Password1',
+          password: 'Lantern-Harbor-41',
         })
         .expect(201);
 
@@ -210,7 +264,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         name: 'testuser',
         email: 'test@email.net',
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       const { body } = await request()
@@ -226,7 +280,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         name: 'testuser',
         email: 'test@email.net',
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       const { body } = await request()
@@ -241,7 +295,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         name: 'testuser',
         email: 'test@email.net',
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
 
       await request().post('/api/v1/auth/register').send(data).expect(201);
@@ -299,7 +353,7 @@ describe('/api/v1/auth', async () => {
       expect(body).toHaveProperty('profile.name', 'testuser');
     });
 
-    it('should respond with access token', async () => {
+    it('should respond with a session token for clients without cookies', async () => {
       await createUser();
 
       const { body } = await request()
@@ -313,72 +367,13 @@ describe('/api/v1/auth', async () => {
       expect(body).toHaveProperty('tokens.access.token');
       expect(body).toHaveProperty('tokens.access.expires');
 
-      const tokenData = verifyToken(body.tokens.access.token);
-      expect(tokenData).toBeDefined();
-      expect(tokenData['type']).toBe('ACCESS');
-    });
-
-    it('should store the refresh token when remember is set', async () => {
-      await createUser();
-
-      await request().post('/api/v1/auth/login').send({
-        email: 'test@email.net',
-        password: 'password',
-        remember: true,
-      });
-
-      const tokenCount = await prisma.token.count({
-        where: {
-          type: TokenType.REFRESH,
-        },
-      });
-
-      expect(tokenCount).toBe(1);
-    });
-
-    it('should set access token as cookie when successful', async () => {
-      await createUser();
-      const { token: csrfToken, cookies: csrfCookies } = await fetchCsrf();
-
-      const { headers } = await request()
-        .post('/api/v1/auth/login')
-        .set('X-Client-Type', 'web')
-        .set('Cookie', csrfCookies)
-        .set('x-csrf-token', csrfToken)
-        .send({
-          email: 'test@email.net',
-          password: 'password',
-        })
+      await request()
+        .get('/api/v1/profile')
+        .auth(body.tokens.access.token, { type: 'bearer' })
         .expect(200);
-
-      const setCookie = headers['set-cookie'];
-
-      expect(setCookie).toContainEqual(expect.stringMatching(/^accessToken.*/));
     });
 
-    it('should not set refresh token as cookie without remember', async () => {
-      await createUser();
-      const { token: csrfToken, cookies: csrfCookies } = await fetchCsrf();
-
-      const { headers } = await request()
-        .post('/api/v1/auth/login')
-        .set('X-Client-Type', 'web')
-        .set('Cookie', csrfCookies)
-        .set('x-csrf-token', csrfToken)
-        .send({
-          email: 'test@email.net',
-          password: 'password',
-        })
-        .expect(200);
-
-      const setCookie = headers['set-cookie'];
-
-      expect(setCookie).not.toContainEqual(
-        expect.stringMatching(/^refreshToken.*/),
-      );
-    });
-
-    it('should respond with refresh token when remember is set when successful', async () => {
+    it('should store only a hash of the session token', async () => {
       await createUser();
 
       const { body } = await request()
@@ -390,17 +385,56 @@ describe('/api/v1/auth', async () => {
         })
         .expect(200);
 
-      expect(body).toHaveProperty('tokens.refresh.token');
-      expect(body).toHaveProperty('tokens.refresh.expires');
-
-      const tokenData = verifyToken(body.tokens.refresh.token);
-      expect(tokenData).toBeDefined();
-      expect(tokenData['type']).toBe('REFRESH');
+      const session = await prisma.session.findFirstOrThrow();
+      expect(session.tokenHash).toBe(
+        hashSessionToken(body.tokens.access.token),
+      );
+      expect(session.remember).toBe(true);
     });
 
-    it('should set access token and refresh token as cookie with remember when successful', async () => {
+    it('should set the session cookie for the web client instead of returning the token', async () => {
       await createUser();
+      const { token: csrfToken, cookies: csrfCookies } = await fetchCsrf();
 
+      const { headers, body } = await request()
+        .post('/api/v1/auth/login')
+        .set('X-Client-Type', 'web')
+        .set('Cookie', csrfCookies)
+        .set('x-csrf-token', csrfToken)
+        .send({
+          email: 'test@email.net',
+          password: 'password',
+        })
+        .expect(200);
+
+      expect(body).not.toHaveProperty('tokens');
+      expect(headers['set-cookie']).toContainEqual(
+        expect.stringMatching(SESSION_COOKIE),
+      );
+    });
+
+    it('should keep the session cookie for the browser session only without remember', async () => {
+      await createUser();
+      const { token: csrfToken, cookies: csrfCookies } = await fetchCsrf();
+
+      const { headers } = await request()
+        .post('/api/v1/auth/login')
+        .set('X-Client-Type', 'web')
+        .set('Cookie', csrfCookies)
+        .set('x-csrf-token', csrfToken)
+        .send({
+          email: 'test@email.net',
+          password: 'password',
+        })
+        .expect(200);
+
+      const cookie = sessionCookie(headers['set-cookie']);
+      expect(cookie).toBeDefined();
+      expect(cookie).not.toMatch(/Expires=/);
+    });
+
+    it('should keep the session cookie across browser restarts with remember', async () => {
+      await createUser();
       const { token: csrfToken, cookies: csrfCookies } = await fetchCsrf();
 
       const { headers } = await request()
@@ -415,12 +449,7 @@ describe('/api/v1/auth', async () => {
         })
         .expect(200);
 
-      const setCookie = headers['set-cookie'];
-
-      expect(setCookie).toContainEqual(expect.stringMatching(/^accessToken.*/));
-      expect(setCookie).toContainEqual(
-        expect.stringMatching(/^refreshToken.*/),
-      );
+      expect(sessionCookie(headers['set-cookie'])).toMatch(/Expires=/);
     });
 
     it('should update user last seen time', async () => {
@@ -465,10 +494,8 @@ describe('/api/v1/auth', async () => {
 
       expect(body).toHaveProperty('token');
 
-      const tokenData = verifyToken(body.token);
-      expect(tokenData).toBeDefined();
-      expect(tokenData['type']).toBe('RESTRICTED_ACCESS');
-      expect(tokenData['scope']).toBe('OTP');
+      const stored = await findStoredToken(body.token);
+      expect(stored?.type).toBe(TokenType.TOTP_STEP);
 
       expect(headers).toHaveProperty('www-authenticate');
 
@@ -494,10 +521,8 @@ describe('/api/v1/auth', async () => {
 
       expect(body).toHaveProperty('token');
 
-      const tokenData = verifyToken(body.token);
-      expect(tokenData).toBeDefined();
-      expect(tokenData['type']).toBe('RESTRICTED_ACCESS');
-      expect(tokenData['scope']).toBe('SEND_VERIFY_EMAIL');
+      const stored = await findStoredToken(body.token);
+      expect(stored?.type).toBe(TokenType.RESEND_VERIFICATION);
 
       expect(body).toHaveProperty('status', 'PARTIAL_AUTH');
       expect(body).toHaveProperty('partialAuthType', 'EMAIL_NOT_VERIFIED');
@@ -639,7 +664,7 @@ describe('/api/v1/auth', async () => {
     it('should respond with a `200` status code when totp is correct', async () => {
       const user = await createUser();
       const totp = generateTOTP();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       await request()
         .post('/api/v1/auth/verify-otp')
@@ -651,10 +676,10 @@ describe('/api/v1/auth', async () => {
     });
 
     describe('response', () => {
-      it('should respond with access token', async () => {
+      it('should set the session cookie for the web client', async () => {
         const user = await createUser();
         const totp = generateTOTP();
-        const token = generateOTPToken(user);
+        const token = await generateOTPToken(user);
 
         const { token: csrfToken, cookies: csrfCookies } = await fetchCsrf();
 
@@ -669,33 +694,17 @@ describe('/api/v1/auth', async () => {
           })
           .expect(200);
 
-        //  Body
-        expect(body).toHaveProperty('tokens.access.token');
-        expect(body).toHaveProperty('tokens.access.expires');
-
-        // Cookies
-        expect(headers['set-cookie']).toContainEqual(
-          expect.stringMatching(/^accessToken.*/),
-        );
-
-        // Token content
-        const tokenData = verifyToken(body.tokens.access.token);
-        expect(tokenData).toBeDefined();
-        expect(tokenData['type']).toBe('ACCESS');
+        expect(body).not.toHaveProperty('tokens');
+        expect(sessionCookie(headers['set-cookie'])).toBeDefined();
       });
 
-      it('should respond with refresh token when remember is set', async () => {
+      it('should remember the session when remember is set', async () => {
         const user = await createUser();
         const totp = generateTOTP();
-        const token = generateOTPToken(user);
+        const token = await generateOTPToken(user);
 
-        const { token: csrfToken, cookies: csrfCookies } = await fetchCsrf();
-
-        const { body, headers } = await request()
+        const { body } = await request()
           .post('/api/v1/auth/verify-otp')
-          .set('X-Client-Type', 'web')
-          .set('Cookie', csrfCookies)
-          .set('x-csrf-token', csrfToken)
           .send({
             otp: totp,
             token,
@@ -703,35 +712,19 @@ describe('/api/v1/auth', async () => {
           })
           .expect(200);
 
-        //  Body
-        expect(body).toHaveProperty('tokens.refresh.token');
-        expect(body).toHaveProperty('tokens.refresh.expires');
-
-        // Cookies
-        expect(headers['set-cookie']).toContainEqual(
-          expect.stringMatching(/^accessToken.*/),
-        );
-
-        // Token content
-        const tokenData = verifyToken(body.tokens.refresh.token);
-        expect(tokenData).toBeDefined();
-        expect(tokenData['type']).toBe('REFRESH');
-
-        // DB
-        const dbToken = await prisma.token.findFirst({
-          where: {
-            type: 'REFRESH',
-            token: body.tokens.refresh.token,
-            userId: user.id,
-          },
+        const session = await prisma.session.findFirstOrThrow({
+          where: { userId: user.id },
         });
-        expect(dbToken).toBeDefined();
+        expect(session.remember).toBe(true);
+        expect(session.tokenHash).toBe(
+          hashSessionToken(body.tokens.access.token),
+        );
       });
     });
 
     it('should respond with a `400` status code when totp is invalid', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       await request()
         .post('/api/v1/auth/verify-otp')
@@ -746,7 +739,7 @@ describe('/api/v1/auth', async () => {
       const user = await createUser();
       const totp = generateTOTP();
 
-      const token = generateAccessToken(user);
+      const token = await generateAccessToken(user);
 
       await request()
         .post('/api/v1/auth/verify-otp')
@@ -759,7 +752,7 @@ describe('/api/v1/auth', async () => {
 
     it('should accept a valid recovery code and consume it', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       // Stored hashes use the normalized (dash-stripped, upper-cased) form.
       const recoveryCode = await prisma.twoFactorRecoveryCode.create({
@@ -786,7 +779,7 @@ describe('/api/v1/auth', async () => {
 
     it('should reject an already used recovery code', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       await prisma.twoFactorRecoveryCode.create({
         data: {
@@ -807,7 +800,7 @@ describe('/api/v1/auth', async () => {
 
     it('should reject an unknown recovery code', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       await request()
         .post('/api/v1/auth/verify-otp')
@@ -820,7 +813,7 @@ describe('/api/v1/auth', async () => {
 
     it('should lock the second factor after too many failed attempts', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       for (let i = 0; i < 5; i++) {
         await request()
@@ -850,7 +843,7 @@ describe('/api/v1/auth', async () => {
 
     it('should reset the failed attempt counter on success', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       for (let i = 0; i < 4; i++) {
         await request()
@@ -878,7 +871,7 @@ describe('/api/v1/auth', async () => {
 
     it('should accept a correct code after the lock has expired', async () => {
       const user = await createUser();
-      const token = generateOTPToken(user);
+      const token = await generateOTPToken(user);
 
       await prisma.userTwoFactor.update({
         where: { userId: user.id },
@@ -901,18 +894,29 @@ describe('/api/v1/auth', async () => {
   });
 
   describe('POST /api/v1/auth/logout', () => {
-    it('should respond with a `204` status code when the user is authenticated', async () => {
-      const accessToken = generateAccessToken(await UserFactory.create());
+    it('should end the current session only', async () => {
+      const user = await UserFactory.create();
+      const accessToken = await generateAccessToken(user);
+      const otherDevice = await generateAccessToken(user);
 
       await request()
         .post(`/api/v1/auth/logout/`)
         .send()
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
+
+      await request()
+        .get('/api/v1/profile')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(401);
+      await request()
+        .get('/api/v1/profile')
+        .auth(otherDevice, { type: 'bearer' })
+        .expect(200);
     });
 
-    it('should remove access and refresh token cookie when successful', async () => {
-      const accessToken = generateAccessToken(await UserFactory.create());
+    it('should clear the session cookie', async () => {
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       const { headers } = await request()
         .post(`/api/v1/auth/logout/`)
@@ -920,249 +924,112 @@ describe('/api/v1/auth', async () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const cookieStrings = headers['set-cookie'] as unknown as string[];
-      const cookies = cookieStrings.map((item: string) => item.split(';')[0]);
-
-      expect(cookies).toContain('accessToken=');
-      expect(cookies).toContain('refreshToken=');
+      expect(sessionCookie(headers['set-cookie'])).toMatch(/^[^=]+=;/);
     });
 
-    it('should blacklist the refresh token from body when successful', async () => {
-      const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
-      const refreshToken = generateRefreshToken(user);
-      await TokenFactory.create({
-        token: refreshToken,
-        type: TokenType.REFRESH,
-        user: { connect: { id: user.id } },
-      });
-
-      await request()
+    it('should clear the session cookie when the session already ended', async () => {
+      const { headers } = await request()
         .post(`/api/v1/auth/logout/`)
         .send()
-        .auth(accessToken, { type: 'bearer' })
-        .set('Cookie', `refreshToken=${refreshToken}; HttpOnly`)
         .expect(204);
 
-      const count = await prisma.token.count({
-        where: {
-          userId: user.id,
-          blacklisted: true,
-        },
-      });
-
-      expect(count).toBe(1);
-    });
-
-    it('should blacklist the refresh token from cookie when successful', async () => {
-      const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
-      const refreshToken = generateRefreshToken(user);
-      await TokenFactory.create({
-        token: refreshToken,
-        type: TokenType.REFRESH,
-        user: { connect: { id: user.id } },
-      });
-
-      const data = {
-        refreshToken,
-      };
-
-      await request()
-        .post(`/api/v1/auth/logout/`)
-        .send(data)
-        .auth(accessToken, { type: 'bearer' })
-        .expect(204);
-
-      const count = await prisma.token.count({
-        where: {
-          userId: user.id,
-          blacklisted: true,
-        },
-      });
-
-      expect(count).toBe(1);
-    });
-
-    it('should respond with a `401` status code when the user unauthenticated', async () => {
-      await request().post(`/api/v1/auth/logout/`).send().expect(401);
+      expect(sessionCookie(headers['set-cookie'])).toBeDefined();
     });
   });
 
-  describe('POST /api/v1/auth/refresh-tokens', () => {
-    const createUserWithToken = async () => {
+  describe('session', () => {
+    const MINUTE = 60 * 1000;
+    const DAY = 24 * 60 * MINUTE;
+
+    const createSession = async (
+      times: { startedAt: Date; lastUsedAt: Date },
+      remember = false,
+    ) => {
       const user = await UserFactory.create();
-      const refreshToken = generateRefreshToken(user);
-      await TokenFactory.create({
-        token: refreshToken,
-        type: TokenType.REFRESH,
-        user: { connect: { id: user.id } },
+      const accessToken = await generateAccessToken(user, { remember });
+      await prisma.session.updateMany({
+        where: { userId: user.id },
+        data: times,
       });
 
-      return { user, refreshToken };
+      return { user, accessToken };
     };
 
-    it('should respond with a `200` status code when token is provided in body', async () => {
-      const { refreshToken } = await createUserWithToken();
+    const profile = (accessToken: string) =>
+      request().get('/api/v1/profile').auth(accessToken, { type: 'bearer' });
 
-      const data = {
-        refreshToken,
-      };
+    it('should end after the idle timeout', async () => {
+      const { user, accessToken } = await createSession({
+        startedAt: new Date(Date.now() - 31 * MINUTE),
+        lastUsedAt: new Date(Date.now() - 31 * MINUTE),
+      });
 
-      await request()
-        .post(`/api/v1/auth/refresh-tokens/`)
-        .send(data)
-        .expect(200);
-    });
-
-    it('should respond with a `200` status code when token is provided as cookie', async () => {
-      const { refreshToken } = await createUserWithToken();
-
-      await request()
-        .post(`/api/v1/auth/refresh-tokens/`)
-        .send()
-        .set('Cookie', `refreshToken=${refreshToken}; HttpOnly`)
-        .expect(200);
-    });
-
-    it('should respond with a new access and refresh token when successful', async () => {
-      const { refreshToken } = await createUserWithToken();
-
-      const data = {
-        refreshToken,
-      };
-
-      const { body } = await request()
-        .post(`/api/v1/auth/refresh-tokens/`)
-        .send(data)
-        .expect(200);
-
-      expect(body).toHaveProperty('refresh');
-      expect(body.refresh).not.toBe(refreshToken);
-      expect(body).toHaveProperty('access');
-    });
-
-    it('should respond with a access and refresh cookie when successful', async () => {
-      const { refreshToken } = await createUserWithToken();
-
-      const data = {
-        refreshToken,
-      };
-
-      const { token: csrfToken, cookies: csrfCookies } = await fetchCsrf();
-
-      const { headers } = await request()
-        .post(`/api/v1/auth/refresh-tokens/`)
-        .set('X-Client-Type', 'web')
-        .set('Cookie', csrfCookies)
-        .set('x-csrf-token', csrfToken)
-        .send(data)
-        .expect(200);
-
-      const setCookie = headers['set-cookie'];
-
-      expect(setCookie).toContainEqual(expect.stringMatching(/^accessToken.*/));
-      expect(setCookie).toContainEqual(
-        expect.stringMatching(/^refreshToken.*/),
+      await profile(accessToken).expect(401);
+      expect(await prisma.session.count({ where: { userId: user.id } })).toBe(
+        0,
       );
     });
 
-    it('should update user last seen time', async () => {
-      const {
-        refreshToken,
-        user: { id },
-      } = await createUserWithToken();
-
-      const timestamp = new Date().getTime();
-
-      const data = {
-        refreshToken,
-      };
-
-      await request()
-        .post(`/api/v1/auth/refresh-tokens/`)
-        .send(data)
-        .expect(200);
-
-      const user = await prisma.user.findUnique({
-        where: { id },
+    it('should end after its lifetime, however active', async () => {
+      const { accessToken } = await createSession({
+        startedAt: new Date(Date.now() - 13 * 60 * MINUTE),
+        lastUsedAt: new Date(),
       });
 
-      expect(user?.lastSeen?.getTime()).toBeGreaterThanOrEqual(timestamp);
+      await profile(accessToken).expect(401);
     });
 
-    it('should respond with `400` status code when the user has no refresh token', async () => {
-      await request().post(`/api/v1/auth/refresh-tokens/`).send().expect(400);
+    it('should last longer with remember', async () => {
+      const { accessToken } = await createSession(
+        {
+          startedAt: new Date(Date.now() - 20 * DAY),
+          lastUsedAt: new Date(Date.now() - 10 * DAY),
+        },
+        true,
+      );
+
+      await profile(accessToken).expect(200);
     });
 
-    it('should respond with `401` status code when the token is missing', async () => {
-      const refreshToken = generateRefreshToken(await UserFactory.create());
+    it('should end a remembered session after its lifetime', async () => {
+      const { accessToken } = await createSession(
+        {
+          startedAt: new Date(Date.now() - 31 * DAY),
+          lastUsedAt: new Date(),
+        },
+        true,
+      );
 
-      const data = {
-        refreshToken,
-      };
-
-      await request()
-        .post(`/api/v1/auth/refresh-tokens/`)
-        .send(data)
-        .expect(401);
+      await profile(accessToken).expect(401);
     });
 
-    it('should respond with `401` status code when the token is blacklisted', async () => {
-      const user = await UserFactory.create();
-      const refreshToken = generateRefreshToken(user);
-      await TokenFactory.create({
-        token: refreshToken,
-        type: TokenType.REFRESH,
-        user: { connect: { id: user.id } },
-        blacklisted: true,
+    it('should extend the idle timeout when used', async () => {
+      const { user, accessToken } = await createSession({
+        startedAt: new Date(Date.now() - 20 * MINUTE),
+        lastUsedAt: new Date(Date.now() - 20 * MINUTE),
       });
 
-      const data = {
-        refreshToken,
-      };
+      await profile(accessToken).expect(200);
 
-      await request()
-        .post(`/api/v1/auth/refresh-tokens/`)
-        .send(data)
-        .expect(401);
+      const session = await prisma.session.findFirstOrThrow({
+        where: { userId: user.id },
+      });
+      expect(Date.now() - session.lastUsedAt.getTime()).toBeLessThan(MINUTE);
     });
 
-    it('should respond with `401` status code when the token is invalid', async () => {
-      await request()
-        .post(`/api/v1/auth/refresh-tokens/`)
-        .send({
-          refreshToken: 'test123',
-        })
-        .expect(401);
-    });
-
-    it('should respond with `401` status code when the token is invalid', async () => {
+    it('should refuse a locked user at once', async () => {
       const user = await UserFactory.create();
-
-      await request()
-        .post(`/api/v1/auth/refresh-tokens/`)
-        .send({
-          refreshToken: generateExpiredToken(user, TokenType.REFRESH),
-        })
-        .expect(401);
-    });
-
-    it('should respond with `401` status code when the token type is invalid', async () => {
-      const user = await UserFactory.create();
-      const refreshToken = generateToken(user, TokenType.RESET_PASSWORD);
-      await TokenFactory.create({
-        token: refreshToken,
-        type: TokenType.REFRESH,
-        user: { connect: { id: user.id } },
+      const accessToken = await generateAccessToken(user);
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { locked: true },
       });
 
-      await request()
-        .post(`/api/v1/auth/refresh-tokens/`)
-        .send({
-          refreshToken,
-        })
-        .expect(401);
+      await profile(accessToken).expect(401);
+    });
+
+    it('should refuse an unknown token', async () => {
+      await profile('not-a-session').expect(401);
     });
   });
 
@@ -1227,6 +1094,22 @@ describe('/api/v1/auth', async () => {
 
       expectEmailTo('test@email.net');
     });
+
+    it('should mail an address at most five times an hour', async () => {
+      await UserFactory.create({
+        email: 'test@email.net',
+      });
+
+      for (let i = 0; i < 6; i++) {
+        await request()
+          .post('/api/v1/auth/forgot-password')
+          .send({ email: 'test@email.net' })
+          .expect(204);
+      }
+
+      await wait(100);
+      expectEmailCount(5);
+    });
   });
 
   describe('POST /api/v1/auth/reset-password', () => {
@@ -1239,25 +1122,17 @@ describe('/api/v1/auth', async () => {
       const email = 'test@email.net';
       context.user = await UserFactory.create({ email });
 
-      context.token = generateResetPasswordToken(context.user);
-
-      await TokenFactory.create({
-        user: {
-          connect: {
-            id: context.user.id,
-          },
-        },
-        token: context.token,
-        type: TokenType.RESET_PASSWORD,
-        blacklisted: false,
-      });
+      context.token = await createEmailToken(
+        context.user,
+        TokenType.RESET_PASSWORD,
+      );
     });
 
     it<ResetPasswordContext>('should respond with `204` status code when provided with valid token and email', async (context) => {
       const data = {
         token: context.token,
         email: context.user.email,
-        password: 'Test1234',
+        password: 'Lantern-Harbor-41',
       };
 
       await request()
@@ -1266,11 +1141,26 @@ describe('/api/v1/auth', async () => {
         .expect(204);
     });
 
+    it<ResetPasswordContext>('should sign the user out everywhere', async (context) => {
+      await generateAccessToken(context.user);
+
+      const data = {
+        token: context.token,
+        email: context.user.email,
+        password: 'Lantern-Harbor-41',
+      };
+
+      await request()
+        .post(`/api/v1/auth/reset-password/`)
+        .send(data)
+        .expect(204);
+
+      expect(
+        await prisma.session.count({ where: { userId: context.user.id } }),
+      ).toBe(0);
+    });
+
     it<ResetPasswordContext>('should revoke all tokens of the user', async (context) => {
-      await TokenFactory.create({
-        type: TokenType.REFRESH,
-        user: { connect: { id: context.user.id } },
-      });
       await TokenFactory.create({
         type: TokenType.RESET_PASSWORD,
         user: { connect: { id: context.user.id } },
@@ -1279,7 +1169,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: context.token,
         email: context.user.email,
-        password: 'Test1234',
+        password: 'Lantern-Harbor-41',
       };
 
       await request()
@@ -1301,7 +1191,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: 'SomeInvalidToken',
         email: context.user.email,
-        password: 'Test1234',
+        password: 'Lantern-Harbor-41',
       };
 
       await request()
@@ -1312,9 +1202,11 @@ describe('/api/v1/auth', async () => {
 
     it<ResetPasswordContext>('should respond with `400` status code when provided with expired token', async (context) => {
       const data = {
-        token: generateExpiredToken(context.user, TokenType.RESET_PASSWORD),
+        token: await createEmailToken(context.user, TokenType.RESET_PASSWORD, {
+          expired: true,
+        }),
         email: context.user.email,
-        password: 'Test1234',
+        password: 'Lantern-Harbor-41',
       };
 
       await request()
@@ -1340,7 +1232,7 @@ describe('/api/v1/auth', async () => {
       const data = {
         token: context.token,
         email: 'invalid@email.net',
-        password: 'Test1234',
+        password: 'Lantern-Harbor-41',
       };
 
       await request()
@@ -1355,7 +1247,7 @@ describe('/api/v1/auth', async () => {
       const user = await UserFactory.create({
         emailVerified: false,
       });
-      const token = generateSendVerifyEmailToken(user);
+      const token = await generateSendVerifyEmailToken(user);
 
       await request()
         .post(`/api/v1/auth/send-verification-email/`)
@@ -1367,7 +1259,7 @@ describe('/api/v1/auth', async () => {
       const user = await UserFactory.create({
         emailVerified: false,
       });
-      const token = generateAccessToken(user);
+      const token = await generateAccessToken(user);
 
       await request()
         .post(`/api/v1/auth/send-verification-email/`)
@@ -1379,7 +1271,7 @@ describe('/api/v1/auth', async () => {
       const user = await UserFactory.create({
         emailVerified: false,
       });
-      const token = generateSendVerifyEmailToken(user);
+      const token = await generateSendVerifyEmailToken(user);
       // Delete user to simulate expired token
       await prisma.user.delete({
         where: { id: user.id },
@@ -1391,11 +1283,45 @@ describe('/api/v1/auth', async () => {
         .expect(400);
     });
 
+    it('should share its budget with the other mails to the address', async () => {
+      const user = await UserFactory.create({
+        email: 'test@email.net',
+        emailVerified: false,
+      });
+      const token = await generateSendVerifyEmailToken(user);
+
+      for (let i = 0; i < 5; i++) {
+        await request()
+          .post('/api/v1/auth/forgot-password')
+          .send({ email: 'test@email.net' })
+          .expect(204);
+      }
+
+      await request()
+        .post(`/api/v1/auth/send-verification-email/`)
+        .send({ token })
+        .expect(429);
+    });
+
+    it('should refuse a sixth email within an hour', async () => {
+      const user = await UserFactory.create({
+        emailVerified: false,
+      });
+      const token = await generateSendVerifyEmailToken(user);
+      const resend = () =>
+        request().post(`/api/v1/auth/send-verification-email/`).send({ token });
+
+      for (let i = 0; i < 5; i++) {
+        await resend().expect(204);
+      }
+      await resend().expect(429);
+    });
+
     it('should respond with `400` status code when the email is already verified', async () => {
       const user = await UserFactory.create({
         emailVerified: true,
       });
-      const token = generateSendVerifyEmailToken(user);
+      const token = await generateSendVerifyEmailToken(user);
 
       await request()
         .post(`/api/v1/auth/send-verification-email/`)
@@ -1407,7 +1333,7 @@ describe('/api/v1/auth', async () => {
       const user = await UserFactory.create({
         emailVerified: false,
       });
-      const token = generateSendVerifyEmailToken(user);
+      const token = await generateSendVerifyEmailToken(user);
 
       await request()
         .post(`/api/v1/auth/send-verification-email/`)
@@ -1420,12 +1346,7 @@ describe('/api/v1/auth', async () => {
 
   describe('POST /api/v1/auth/verify-email', () => {
     const verifyEmail = async (user: User) => {
-      const token = generateVerifyEmailToken(user);
-      await TokenFactory.create({
-        user: { connect: { id: user.id } },
-        type: TokenType.VERIFY_EMAIL,
-        token,
-      });
+      const token = await createEmailToken(user, TokenType.VERIFY_EMAIL);
 
       await request().post('/api/v1/auth/verify-email/').send({ token });
     };
@@ -1454,12 +1375,7 @@ describe('/api/v1/auth', async () => {
 
     it('should respond with `204` status code when provided with valid token', async () => {
       const user = await UserFactory.create();
-      const token = generateVerifyEmailToken(user);
-      await TokenFactory.create({
-        user: { connect: { id: user.id } },
-        type: TokenType.VERIFY_EMAIL,
-        token,
-      });
+      const token = await createEmailToken(user, TokenType.VERIFY_EMAIL);
 
       const data = {
         token,
@@ -1474,11 +1390,8 @@ describe('/api/v1/auth', async () => {
 
     it('should respond with `400` status code when token is expired', async () => {
       const user = await UserFactory.create();
-      const verifyToken = generateExpiredToken(user, TokenType.VERIFY_EMAIL);
-      await TokenFactory.create({
-        user: { connect: { id: user.id } },
-        type: TokenType.VERIFY_EMAIL,
-        token: verifyToken,
+      const verifyToken = await createEmailToken(user, TokenType.VERIFY_EMAIL, {
+        expired: true,
       });
 
       const data = {
@@ -1490,11 +1403,7 @@ describe('/api/v1/auth', async () => {
 
     it('should respond with `401` status code when token is invalid', async () => {
       const user = await UserFactory.create();
-      await TokenFactory.create({
-        user: { connect: { id: user.id } },
-        type: TokenType.VERIFY_EMAIL,
-        token: generateVerifyEmailToken(user),
-      });
+      await createEmailToken(user, TokenType.VERIFY_EMAIL);
 
       const data = {
         token: 'test123',
@@ -1523,13 +1432,13 @@ describe('/api/v1/auth', async () => {
     // the double-submit check to pass.
     it('should accept a cookie-authenticated mutation when the CSRF token matches the session', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       const { token, cookies } = await fetchCsrf();
 
       await request()
         .patch('/api/v1/profile')
         .set('X-Client-Type', 'web')
-        .set('Cookie', [...cookies, 'accessToken=' + accessToken])
+        .set('Cookie', [...cookies, 'auth=' + accessToken])
         .set('x-csrf-token', token)
         .send({ name: 'Updated Name' })
         .expect(200);
@@ -1537,7 +1446,7 @@ describe('/api/v1/auth', async () => {
 
     it('should reject a cookie-authenticated mutation when the CSRF token was issued for a different session', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       const { token, cookies } = await fetchCsrf();
 
       // Keep the token and its double-submit cookie, but swap out the
@@ -1553,7 +1462,7 @@ describe('/api/v1/auth', async () => {
       const { body } = await request()
         .patch('/api/v1/profile')
         .set('X-Client-Type', 'web')
-        .set('Cookie', [...tamperedCookies, 'accessToken=' + accessToken])
+        .set('Cookie', [...tamperedCookies, 'auth=' + accessToken])
         .set('x-csrf-token', token)
         .send({ name: 'Updated Name' })
         .expect(403);
@@ -1565,12 +1474,12 @@ describe('/api/v1/auth', async () => {
 
     it('should reject a cookie-authenticated mutation without a CSRF token', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const { body } = await request()
         .patch('/api/v1/profile')
         .set('X-Client-Type', 'web')
-        .set('Cookie', ['accessToken=' + accessToken])
+        .set('Cookie', ['auth=' + accessToken])
         .send({ name: 'Updated Name' })
         .expect(403);
 
@@ -1579,7 +1488,7 @@ describe('/api/v1/auth', async () => {
 
     it('should not require a CSRF token for bearer-authenticated requests', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       // Force the web client type so the only thing exempting the request is the
       // Bearer authorization header.

@@ -95,7 +95,7 @@ async function eventDue(
     organization,
     registration,
     user,
-    token: generateAccessToken(user),
+    token: await generateAccessToken(user),
   };
 }
 
@@ -732,7 +732,7 @@ describe('retention workflow', () => {
 
       const { body } = await request()
         .get(`/api/v1/organizations/${organization.id}/retention`)
-        .auth(generateAccessToken(member), { type: 'bearer' })
+        .auth(await generateAccessToken(member), { type: 'bearer' })
         .expect(200);
 
       expect(body.data).toHaveLength(2);
@@ -753,7 +753,7 @@ describe('retention workflow', () => {
 
       await request()
         .get(`/api/v1/organizations/${organization.id}/retention`)
-        .auth(generateAccessToken(member), { type: 'bearer' })
+        .auth(await generateAccessToken(member), { type: 'bearer' })
         .expect(403);
     });
   });

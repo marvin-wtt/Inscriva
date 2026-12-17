@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   OrganizationFactory,
-  TokenFactory,
   UserFactory,
 } from '../../../prisma/factories/index.js';
-import {
-  generateAccessToken,
-  generateVerifyEmailToken,
-} from './utils/token.js';
+import { generateAccessToken, createEmailToken } from './utils/token.js';
 import { TokenType } from '#generated/prisma/client.js';
 import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
@@ -18,7 +14,7 @@ const url = (organizationId: string) =>
 
 const createOrganizationWithRole = async (role: OrganizationRole) => {
   const user = await UserFactory.create();
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
   const organization = await OrganizationFactory.create({
     members: { create: { userId: user.id, role } },
   });
@@ -45,7 +41,7 @@ describe('organization members', () => {
 
     it('should respond with `403` for a non-member', async () => {
       const outsider = await UserFactory.create();
-      const accessToken = generateAccessToken(outsider);
+      const accessToken = await generateAccessToken(outsider);
       const organization = await OrganizationFactory.create();
 
       await request()
@@ -246,7 +242,7 @@ describe('organization members', () => {
     it('should let a member leave the organization', async () => {
       const { organization } = await createOrganizationWithRole('ADMIN');
       const other = await UserFactory.create();
-      const otherToken = generateAccessToken(other);
+      const otherToken = await generateAccessToken(other);
       const member = await prisma.organizationMember.create({
         data: {
           organizationId: organization.id,
@@ -268,7 +264,7 @@ describe('organization members', () => {
     it('should respond with `403` when a member removes someone else', async () => {
       const { organization } = await createOrganizationWithRole('ADMIN');
       const other = await UserFactory.create();
-      const otherToken = generateAccessToken(other);
+      const otherToken = await generateAccessToken(other);
       await prisma.organizationMember.create({
         data: {
           organizationId: organization.id,
@@ -307,12 +303,7 @@ describe('organization members', () => {
         email: 'newcomer@example.com',
         emailVerified: false,
       });
-      const token = generateVerifyEmailToken(newcomer);
-      await TokenFactory.create({
-        user: { connect: { id: newcomer.id } },
-        type: TokenType.VERIFY_EMAIL,
-        token,
-      });
+      const token = await createEmailToken(newcomer, TokenType.VERIFY_EMAIL);
 
       await request()
         .post('/api/v1/auth/verify-email')

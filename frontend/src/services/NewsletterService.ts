@@ -8,17 +8,17 @@ import type {
 } from '@inscriva/common/entities';
 
 export function useNewsletterService() {
-  async function fetchNewsletters(
-    params?: NewsletterQuery,
-  ): Promise<Newsletter[]> {
-    const response = await api.get('newsletters/', { params });
+  /** The newsletters the user manages. */
+  async function fetchAssignedNewsletters(): Promise<Newsletter[]> {
+    const response = await api.get('profile/newsletters/');
     return response?.data?.data;
   }
 
-  async function fetchNewslettersPaginated(
+  /** Every newsletter. Administrators only. */
+  async function fetchAllNewslettersPaginated(
     params?: NewsletterQuery,
   ): Promise<CursorPaginated<Newsletter>> {
-    const response = await api.get('newsletters/', { params });
+    const response = await api.get('admin/newsletters/', { params });
     return {
       data: response?.data?.data ?? [],
       meta: response?.data?.meta,
@@ -50,8 +50,8 @@ export function useNewsletterService() {
   }
 
   return {
-    fetchNewsletters,
-    fetchNewslettersPaginated,
+    fetchAssignedNewsletters,
+    fetchAllNewslettersPaginated,
     fetchNewsletter,
     createNewsletter,
     updateNewsletter,

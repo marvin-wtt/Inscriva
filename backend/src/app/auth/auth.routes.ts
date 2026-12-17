@@ -1,5 +1,8 @@
 import { auth, guest } from '#core/auth/auth.middleware';
-import { authLimiter, refreshLimiter } from '#core/rate-limit/limiters';
+import {
+  authLimiter,
+  passkeyChallengeLimiter,
+} from '#core/rate-limit/limiters';
 import { captcha } from '#core/captcha/captcha.middleware';
 import { ensureCsrfSession } from '#core/auth/csrf.middleware';
 import { AuthController } from '#app/auth/auth.controller';
@@ -33,16 +36,32 @@ export class AuthRouter extends ModuleRouter {
       controller(authController, 'verifyOTP'),
     );
     this.router.post(
+      '/passkey/options',
+      passkeyChallengeLimiter,
+      controller(authController, 'passkeyOptions'),
+    );
+    this.router.post(
+      '/passkey/verify',
+      authLimiter,
+      controller(authController, 'loginWithPasskey'),
+    );
+    this.router.post(
+      '/confirm/options',
+      passkeyChallengeLimiter,
+      auth({ secondFactor: 'confirm' }),
+      controller(authController, 'confirmOptions'),
+    );
+    this.router.post(
+      '/confirm',
+      authLimiter,
+      auth({ secondFactor: 'confirm' }),
+      controller(authController, 'confirm'),
+    );
+    // No auth(): signing out of an expired session still clears its cookie
+    this.router.post(
       '/logout',
       authLimiter,
-      auth(),
       controller(authController, 'logout'),
-    );
-    // Not authLimiter: failed refreshes must not lock users out of logging in
-    this.router.post(
-      '/refresh-tokens',
-      refreshLimiter,
-      controller(authController, 'refreshTokens'),
     );
     this.router.post(
       '/forgot-password',
@@ -66,6 +85,12 @@ export class AuthRouter extends ModuleRouter {
       '/verify-email',
       authLimiter,
       controller(authController, 'verifyEmail'),
+    );
+    // No auth(): the link may open in another browser
+    this.router.post(
+      '/confirm-email-change',
+      authLimiter,
+      controller(authController, 'confirmEmailChange'),
     );
     this.router.get(
       '/csrf-token',

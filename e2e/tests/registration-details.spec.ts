@@ -1,18 +1,10 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
+import { signIn } from '../support/auth';
 
 // Seeded in backend/prisma/seeders/e2e: one table whose contact name and
 // phone columns read the same repeated question, and Mia with two contacts.
 const CONTACTS_EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCC01';
-
-async function login(page: Page) {
-  await page.goto('/login');
-  const loginForm = page.getByTestId('login-form');
-  await loginForm.getByTestId('email').fill('john@example.com');
-  await loginForm.getByTestId('password').fill('password');
-  await loginForm.getByTestId('submit').click();
-  await expect(page).toHaveURL(/\/management\/events$/);
-}
 
 const digits = async (locator: Locator) =>
   (await locator.innerText()).replace(/\D/g, '');
@@ -22,7 +14,7 @@ test.describe('registration details', () => {
     page,
     isMobile,
   }) => {
-    await login(page);
+    await signIn(page, 'john@example.com');
     await page.goto(`/management/events/${CONTACTS_EVENT_ID}/participants`);
 
     const row = page.getByRole('row', { name: /Mia/ });

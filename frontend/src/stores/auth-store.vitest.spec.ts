@@ -5,9 +5,8 @@ import { EventBus } from 'quasar';
 import { useAuthStore } from '@/stores/auth-store';
 
 const mocks = vi.hoisted(() => ({
-  refreshTokens: vi.fn(),
+  fetchSession: vi.fn(),
   logout: vi.fn(),
-  fetchProfile: vi.fn(),
   notifyError: vi.fn(),
   push: vi.fn(),
   route: {
@@ -21,10 +20,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/services/APIService', () => ({
   useAPIService: () => ({
-    refreshTokens: mocks.refreshTokens,
+    fetchSession: mocks.fetchSession,
     logout: mocks.logout,
     setOnUnauthenticated: vi.fn(),
-    setOnTokenRefresh: vi.fn(),
   }),
 }));
 
@@ -55,16 +53,11 @@ vi.mock('@/composables/errorText', () => ({
 vi.mock('@/stores/profile-store', () => ({
   useProfileStore: () => ({
     user: undefined,
-    fetchProfile: mocks.fetchProfile,
   }),
 }));
 
 vi.mock('@/services/SetupService', () => ({ createInitialAdmin: vi.fn() }));
 vi.mock('@/services/AuthService', () => ({ isCustomAxiosError: vi.fn() }));
-vi.mock(
-  '@/components/settings/twoFactor/TwoFactorSuggestionDialog.vue',
-  () => ({ default: {} }),
-);
 
 function httpError(status: number, retryAfter?: string): AxiosError {
   const headers = new AxiosHeaders();
@@ -81,7 +74,7 @@ function httpError(status: number, retryAfter?: string): AxiosError {
   });
 }
 
-describe('auth store refresh', () => {
+describe('auth store session check', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
@@ -94,7 +87,7 @@ describe('auth store refresh', () => {
   });
 
   it('keeps the status unknown and retries with backoff while the server is unavailable', async () => {
-    mocks.refreshTokens
+    mocks.fetchSession
       .mockRejectedValueOnce(httpError(503))
       .mockRejectedValueOnce(httpError(503))
       .mockResolvedValueOnce({});
@@ -105,34 +98,33 @@ describe('auth store refresh', () => {
     expect(mocks.push).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(5_000);
-    expect(mocks.refreshTokens).toHaveBeenCalledTimes(2);
+    expect(mocks.fetchSession).toHaveBeenCalledTimes(2);
 
     await vi.advanceTimersByTimeAsync(9_999);
-    expect(mocks.refreshTokens).toHaveBeenCalledTimes(2);
+    expect(mocks.fetchSession).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1);
 
-    expect(mocks.refreshTokens).toHaveBeenCalledTimes(3);
+    expect(mocks.fetchSession).toHaveBeenCalledTimes(3);
     expect(store.status).toBe('authenticated');
-    expect(mocks.fetchProfile).toHaveBeenCalledOnce();
     expect(mocks.notifyError).toHaveBeenCalledOnce();
   });
 
-  it('honours Retry-After on a rate-limited refresh', async () => {
-    mocks.refreshTokens
+  it('honours Retry-After on a rate-limited session check', async () => {
+    mocks.fetchSession
       .mockRejectedValueOnce(httpError(429, '30'))
       .mockResolvedValueOnce({});
     const store = useAuthStore();
 
     await store.init();
     await vi.advanceTimersByTimeAsync(29_999);
-    expect(mocks.refreshTokens).toHaveBeenCalledOnce();
+    expect(mocks.fetchSession).toHaveBeenCalledOnce();
 
     await vi.advanceTimersByTimeAsync(1);
-    expect(mocks.refreshTokens).toHaveBeenCalledTimes(2);
+    expect(mocks.fetchSession).toHaveBeenCalledTimes(2);
   });
 
-  it('redirects to login once the refresh endpoint rejects the session', async () => {
-    mocks.refreshTokens.mockRejectedValue(httpError(401));
+  it('redirects to login once the session is gone', async () => {
+    mocks.fetchSession.mockRejectedValue(httpError(401));
     const store = useAuthStore();
 
     await store.init();
@@ -142,41 +134,43 @@ describe('auth store refresh', () => {
     expect(mocks.push).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'login' }),
     );
-    expect(mocks.refreshTokens).toHaveBeenCalledOnce();
+    expect(mocks.fetchSession).toHaveBeenCalledOnce();
   });
 
   it('keeps retrying when an auth page resets the form state', async () => {
-    mocks.refreshTokens.mockRejectedValue(httpError(503));
+    mocks.fetchSession.mockRejectedValue(httpError(503));
     const store = useAuthStore();
 
     await store.init();
     store.reset();
     await vi.advanceTimersByTimeAsync(5_000);
 
-    expect(mocks.refreshTokens).toHaveBeenCalledTimes(2);
+    expect(mocks.fetchSession).toHaveBeenCalledTimes(2);
   });
 
   it('stops retrying on logout', async () => {
-    mocks.refreshTokens.mockRejectedValue(httpError(503));
+    mocks.fetchSession.mockRejectedValue(httpError(503));
     const store = useAuthStore();
 
     await store.init();
     mocks.bus?.emit('logout');
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(mocks.refreshTokens).toHaveBeenCalledOnce();
+    expect(mocks.fetchSession).toHaveBeenCalledOnce();
     expect(store.status).toBe('unauthenticated');
   });
 
-  it('loads the profile on a successful refresh regardless of caller', async () => {
-    mocks.refreshTokens.mockResolvedValue({});
+  it('hands the profile to the rest of the app once the session checks out', async () => {
+    const profile = { id: 'user-1' };
+    mocks.fetchSession.mockResolvedValue(profile);
+    const login = vi.fn();
+    mocks.bus?.on('login', login);
     const store = useAuthStore();
 
-    // Bypasses init() entirely, mimicking a proactive/background refresh
-    // succeeding — the profile must still get loaded, not depend on init().
-    await store.refreshTokens();
+    await expect(store.checkSession()).resolves.toBe('authenticated');
 
-    expect(mocks.fetchProfile).toHaveBeenCalledOnce();
+    expect(store.status).toBe('authenticated');
+    expect(login).toHaveBeenCalledWith(profile);
   });
 });
 

@@ -16,7 +16,7 @@ export const useOrganizationsStore = defineStore('organizations', () => {
   const profileStore = useProfileStore();
   const organizations = useCollection<Organization>({
     name: 'organization',
-    fetch: () => api.fetchOrganizations({ view: 'assigned' }),
+    fetch: () => api.fetchAssignedOrganizations(),
   });
 
   // The list and the detail view hold separate copies, so a change made through

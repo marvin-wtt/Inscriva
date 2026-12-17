@@ -1,13 +1,21 @@
 import { z, type ZodType } from 'zod';
 import { PasswordSchema } from '#core/validation/helper';
-import type { LoginData } from '@inscriva/common/entities';
+import { refinePasswordContext } from '#core/validation/password';
+import type {
+  AuthConfirmData,
+  LoginData,
+  PasskeyLoginData,
+} from '@inscriva/common/entities';
+import { authenticationResponse } from '#app/passkey/passkey.validation';
 
 const register = z.object({
-  body: z.object({
-    name: z.string(),
-    email: z.email(),
-    password: PasswordSchema,
-  }),
+  body: z
+    .object({
+      name: z.string(),
+      email: z.email(),
+      password: PasswordSchema,
+    })
+    .superRefine(refinePasswordContext),
 });
 
 const login = z.object({
@@ -26,16 +34,22 @@ const verifyOTP = z.object({
   }),
 });
 
-const logout = z.object({
+const loginWithPasskey = z.object({
   body: z.object({
-    refreshToken: z.string().optional(),
-  }),
+    response: authenticationResponse,
+    remember: z.boolean().default(false),
+  }) satisfies ZodType<PasskeyLoginData>,
 });
 
-const refreshTokens = z.object({
-  body: z.object({
-    refreshToken: z.string().optional(),
-  }),
+const confirm = z.object({
+  body: z.union([
+    z.object({
+      password: z.string(),
+      // Either a 6-digit TOTP or a longer recovery code.
+      otp: z.string().min(6).optional(),
+    }),
+    z.object({ response: authenticationResponse }),
+  ]) satisfies ZodType<AuthConfirmData>,
 });
 
 const forgotPassword = z.object({
@@ -45,14 +59,22 @@ const forgotPassword = z.object({
 });
 
 const resetPassword = z.object({
-  body: z.object({
-    token: z.string(),
-    email: z.email(),
-    password: PasswordSchema,
-  }),
+  body: z
+    .object({
+      token: z.string(),
+      email: z.email(),
+      password: PasswordSchema,
+    })
+    .superRefine(refinePasswordContext),
 });
 
 const verifyEmail = z.object({
+  body: z.object({
+    token: z.string(),
+  }),
+});
+
+const emailChange = z.object({
   body: z.object({
     token: z.string(),
   }),
@@ -68,10 +90,11 @@ export default {
   register,
   login,
   verifyOTP,
-  logout,
-  refreshTokens,
+  loginWithPasskey,
+  confirm,
   forgotPassword,
   resetPassword,
   verifyEmail,
+  emailChange,
   sendEmailVerification,
 };

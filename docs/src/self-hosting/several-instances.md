@@ -39,7 +39,7 @@ browsers connected to the instance that made it.
 **Files are shared.** Replicas on one host can share the `storage` volume.
 Instances on several hosts need [S3 storage](./storage#s3-compatible-storage).
 
-**Every instance has the same settings**, above all `JWT_SECRET`,
+**Every instance has the same settings**, above all
 `CSRF_SECRET`, `TOTP_RECOVERY_CODE_SECRET`, `STORAGE_ENCRYPTION_KEYS` and
 `APP_URL`. Mismatched secrets sign users out at random and leave files
 unreadable.

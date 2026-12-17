@@ -1,53 +1,33 @@
 <template>
   <q-page
-    v-if="state !== 'open'"
-    class="row items-center justify-center"
-    :class="quasar.screen.gt.xs ? 'content-center' : ''"
+    v-if="state === 'checking'"
+    class="flex flex-center"
+    :style-fn="() => ({})"
   >
     <q-spinner
-      v-if="state === 'checking'"
       color="primary"
       size="48px"
     />
-
-    <q-card
-      v-else
-      class="auth-card col-xs-12 col-sm-8 col-md-6 col-lg-4"
-      :flat="quasar.screen.lt.sm"
-    >
-      <div class="auth-card-header">
-        <q-avatar
-          icon="check_circle"
-          color="white"
-          text-color="primary"
-          size="64px"
-          class="auth-card-avatar"
-        />
-      </div>
-
-      <q-card-section
-        class="text-h5 text-weight-bold text-center q-pt-xl q-pb-none"
-      >
-        {{ t('completed.title') }}
-      </q-card-section>
-
-      <q-card-section class="text-center text-body2 text-grey-7">
-        {{ t('completed.message') }}
-      </q-card-section>
-
-      <q-card-actions class="q-px-md q-pb-lg">
-        <q-btn
-          :label="t('action.login')"
-          color="primary"
-          size="lg"
-          class="full-width"
-          :to="{ name: 'login' }"
-          data-test="login"
-          rounded
-        />
-      </q-card-actions>
-    </q-card>
   </q-page>
+
+  <auth-panel
+    v-else-if="state === 'completed'"
+    icon="check_circle"
+    :title="t('completed.title')"
+    :description="t('completed.message')"
+  >
+    <template #actions>
+      <m-btn
+        :label="t('action.login')"
+        :to="{ name: 'login' }"
+        color="primary"
+        size="lg"
+        data-test="login"
+        rounded
+        unelevated
+      />
+    </template>
+  </auth-panel>
 
   <user-registration-form
     v-else
@@ -60,22 +40,20 @@
     @submit="onSubmit"
   >
     <template #before-submit>
-      <q-card-section class="q-pt-none">
-        <q-input
-          v-model="token"
-          :label="t('field.token.label')"
-          :hint="t('field.token.hint')"
-          :rules="[(val?: string) => !!val || t('field.token.rule.required')]"
-          autocomplete="off"
-          data-test="setup-token"
-          outlined
-          rounded
-        >
-          <template #prepend>
-            <q-icon name="vpn_key" />
-          </template>
-        </q-input>
-      </q-card-section>
+      <q-input
+        v-model="token"
+        :label="t('field.token.label')"
+        :hint="t('field.token.hint')"
+        :rules="[(val?: string) => !!val || t('field.token.rule.required')]"
+        autocomplete="off"
+        data-test="setup-token"
+        outlined
+        rounded
+      >
+        <template #prepend>
+          <q-icon name="vpn_key" />
+        </template>
+      </q-input>
     </template>
   </user-registration-form>
 </template>
@@ -83,7 +61,7 @@
 <script lang="ts" setup>
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useQuasar } from 'quasar';
+import AuthPanel from '@/components/auth/AuthPanel.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth-store';
 import { storeToRefs } from 'pinia';
@@ -93,7 +71,6 @@ import UserRegistrationForm, {
 } from '../../components/auth/UserRegistrationForm.vue';
 
 const { t } = useI18n();
-const quasar = useQuasar();
 
 const route = useRoute();
 const router = useRouter();

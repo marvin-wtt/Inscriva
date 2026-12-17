@@ -2,9 +2,10 @@ import type { Prisma, User } from '#generated/prisma/client.js';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
 import { encryptPassword } from '#core/encryption';
-import type {
-  AccountDeletionBlocker,
-  UserUpdateData,
+import {
+  type AccountDeletionBlocker,
+  EMAIL_TAKEN,
+  type UserUpdateData,
 } from '@inscriva/common/entities';
 import { BaseService } from '#core/base/BaseService';
 import { EventService } from '#app/event/event.service';
@@ -19,6 +20,12 @@ const profileAccessInclude = () =>
     eventRoles: true,
     newsletterManagers: true,
     twoFactor: { select: { confirmedAt: true } },
+    _count: {
+      select: {
+        passkeys: true,
+        recoveryCodes: { where: { usedAt: null } },
+      },
+    },
     organizationMembers: {
       include: {
         organization: {
@@ -236,7 +243,9 @@ export class UserService extends BaseService {
       const user = await this.getUserByEmail(data.email);
 
       if (user && user.id !== userId) {
-        throw new ApiError(httpStatus.BAD_REQUEST, 'Email already taken');
+        throw new ApiError(httpStatus.BAD_REQUEST, 'Email already taken', {
+          code: EMAIL_TAKEN,
+        });
       }
     }
 
@@ -290,9 +299,17 @@ export class UserService extends BaseService {
     return this.accountLifecycle.deletionBlockers(userId);
   }
 
+  /** For a user who lost their second factor: TOTP and passkeys alike. */
   async resetTwoFactorById(userId: string) {
-    // Recovery codes are removed by the cascade
-    await this.prisma.userTwoFactor.deleteMany({ where: { userId } });
+    await this.prisma.$transaction([
+      this.prisma.userTwoFactor.deleteMany({ where: { userId } }),
+      this.prisma.twoFactorRecoveryCode.deleteMany({ where: { userId } }),
+      this.prisma.userPasskey.deleteMany({ where: { userId } }),
+      this.prisma.session.updateMany({
+        where: { userId },
+        data: { secondFactor: false },
+      }),
+    ]);
 
     return this.prisma.user.findUniqueOrThrow({
       where: { id: userId },

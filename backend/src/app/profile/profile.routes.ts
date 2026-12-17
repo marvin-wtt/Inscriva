@@ -1,4 +1,4 @@
-import { auth } from '#core/auth/auth.middleware';
+import { auth, recentAuth } from '#core/auth/auth.middleware';
 import { ProfileController } from '#app/profile/profile.controller';
 import { controller } from '#core/router/bindController';
 import { ModuleRouter } from '#core/router/ModuleRouter';
@@ -12,14 +12,27 @@ export class ProfileRouter extends ModuleRouter {
   protected defineRoutes() {
     const profileController = resolve(ProfileController);
 
-    this.router.use(auth());
-
-    this.router.get('/', controller(profileController, 'show'));
+    // Read while confirming, to offer the user's second factors
+    this.router.get(
+      '/',
+      auth({ secondFactor: 'confirm' }),
+      controller(profileController, 'show'),
+    );
     this.router.get(
       '/deletion-blockers',
+      auth({ secondFactor: 'setup' }),
       controller(profileController, 'deletionBlockers'),
     );
-    this.router.patch('/', controller(profileController, 'update'));
-    this.router.delete('/', controller(profileController, 'destroy'));
+    this.router.patch(
+      '/',
+      auth({ secondFactor: 'setup' }),
+      controller(profileController, 'update'),
+    );
+    this.router.delete(
+      '/',
+      auth({ secondFactor: 'setup' }),
+      recentAuth(),
+      controller(profileController, 'destroy'),
+    );
   }
 }

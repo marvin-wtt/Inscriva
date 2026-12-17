@@ -1,73 +1,29 @@
 <template>
-  <q-page class="row justify-center content-center">
-    <q-card
-      class="auth-card col-xs-12 col-sm-8 col-md-6 col-lg-4"
-      :flat="quasar.screen.lt.sm"
-    >
-      <div class="auth-card-header">
-        <q-avatar
-          icon="mark_email_unread"
-          color="white"
-          text-color="primary"
-          size="64px"
-          class="auth-card-avatar"
-        />
-      </div>
-
-      <q-form
-        class="column no-wrap"
-        @submit="sendVerificationEmail"
-      >
-        <q-card-section
-          class="text-h5 text-weight-bold text-center q-pt-xl q-pb-xs"
-        >
-          {{ t('title') }}
-        </q-card-section>
-
-        <q-card-section
-          class="text-subtitle2 text-center text-grey-7 q-pt-none q-pb-sm"
-        >
-          {{ t('description') }}
-        </q-card-section>
-
-        <q-card-actions class="q-px-md q-pb-none">
-          <q-btn
-            :label="
-              countdown > 0
-                ? t('action.resendIn', { time: countdown })
-                : t('action.resend')
-            "
-            type="submit"
-            :loading
-            :disabled="countdown > 0"
-            color="primary"
-            size="lg"
-            class="full-width"
-            rounded
-          />
-        </q-card-actions>
-
-        <q-card-section
-          v-if="error"
-          class="text-negative text-center text-bold q-py-sm"
-        >
-          {{ error }}
-        </q-card-section>
-
-        <q-card-section class="text-center q-pt-sm q-pb-lg">
-          <q-btn
-            color="primary"
-            size="lg"
-            class="full-width"
-            :label="t('action.login')"
-            :to="{ name: 'login' }"
-            rounded
-            outline
-          />
-        </q-card-section>
-      </q-form>
-    </q-card>
-  </q-page>
+  <auth-panel
+    icon="mark_email_unread"
+    :title="t('title')"
+    :description="t('description')"
+    :back="{ name: 'login' }"
+    :error
+    @submit="sendVerificationEmail"
+  >
+    <template #actions>
+      <m-btn
+        :label="
+          countdown > 0
+            ? t('action.resendIn', { time: countdown })
+            : t('action.resend')
+        "
+        type="submit"
+        :loading
+        :disable="countdown > 0"
+        color="primary"
+        size="lg"
+        rounded
+        tonal
+      />
+    </template>
+  </auth-panel>
 </template>
 
 <script lang="ts" setup>
@@ -75,9 +31,8 @@ import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/stores/auth-store';
 import { storeToRefs } from 'pinia';
-import { useQuasar } from 'quasar';
+import AuthPanel from '@/components/auth/AuthPanel.vue';
 
-const quasar = useQuasar();
 const { t } = useI18n();
 
 const authStore = useAuthStore();
@@ -117,46 +72,41 @@ async function sendVerificationEmail() {
 </script>
 
 <i18n lang="yaml" locale="en">
-title: 'Verify your email'
-description: 'We have sent a verification email to your email address. Please click on the link in the email to verify your account.'
+title: 'Check your inbox'
+description: 'We sent you a link to confirm your email address. Open it and you can sign in right after. Nothing arrived? Check your spam folder or send it again.'
 action:
-  login: 'Login'
-  resend: 'Resend'
-  resendIn: 'Resend in {time}s'
+  resend: 'Send again'
+  resendIn: 'Send again in {time}s'
 </i18n>
 
 <i18n lang="yaml" locale="de">
-title: 'E-Mail bestätigen'
-description: 'Wir haben eine Bestätigungs-E-Mail an deine Adresse gesendet. Bitte klicke auf den Link, um dein Konto zu verifizieren.'
+title: 'Schau in dein Postfach'
+description: 'Wir haben dir einen Link geschickt, mit dem du deine E-Mail-Adresse bestätigst. Öffne ihn, danach kannst du dich direkt anmelden. Nichts angekommen? Schau in deinen Spam-Ordner oder lass ihn dir erneut senden.'
 action:
-  login: 'Anmelden'
   resend: 'Erneut senden'
   resendIn: 'Erneut senden in {time}s'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-title: 'Vérifiez votre adresse e-mail'
-description: 'Nous vous avons envoyé un e-mail de vérification à votre adresse. Veuillez cliquer sur le lien pour vérifier votre compte.'
+title: 'Consulte ta boîte mail'
+description: 'Nous t’avons envoyé un lien pour confirmer ton adresse e-mail. Ouvre-le et tu pourras te connecter juste après. Rien reçu ? Vérifie tes spams ou renvoie-le.'
 action:
-  login: 'Connexion'
   resend: 'Renvoyer'
   resendIn: 'Renvoyer dans {time}s'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-title: 'Potwierdź adres e-mail'
-description: 'Wysłaliśmy wiadomość potwierdzającą na Twój adres e-mail. Kliknij w link, aby zweryfikować swoje konto.'
+title: 'Sprawdź skrzynkę'
+description: 'Wysłaliśmy Ci link do potwierdzenia adresu e-mail. Otwórz go, a zaraz potem możesz się zalogować. Nic nie dotarło? Sprawdź folder spam lub wyślij link ponownie.'
 action:
-  login: 'Zaloguj się'
   resend: 'Wyślij ponownie'
   resendIn: 'Wyślij ponownie za {time}s'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-title: 'Potvrďte e-mail'
-description: 'Odeslali jsme potvrzovací e-mail na vaši adresu. Klikněte na odkaz pro ověření vašeho účtu.'
+title: 'Mrkni do schránky'
+description: 'Poslali jsme ti odkaz pro potvrzení e-mailové adresy. Otevři ho a hned potom se můžeš přihlásit. Nic nepřišlo? Zkontroluj složku se spamem nebo si ho pošli znovu.'
 action:
-  login: 'Přihlásit se'
-  resend: 'Znovu odeslat'
-  resendIn: 'Znovu odeslat za {time}s'
+  resend: 'Poslat znovu'
+  resendIn: 'Poslat znovu za {time}s'
 </i18n>

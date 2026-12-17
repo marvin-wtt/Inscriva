@@ -7,22 +7,11 @@ const update = z.object({
     .object({
       email: z.email(),
       password: PasswordSchema,
-      currentPassword: z.string(),
       name: z.string(),
       locale: LocaleSchema,
     })
     .strict()
-    .partial()
-    .superRefine((val, ctx) => {
-      const passwordRequired = val.password ?? val.email;
-      if (passwordRequired && !val.currentPassword) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'Missing current password',
-          input: val.currentPassword,
-        });
-      }
-    }) satisfies ZodType<ProfileUpdateData>,
+    .partial() satisfies ZodType<ProfileUpdateData>,
 });
 
 export default { update };

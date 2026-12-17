@@ -1,12 +1,12 @@
-import fs from "node:fs/promises";
-import path from "node:path";
-import type { Locator } from "@playwright/test";
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import type { Locator } from '@playwright/test';
 
 const MIME_TYPES: Record<string, string> = {
-  ".pdf": "application/pdf",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".png": "image/png",
+  '.pdf': 'application/pdf',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
 };
 
 /**
@@ -26,8 +26,8 @@ export async function dropFiles(
   const files = await Promise.all(
     filePaths.map(async (filePath) => ({
       name: path.basename(filePath),
-      type: MIME_TYPES[path.extname(filePath).toLowerCase()] ?? "",
-      data: (await fs.readFile(filePath)).toString("base64"),
+      type: MIME_TYPES[path.extname(filePath).toLowerCase()] ?? '',
+      data: (await fs.readFile(filePath)).toString('base64'),
     })),
   );
 
@@ -46,8 +46,8 @@ export async function dropFiles(
     return dataTransfer;
   }, files);
 
-  await target.dispatchEvent("dragenter", { dataTransfer });
-  await target.dispatchEvent("dragover", { dataTransfer });
-  await target.dispatchEvent("drop", { dataTransfer });
+  await target.dispatchEvent('dragenter', { dataTransfer });
+  await target.dispatchEvent('dragover', { dataTransfer });
+  await target.dispatchEvent('drop', { dataTransfer });
   await dataTransfer.dispose();
 }

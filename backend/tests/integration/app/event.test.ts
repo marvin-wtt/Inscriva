@@ -175,7 +175,7 @@ const createEventWithManagerAndToken = async (
     user: { connect: { id: user.id } },
     role,
   });
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
 
   return {
     event,
@@ -212,7 +212,7 @@ const createEventCreatorToken = async () => {
   const user = await UserFactory.create();
   await joinEventCreationOrganization(user.id);
 
-  return generateAccessToken(user);
+  return await generateAccessToken(user);
 };
 
 describe('/api/v1/events', () => {
@@ -363,7 +363,7 @@ describe('/api/v1/events', () => {
     });
 
     describe('query', () => {
-      it('should respond with all events if view is "all" and user is admin', async () => {
+      it('GET /admin/events should respond with all events for an admin', async () => {
         await EventFactory.create(eventListed);
         await EventFactory.create(eventUnlisted);
         await EventFactory.create(eventUnlisted);
@@ -371,13 +371,10 @@ describe('/api/v1/events', () => {
         const user = await UserFactory.create({
           role: 'ADMIN',
         });
-        const accessToken = generateAccessToken(user);
+        const accessToken = await generateAccessToken(user);
 
         const { body } = await request()
-          .get(`/api/v1/events/`)
-          .query({
-            view: 'all',
-          })
+          .get(`/api/v1/admin/events/`)
           .auth(accessToken, { type: 'bearer' })
           .send()
           .expect(200);
@@ -386,53 +383,38 @@ describe('/api/v1/events', () => {
         expect(body.data.length).toBe(3);
       });
 
-      it('should respond with `401` status code when view is "all" and user is unauthenticated', async () => {
+      it('GET /admin/events should respond with `401` status code when unauthenticated', async () => {
         await EventFactory.create(eventListed);
         await EventFactory.create(eventUnlisted);
         await EventFactory.create(eventUnlisted);
 
-        await request()
-          .get(`/api/v1/events/`)
-          .query({
-            view: 'all',
-          })
-          .send()
-          .expect(401);
+        await request().get(`/api/v1/admin/events/`).send().expect(401);
       });
 
-      it('should respond with `403` status code when view is "all" and user is not an admin', async () => {
+      it('GET /admin/events should respond with `403` status code for a non-admin', async () => {
         await EventFactory.create(eventListed);
         await EventFactory.create(eventUnlisted);
         await EventFactory.create(eventUnlisted);
 
         const user = await UserFactory.create();
-        const accessToken = generateAccessToken(user);
+        const accessToken = await generateAccessToken(user);
 
         await request()
-          .get(`/api/v1/events/`)
-          .query({
-            view: 'all',
-          })
+          .get(`/api/v1/admin/events/`)
           .auth(accessToken, { type: 'bearer' })
           .send()
           .expect(403);
       });
 
-      it('should respond with `401` status code when view is "assigned" and user is unauthenticated', async () => {
+      it('GET /profile/events should respond with `401` status code when unauthenticated', async () => {
         await EventFactory.create(eventListed);
         await EventFactory.create(eventUnlisted);
         await EventFactory.create(eventUnlisted);
 
-        await request()
-          .get(`/api/v1/events/`)
-          .query({
-            view: 'assigned',
-          })
-          .send()
-          .expect(401);
+        await request().get(`/api/v1/profile/events/`).send().expect(401);
       });
 
-      it('should respond with assigned events when view is "assigned" and user is not an admin', async () => {
+      it('GET /profile/events should respond with the events assigned to the user', async () => {
         const event1 = await EventFactory.create(eventUnlisted);
         const event2 = await EventFactory.create(eventUnlisted);
         const event3 = await EventFactory.create(eventUnlisted);
@@ -461,13 +443,10 @@ describe('/api/v1/events', () => {
           user: { connect: { id: otherUser.id } },
         });
 
-        const accessToken = generateAccessToken(user);
+        const accessToken = await generateAccessToken(user);
 
         const { body } = await request()
-          .get(`/api/v1/events/`)
-          .query({
-            view: 'assigned',
-          })
+          .get(`/api/v1/profile/events/`)
           .auth(accessToken, { type: 'bearer' })
           .send()
           .expect(200);
@@ -2328,7 +2307,7 @@ describe('/api/v1/events', () => {
       const { body } = await request()
         .patch(`/api/v1/events/${event.id}/organization`)
         .send({ organizationId: organization.id })
-        .auth(generateAccessToken(admin), { type: 'bearer' })
+        .auth(await generateAccessToken(admin), { type: 'bearer' })
         .expect(200);
 
       expect(body).toHaveProperty('data.listed', true);
@@ -2350,7 +2329,7 @@ describe('/api/v1/events', () => {
       await request()
         .patch(`/api/v1/events/${event.id}/organization`)
         .send({ organizationId: organization.id })
-        .auth(generateAccessToken(admin), { type: 'bearer' })
+        .auth(await generateAccessToken(admin), { type: 'bearer' })
         .expect(200);
 
       const { body } = await request()

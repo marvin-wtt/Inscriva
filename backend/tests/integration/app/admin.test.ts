@@ -13,14 +13,14 @@ import { generateAccessToken } from './utils/token.js';
 describe('/api/v1/admin/overview', () => {
   const createAdminWithToken = async () => {
     const user = await UserFactory.create({ role: 'ADMIN' });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return { user, accessToken };
   };
 
   const createUserWithToken = async () => {
     const user = await UserFactory.create({ role: 'USER' });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return { user, accessToken };
   };
@@ -39,7 +39,7 @@ describe('/api/v1/admin/overview', () => {
         .expect(403);
     });
 
-    it('should respond with `403` and ADMIN_2FA_REQUIRED for an admin without 2FA', async () => {
+    it('should respond with `403` and SECOND_FACTOR_SETUP_REQUIRED for an admin without 2FA', async () => {
       const user = await UserFactory.create({
         role: 'ADMIN',
         twoFactor: undefined,
@@ -47,10 +47,12 @@ describe('/api/v1/admin/overview', () => {
 
       const { body } = await request()
         .get('/api/v1/admin/overview')
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user, { secondFactor: false }), {
+          type: 'bearer',
+        })
         .expect(403);
 
-      expect(body.errorCode).toBe('ADMIN_2FA_REQUIRED');
+      expect(body.errorCode).toBe('SECOND_FACTOR_SETUP_REQUIRED');
     });
 
     it('should respond with `200` status code and the overview shape for admin', async () => {

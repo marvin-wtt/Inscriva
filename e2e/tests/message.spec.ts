@@ -1,4 +1,5 @@
 import { test, expect } from '../support/fixtures';
+import { signIn } from '../support/auth';
 import { waitForMessageBySentTo } from '../support/maildev';
 
 test.describe('message', () => {
@@ -7,12 +8,7 @@ test.describe('message', () => {
   }) => {
     const eventId = '01JHP0CXJFR4MQS8SF1HQJCY38';
 
-    await page.goto('/login');
-    const loginForm = page.getByTestId('login-form');
-    await loginForm.getByTestId('email').fill('john@example.com');
-    await loginForm.getByTestId('password').fill('password');
-    await loginForm.getByTestId('submit').click();
-    await expect(page).toHaveURL(/\/management\/events$/);
+    await signIn(page, 'john@example.com');
 
     await page.goto(`/management/events/${eventId}/contact`);
 

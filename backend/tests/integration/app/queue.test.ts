@@ -6,13 +6,13 @@ import { generateAccessToken } from './utils/token.js';
 describe('/api/v1/admin/queues', () => {
   const createAdminWithToken = async () => {
     const user = await UserFactory.create({ role: 'ADMIN' });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
     return { user, accessToken };
   };
 
   const createUserWithToken = async () => {
     const user = await UserFactory.create({ role: 'USER' });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
     return { user, accessToken };
   };
 

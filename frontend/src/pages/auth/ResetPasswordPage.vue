@@ -1,118 +1,55 @@
 <template>
-  <q-page class="row justify-center content-center">
-    <q-card
-      class="auth-card col-xs-12 col-sm-8 col-md-6 col-lg-4"
-      :flat="quasar.screen.lt.sm"
-    >
-      <div class="auth-card-header">
-        <q-avatar
-          icon="vpn_key"
-          color="white"
-          text-color="primary"
-          size="64px"
-          class="auth-card-avatar"
-        />
-      </div>
+  <auth-panel
+    icon="key"
+    :title="t('title')"
+    :description="t('description')"
+    :back="{ name: 'login' }"
+    :error
+    data-test="reset-password-form"
+    @submit="resetPassword"
+  >
+    <password-input
+      v-model="password"
+      :label="t('field.password.label')"
+      :email
+      :disable="loading"
+      policy
+      data-test="password"
+    />
 
-      <q-form
-        class="column no-wrap"
-        data-test="reset-password-form"
-        @submit="resetPassword"
-      >
-        <q-card-section
-          class="text-h5 text-weight-bold text-center q-pt-xl q-pb-xs"
-        >
-          {{ t('title') }}
-        </q-card-section>
-
-        <q-card-section
-          class="text-subtitle2 text-center text-grey-7 q-pt-none q-pb-sm"
-        >
-          {{ t('description') }}
-        </q-card-section>
-
-        <q-card-section class="q-gutter-md q-pt-xs">
-          <q-input
-            v-model="password"
-            :label="t('field.password.label')"
-            type="password"
-            autocomplete="new-password"
-            :rules="[
-              (val?: string) => !!val || t('field.password.rules.required'),
-            ]"
-            hide-bottom-space
-            data-test="password"
-            outlined
-            rounded
-          >
-            <template #prepend>
-              <q-icon name="key" />
-            </template>
-          </q-input>
-
-          <q-input
-            v-model="confirmPassword"
-            :label="t('field.confirm-password.label')"
-            type="password"
-            autocomplete="new-password"
-            :disable="loading"
-            :rules="[
-              (val?: string) =>
-                val === password || t('field.confirm-password.rule.identical'),
-            ]"
-            hide-bottom-space
-            data-test="confirm-password"
-            outlined
-            rounded
-          >
-            <template #prepend>
-              <q-icon name="key" />
-            </template>
-          </q-input>
-        </q-card-section>
-
-        <q-card-actions class="q-px-md q-pb-none">
-          <q-btn
-            :label="t('action.register')"
-            type="submit"
-            :loading
-            color="primary"
-            size="lg"
-            class="full-width"
-            data-test="submit"
-            rounded
-          />
-        </q-card-actions>
-
-        <q-card-section
-          v-if="error"
-          class="text-negative text-center text-bold q-py-sm"
-          data-test="error"
-        >
-          {{ error }}
-        </q-card-section>
-
-        <div class="q-pb-lg" />
-      </q-form>
-    </q-card>
-  </q-page>
+    <template #actions>
+      <m-btn
+        :label="t('action.save')"
+        type="submit"
+        :loading
+        color="primary"
+        size="lg"
+        data-test="submit"
+        rounded
+        unelevated
+      />
+    </template>
+  </auth-panel>
 </template>
 
 <script lang="ts" setup>
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/auth-store';
 import { storeToRefs } from 'pinia';
-import { useQuasar } from 'quasar';
+import AuthPanel from '@/components/auth/AuthPanel.vue';
+import PasswordInput from '@/components/auth/PasswordInput.vue';
 
-const quasar = useQuasar();
 const { t } = useI18n();
+const route = useRoute();
 
 const authStore = useAuthStore();
 const { isLoading: loading, error } = storeToRefs(authStore);
 
+const email =
+  typeof route.query.email === 'string' ? route.query.email : undefined;
 const password = ref<string>('');
-const confirmPassword = ref<string>('');
 
 // Suppress any previous errors
 authStore.reset();
@@ -123,96 +60,51 @@ function resetPassword() {
 </script>
 
 <i18n lang="yaml" locale="en">
-title: 'Reset Password'
-
-description: 'Create a new password to regain access to your account.'
-
+title: 'Choose a new password'
+description: 'Pick one you don’t use for other sites.'
 field:
   password:
-    label: 'New Password'
-    rule:
-      required: 'You must provide a valid password'
-  confirm-password:
-    label: 'Confirm Password'
-    rule:
-      identical: 'Password does not match'
-
+    label: 'New password'
 action:
-  register: 'Reset Password'
+  save: 'Save password'
 </i18n>
 
 <i18n lang="yaml" locale="de">
-title: 'Passwort zurücksetzen'
-
-description: 'Erstelle ein neues Passwort, um wieder Zugriff auf dein Konto zu erhalten.'
-
+title: 'Neues Passwort wählen'
+description: 'Nimm eines, das du nirgendwo sonst verwendest.'
 field:
   password:
     label: 'Neues Passwort'
-    rule:
-      required: 'Du musst ein gültiges Passwort angeben'
-  confirm-password:
-    label: 'Passwort bestätigen'
-    rule:
-      identical: 'Passwort stimmt nicht überein'
-
 action:
-  register: 'Passwort zurücksetzen'
+  save: 'Passwort speichern'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-title: 'Réinitialiser le mot de passe'
-
-description: "Créez un nouveau mot de passe pour retrouver l'accès à votre compte."
-
+title: 'Choisir un nouveau mot de passe'
+description: 'Choisissez-en un que vous n’utilisez sur aucun autre site.'
 field:
   password:
     label: 'Nouveau mot de passe'
-    rule:
-      required: 'Vous devez fournir un mot de passe valide'
-  confirm-password:
-    label: 'Confirmer le mot de passe'
-    rule:
-      identical: 'Les mots de passe ne correspondent pas'
-
 action:
-  register: 'Réinitialiser le mot de passe'
+  save: 'Enregistrer le mot de passe'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-title: 'Zresetuj hasło'
-
-description: 'Utwórz nowe hasło, aby odzyskać dostęp do swojego konta.'
-
+title: 'Ustaw nowe hasło'
+description: 'Wybierz hasło, którego nie używasz na innych stronach.'
 field:
   password:
     label: 'Nowe hasło'
-    rule:
-      required: 'Musisz podać prawidłowe hasło'
-  confirm-password:
-    label: 'Potwierdź hasło'
-    rule:
-      identical: 'Hasła nie są identyczne'
-
 action:
-  register: 'Zresetuj hasło'
+  save: 'Zapisz hasło'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-title: 'Obnovení hesla'
-
-description: 'Vytvořte nové heslo, abyste znovu získali přístup ke svému účtu.'
-
+title: 'Zvolte nové heslo'
+description: 'Vyberte heslo, které nepoužíváte na jiných stránkách.'
 field:
   password:
     label: 'Nové heslo'
-    rule:
-      required: 'Musíte zadat platné heslo'
-  confirm-password:
-    label: 'Potvrďte heslo'
-    rule:
-      identical: 'Hesla se neshodují'
-
 action:
-  register: 'Obnovit heslo'
+  save: 'Uložit heslo'
 </i18n>

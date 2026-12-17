@@ -24,7 +24,7 @@ const router = createRouter()
   .use(extensions)
 
   // authentication
-  .use(passport.authenticate(['jwt', 'anonymous'], { session: false }))
+  .use(passport.authenticate(['session', 'anonymous'], { session: false }))
 
   // the authenticated user, for the audit log
   .use(authenticatedUserContext)

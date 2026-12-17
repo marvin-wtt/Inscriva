@@ -1,5 +1,85 @@
 export default {
   email: {
+    confirmEmailChange: {
+      subject: 'Bestätige deine neue E-Mail-Adresse',
+      preview: 'Bestätige deine neue Adresse, um sie zu verwenden.',
+      text: {
+        title: 'Bestätige deine neue E-Mail-Adresse',
+        information:
+          'Die E-Mail-Adresse deines Kontos soll zu {{email}} wechseln. Bitte bestätige sie, damit dein Konto zu dieser Adresse wechseln kann.',
+        button: 'E-Mail-Adresse bestätigen',
+        accidental:
+          'Hast du das nicht angefordert? Ignoriere diese E-Mail einfach. Es ändert sich nichts.',
+      },
+      footer: {
+        cause:
+          '$t(email:footer.cause) diese Adresse als neue Adresse eines Kontos eingetragen wurde.',
+      },
+    },
+
+    securityNotice: {
+      button: 'Passwort zurücksetzen',
+      accidental:
+        'Warst du das nicht? Setze sofort dein Passwort zurück und prüfe deine Sicherheitseinstellungen.',
+      cause:
+        '$t(email:footer.cause) sich die Sicherheitseinstellungen deines Kontos geändert haben.',
+      passwordChanged: {
+        subject: 'Dein Passwort wurde geändert',
+        information:
+          'Das Passwort deines Kontos wurde geändert. Warst du das, musst du nichts tun.',
+      },
+      twoFactorEnabled: {
+        subject: 'Zwei-Faktor-Authentifizierung ist an',
+        information:
+          'Für dein Konto wurde die Zwei-Faktor-Authentifizierung eingeschaltet. Warst du das, musst du nichts tun.',
+      },
+      twoFactorDisabled: {
+        subject: 'Zwei-Faktor-Authentifizierung ist aus',
+        information:
+          'Für dein Konto wurde die Zwei-Faktor-Authentifizierung ausgeschaltet. Warst du das, musst du nichts tun.',
+      },
+      recoveryCodesRegenerated: {
+        subject: 'Neue Wiederherstellungscodes erstellt',
+        information:
+          'Für dein Konto wurden neue Wiederherstellungscodes erstellt; die alten gelten nicht mehr. Warst du das, musst du nichts tun.',
+      },
+      passkeyAdded: {
+        subject: 'Ein Passkey wurde hinzugefügt',
+        information:
+          'Deinem Konto wurde ein Passkey hinzugefügt. Warst du das, musst du nichts tun.',
+      },
+      passkeyRemoved: {
+        subject: 'Ein Passkey wurde entfernt',
+        information:
+          'Von deinem Konto wurde ein Passkey entfernt. Warst du das, musst du nichts tun.',
+      },
+      emailChanged: {
+        subject: 'Deine E-Mail-Adresse wurde geändert',
+        information:
+          'Die E-Mail-Adresse deines Kontos wurde zu {{email}} geändert, E-Mails kommen also nicht mehr hier an. Warst du das, musst du nichts tun.',
+        button: 'Anmelden',
+        accidental:
+          'Warst du das nicht? Wende dich sofort an einen Administrator: Ein Passwort-Reset ginge jetzt an die neue Adresse.',
+      },
+    },
+
+    accountExists: {
+      subject: 'Du hast bereits ein Konto',
+      preview: 'Jemand wollte mit dieser Adresse ein Konto erstellen.',
+      text: {
+        title: 'Du hast bereits ein Konto',
+        information:
+          'Jemand wollte mit dieser E-Mail-Adresse ein neues Konto erstellen. Du hast schon eins: Melde dich an oder setze dein Passwort zurück, falls du es vergessen hast.',
+        button: 'Anmelden',
+        accidental:
+          'Das warst nicht du? Ignoriere diese E-Mail einfach. Es hat sich nichts geändert.',
+      },
+      footer: {
+        cause:
+          '$t(email:footer.cause) jemand mit dieser Adresse ein Konto erstellen wollte.',
+      },
+    },
+
     resetPassword: {
       subject: 'Setze dein Passwort zurück',
       preview: 'Wähle ein neues Passwort, um wieder Zugriff zu bekommen.',
@@ -19,11 +99,11 @@ export default {
 
     verifyEmail: {
       subject: 'Bestätige deine E-Mail-Adresse',
-      preview: 'Ein Klick und dein Konto ist startklar.',
+      preview: 'Bestätige deine Adresse, um dein Konto fertig einzurichten.',
       text: {
         title: 'Bestätige deine E-Mail-Adresse',
         information:
-          'Nur noch ein Schritt: Bestätige, dass diese Adresse dir gehört. Danach kannst du dich direkt anmelden.',
+          'Danke, dass du ein Konto erstellt hast. Bitte bestätige deine E-Mail-Adresse, um es fertig einzurichten. Danach kannst du dich direkt anmelden.',
         button: 'E-Mail-Adresse bestätigen',
         accidental:
           'Du hast kein Konto erstellt? Dann ignoriere diese E-Mail einfach.',

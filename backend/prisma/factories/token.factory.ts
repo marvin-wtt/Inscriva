@@ -13,8 +13,10 @@ export const TokenFactory = {
         years: 1,
       }),
       blacklisted: false,
-      token: faker.string.alphanumeric({
-        length: 24,
+      tokenHash: faker.string.hexadecimal({
+        length: 64,
+        casing: 'lower',
+        prefix: '',
       }),
       type: faker.helpers.enumValue(TokenType),
       ...data,

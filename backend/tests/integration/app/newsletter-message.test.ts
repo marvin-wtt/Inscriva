@@ -22,7 +22,7 @@ const BASE = '/api/v1/newsletters';
 
 const createNewsletterWithManager = async () => {
   const user = await UserFactory.create();
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
 
   const newsletter = await NewsletterFactory.create({
     managers: { create: { userId: user.id, role: 'OWNER' } },
@@ -33,7 +33,7 @@ const createNewsletterWithManager = async () => {
 
 const createNewsletterWithRole = async (role: NewsletterManagerRole) => {
   const user = await UserFactory.create();
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
     managers: { create: { userId: user.id, role } },
   });
@@ -129,7 +129,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should respond with `403` when user is not a manager of the newsletter', async () => {
       const newsletter = await NewsletterFactory.create();
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .get(`${BASE}/${newsletter.id}/messages`)
@@ -139,7 +139,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
 
     it('should respond with `404` when newsletter does not exist', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .get(`${BASE}/${ulid()}/messages`)
@@ -190,7 +190,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should respond with `403` when the organization is not verified', async () => {
       // Set-up is allowed before moderation; sending is the gated action.
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       const newsletter = await NewsletterFactory.create({
         organization: {
           create: OrganizationFactory.build({ verificationStatus: 'PENDING' }),
@@ -259,7 +259,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
 
     it('should send newsletter message when newsletter has no replyTo', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       const newsletter = await NewsletterFactory.create({
         replyTo: null,
         managers: { create: { userId: user.id } },
@@ -534,7 +534,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should respond with `403` when user is not a manager', async () => {
       const newsletter = await NewsletterFactory.create();
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post(`${BASE}/${newsletter.id}/messages`)
@@ -545,7 +545,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
 
     it('should respond with `404` when newsletter does not exist', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post(`${BASE}/${ulid()}/messages`)
@@ -627,7 +627,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
         newsletter: { connect: { id: newsletter.id } },
       });
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .delete(`${BASE}/${newsletter.id}/messages/${message.id}`)
@@ -637,7 +637,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
 
     it('should respond with `404` when newsletter does not exist', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .delete(`${BASE}/${ulid()}/messages/${ulid()}`)

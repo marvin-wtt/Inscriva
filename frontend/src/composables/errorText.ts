@@ -1,6 +1,7 @@
 import { useI18n } from 'vue-i18n';
 import { hasMessage } from '@/composables/errorChecker';
 import { isAPIServiceError } from '@/services/APIService';
+import { PASSWORD_TOO_COMMON } from '@inscriva/common/domain/password';
 
 // Turns any thrown value into text for the user: the API's own message where
 // there is one, otherwise a generic one.
@@ -17,9 +18,13 @@ export function useErrorExtractor() {
     }
 
     // The body may be empty or not JSON (e.g. a proxy's error page).
-    const message: unknown = (
-      err.response.data as { message?: unknown } | null | undefined
-    )?.message;
+    const body = err.response.data as
+      { message?: unknown; errorCode?: unknown } | null | undefined;
+    if (body?.errorCode === PASSWORD_TOO_COMMON) {
+      return t('service.passwordTooCommon');
+    }
+
+    const message: unknown = body?.message;
     return typeof message === 'string' && message.length > 0
       ? message
       : err.response.statusText || t('service.unknown');

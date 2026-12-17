@@ -36,12 +36,12 @@ The file uses the published image, so nothing is built on your server.
 Coolify lists every variable of `compose.yaml` under _Environment Variables_.
 The required ones are marked and must be set before deploying:
 
-| Variable                                                 | Value                                                   |
-| -------------------------------------------------------- | ------------------------------------------------------- |
-| `APP_URL`                                                | The public address, e.g. `https://events.example.org`   |
-| `DATABASE_URL`                                           | The database's internal URL from step 1                 |
-| `JWT_SECRET`, `CSRF_SECRET`, `TOTP_RECOVERY_CODE_SECRET` | Long random values, e.g. from `openssl rand -base64 32` |
-| `EMAIL_FROM`, `EMAIL_ADMIN`                              | See [Email](./email)                                    |
+| Variable                                   | Value                                                   |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `APP_URL`                                  | The public address, e.g. `https://events.example.org`   |
+| `DATABASE_URL`                             | The database's internal URL from step 1                 |
+| `CSRF_SECRET`, `TOTP_RECOVERY_CODE_SECRET` | Long random values, e.g. from `openssl rand -base64 32` |
+| `EMAIL_FROM`, `EMAIL_ADMIN`                | See [Email](./email)                                    |
 
 Also set the `SMTP_*` settings (or Mailjet's), `STORAGE_ENCRYPTION_KEYS` (see
 [Storage](./storage#encryption-at-rest); **keep a copy outside Coolify**),

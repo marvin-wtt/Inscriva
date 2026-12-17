@@ -25,7 +25,7 @@ const createEventWithManagerAndToken = async (
     user: { connect: { id: user.id } },
     role,
   });
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
 
   return { event, user, accessToken };
 };
@@ -149,7 +149,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
 
     it('should respond with 403 status code when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/message-templates/`)
@@ -208,7 +208,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         event: { connect: { id: event.id } },
         trigger: 'some-event',
       });
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(
@@ -432,7 +432,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         subject: 'Test Subject',
         body: 'Test body content',
       };
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .post(`/api/v1/events/${event.id}/message-templates/`)
@@ -813,7 +813,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
       const updateData = {
         subject: 'Updated Subject',
       };
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .patch(
@@ -1119,7 +1119,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         event: { connect: { id: event.id } },
         trigger: 'some-event',
       });
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .delete(
@@ -1178,7 +1178,7 @@ describe('/api/v1/files/', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const { file } = await createMessageTemplateWithFile();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/files/${file.id}`)

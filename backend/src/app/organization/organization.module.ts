@@ -1,5 +1,9 @@
 import type { AppModule, AppRouter, BindOptions } from '#core/base/AppModule';
-import { OrganizationRouter } from './organization.routes.js';
+import {
+  AdminOrganizationRouter,
+  AssignedOrganizationRouter,
+  OrganizationRouter,
+} from './organization.routes.js';
 import { organizationScopeResolver } from './organization.guard.js';
 import { OrganizationService } from './organization.service.js';
 import { OrganizationController } from './organization.controller.js';
@@ -32,6 +36,11 @@ export class OrganizationModule implements AppModule {
 
   registerApiRoutes(router: AppRouter): void {
     router.useRouter('/organizations', new OrganizationRouter());
+    router.useRouter(
+      '/profile/organizations',
+      new AssignedOrganizationRouter(),
+    );
+    router.useRouter('/admin/organizations', new AdminOrganizationRouter());
   }
 
   registerPermissions(): ScopedPermissions {

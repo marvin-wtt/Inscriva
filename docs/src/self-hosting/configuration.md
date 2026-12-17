@@ -36,45 +36,61 @@ Generate them with `node scripts/generate-secrets.mjs` in the image (see
 [Installation](./installation#_3-generate-the-secrets)). Changing one signs
 every user out.
 
-| Variable                        | Description                                                                          |
-| ------------------------------- | ------------------------------------------------------------------------------------ |
-| **`JWT_SECRET`**                | Signs sign-in sessions.                                                              |
-| **`CSRF_SECRET`**               | Protects forms against cross-site requests.                                          |
-| **`TOTP_RECOVERY_CODE_SECRET`** | Protects two-factor recovery codes. Changing it invalidates existing recovery codes. |
+| Variable                        | Description                                                                                                                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **`CSRF_SECRET`**               | Protects forms against cross-site requests.                                                                                                                                                                                          |
+| **`TOTP_RECOVERY_CODE_SECRET`** | Protects two-factor recovery codes and encrypts authenticator app secrets. Keep it: after a change, every authenticator app and recovery code stops working until an administrator resets two-factor authentication for the account. |
 
 ## Sessions and tokens
 
-| Variable                          | Default | Description                                                         |
-| --------------------------------- | ------- | ------------------------------------------------------------------- |
-| `TOKEN_EXPIRATION_ACCESS`         | `30`    | Minutes until an access token must be refreshed.                    |
-| `TOKEN_EXPIRATION_REFRESH`        | `30`    | Days until a refresh token expires and the user must sign in again. |
-| `TOKEN_EXPIRATION_RESET_PASSWORD` | `10`    | Minutes a password reset link stays valid.                          |
-| `TOKEN_EXPIRATION_VERIFY_EMAIL`   | `10`    | Minutes an email verification link stays valid.                     |
+A session ends when it goes unused for its idle timeout, or once its lifetime
+is over, however active. "Remember me" selects the longer pair.
+
+| Variable                          | Default | Description                                               |
+| --------------------------------- | ------- | --------------------------------------------------------- |
+| `SESSION_IDLE_TIMEOUT`            | `30`    | Minutes without activity until a session ends.            |
+| `SESSION_LIFETIME`                | `12`    | Hours until a session ends.                               |
+| `SESSION_REMEMBER_IDLE_TIMEOUT`   | `14`    | Days without activity until a "remember me" session ends. |
+| `SESSION_REMEMBER_LIFETIME`       | `30`    | Days until a "remember me" session ends.                  |
+| `TOKEN_EXPIRATION_RESET_PASSWORD` | `10`    | Minutes a password reset link stays valid.                |
+| `TOKEN_EXPIRATION_VERIFY_EMAIL`   | `10`    | Minutes an email verification link stays valid.           |
+
+## Passkeys
+
+Passkeys work without configuration: they are bound to the host of `APP_URL`.
+
+| Variable           | Default             | Description                                                                                                                                                                     |
+| ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WEBAUTHN_RP_ID`   | host of `APP_URL`   | The domain passkeys are bound to, such as `example.org` to use them on its subdomains too. Changing it later makes every registered passkey stop working.                       |
+| `WEBAUTHN_RP_NAME` | `APP_NAME`          | The name shown in the browser's passkey prompts.                                                                                                                                |
+| `WEBAUTHN_ORIGINS` | origin of `APP_URL` | Comma-separated origins the app is served from, when that is not only `APP_URL`. Each must be on `WEBAUTHN_RP_ID` or a subdomain of it, and use https (http only on localhost). |
 
 ## Email
 
 See [Email](./email).
 
-| Variable                     | Default      | Description                                                               |
-| ---------------------------- | ------------ | ------------------------------------------------------------------------- |
-| `EMAIL_DRIVER`               | `smtp`       | `smtp`, `mailjet` or `noop` (send nothing).                               |
-| **`EMAIL_FROM`**             |              | Sender of every email.                                                    |
-| **`EMAIL_ADMIN`**            |              | Receives the feedback users send from the app.                            |
-| `EMAIL_REPLY_TO`             |              | Where replies go, if not to `EMAIL_FROM`.                                 |
-| `EMAIL_ENVELOPE_FROM`        | `EMAIL_FROM` | Envelope sender (return path) for bounce reports.                         |
-| `SMTP_HOST`                  | `localhost`  | SMTP server.                                                              |
-| `SMTP_PORT`                  | `587`        | SMTP port.                                                                |
-| `SMTP_SECURE`                | by port      | TLS from the start. `true` on port 465, otherwise `false` (STARTTLS).     |
-| `SMTP_USERNAME`              |              | SMTP user.                                                                |
-| `SMTP_PASSWORD`              |              | SMTP password.                                                            |
-| `EMAIL_BOUNCE_IMAP_HOST`     |              | IMAP server of the bounce mailbox. Unset disables reading bounce reports. |
-| `EMAIL_BOUNCE_IMAP_PORT`     | `993`        | IMAP port.                                                                |
-| `EMAIL_BOUNCE_IMAP_SECURE`   | `true`       | TLS for IMAP.                                                             |
-| `EMAIL_BOUNCE_IMAP_USERNAME` |              | IMAP user.                                                                |
-| `EMAIL_BOUNCE_IMAP_PASSWORD` |              | IMAP password.                                                            |
-| `MAILJET_API_KEY`            |              | Required with `EMAIL_DRIVER=mailjet`.                                     |
-| `MAILJET_API_SECRET`         |              | Required with `EMAIL_DRIVER=mailjet`.                                     |
-| `MAILJET_WEBHOOK_SECRET`     |              | Secret path segment of the bounce webhook. Unset disables it.             |
+| Variable                     | Default      | Description                                                                                                                              |
+| ---------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `EMAIL_DRIVER`               | `smtp`       | `smtp`, `mailjet` or `noop` (send nothing).                                                                                              |
+| **`EMAIL_FROM`**             |              | Sender of every email.                                                                                                                   |
+| **`EMAIL_ADMIN`**            |              | Receives the feedback users send from the app.                                                                                           |
+| `EMAIL_REPLY_TO`             |              | Where replies go, if not to `EMAIL_FROM`.                                                                                                |
+| `EMAIL_ENVELOPE_FROM`        | `EMAIL_FROM` | Envelope sender (return path) for bounce reports.                                                                                        |
+| `EMAIL_RATE_LIMIT`           |              | Most emails sent per window, for a provider that limits sending. Unset: no limit. Sign-in and account emails go first, newsletters last. |
+| `EMAIL_RATE_LIMIT_WINDOW`    | `60`         | Minutes `EMAIL_RATE_LIMIT` counts over.                                                                                                  |
+| `SMTP_HOST`                  | `localhost`  | SMTP server.                                                                                                                             |
+| `SMTP_PORT`                  | `587`        | SMTP port.                                                                                                                               |
+| `SMTP_SECURE`                | by port      | TLS from the start. `true` on port 465, otherwise `false` (STARTTLS).                                                                    |
+| `SMTP_USERNAME`              |              | SMTP user.                                                                                                                               |
+| `SMTP_PASSWORD`              |              | SMTP password.                                                                                                                           |
+| `EMAIL_BOUNCE_IMAP_HOST`     |              | IMAP server of the bounce mailbox. Unset disables reading bounce reports.                                                                |
+| `EMAIL_BOUNCE_IMAP_PORT`     | `993`        | IMAP port.                                                                                                                               |
+| `EMAIL_BOUNCE_IMAP_SECURE`   | `true`       | TLS for IMAP.                                                                                                                            |
+| `EMAIL_BOUNCE_IMAP_USERNAME` |              | IMAP user.                                                                                                                               |
+| `EMAIL_BOUNCE_IMAP_PASSWORD` |              | IMAP password.                                                                                                                           |
+| `MAILJET_API_KEY`            |              | Required with `EMAIL_DRIVER=mailjet`.                                                                                                    |
+| `MAILJET_API_SECRET`         |              | Required with `EMAIL_DRIVER=mailjet`.                                                                                                    |
+| `MAILJET_WEBHOOK_SECRET`     |              | Secret path segment of the bounce webhook. Unset disables it.                                                                            |
 
 ## Storage
 

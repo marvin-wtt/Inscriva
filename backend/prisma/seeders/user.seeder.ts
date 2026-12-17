@@ -1,6 +1,11 @@
 import { UserFactory } from '../factories';
 import { BaseSeeder } from './BaseSeeder';
-import { SEED_ADMIN_PASSWORD, SEED_PASSWORD, USER_IDS } from './ids';
+import {
+  SEED_ADMIN_PASSWORD,
+  SEED_PASSWORD,
+  USER_IDS,
+  seedTwoFactor,
+} from './ids';
 
 class UserSeeder extends BaseSeeder {
   name(): string {
@@ -15,6 +20,7 @@ class UserSeeder extends BaseSeeder {
       email: 'john@example.com',
       password: SEED_PASSWORD,
       emailVerified: true,
+      twoFactor: seedTwoFactor(),
     });
 
     await UserFactory.create({
@@ -23,12 +29,7 @@ class UserSeeder extends BaseSeeder {
       email: 'admin@email.com',
       password: SEED_ADMIN_PASSWORD,
       emailVerified: true,
-      twoFactor: {
-        create: {
-          secret: 'TMRUI6PADI7DGPJF5DPMLCWSXW32MKXM',
-          confirmedAt: new Date(),
-        },
-      },
+      twoFactor: seedTwoFactor(),
       role: 'ADMIN',
     });
 
@@ -40,6 +41,7 @@ class UserSeeder extends BaseSeeder {
       email: 'erika@example.com',
       password: SEED_PASSWORD,
       emailVerified: true,
+      twoFactor: seedTwoFactor(),
       locale: 'de-DE',
     });
 
@@ -49,6 +51,7 @@ class UserSeeder extends BaseSeeder {
       email: 'peter@example.com',
       password: SEED_PASSWORD,
       emailVerified: true,
+      twoFactor: seedTwoFactor(),
       locale: 'cs-CZ',
     });
 
@@ -58,6 +61,7 @@ class UserSeeder extends BaseSeeder {
       email: 'maria@example.com',
       password: SEED_PASSWORD,
       emailVerified: true,
+      twoFactor: seedTwoFactor(),
       locale: 'fr-FR',
     });
 
@@ -67,6 +71,7 @@ class UserSeeder extends BaseSeeder {
       email: 'tom@example.com',
       password: SEED_PASSWORD,
       emailVerified: true,
+      twoFactor: seedTwoFactor(),
     });
 
     // Edge cases for the administration user list.
@@ -76,6 +81,7 @@ class UserSeeder extends BaseSeeder {
       email: 'locked@example.com',
       password: SEED_PASSWORD,
       emailVerified: true,
+      twoFactor: seedTwoFactor(),
       locked: true,
     });
 
@@ -85,6 +91,7 @@ class UserSeeder extends BaseSeeder {
       email: 'unverified@example.com',
       password: SEED_PASSWORD,
       emailVerified: false,
+      twoFactor: seedTwoFactor(),
     });
   }
 }

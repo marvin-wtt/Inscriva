@@ -3,7 +3,7 @@ import argon2 from 'argon2';
 import prisma from '../utils/prisma.js';
 import { UserFactory } from '../../../prisma/factories/index.js';
 import { request } from '../utils/request.js';
-import { verifyToken } from './utils/token.js';
+import { hashSessionToken } from './utils/token.js';
 import { fetchCsrf } from '../utils/csrf';
 import { resolve } from '#core/ioc/container';
 import { SetupService } from '#app/setup/setup.service';
@@ -46,7 +46,7 @@ describe('/api/v1/setup', () => {
         token: resolve(SetupService).issueToken(),
         name: 'Admin User',
         email: 'admin@email.net',
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
     });
 
@@ -149,13 +149,15 @@ describe('/api/v1/setup', () => {
       expect(body).toHaveProperty('profile.email', validData.email);
       expect(body).toHaveProperty('profile.name', validData.name);
       expect(body).toHaveProperty('tokens.access.token');
-      expect(body).toHaveProperty('tokens.refresh.token');
+      expect(body).toHaveProperty('tokens.access.expires');
 
-      const tokenData = verifyToken(body.tokens.access.token);
-      expect(tokenData['type']).toBe('ACCESS');
+      const session = await prisma.session.findFirstOrThrow();
+      expect(session.tokenHash).toBe(
+        hashSessionToken(body.tokens.access.token),
+      );
     });
 
-    it('should set the access token as a cookie when successful', async () => {
+    it('should set the session cookie when successful', async () => {
       const { token: csrfToken, cookies: csrfCookies } = await fetchCsrf();
 
       const { headers } = await request()
@@ -167,7 +169,8 @@ describe('/api/v1/setup', () => {
         .expect(201);
 
       expect(headers['set-cookie']).toContainEqual(
-        expect.stringMatching(/^accessToken.*/),
+        // `__Host-auth` over HTTPS, `auth` over plain HTTP as in the tests
+        expect.stringMatching(/^(__Host-)?auth=/),
       );
     });
 

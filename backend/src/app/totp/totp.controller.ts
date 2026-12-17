@@ -2,35 +2,28 @@ import { UserService } from '#app/user/user.service';
 import { TotpService } from './totp.service.js';
 import httpStatus from 'http-status';
 import validator from './totp.validation.js';
-import { TotpResource, TotpRecoveryCodesResource } from './totp.resource.js';
-import ApiError from '#core/router/ApiError';
+import { TotpResource } from './totp.resource.js';
 import { type Request, type Response } from 'express';
 import { BaseController } from '#core/base/BaseController';
-import { isPasswordMatch } from '#core/encryption';
 import { inject, injectable } from 'inversify';
+import { SessionService } from '#app/session/session.service';
+import {
+  type SecurityNotice,
+  SecurityNoticeMessage,
+} from '#app/auth/auth.messages';
 
 @injectable()
 export class TotPController extends BaseController {
   constructor(
     @inject(UserService) private readonly userService: UserService,
     @inject(TotpService) private readonly totpService: TotpService,
+    @inject(SessionService) private readonly sessionService: SessionService,
   ) {
     super();
   }
 
   async setup(req: Request, res: Response) {
-    const {
-      body: { password },
-    } = await req.validate(validator.setup);
-
-    const userId = req.authUserId();
-    const user = await this.userService.getUserByIdOrFail(userId);
-
-    // Verify password
-    const match = await isPasswordMatch(password, user.password);
-    if (!match) {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid password');
-    }
+    const user = await this.userService.getUserByIdOrFail(req.authUserId());
 
     // Rejects with an error when 2FA is already enabled
     const totp = await this.totpService.generateTOTP(user);
@@ -45,51 +38,24 @@ export class TotPController extends BaseController {
     const userId = req.authUserId();
 
     await this.totpService.validateTOTP(userId, otp);
+    if (req.authSession) {
+      await this.sessionService.markSecondFactor(req.authSession.id);
+    }
+    await this.notify(userId, 'twoFactorEnabled');
 
     res.sendStatus(httpStatus.NO_CONTENT);
   }
 
   async disable(req: Request, res: Response) {
-    const {
-      body: { password, otp },
-    } = await req.validate(validator.disable);
-
-    const user = await this.verifyCredentials(req.authUserId(), password, otp);
-
-    // Disable
-    await this.totpService.disableTOTP(user.id);
+    const userId = req.authUserId();
+    await this.totpService.disableTOTP(userId);
+    await this.notify(userId, 'twoFactorDisabled');
 
     res.status(httpStatus.NO_CONTENT).end();
   }
 
-  async generateRecoveryCodes(req: Request, res: Response) {
-    const {
-      body: { password, otp },
-    } = await req.validate(validator.generateRecoveryCodes);
-
-    const user = await this.verifyCredentials(req.authUserId(), password, otp);
-
-    const codes = await this.totpService.generateRecoveryCodes(user.id);
-
-    res.resource(new TotpRecoveryCodesResource(codes));
-  }
-
-  private async verifyCredentials(
-    userId: string,
-    password: string,
-    otp: string,
-  ) {
+  private async notify(userId: string, notice: SecurityNotice) {
     const user = await this.userService.getUserByIdOrFail(userId);
-
-    // Verify password
-    const match = await isPasswordMatch(password, user.password);
-    if (!match) {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid password');
-    }
-
-    // Require the second factor; rejects when 2FA is not enabled
-    await this.totpService.verifyTwoFactor(user.id, otp);
-
-    return user;
+    await SecurityNoticeMessage.enqueue({ user, notice });
   }
 }

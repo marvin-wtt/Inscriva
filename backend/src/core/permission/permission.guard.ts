@@ -8,6 +8,7 @@ import { PERMISSION_SCOPES } from '@inscriva/common/permissions';
 import { admin, type GuardFn, markAdminAccessRequired } from '#core/guard';
 import { activeAdminAccess } from '#core/permission/admin-access';
 import { type ModelKey, ownsBoundModel } from '#core/permission/ownership';
+import { secondFactorStatus } from '#core/auth/second-factor';
 
 /**
  * How one scope turns a request into a permission set. Registered by the module
@@ -87,7 +88,7 @@ async function scopeAccess<S extends PermissionScope>(
   const grants = await resolver.resolve(subjectId, req.authUserId());
 
   if (grants?.has(permission)) {
-    return 'all';
+    return withSecondFactor(req, 'all');
   }
 
   // The administrator role only fills the gap above the user's own role.
@@ -98,7 +99,17 @@ async function scopeAccess<S extends PermissionScope>(
     markAdminAccessRequired(req);
   }
 
-  return grants?.has(`${permission}:own` as ScopeGrant<S>) ? 'own' : null;
+  return grants?.has(`${permission}:own` as ScopeGrant<S>)
+    ? withSecondFactor(req, 'own')
+    : null;
+}
+
+// Routes without auth() reach a role's data too (e.g. a non-public event)
+function withSecondFactor(
+  req: Request,
+  access: Exclude<ScopeAccess, null>,
+): ScopeAccess {
+  return secondFactorStatus(req) === 'ok' ? access : null;
 }
 
 interface ScopedOptions {
@@ -130,7 +141,7 @@ export const scoped = <S extends PermissionScope>(
 /**
  * Guards a list on the view it requests: `?view=all` needs the full grant,
  * `own` (the default) is also open to a `:own` grant. The handler filters on
- * the validated view, like `GET /events?view=assigned`.
+ * the validated view.
  */
 export const scopedView = <S extends PermissionScope>(
   scope: S,

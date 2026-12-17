@@ -20,7 +20,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
       user: { connect: { id: user.id } },
       role,
     });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return { event, user, manager, accessToken };
   };
@@ -126,7 +126,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
 
     it('should respond with `403` when user is not a event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/tasks`)
@@ -188,7 +188,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
     it('should respond with `403` when user is not a event manager', async () => {
       const event = await EventFactory.create();
       const task = await createTaskForEvent(event);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/tasks/${task.id}`)
@@ -343,7 +343,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
 
     it('should respond with `403` when user is not a event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .post(`/api/v1/events/${event.id}/tasks`)
@@ -505,7 +505,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
     it('should respond with `403` when user is not a event manager', async () => {
       const event = await EventFactory.create();
       const task = await createTaskForEvent(event);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .patch(`/api/v1/events/${event.id}/tasks/${task.id}`)
@@ -581,7 +581,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
     it('should respond with `403` when user is not a event manager', async () => {
       const event = await EventFactory.create();
       const task = await createTaskForEvent(event);
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .delete(`/api/v1/events/${event.id}/tasks/${task.id}`)

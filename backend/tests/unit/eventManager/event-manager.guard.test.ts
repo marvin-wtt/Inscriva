@@ -66,6 +66,7 @@ describe('eventManagerSubscriber', () => {
         role: 'ADMIN',
         twoFactor: { confirmedAt: new Date() },
       },
+      authSession: { secondFactor: true },
     }) as unknown as Request;
 
   it('resolves an admin with an active grant via getAdminAuthorization until it expires', async () => {

@@ -39,6 +39,8 @@ export default {
   },
 
   service: {
+    passwordTooCommon:
+      'Toto heslo patří k nejčastěji používaným a dá se snadno uhodnout. Zvolte jiné.',
     internal: 'Interní chyba',
     invalidParams: 'Neplatné parametry.',
     notLoaded: 'Data ještě nejsou načtena. Zkuste to prosím znovu.',

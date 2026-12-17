@@ -1,97 +1,60 @@
 <template>
-  <q-page class="row justify-center content-center">
-    <q-card
-      class="auth-card col-xs-12 col-sm-8 col-md-6 col-lg-4"
-      :flat="quasar.screen.lt.sm"
+  <auth-panel
+    icon="verified_user"
+    :title="t('title')"
+    :description="useRecovery ? t('recovery.description') : t('description')"
+    :back="{ name: 'login', query: route.query }"
+    :error
+    data-test="totp-form"
+    @submit="verify"
+  >
+    <otp-input
+      v-if="!useRecovery"
+      v-model="otp"
+      :length="6"
+      :disable="loading"
+      required
+      data-test="totp"
+    />
+
+    <q-input
+      v-else
+      v-model="recoveryCode"
+      :label="t('recovery.label')"
+      :disable="loading"
+      autocomplete="one-time-code"
+      outlined
+      rounded
+      autofocus
+      data-test="recovery-code"
     >
-      <div class="auth-card-header">
-        <q-avatar
-          icon="shield"
-          color="white"
-          text-color="primary"
-          size="64px"
-          class="auth-card-avatar"
-        />
-      </div>
+      <template #prepend>
+        <q-icon name="vpn_key" />
+      </template>
+    </q-input>
 
-      <q-form
-        class="column no-wrap"
-        data-test="totp-form"
-        @submit="verify"
-      >
-        <q-card-section
-          class="text-h5 text-weight-bold text-center q-pt-xl q-pb-xs"
-        >
-          {{ t('title') }}
-        </q-card-section>
-
-        <q-card-section
-          class="text-subtitle2 text-center text-grey-7 q-pt-none q-pb-sm"
-        >
-          {{ useRecovery ? t('recovery.description') : t('description') }}
-        </q-card-section>
-
-        <q-card-section class="q-pt-xs">
-          <otp-input
-            v-if="!useRecovery"
-            v-model="otp"
-            :length="6"
-            :disable="loading"
-            required
-            data-test="totp"
-          />
-
-          <q-input
-            v-else
-            v-model="recoveryCode"
-            :label="t('recovery.label')"
-            :disable="loading"
-            autocomplete="one-time-code"
-            outlined
-            rounded
-            autofocus
-            data-test="recovery-code"
-          >
-            <template #before>
-              <q-icon name="vpn_key" />
-            </template>
-          </q-input>
-        </q-card-section>
-
-        <q-card-actions class="q-px-md">
-          <q-btn
-            :label="t('action.verify')"
-            type="submit"
-            :loading
-            color="primary"
-            size="lg"
-            class="full-width"
-            data-test="submit"
-            rounded
-          />
-        </q-card-actions>
-
-        <q-card-section class="text-center q-pt-none q-pb-sm">
-          <a
-            href="#"
-            class="recovery-toggle"
-            data-test="recovery-toggle"
-            @click.prevent="toggleRecovery"
-          >
-            {{ useRecovery ? t('recovery.useApp') : t('recovery.useCode') }}
-          </a>
-        </q-card-section>
-
-        <q-card-section
-          v-if="error"
-          class="text-negative text-center text-bold q-py-sm"
-          data-test="error"
-        >
-          {{ error }}
-        </q-card-section>
-      </q-form>
-    </q-card>
-  </q-page>
+    <template #actions>
+      <m-btn
+        :label="t('action.verify')"
+        type="submit"
+        :loading
+        color="primary"
+        size="lg"
+        data-test="submit"
+        rounded
+        unelevated
+      />
+      <m-btn
+        :label="useRecovery ? t('recovery.useApp') : t('recovery.useCode')"
+        color="primary"
+        data-test="recovery-toggle"
+        rounded
+        flat
+        no-caps
+        @click="toggleRecovery"
+      />
+    </template>
+  </auth-panel>
 </template>
 
 <script lang="ts" setup>
@@ -100,10 +63,11 @@ import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/stores/auth-store';
 import { storeToRefs } from 'pinia';
 import OtpInput from '@/components/auth/OtpInput.vue';
-import { useQuasar } from 'quasar';
+import { useRoute } from 'vue-router';
+import AuthPanel from '@/components/auth/AuthPanel.vue';
 
-const quasar = useQuasar();
 const { t } = useI18n();
+const route = useRoute();
 
 const authStore = useAuthStore();
 const { isLoading: loading, error } = storeToRefs(authStore);
@@ -125,20 +89,8 @@ function verify() {
 }
 </script>
 
-<style scoped lang="scss">
-.recovery-toggle {
-  color: var(--md3-primary);
-  font-size: 0.875rem;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-</style>
-
 <i18n lang="yaml" locale="en">
-title: 'OTP Verifciation'
+title: 'Two-step verification'
 
 description: 'To proceed, open your authenticator app and enter the 6-digit code displayed.'
 
@@ -153,7 +105,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="de">
-title: 'OTP-Verifizierung'
+title: 'Bestätigung in zwei Schritten'
 
 description: 'Um fortzufahren, öffne deine Authentifizierungs-App und gib den angezeigten 6-stelligen Code ein.'
 
@@ -168,7 +120,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-title: 'Vérification OTP'
+title: 'Validation en deux étapes'
 
 description: "Pour continuer, ouvrez votre application d'authentification et saisissez le code à 6 chiffres affiché."
 
@@ -183,7 +135,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-title: 'Weryfikacja OTP'
+title: 'Weryfikacja dwuetapowa'
 
 description: 'Aby kontynuować, otwórz swoją aplikację uwierzytelniającą i wprowadź wyświetlony 6-cyfrowy kod.'
 
@@ -198,7 +150,7 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-title: 'Ověření OTP'
+title: 'Dvoufázové ověření'
 
 description: 'Chcete-li pokračovat, otevřete svou autentizační aplikaci a zadejte zobrazený 6místný kód.'
 

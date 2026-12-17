@@ -42,22 +42,27 @@ export const useProfileStore = defineStore('profile', () => {
     });
   }
 
-  // Mirrors the backend: the role grants nothing without two-factor auth.
-  const administrator = computed<boolean>(
+  // An authenticator app or a passkey
+  const hasSecondFactor = computed<boolean>(
     () =>
-      profile.data.value?.role === 'ADMIN' &&
-      profile.data.value.twoFactorEnabled,
+      !!profile.data.value &&
+      (profile.data.value.twoFactorEnabled ||
+        profile.data.value.passkeyCount > 0),
   );
 
-  const administratorNeedsTwoFactor = computed<boolean>(
-    () =>
-      profile.data.value?.role === 'ADMIN' &&
-      !profile.data.value.twoFactorEnabled,
+  // Mirrors the backend: the role grants nothing without a second factor.
+  const administrator = computed<boolean>(
+    () => profile.data.value?.role === 'ADMIN' && hasSecondFactor.value,
   );
 
   // Grants run out without a server round trip; re-check twice a minute.
   const now = ref(Date.now());
   setInterval(() => (now.value = Date.now()), 30_000);
+
+  // Everything but account settings waits for it (see the auth store)
+  const secondFactorSetupRequired = computed<boolean>(
+    () => !!profile.data.value && !hasSecondFactor.value,
+  );
 
   const adminAccess = computed<AdminAccessGrant[]>(() =>
     administrator.value
@@ -102,7 +107,8 @@ export const useProfileStore = defineStore('profile', () => {
   return {
     user: profile.data,
     administrator,
-    administratorNeedsTwoFactor,
+    hasSecondFactor,
+    secondFactorSetupRequired,
     adminAccess,
     activeAdminAccess,
     requestAdminAccess,

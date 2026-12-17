@@ -1,12 +1,16 @@
 import { defineStore } from 'pinia';
 import { useAPIService } from '@/services/APIService';
 import type {
-  AuthTokens,
   Authentication,
-  Profile,
+  PasskeyCeremonyJSON,
 } from '@inscriva/common/entities';
+import { usePasskeyStore } from '@/stores/passkey-store';
+import { isPasskeyCeremonyCancelled, startAuthentication } from '@/lib/passkey';
 import { useRoute, useRouter } from 'vue-router';
-import type { RouteLocationRaw } from 'vue-router';
+import type {
+  RouteLocationNormalizedGeneric,
+  RouteLocationRaw,
+} from 'vue-router';
 import { useAuthBus } from '@/composables/bus';
 import { useFormSubmission } from '@/composables/formSubmission';
 import { useAction } from '@/composables/action';
@@ -15,20 +19,24 @@ import { useI18n } from 'vue-i18n';
 import { useProfileStore } from '@/stores/profile-store';
 import { createInitialAdmin } from '@/services/SetupService';
 import { isCustomAxiosError } from '@/services/AuthService';
-import { isRefreshFailureAuthoritative } from '@/services/authRefreshToken';
+import { isAxiosError } from 'axios';
 import { createRetryScheduler } from '@/utils/retryScheduler';
-import { computed, readonly, ref } from 'vue';
-import { Dialog } from 'quasar';
-import TwoFactorSuggestionDialog from '@/components/settings/twoFactor/TwoFactorSuggestionDialog.vue';
+import {
+  computed,
+  type MaybeRefOrGetter,
+  readonly,
+  ref,
+  toValue,
+  watch,
+} from 'vue';
 
-const TWO_FACTOR_SUGGESTION_DISMISSED_KEY = 'two-factor-suggestion-dismissed';
-
-// 'unknown' until the first refresh settles, or while the server can't answer.
+// 'unknown' until the first session check settles, or while the server can't
+// answer.
 export type AuthStatus = 'unknown' | 'authenticated' | 'unauthenticated';
-export type RefreshOutcome =
+export type SessionOutcome =
   'authenticated' | 'unauthenticated' | 'unavailable';
 
-type RefreshResult =
+type SessionResult =
   | { outcome: 'authenticated' | 'unauthenticated' }
   | { outcome: 'unavailable'; error: unknown };
 
@@ -43,33 +51,42 @@ export const useAuthStore = defineStore('auth', () => {
   const form = useFormSubmission();
   const { run } = useAction('auth');
   const notifier = useNotifier('auth');
-  const refreshing = ref<boolean>(false);
+  const checking = ref<boolean>(false);
 
   const status = ref<AuthStatus>('unknown');
 
   let partialAuthToken: string | undefined = undefined;
 
-  let accessTokenTimer: ReturnType<typeof setTimeout> | undefined;
-  // Independent loops: a cold-start session restoration failure must not
-  // cancel a pending proactive-refresh retry, or vice versa.
   const initRetry = createRetryScheduler();
-  const backgroundRefreshRetry = createRetryScheduler();
 
   // Only a confirmed logout blocks navigation; while 'unknown', the layout's
   // init() decides once the session state is known.
   router.beforeEach((to) => {
-    if (!to.meta.auth || status.value !== 'unauthenticated') {
+    if (!to.meta.auth) {
       return;
     }
-
-    return buildLoginRoute(to.fullPath);
+    if (status.value === 'unauthenticated') {
+      return buildLoginRoute(to.fullPath);
+    }
+    if (needsSecondFactor(to)) {
+      return buildSecureAccountRoute(to.fullPath);
+    }
   });
 
-  // An API request failed with 401 and the refresh confirmed the session is gone
+  // The profile often arrives after the first navigation
+  watch(
+    () => needsSecondFactor(route),
+    (needed) => {
+      if (needed) {
+        void router.replace(buildSecureAccountRoute(route.fullPath));
+      }
+    },
+  );
+
+  // An API request failed with 401: the session ended
   apiService.setOnUnauthenticated(() => {
     status.value = 'unauthenticated';
     stopRetry();
-    stopProactiveRefresh();
 
     if (route.name === 'login' || route.fullPath.startsWith('/login')) {
       return;
@@ -77,8 +94,6 @@ export const useAuthStore = defineStore('auth', () => {
 
     return redirectToLogin();
   });
-
-  apiService.setOnTokenRefresh(scheduleProactiveRefresh);
 
   bus.on('login', () => {
     status.value = 'authenticated';
@@ -88,7 +103,6 @@ export const useAuthStore = defineStore('auth', () => {
   bus.on('logout', () => {
     status.value = 'unauthenticated';
     stopRetry();
-    stopProactiveRefresh();
   });
 
   async function redirectToLogin() {
@@ -105,41 +119,45 @@ export const useAuthStore = defineStore('auth', () => {
     };
   }
 
-  // Clears form state only; the session timers outlive the auth pages
+  // Every account sets up a second factor before anything else
+  function needsSecondFactor(to: RouteLocationNormalizedGeneric): boolean {
+    return (
+      !!to.meta.auth &&
+      !to.meta.secondFactorOptional &&
+      profileStore.secondFactorSetupRequired
+    );
+  }
+
+  function buildSecureAccountRoute(origin: string) {
+    return {
+      name: 'secure-account',
+      query: {
+        origin: encodeURIComponent(origin),
+      },
+    };
+  }
+
+  // Clears form state only; the session check retry outlives the auth pages
   function reset() {
     form.reset();
   }
 
   function stopRetry() {
     initRetry.stop();
-    backgroundRefreshRetry.stop();
   }
 
-  function stopProactiveRefresh() {
-    clearTimeout(accessTokenTimer);
-    accessTokenTimer = undefined;
-  }
-
-  async function init(forceRefresh = false) {
-    if (profileStore.user && !forceRefresh) {
+  async function init(recheck = false) {
+    if (profileStore.user && !recheck) {
       return;
     }
 
-    const hadProfile = !!profileStore.user;
-    const result = await tryRefresh();
+    const result = await tryCheckSession();
     if (result.outcome === 'unavailable') {
       initRetry.schedule(
-        () => init(forceRefresh),
+        () => init(recheck),
         result.error,
         () => notifier.error('refresh'),
       );
-      return;
-    }
-
-    // tryRefresh() already loaded the profile if it was missing; only a
-    // cached copy needs refetching.
-    if (result.outcome === 'authenticated' && forceRefresh && hadProfile) {
-      await profileStore.fetchProfile();
     }
   }
 
@@ -152,38 +170,85 @@ export const useAuthStore = defineStore('auth', () => {
       try {
         const result = await apiService.login(email, password, remember);
 
-        await handleAuthentication(result);
+        await handleAuthentication(result, { password: true });
       } catch (error) {
-        const response = apiService.extractPartialAuthResponse(error);
-        if (!response) {
-          throw error;
-        }
-
-        partialAuthToken = response.token;
-        if (partialAuthToken === undefined) {
-          throw error;
-        }
-
-        switch (response.partialAuthType) {
-          case 'TOTP_REQUIRED':
-            await router.push({
-              name: 'verify-otp',
-              query: {
-                origin: route.query.origin,
-                remember: remember ? 'true' : undefined,
-              },
-            });
-            break;
-          case 'EMAIL_NOT_VERIFIED':
-            await router.push({
-              name: 'verify-email',
-            });
-            break;
-          default:
-            throw error;
-        }
+        await continuePartialAuth(error, remember);
       }
     });
+  }
+
+  /**
+   * @param autofill offer passkeys in the email field's autofill instead of
+   *   opening the browser's prompt; waits until the user picks one
+   * @param remember read once a passkey is picked, which may be much later
+   */
+  async function loginWithPasskey(
+    remember: MaybeRefOrGetter<boolean>,
+    autofill = false,
+  ): Promise<void> {
+    let response: PasskeyCeremonyJSON;
+    try {
+      const optionsJSON = await apiService.fetchPasskeyLoginOptions();
+      response = {
+        ...(await startAuthentication({
+          optionsJSON,
+          useBrowserAutofill: autofill,
+        })),
+      };
+    } catch (error) {
+      // Autofill fails quietly, a closed prompt too
+      if (!autofill && !isPasskeyCeremonyCancelled(error)) {
+        await form.submit(() =>
+          Promise.reject(
+            error instanceof Error ? error : new Error(String(error)),
+          ),
+        );
+      }
+      return;
+    }
+
+    const stay = toValue(remember);
+    await form.submit(async () => {
+      try {
+        const result = await apiService.loginWithPasskey(response, stay);
+
+        await handleAuthentication(result);
+      } catch (error) {
+        await continuePartialAuth(error, stay);
+      }
+    });
+  }
+
+  // Rethrows anything that isn't a further sign-in step
+  async function continuePartialAuth(error: unknown, remember: boolean) {
+    const response = apiService.extractPartialAuthResponse(error);
+    if (!response) {
+      throw error;
+    }
+
+    partialAuthToken = response.token;
+    if (partialAuthToken === undefined) {
+      throw error;
+    }
+
+    switch (response.partialAuthType) {
+      case 'TOTP_REQUIRED':
+        await router.push({
+          name: 'verify-otp',
+          query: {
+            origin: route.query.origin,
+            remember: remember ? 'true' : undefined,
+          },
+        });
+        break;
+      case 'EMAIL_NOT_VERIFIED':
+        await router.push({
+          name: 'verify-email',
+        });
+        break;
+      default:
+        throw error;
+    }
   }
 
   async function verifyOtp(otp: string) {
@@ -202,20 +267,29 @@ export const useAuthStore = defineStore('auth', () => {
       if (!otp) {
         throw new Error(t('service.invalidParams'));
       }
-      const result = await apiService.verifyOtp(token, otp, remember);
+      try {
+        const result = await apiService.verifyOtp(token, otp, remember);
 
-      await handleAuthentication(result);
+        await handleAuthentication(result, { password: true });
+      } catch (error) {
+        // An unverified address is the next step, as after the password
+        await continuePartialAuth(error, remember);
+      }
     });
   }
 
-  async function handleAuthentication(auth: Authentication) {
+  async function handleAuthentication(
+    auth: Authentication,
+    { password = false }: { password?: boolean } = {},
+  ) {
     bus.emit('login', auth.profile);
-
-    scheduleProactiveRefresh(auth.tokens);
 
     await continueToOrigin();
 
-    maybeSuggestTwoFactor(auth.profile);
+    if (password) {
+      // The browser may save a passkey for next time without asking
+      void usePasskeyStore().registerAutomatically();
+    }
   }
 
   // The route passed to the login page, or the home route
@@ -228,52 +302,22 @@ export const useAuthStore = defineStore('auth', () => {
     await router.push(destination);
   }
 
-  function maybeSuggestTwoFactor(profile: Profile) {
-    if (profile.twoFactorEnabled) {
-      return;
-    }
-
-    if (localStorage.getItem(TWO_FACTOR_SUGGESTION_DISMISSED_KEY) === 'true') {
-      return;
-    }
-
-    Dialog.create({
-      component: TwoFactorSuggestionDialog,
-    }).onOk((result: { enable: boolean; dontRemind: boolean }) => {
-      if (result.dontRemind) {
-        localStorage.setItem(TWO_FACTOR_SUGGESTION_DISMISSED_KEY, 'true');
-      }
-
-      if (result.enable) {
-        void router.push({ name: 'settings.security' });
-      }
-    });
+  async function checkSession(): Promise<SessionOutcome> {
+    return (await tryCheckSession()).outcome;
   }
 
-  async function refreshTokens(): Promise<RefreshOutcome> {
-    return (await tryRefresh()).outcome;
-  }
-
-  // Only a 400/401 from the refresh endpoint proves the session is gone; a
-  // 429, 5xx or network error leaves the status untouched.
-  async function tryRefresh(): Promise<RefreshResult> {
-    refreshing.value = true;
+  // Only a 401 proves the session is gone; a 429, 5xx or network error
+  // leaves the status untouched.
+  async function tryCheckSession(): Promise<SessionResult> {
+    checking.value = true;
 
     try {
-      // Deduped in AuthService, so concurrent callers share one request
-      await apiService.refreshTokens();
-      status.value = 'authenticated';
-      stopRetry();
-
-      // Whichever path restored the session, load the profile right away
-      // rather than leaving it to whatever timer happens to fire next.
-      if (!profileStore.user) {
-        await profileStore.fetchProfile();
-      }
+      const profile = await apiService.fetchSession();
+      bus.emit('login', profile);
 
       return { outcome: 'authenticated' };
     } catch (error) {
-      if (!isRefreshFailureAuthoritative(error)) {
+      if (!isAxiosError(error) || error.response?.status !== 401) {
         return { outcome: 'unavailable', error };
       }
 
@@ -285,37 +329,11 @@ export const useAuthStore = defineStore('auth', () => {
 
       return { outcome: 'unauthenticated' };
     } finally {
-      refreshing.value = false;
+      checking.value = false;
     }
   }
 
-  async function refreshInBackground() {
-    const result = await tryRefresh();
-    if (result.outcome === 'unavailable') {
-      backgroundRefreshRetry.schedule(refreshInBackground, result.error, () =>
-        notifier.error('refresh'),
-      );
-    }
-  }
-
-  function scheduleProactiveRefresh(tokens: AuthTokens) {
-    if (tokens.refresh === undefined) {
-      return;
-    }
-
-    // Every refresh path lands here, so replace the pending timer
-    stopProactiveRefresh();
-
-    const expires = new Date(tokens.access.expires);
-    const refreshTime = expires.getTime() - Date.now() - 1000 * 60;
-    accessTokenTimer = setTimeout(() => {
-      accessTokenTimer = undefined;
-      void refreshInBackground();
-    }, refreshTime);
-  }
-
-  // A failed request rejects and leaves the session (cookies, status,
-  // timers) as-is — nothing navigates away as if it had logged out.
+  // A failed request rejects and leaves the session (cookie, status) as-is — nothing navigates away as if it had logged out.
   async function logout(destination: RouteLocationRaw = '/'): Promise<void> {
     await run('logout', () => apiService.logout());
     bus.emit('logout');
@@ -362,11 +380,9 @@ export const useAuthStore = defineStore('auth', () => {
     return outcome;
   }
 
+  // The page confirms the request itself, so this neither toasts nor navigates
   async function forgotPassword(email: string) {
-    await run('forgot-password', () => apiService.forgotPassword(email), {
-      feedback: 'result',
-    });
-    await router.push({ name: 'login' });
+    await run('forgot-password', () => apiService.forgotPassword(email));
   }
 
   async function resetPassword(password: string) {
@@ -402,7 +418,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const isLoading = computed<boolean>(
-    () => form.isLoading.value || refreshing.value,
+    () => form.isLoading.value || checking.value,
   );
 
   return {
@@ -411,8 +427,9 @@ export const useAuthStore = defineStore('auth', () => {
     status: readonly(status),
     init,
     reset,
-    refreshTokens,
+    checkSession,
     login,
+    loginWithPasskey,
     continueToOrigin,
     logout,
     register,

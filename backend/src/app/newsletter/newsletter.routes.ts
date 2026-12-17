@@ -1,12 +1,11 @@
 import { auth } from '#core/auth/auth.middleware';
-import { admin, guard, or } from '#core/guard';
+import { guard } from '#core/guard';
 import { ModuleRouter } from '#core/router/ModuleRouter';
 import { NewsletterController } from './newsletter.controller.js';
 import { NewsletterService } from './newsletter.service.js';
 import { controller } from '#core/router/bindController';
 import { newsletterManager } from './newsletter.guard.js';
 import { resolve } from '#core/ioc/container';
-import type { NewsletterQuery } from '@inscriva/common/entities';
 import { organizationFromBody } from '#app/organization/organization.middleware';
 import { organizationMember } from '#app/organization/organization.guard';
 
@@ -21,12 +20,6 @@ export class NewsletterRouter extends ModuleRouter {
   protected defineRoutes() {
     const newsletterController = resolve(NewsletterController);
 
-    this.router.get(
-      '/',
-      auth(),
-      guard(or(admin, (req) => (req.query as NewsletterQuery).view !== 'all')),
-      controller(newsletterController, 'index'),
-    );
     this.router.get(
       '/:newsletterId',
       auth(),
@@ -59,6 +52,37 @@ export class NewsletterRouter extends ModuleRouter {
       auth(),
       guard(newsletterManager('newsletter.delete')),
       controller(newsletterController, 'destroy'),
+    );
+  }
+}
+
+/** The newsletters the user manages. */
+export class AssignedNewsletterRouter extends ModuleRouter {
+  protected registerBindings() {
+    // Lists only
+  }
+
+  protected defineRoutes() {
+    const newsletterController = resolve(NewsletterController);
+
+    this.router.get('/', auth(), controller(newsletterController, 'assigned'));
+  }
+}
+
+/** Every newsletter, for moderation. */
+export class AdminNewsletterRouter extends ModuleRouter {
+  protected registerBindings() {
+    // Lists only
+  }
+
+  protected defineRoutes() {
+    const newsletterController = resolve(NewsletterController);
+
+    this.router.get(
+      '/',
+      auth(),
+      guard(),
+      controller(newsletterController, 'all'),
     );
   }
 }

@@ -12,6 +12,8 @@ import { ulid } from 'ulidx';
 import type { NewsletterManagerRole } from '@inscriva/common/permissions';
 
 const BASE = '/api/v1/newsletters';
+const PROFILE_BASE = '/api/v1/profile/newsletters';
+const ADMIN_BASE = '/api/v1/admin/newsletters';
 
 /** Fixed id — the suite truncates between tests. Crockford base32 only. */
 const NEWSLETTER_ORGANIZATION_ID = '01K9ATF1H9KD1K6H12F3YK8NWZ';
@@ -30,12 +32,12 @@ const createOrganizationAdmin = async (
     members: { create: { userId: user.id, role: 'ADMIN' } },
   });
 
-  return { user, accessToken: generateAccessToken(user) };
+  return { user, accessToken: await generateAccessToken(user) };
 };
 
 const createNewsletterWithManager = async () => {
   const user = await UserFactory.create();
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
     managers: { create: { userId: user.id, role: 'OWNER' } },
   });
@@ -44,7 +46,7 @@ const createNewsletterWithManager = async () => {
 
 const createNewsletterWithRole = async (role: NewsletterManagerRole) => {
   const user = await UserFactory.create();
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
     managers: { create: { userId: user.id, role } },
   });
@@ -52,14 +54,14 @@ const createNewsletterWithRole = async (role: NewsletterManagerRole) => {
 };
 
 describe(BASE, () => {
-  describe(`GET ${BASE}`, () => {
+  describe('GET /api/v1/profile/newsletters and /api/v1/admin/newsletters', () => {
     it('should respond with `200` and only the newsletters managed by the user', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       // Another newsletter not managed by this user
       await NewsletterFactory.create();
 
       const { body } = await request()
-        .get(BASE)
+        .get(PROFILE_BASE)
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
@@ -69,10 +71,10 @@ describe(BASE, () => {
 
     it('should respond with `200` and an empty array when the user has no newsletters', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       const { body } = await request()
-        .get(BASE)
+        .get(PROFILE_BASE)
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
@@ -83,30 +85,30 @@ describe(BASE, () => {
       const user = await UserFactory.create({
         role: 'ADMIN',
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await NewsletterFactory.create();
 
       const { body } = await request()
-        .get(`${BASE}?view=all`)
+        .get(ADMIN_BASE)
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
       expect(body.data).toHaveLength(1);
     });
 
-    it('should respond with `403` when requesting view=all', async () => {
+    it('should respond with `403` when a regular user requests every newsletter', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
-        .get(`${BASE}?view=all`)
+        .get(ADMIN_BASE)
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
     });
 
     it('should respond with `401` when unauthenticated', async () => {
-      await request().get(BASE).expect(401);
+      await request().get(PROFILE_BASE).expect(401);
     });
   });
 
@@ -244,7 +246,7 @@ describe(BASE, () => {
     it('should let a member of a verified organization create one', async () => {
       // Creation is no longer restricted to system administrators.
       const user = await UserFactory.create({ role: 'USER' });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       await OrganizationFactory.create({
         id: NEWSLETTER_ORGANIZATION_ID,
         verificationStatus: 'VERIFIED',
@@ -267,7 +269,7 @@ describe(BASE, () => {
 
     it('should respond with `403` when not a member of the organization', async () => {
       const user = await UserFactory.create({ role: 'USER' });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       await OrganizationFactory.create({
         id: NEWSLETTER_ORGANIZATION_ID,
         verificationStatus: 'VERIFIED',
@@ -303,7 +305,7 @@ describe(BASE, () => {
 
     it('should include the owning organization', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
       const organization = await OrganizationFactory.create();
       const newsletter = await NewsletterFactory.create({
         organization: { connect: { id: organization.id } },
@@ -330,7 +332,7 @@ describe(BASE, () => {
     it('should respond with `403` when user is not a manager', async () => {
       const newsletter = await NewsletterFactory.create();
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .get(`${BASE}/${newsletter.id}`)
@@ -340,7 +342,7 @@ describe(BASE, () => {
 
     it('should respond with `404` when newsletter does not exist', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .get(`${BASE}/${ulid()}`)
@@ -451,7 +453,7 @@ describe(BASE, () => {
     it('should respond with `403` when user is not a manager', async () => {
       const newsletter = await NewsletterFactory.create();
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .patch(`${BASE}/${newsletter.id}`)
@@ -462,7 +464,7 @@ describe(BASE, () => {
 
     it('should respond with `404` when newsletter does not exist', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .patch(`${BASE}/${ulid()}`)
@@ -494,7 +496,7 @@ describe(BASE, () => {
       const { body } = await request()
         .patch(`${BASE}/${newsletter.id}/organization`)
         .send({ organizationId: organization.id })
-        .auth(generateAccessToken(admin), { type: 'bearer' })
+        .auth(await generateAccessToken(admin), { type: 'bearer' })
         .expect(200);
 
       expect(body.data).toMatchObject({
@@ -520,7 +522,7 @@ describe(BASE, () => {
       await request()
         .patch(`${BASE}/${newsletter.id}/organization`)
         .send({ organizationId: organization.id })
-        .auth(generateAccessToken(admin), { type: 'bearer' })
+        .auth(await generateAccessToken(admin), { type: 'bearer' })
         .expect(200);
 
       const managers = await prisma.newsletterManager.findMany({
@@ -544,7 +546,7 @@ describe(BASE, () => {
       const { body } = await request()
         .patch(`${BASE}/${newsletter.id}/organization`)
         .send({ organizationId: organization.id })
-        .auth(generateAccessToken(admin), { type: 'bearer' })
+        .auth(await generateAccessToken(admin), { type: 'bearer' })
         .expect(200);
 
       expect(body).toHaveProperty(
@@ -581,7 +583,7 @@ describe(BASE, () => {
       await request()
         .patch(`${BASE}/${ulid()}/organization`)
         .send({ organizationId: organization.id })
-        .auth(generateAccessToken(admin), { type: 'bearer' })
+        .auth(await generateAccessToken(admin), { type: 'bearer' })
         .expect(404);
     });
 
@@ -592,7 +594,7 @@ describe(BASE, () => {
       await request()
         .patch(`${BASE}/${newsletter.id}/organization`)
         .send({ organizationId: ulid() })
-        .auth(generateAccessToken(admin), { type: 'bearer' })
+        .auth(await generateAccessToken(admin), { type: 'bearer' })
         .expect(404);
     });
   });
@@ -642,7 +644,7 @@ describe(BASE, () => {
     it('should respond with `403` when user is not a manager', async () => {
       const newsletter = await NewsletterFactory.create();
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .delete(`${BASE}/${newsletter.id}`)
@@ -652,7 +654,7 @@ describe(BASE, () => {
 
     it('should respond with `404` when newsletter does not exist', async () => {
       const user = await UserFactory.create();
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .delete(`${BASE}/${ulid()}`)

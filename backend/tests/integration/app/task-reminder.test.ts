@@ -178,7 +178,7 @@ describe('task due reminders', () => {
     await request()
       .patch(`/api/v1/events/${event.id}/tasks/${task.id}`)
       .send({ dueDate: '2026-11-20' })
-      .auth(generateAccessToken(user), { type: 'bearer' })
+      .auth(await generateAccessToken(user), { type: 'bearer' })
       .expect(200);
 
     expect(await reminderSentAt(task.id)).toBeNull();
@@ -194,7 +194,7 @@ describe('task due reminders', () => {
     await request()
       .patch(`/api/v1/events/${event.id}/tasks/${task.id}`)
       .send({ title: 'Renamed', dueDate: '2026-11-12' })
-      .auth(generateAccessToken(user), { type: 'bearer' })
+      .auth(await generateAccessToken(user), { type: 'bearer' })
       .expect(200);
 
     expect(await reminderSentAt(task.id)).not.toBeNull();

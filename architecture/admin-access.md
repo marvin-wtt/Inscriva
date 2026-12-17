@@ -27,8 +27,8 @@ log can't show: _that_ an administrator looked at data they don't manage, _when_
   `getOrganizationNewsletterPermissions` derive those from real memberships, not from the guard.
 - **Moderation needs no grant.** Admin-only routes (`guard()` without a guard function — organization verification, the
   administration area, queues) are unchanged. Routine moderation does not open personal data of a resource.
-- **2FA is enforced at use, not at assignment.** The `admin` check fails without 2FA, so an administrator without it is
-  effectively a normal user. Nobody is locked out on deploy, and disabling 2FA needs no special handling.
+- **2FA is enforced at use, not at assignment.** Every account needs a second factor ([auth security](auth-security.md)
+  D), and the `admin` check also fails for a session that didn't use one. Administrators need no rule of their own.
 
 ## Permissions model
 
@@ -49,8 +49,10 @@ per-action decision about which role was used: outside a grant it is always the 
 
 `#core/guard`:
 
-- `admin` passes only when `req.user.role === 'ADMIN'` **and** 2FA is confirmed. Otherwise it fails with code
-  `ADMIN_2FA_REQUIRED`. This also applies to admin-only routes.
+- `admin` passes only when `req.user.role === 'ADMIN'` **and** the session signed in or confirmed with a second
+  factor (TOTP or a passkey, [auth security](auth-security.md) D). Otherwise it fails with
+  `SECOND_FACTOR_SETUP_REQUIRED`, or `SECOND_FACTOR_REQUIRED` when the user has a factor the session didn't use, like
+  any other account. This also applies to admin-only routes.
 - `guard(guardFn)` becomes `or(guardFn, adminWithGrant)`. `adminWithGrant` passes when `admin` passes and the user holds
   an active grant for the subject resolved by the scope (`event`, `newsletter`, `organization`); otherwise it fails with
   `ADMIN_ACCESS_REQUIRED`, which the frontend turns into the request dialog.
@@ -163,9 +165,8 @@ they open the same request dialog unless the administrator already holds a grant
 
 ### 2FA
 
-- `ADMIN_2FA_REQUIRED`, or a profile showing an administrator without 2FA, sends them to 2FA setup with an explanation.
-  Administration navigation is hidden until it's enabled.
-- The disable dialog warns administrators that their administrator rights pause until 2FA is set up again.
+- Covered by the second-factor requirement for every account: without one, only account settings are reachable, and
+  administration navigation stays hidden.
 
 ## 2FA requirement
 
@@ -174,7 +175,7 @@ they open the same request dialog unless the administrator already holds a grant
   open grants stop working, because both go through the same check. Changing devices is disable → set up → enable.
 - **Lost device:** recovery codes. Without them, another administrator demotes and re-promotes, or an operator resets
   2FA in the database.
-- **Deploy:** existing administrators without 2FA lose administrator rights until they set it up. Tell them beforehand.
+- **Deploy:** every account without a second factor has to set one up at its next sign-in. Tell users beforehand.
 
 Possible later addition: an atomic "change authenticator" flow (password + current code, store the new secret as
 pending, switch after confirming a code from the new app), so rights never pause. Only worth it if device changes are
@@ -182,7 +183,7 @@ common.
 
 ## Implementation order
 
-1. **2FA requirement** — `admin` guard check, frontend redirect to setup, disable warning. Independent of the rest.
+1. **2FA requirement** — `admin` guard check and frontend redirect to setup. Independent of the rest.
 2. **Guard reorder and grants** — migration, grant module (service, routes, profile field), `adminWithGrant`, audit
    entries, realtime.
 3. **Non-guard admin checks** — review and adapt the list above.
@@ -192,7 +193,7 @@ common.
 
 ## Tests
 
-- Administrator without 2FA: admin-only routes and resources return `ADMIN_2FA_REQUIRED`.
+- Administrator without 2FA: admin-only routes and resources return `SECOND_FACTOR_SETUP_REQUIRED`.
 - Pure administrator with 2FA, no grant: `ADMIN_ACCESS_REQUIRED` on an event, newsletter and organization.
 - Administrator who is a viewer: viewer requests pass without a grant; edit passes only with one.
 - Expired and ended grants are refused; a grant for one event doesn't open another.

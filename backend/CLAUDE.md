@@ -92,7 +92,18 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
 
 ## Authentication
 
-- JWT bearer tokens; TOTP 2FA support
+- Opaque sessions (`#app/session`): the web client holds the token in an httpOnly cookie, other clients send it as
+  a bearer token. TOTP 2FA and passkeys
+- Emailed links (`TokenService`) carry random tokens stored only as their SHA-256; recovery codes
+  (`#app/recoveryCode`) stand in for any second factor and exist while the user has one
+- The sign-in step tokens (TOTP step, resend verification) are stored the same way; there are no JWTs. The TOTP
+  step is consumed once its code is accepted — see `architecture/auth-security.md`, A
+- Sensitive account changes need `recentAuth()` (`#core/auth/auth.middleware`): the session signed in or passed
+  `POST /auth/confirm` within ten minutes, with the user's second factor if they have one
+- Every route behind `auth()` needs a session with a second factor (`#core/auth/second-factor`); only the account
+  routes a user needs to set one up pass `auth({ secondFactor: 'setup' })`, which still refuses a user who has one
+  but signed in without it. Those reach only `auth({ secondFactor: 'confirm' })`: `GET /profile` and
+  `/auth/confirm`. The scoped guards check it too, for routes without `auth()`
 - System roles: `USER`, `ADMIN`
 - Event-scoped roles: `DIRECTOR`, `COORDINATOR`, `TREASURER`, `COUNSELOR`, `VIEWER`
 - Newsletter-scoped roles: `OWNER`, `EDITOR`, `VIEWER`
@@ -148,7 +159,7 @@ export interface PermissionScopes {
   - A record route opts in by naming the model:
     `hasEventPermission('event.<resource>.edit', { own: '<model>' })`. Without `own`,
     a `:own` grant never passes; a model that isn't bound or declares no owners throws.
-  - A list takes `?view=all|own` (default `own`), like `GET /events?view=assigned`:
+  - A list takes `?view=all|own` (default `own`):
     `hasEventView(p)` lets `all` through only on the full grant, and the handler
     filters `own` with `ownedWhere(model, userId)`.
   - Resources expose `owned: ownedByRequester(model, data)`; the frontend's
@@ -258,7 +269,7 @@ Events and newsletters are owned by an `Organization`, moderated by system admin
   `NewsletterManagerService.getManagerPermissions()`. **Never extend either constant to personal data** — registrations
   for events, subscribers for newsletters — nor to `newsletter.messages.*`; tests assert both sets' exact contents.
 - Those implicit grants carry no manager record, so the owning entities never appear under
-  `GET /events?view=assigned` or `GET /newsletters`. `GET /organizations/:id/events` and
+  `GET /profile/events` or `GET /profile/newsletters`. `GET /organizations/:id/events` and
   `GET /organizations/:id/newsletters` exist to make them reachable — add the matching listing whenever a new implicit
   grant is introduced, or the permission is unreachable outside a direct link.
 

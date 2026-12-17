@@ -10,18 +10,32 @@ import { api } from '@/services/api';
 import { extendAxiosConfig } from '@/services/AuthService';
 
 export function useEventService() {
-  async function fetchEvents(query?: EventQuery): Promise<Event[]> {
-    const response = await api.get('events/', {
-      params: query,
-    });
-
-    return response?.data?.data;
-  }
-
+  /** The public directory: listed events only. */
   async function fetchEventsPaginated(
     query?: EventQuery,
   ): Promise<CursorPaginated<Event>> {
     const response = await api.get('events/', {
+      params: query,
+    });
+
+    return {
+      data: response?.data?.data ?? [],
+      meta: response?.data?.meta,
+    };
+  }
+
+  /** The events the user manages, unlisted ones included. */
+  async function fetchAssignedEvents(): Promise<Event[]> {
+    const response = await api.get('profile/events/');
+
+    return response?.data?.data;
+  }
+
+  /** Every event. Administrators only. */
+  async function fetchAllEventsPaginated(
+    query?: EventQuery,
+  ): Promise<CursorPaginated<Event>> {
+    const response = await api.get('admin/events/', {
       params: query,
     });
 
@@ -65,8 +79,9 @@ export function useEventService() {
   }
 
   return {
-    fetchEvents,
     fetchEventsPaginated,
+    fetchAssignedEvents,
+    fetchAllEventsPaginated,
     fetchEvent,
     createEvent,
     updateEvent,

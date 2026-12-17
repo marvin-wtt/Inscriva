@@ -1,67 +1,68 @@
 import { TokenType, User } from '#generated/prisma/client.js';
 import moment from 'moment';
-import jwt from 'jsonwebtoken';
+import { createHash, randomBytes } from 'node:crypto';
+import prisma from '../../utils/prisma.js';
 
-export const verifyToken = (token: string) => {
-  const data = jwt.verify(token, process.env.JWT_SECRET as string);
+// A real session row, as a sign-in creates it; returns its bearer token.
+// `secondFactor` defaults to a sign-in with one, as roles need it.
+export const generateAccessToken = async (
+  user: User,
+  options: {
+    remember?: boolean;
+    authenticatedAt?: Date;
+    secondFactor?: boolean;
+  } = {},
+) => {
+  const token = randomBytes(32).toString('base64url');
+  await prisma.session.create({
+    data: {
+      userId: user.id,
+      tokenHash: hashSessionToken(token),
+      remember: options.remember ?? false,
+      authenticatedAt: options.authenticatedAt,
+      secondFactor: options.secondFactor ?? true,
+    },
+  });
 
-  if (typeof data === 'string') {
-    throw new Error('Invalid result');
-  }
-
-  return data;
+  return token;
 };
 
-export const generateToken = (user: User, type: TokenType, data?: object) => {
-  const payload = {
-    sub: user.id,
-    iat: moment().unix(),
-    exp: moment().add('1', 'minutes').unix(),
-    type,
-    ...data,
-  };
+// A session that signed in long enough ago to need `POST /auth/confirm`
+export const generateStaleAccessToken = (user: User) =>
+  generateAccessToken(user, {
+    authenticatedAt: moment().subtract(1, 'hour').toDate(),
+  });
 
-  return jwt.sign(payload, process.env.JWT_SECRET as string);
-};
+export const hashSessionToken = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
 
-export const generateExpiredToken = (
+export const generateOTPToken = (user: User) =>
+  createEmailToken(user, TokenType.TOTP_STEP);
+
+export const generateSendVerifyEmailToken = (user: User) =>
+  createEmailToken(user, TokenType.RESEND_VERIFICATION);
+
+/** The stored token a value stands for, if any. */
+export const findStoredToken = (token: string) =>
+  prisma.token.findUnique({ where: { tokenHash: hashSessionToken(token) } });
+
+// A token stored hashed like the app does; returns the value it stands for.
+export const createEmailToken = async (
   user: User,
   type: TokenType,
-  data?: object,
+  { expired = false }: { expired?: boolean } = {},
 ) => {
-  return generateToken(user, type, {
-    iat: moment().subtract('1', 'week').unix(),
-    exp: moment().subtract('6', 'days').unix(),
-    ...data,
+  const token = randomBytes(32).toString('base64url');
+  await prisma.token.create({
+    data: {
+      userId: user.id,
+      tokenHash: hashSessionToken(token),
+      type,
+      expiresAt: moment()
+        .add(expired ? -1 : 1, 'hour')
+        .toDate(),
+    },
   });
-};
 
-export const generateAccessToken = (user: User) => {
-  return generateToken(user, TokenType.ACCESS, {
-    role: user.role,
-  });
-};
-
-export const generateOTPToken = (user: User) => {
-  return generateToken(user, TokenType.RESTRICTED_ACCESS, {
-    scope: 'OTP',
-  });
-};
-
-export const generateSendVerifyEmailToken = (user: User) => {
-  return generateToken(user, TokenType.RESTRICTED_ACCESS, {
-    scope: 'SEND_VERIFY_EMAIL',
-  });
-};
-
-export const generateRefreshToken = (user: User) => {
-  return generateToken(user, TokenType.REFRESH);
-};
-
-export const generateResetPasswordToken = (user: User) => {
-  return generateToken(user, TokenType.RESET_PASSWORD);
-};
-
-export const generateVerifyEmailToken = (user: User) => {
-  return generateToken(user, TokenType.VERIFY_EMAIL);
+  return token;
 };

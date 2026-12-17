@@ -9,6 +9,9 @@ import { AuthController } from '#app/auth/auth.controller';
 import { AuthService } from '#app/auth/auth.service';
 import { MailableRegistry } from '#core/mail/mail.registry';
 import {
+  AccountExistsMessage,
+  ConfirmEmailChangeMessage,
+  SecurityNoticeMessage,
   ResetPasswordMessage,
   VerifyEmailMessage,
 } from '#app/auth/auth.messages';
@@ -23,6 +26,9 @@ export class AuthModule implements AppModule {
   configure(_options: ModuleOptions): Promise<void> | void {
     resolve(MailableRegistry).register(VerifyEmailMessage);
     resolve(MailableRegistry).register(ResetPasswordMessage);
+    resolve(MailableRegistry).register(AccountExistsMessage);
+    resolve(MailableRegistry).register(ConfirmEmailChangeMessage);
+    resolve(MailableRegistry).register(SecurityNoticeMessage);
   }
 
   registerApiRoutes(router: AppRouter): void {

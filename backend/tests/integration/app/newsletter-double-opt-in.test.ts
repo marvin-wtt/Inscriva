@@ -22,7 +22,7 @@ const createNewsletterWithManager = async (
   verificationStatus: 'VERIFIED' | 'PENDING' = 'VERIFIED',
 ) => {
   const user = await UserFactory.create({ locale: 'de-DE' });
-  const accessToken = generateAccessToken(user);
+  const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
     name: 'Summer News',
     organization: {

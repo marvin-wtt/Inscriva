@@ -8,7 +8,6 @@ export default {
   'forgot-password': {
     error:
       'Something went wrong while trying to reset your password. Please try again.',
-    success: 'Check your email for the password reset link.',
   },
   'reset-password': {
     error: 'There was an error resetting your password. Please try again.',

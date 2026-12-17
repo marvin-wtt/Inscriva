@@ -1,4 +1,6 @@
 import httpStatus from 'http-status';
+import ApiError from '#core/router/ApiError';
+import { EMAIL_TAKEN } from '@inscriva/common/entities';
 import { AuthService } from '#app/auth/auth.service';
 import { UserService } from './user.service.js';
 import { UserResource } from './user.resource.js';
@@ -70,19 +72,33 @@ export class UserController extends BaseController {
       body: { email, password, name, role, locale, locked, emailVerified },
     } = await req.validate(validator.update);
 
+    // Admins see every account, so a taken address is no secret to them
+    const owner =
+      email === undefined ? null : await this.userService.getUserByEmail(email);
+    if (owner && owner.id !== userId) {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Email already taken', {
+        code: EMAIL_TAKEN,
+      });
+    }
+
     if (password || locked) {
       await this.authService.revokeAllUserTokens(userId);
     }
 
     const user = await this.userService.updateUserById(userId, {
       name,
-      email,
       password,
       role,
       locale,
       locked,
       emailVerified,
     });
+
+    // As for the user's own change: it applies once confirmed from the new
+    // address, since invitations bind to it
+    if (email !== undefined && email !== user.email) {
+      await this.authService.requestEmailChange(user, email);
+    }
 
     res.resource(new UserResource(user));
   }

@@ -17,7 +17,7 @@ open, however old the database is.
 | Email                    | Password         | Role  | Why it exists                                     |
 | ------------------------ | ---------------- | ----- | ------------------------------------------------- |
 | `john@example.com`       | `password`       | USER  | The account every scenario below is built around  |
-| `admin@email.com`        | `admin-password` | ADMIN | System administrator, TOTP 2FA enabled            |
+| `admin@email.com`        | `admin-password` | ADMIN | System administrator                              |
 | `erika@example.com`      | `password`       | USER  | Colleague, `de-DE`; admin of Alpine Explorers     |
 | `peter@example.com`      | `password`       | USER  | Colleague, `cs-CZ`                                |
 | `maria@example.com`      | `password`       | USER  | Colleague, `fr-FR`                                |
@@ -25,7 +25,20 @@ open, however old the database is.
 | `locked@example.com`     | `password`       | USER  | Locked account                                    |
 | `unverified@example.com` | `password`       | USER  | Unverified email address                          |
 
-2FA secret for the administrator: `TMRUI6PADI7DGPJF5DPMLCWSXW32MKXM`.
+### Signing in
+
+Every account needs a second factor, so every seeded account has TOTP with the same secret:
+`TMRUI6PADI7DGPJF5DPMLCWSXW32MKXM`. After the password, enter a code from either:
+
+- **An authenticator app or password manager**: add the secret once; it covers every account and survives reseeds.
+- **The terminal**: prints the current code of every account with TOTP, including ones set up in the app.
+
+  ```bash
+  npm run totp --workspace backend           # all accounts
+  npm run totp --workspace backend -- john   # filtered by email
+  ```
+
+Each code is accepted once per account: signing the same account in twice within 30 seconds needs the next code.
 
 ## Organizations
 

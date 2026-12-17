@@ -180,11 +180,11 @@ describe('GET /events/:eventId (link preview)', () => {
       const anonymous = await request().get(`/events/${event.id}`).expect(200);
       const asManager = await request()
         .get(`/events/${event.id}`)
-        .auth(generateAccessToken(manager), { type: 'bearer' })
+        .auth(await generateAccessToken(manager), { type: 'bearer' })
         .expect(200);
       const asAdministrator = await request()
         .get(`/events/${event.id}`)
-        .auth(generateAccessToken(administrator), { type: 'bearer' })
+        .auth(await generateAccessToken(administrator), { type: 'bearer' })
         .expect(200);
 
       expect(asManager.text).toBe(anonymous.text);

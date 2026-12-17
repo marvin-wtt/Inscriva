@@ -16,7 +16,7 @@ import { generateAccessToken } from './utils/token.js';
 const createAdmin = async () => {
   const user = await UserFactory.create({ role: 'ADMIN' });
 
-  return { user, accessToken: generateAccessToken(user) };
+  return { user, accessToken: await generateAccessToken(user) };
 };
 
 describe('administrator access', () => {
@@ -135,7 +135,7 @@ describe('administrator access', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
       await request()
-        .get('/api/v1/organizations?view=all')
+        .get('/api/v1/admin/organizations')
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
     });
@@ -202,7 +202,7 @@ describe('administrator access', () => {
 
       await request()
         .get('/api/v1/admin/access-grants')
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .expect(403);
     });
   });
@@ -376,7 +376,7 @@ describe('administrator access', () => {
           scopeId: event.id,
           reason: 'Support ticket 42',
         })
-        .auth(generateAccessToken(user), { type: 'bearer' })
+        .auth(await generateAccessToken(user), { type: 'bearer' })
         .expect(403);
     });
   });

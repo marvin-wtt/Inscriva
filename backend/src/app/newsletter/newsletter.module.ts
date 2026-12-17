@@ -1,5 +1,9 @@
 import type { AppModule, AppRouter, BindOptions } from '#core/base/AppModule';
-import { NewsletterRouter } from './newsletter.routes.js';
+import {
+  AdminNewsletterRouter,
+  AssignedNewsletterRouter,
+  NewsletterRouter,
+} from './newsletter.routes.js';
 import { newsletterScopeResolver } from './newsletter.guard.js';
 import { NewsletterService } from './newsletter.service.js';
 import { NewsletterController } from './newsletter.controller.js';
@@ -18,6 +22,8 @@ export class NewsletterModule implements AppModule {
 
   registerApiRoutes(router: AppRouter): void {
     router.useRouter('/newsletters', new NewsletterRouter());
+    router.useRouter('/profile/newsletters', new AssignedNewsletterRouter());
+    router.useRouter('/admin/newsletters', new AdminNewsletterRouter());
   }
 
   registerPermissions(): ScopedPermissions {

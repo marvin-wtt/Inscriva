@@ -18,6 +18,7 @@ import type {
   OrganizationMember,
   OrganizationInvitation,
   ProgramItem,
+  Session,
 } from '../../src/generated/prisma/client.js';
 import type { ZodObject, z } from 'zod';
 import type { JsonResource } from '#core/resource/JsonResource';
@@ -97,6 +98,8 @@ declare global {
 
       // Auth
       authUserId: () => string;
+      /** The session the request authenticated with, if any. */
+      authSession?: Session;
 
       // i18n
       preferredLocale: () => string;

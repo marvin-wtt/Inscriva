@@ -1,30 +1,22 @@
 <template>
   <user-registration-form
-    icon="how_to_reg"
     :title="t('title')"
     :submit-label="t('action.register')"
     :loading="loading"
     :error="error"
     @submit="onSubmit"
   >
-    <template #before-submit>
-      <captcha-widget
-        action="signup"
-        class="q-px-md q-pb-sm"
-      />
+    <template #description>
+      {{ t('has_account') }}
+      <router-link
+        :to="{ name: 'login', query: route.query }"
+        class="auth-link"
+      >
+        {{ t('action.login') }}
+      </router-link>
     </template>
-    <template #footer>
-      <q-card-section class="text-center q-pt-sm q-pb-lg">
-        <q-btn
-          color="primary"
-          size="lg"
-          class="full-width"
-          :label="t('action.login')"
-          :to="{ name: 'login' }"
-          rounded
-          outline
-        />
-      </q-card-section>
+    <template #before-submit>
+      <captcha-widget action="signup" />
     </template>
   </user-registration-form>
 </template>
@@ -33,12 +25,14 @@
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/stores/auth-store';
 import { storeToRefs } from 'pinia';
+import { useRoute } from 'vue-router';
 import UserRegistrationForm, {
   type RegistrationCredentials,
 } from '../../components/auth/UserRegistrationForm.vue';
 import CaptchaWidget from '@/components/common/CaptchaWidget.vue';
 
 const { t } = useI18n();
+const route = useRoute();
 
 const authStore = useAuthStore();
 const { isLoading: loading, error } = storeToRefs(authStore);
@@ -56,36 +50,41 @@ function onSubmit(credentials: RegistrationCredentials) {
 </script>
 
 <i18n lang="yaml" locale="en">
-title: 'Register'
+title: 'Create your account'
+has_account: 'Already have an account?'
 action:
-  login: 'Login'
-  register: 'Register'
+  login: 'Log in'
+  register: 'Create account'
 </i18n>
 
 <i18n lang="yaml" locale="de">
-title: 'Registrieren'
+title: 'Konto erstellen'
+has_account: 'Du hast schon ein Konto?'
 action:
   login: 'Anmelden'
-  register: 'Registrieren'
+  register: 'Konto erstellen'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-title: 'Inscription'
+title: 'Créer votre compte'
+has_account: 'Vous avez déjà un compte ?'
 action:
   login: 'Connexion'
-  register: "S'inscrire"
+  register: 'Créer le compte'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-title: 'Zarejestruj się'
+title: 'Załóż konto'
+has_account: 'Masz już konto?'
 action:
   login: 'Zaloguj się'
-  register: 'Zarejestruj się'
+  register: 'Załóż konto'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-title: 'Registrovat se'
+title: 'Vytvořte si účet'
+has_account: 'Už máte účet?'
 action:
   login: 'Přihlásit se'
-  register: 'Registrovat se'
+  register: 'Vytvořit účet'
 </i18n>

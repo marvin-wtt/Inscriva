@@ -34,7 +34,7 @@ const managerToken = async (event: Event, role = 'DIRECTOR') => {
     role,
   });
 
-  return generateAccessToken(user);
+  return await generateAccessToken(user);
 };
 
 const setup = async (role = 'DIRECTOR') => {
@@ -141,7 +141,7 @@ describe('GET /api/v1/events/:eventId/registrations/:registrationId/export', () 
 
     await request()
       .get(exportUrl(event.id, registration.id))
-      .auth(generateAccessToken(user), { type: 'bearer' })
+      .auth(await generateAccessToken(user), { type: 'bearer' })
       .expect(403);
   });
 

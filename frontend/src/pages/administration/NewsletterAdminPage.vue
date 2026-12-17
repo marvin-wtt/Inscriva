@@ -81,10 +81,9 @@ const {
   storeName: 'newsletter',
   sortBy: 'createdAt',
   descending: true,
-  fetch: (query) => api.fetchNewslettersPaginated(query),
+  fetch: (query) => api.fetchAllNewslettersPaginated(query),
   buildQuery: ({ cursor, limit, sortBy, sortType, search }) =>
     ({
-      view: 'all',
       cursor,
       limit,
       sortBy,

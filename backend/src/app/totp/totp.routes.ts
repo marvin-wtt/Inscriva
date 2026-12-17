@@ -1,4 +1,4 @@
-import { auth } from '#core/auth/auth.middleware';
+import { auth, recentAuth } from '#core/auth/auth.middleware';
 import { TotPController } from '#app/totp/totp.controller';
 import { authLimiter } from '#core/rate-limit/limiters';
 import { controller } from '#core/router/bindController';
@@ -14,14 +14,18 @@ export class TotpRouter extends ModuleRouter {
     const totpController = resolve(TotPController);
 
     this.router.use(authLimiter);
-    this.router.use(auth());
+    this.router.use(auth({ secondFactor: 'setup' }));
 
-    this.router.post('/setup', controller(totpController, 'setup'));
-    this.router.post('/enable', controller(totpController, 'enable'));
-    this.router.post('/disable', controller(totpController, 'disable'));
     this.router.post(
-      '/recovery-codes',
-      controller(totpController, 'generateRecoveryCodes'),
+      '/setup',
+      recentAuth(),
+      controller(totpController, 'setup'),
+    );
+    this.router.post('/enable', controller(totpController, 'enable'));
+    this.router.post(
+      '/disable',
+      recentAuth(),
+      controller(totpController, 'disable'),
     );
   }
 }

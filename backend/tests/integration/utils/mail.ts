@@ -1,5 +1,5 @@
 import type { BuiltMail } from '#core/mail/mail.types';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { NoOpMailer } from '#core/mail/drivers/noop.mailer';
 
 export const mailer = NoOpMailer.prototype;
@@ -43,3 +43,21 @@ export function expectEmailTo(address: string, name?: string) {
     }),
   );
 }
+
+// Only its hash is stored, so the token comes from the confirmation mail
+export const mailedToken = (address: string): string => {
+  const mail = vi
+    .mocked(mailer.sendMail)
+    .mock.calls.map(([sent]) => sent)
+    .findLast((sent) =>
+      [sent.to]
+        .flat()
+        .some((to) => (typeof to === 'string' ? to : to.address) === address),
+    );
+  const token = /token=([\w-]+)/.exec(mail?.html ?? '')?.[1];
+  if (!token) {
+    throw new Error(`No token mailed to ${address}`);
+  }
+
+  return token;
+};

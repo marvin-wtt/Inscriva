@@ -5,6 +5,7 @@ import eventManager from './event-manager';
 import eventFiles from './event-files';
 import eventRetention from './event-retention';
 import auth from './auth';
+import passkey from './passkey';
 import profile from './profile';
 import programPlanner from './program-planner';
 import programPublishedDay from './program-published-day';
@@ -24,6 +25,7 @@ import organizationMember from './organization-member';
 import organizationEvents from './organization-events';
 import organizationNewsletters from './organization-newsletters';
 import translation from './translation';
+import session from './session';
 import setting from './setting';
 import user from './user';
 import finance from './finance';
@@ -36,6 +38,7 @@ export default {
   eventFiles,
   eventRetention,
   auth,
+  passkey,
   profile,
   programPlanner,
   programPublishedDay,
@@ -55,6 +58,7 @@ export default {
   organizationEvents,
   organizationNewsletters,
   translation,
+  session,
   setting,
   user,
   ...finance,

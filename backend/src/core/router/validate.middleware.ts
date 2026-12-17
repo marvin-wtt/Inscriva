@@ -20,11 +20,26 @@ export async function validateRequest<T extends ZodObject>(
     if (err instanceof ZodError) {
       const validationError = fromError(err);
 
-      throw new ApiError(httpStatus.BAD_REQUEST, validationError.toString());
+      throw new ApiError(httpStatus.BAD_REQUEST, validationError.toString(), {
+        code: errorCode(err),
+      });
     }
 
     throw err;
   }
+}
+
+// A refinement names a code the client can explain, as `params.errorCode`
+function errorCode(err: ZodError): string | undefined {
+  for (const issue of err.issues) {
+    const code: unknown =
+      issue.code === 'custom' ? issue.params?.errorCode : undefined;
+    if (typeof code === 'string') {
+      return code;
+    }
+  }
+
+  return undefined;
 }
 
 const handleFileError = (req: Request) => {

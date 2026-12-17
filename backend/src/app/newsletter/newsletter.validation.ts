@@ -6,10 +6,9 @@ import type {
   NewsletterQuery,
 } from '@inscriva/common/entities';
 
-const index = z.object({
+const all = z.object({
   query: z
     .object({
-      view: z.enum(['all', 'assigned']),
       name: z.string(),
       cursor: z.ulid(),
       limit: z.coerce.number().int().positive().max(100),
@@ -65,7 +64,7 @@ const destroy = z.object({
 });
 
 export default {
-  index,
+  all,
   show,
   store,
   update,

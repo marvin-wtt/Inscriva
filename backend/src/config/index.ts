@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { env } from '#config/environment';
 import { appPath } from '#utils/paths';
+import { webauthnOrigins, webauthnRpId } from '#config/schemas/auth.schema';
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
 // release-please bumps the workspace's package.json on every release, and the
 // image ships it, so it is the deployed version.
@@ -212,12 +217,16 @@ const config = {
   database: {
     url: env.DATABASE_URL,
   },
-  jwt: {
-    secret: env.JWT_SECRET,
-    accessExpirationMinutes: env.TOKEN_EXPIRATION_ACCESS,
-    refreshExpirationDays: env.TOKEN_EXPIRATION_REFRESH,
+  tokens: {
     resetPasswordExpirationMinutes: env.TOKEN_EXPIRATION_RESET_PASSWORD,
     verifyEmailExpirationMinutes: env.TOKEN_EXPIRATION_VERIFY_EMAIL,
+  },
+  // Durations in milliseconds
+  session: {
+    idleTimeout: env.SESSION_IDLE_TIMEOUT * MINUTE,
+    lifetime: env.SESSION_LIFETIME * HOUR,
+    rememberIdleTimeout: env.SESSION_REMEMBER_IDLE_TIMEOUT * DAY,
+    rememberLifetime: env.SESSION_REMEMBER_LIFETIME * DAY,
   },
   email: {
     driver: env.EMAIL_DRIVER,
@@ -225,6 +234,12 @@ const config = {
     replyTo: env.EMAIL_REPLY_TO,
     envelopeFrom: env.EMAIL_ENVELOPE_FROM ?? env.EMAIL_FROM,
     admin: env.EMAIL_ADMIN,
+    rateLimit: env.EMAIL_RATE_LIMIT
+      ? {
+          max: env.EMAIL_RATE_LIMIT,
+          duration: env.EMAIL_RATE_LIMIT_WINDOW * 60 * 1000,
+        }
+      : undefined,
     smtp: {
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
@@ -253,6 +268,11 @@ const config = {
   },
   totp: {
     recoveryCodeSecret: env.TOTP_RECOVERY_CODE_SECRET,
+  },
+  webauthn: {
+    rpId: webauthnRpId(env),
+    rpName: env.WEBAUTHN_RP_NAME ?? env.APP_NAME,
+    origins: webauthnOrigins(env),
   },
   redis: {
     host: env.REDIS_HOST,

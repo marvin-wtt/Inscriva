@@ -19,7 +19,7 @@ describe('/api/v1/events/:eventId/managers', () => {
       user: { connect: { id: user.id } },
       role,
     });
-    const accessToken = generateAccessToken(user);
+    const accessToken = await generateAccessToken(user);
 
     return {
       event,
@@ -80,7 +80,7 @@ describe('/api/v1/events/:eventId/managers', () => {
 
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/managers`)
@@ -137,7 +137,7 @@ describe('/api/v1/events/:eventId/managers', () => {
         event: { connect: { id: event.id } },
         invitation: { create: InvitationFactory.build() },
       });
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .get(`/api/v1/events/${event.id}/managers/${manager.id}`)
@@ -444,7 +444,7 @@ describe('/api/v1/events/:eventId/managers', () => {
         user: { create: UserFactory.build() },
         event: { connect: { id: event.id } },
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .post(`/api/v1/events/${event.id}/managers`)
@@ -649,7 +649,7 @@ describe('/api/v1/events/:eventId/managers', () => {
         user: { create: UserFactory.build() },
         event: { connect: { id: event.id } },
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .patch(`/api/v1/events/${event.id}/managers/${manager.id}`)
@@ -674,7 +674,7 @@ describe('/api/v1/events/:eventId/managers', () => {
         user: { create: UserFactory.build() },
         event: { connect: { id: event.id } },
       });
-      const accessToken = generateAccessToken(user);
+      const accessToken = await generateAccessToken(user);
 
       await request()
         .patch(`/api/v1/events/${event.id}/managers/${target.id}`)
@@ -852,7 +852,7 @@ describe('/api/v1/events/:eventId/managers', () => {
         event: { connect: { id: event.id } },
         invitation: { create: InvitationFactory.build() },
       });
-      const accessToken = generateAccessToken(await UserFactory.create());
+      const accessToken = await generateAccessToken(await UserFactory.create());
 
       await request()
         .delete(`/api/v1/events/${event.id}/managers/${manager.id}`)

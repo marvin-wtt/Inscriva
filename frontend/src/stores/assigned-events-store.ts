@@ -11,7 +11,7 @@ export const useAssignedEventsStore = defineStore('assignedEvents', () => {
   const bus = useEventBus();
   const events = useCollection<Event>({
     name: 'event',
-    fetch: () => api.fetchEvents({ view: 'assigned' }),
+    fetch: () => api.fetchAssignedEvents(),
   });
 
   bus.on('create', () => void events.reload());

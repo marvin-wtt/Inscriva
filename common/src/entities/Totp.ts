@@ -3,24 +3,11 @@ export interface TotpData {
   url: string;
 }
 
-export interface TotpSetupData {
-  password: string;
-}
-
 export interface TotpEnableData {
   otp: string;
 }
 
-export interface TotpDisableData {
-  otp: string;
-  password: string;
-}
-
-export interface TotpRecoveryCodesData {
+/** Shown once; each signs in once in place of a passkey or the app. */
+export interface RecoveryCodesData {
   codes: string[];
-}
-
-export interface TotpRecoveryCodesGenerateData {
-  password: string;
-  otp: string;
 }

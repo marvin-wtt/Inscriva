@@ -13,7 +13,7 @@ export const useNewsletterStore = defineStore('newsletter', () => {
   const api = useAPIService();
   const newsletters = useCollection<Newsletter>({
     name: 'newsletter',
-    fetch: () => api.fetchNewsletters(),
+    fetch: () => api.fetchAssignedNewsletters(),
   });
 
   function fetchData() {
