@@ -9,6 +9,10 @@
       "skip-changelog": true,
       "extra-files": [
         {
+          "type": "generic",
+          "path": "SECURITY.md"
+        },
+        {
           "type": "json",
           "path": "common/package.json",
           "jsonpath": "$.version"
