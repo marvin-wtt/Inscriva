@@ -1017,6 +1017,24 @@ describe('/api/v1/auth', async () => {
       expect(Date.now() - session.lastUsedAt.getTime()).toBeLessThan(MINUTE);
     });
 
+    it('should mark the user as seen when used', async () => {
+      const { user, accessToken } = await createSession({
+        startedAt: new Date(Date.now() - 20 * MINUTE),
+        lastUsedAt: new Date(Date.now() - 20 * MINUTE),
+      });
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { lastSeen: new Date(Date.now() - 20 * MINUTE) },
+      });
+
+      await profile(accessToken).expect(200);
+
+      const { lastSeen } = await prisma.user.findUniqueOrThrow({
+        where: { id: user.id },
+      });
+      expect(Date.now() - lastSeen!.getTime()).toBeLessThan(MINUTE);
+    });
+
     it('should refuse a locked user at once', async () => {
       const user = await UserFactory.create();
       const accessToken = await generateAccessToken(user);

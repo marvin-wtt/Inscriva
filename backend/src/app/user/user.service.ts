@@ -49,6 +49,12 @@ const profileAccessInclude = () =>
 
 const profileAccessOmit = { password: true } satisfies Prisma.UserOmit;
 
+// What `UserResource` needs to tell whether the user has a second factor
+const secondFactorInclude = {
+  twoFactor: { select: { confirmedAt: true } },
+  _count: { select: { passkeys: true } },
+} satisfies Prisma.UserInclude;
+
 @injectable()
 export class UserService extends BaseService {
   constructor(
@@ -78,7 +84,7 @@ export class UserService extends BaseService {
         role: data.role,
         locale: data.locale,
       },
-      include: { twoFactor: { select: { confirmedAt: true } } },
+      include: secondFactorInclude,
     });
   }
 
@@ -148,7 +154,7 @@ export class UserService extends BaseService {
         email: true,
         locale: true,
         emailVerified: true,
-        twoFactor: { select: { confirmedAt: true } },
+        ...secondFactorInclude,
         role: true,
         locked: true,
         lastSeen: true,
@@ -194,22 +200,13 @@ export class UserService extends BaseService {
   async getUserById(id: string) {
     return this.prisma.user.findUnique({
       where: { id },
-      include: { twoFactor: { select: { confirmedAt: true } } },
+      include: secondFactorInclude,
     });
   }
 
   async getUserByIdOrFail(id: string): Promise<User> {
     return this.prisma.user.findUniqueOrThrow({
       where: { id },
-    });
-  }
-
-  async updateUserLastSeenById(userId: string) {
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        lastSeen: new Date(),
-      },
     });
   }
 
@@ -265,7 +262,7 @@ export class UserService extends BaseService {
           locale: data.locale,
           locked: data.locked,
         },
-        include: { twoFactor: { select: { confirmedAt: true } } },
+        include: secondFactorInclude,
       });
 
       // A verified address may now match pending invitations.
@@ -313,7 +310,7 @@ export class UserService extends BaseService {
 
     return this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      include: { twoFactor: { select: { confirmedAt: true } } },
+      include: secondFactorInclude,
     });
   }
 }

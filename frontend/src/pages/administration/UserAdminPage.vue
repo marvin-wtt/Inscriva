@@ -265,7 +265,7 @@ const columns = computed<QTableColumn<User>[]>(() => [
   {
     name: 'twoFactor',
     label: t('column.twoFactor'),
-    field: 'twoFactorEnabled',
+    field: 'secondFactorEnabled',
     align: 'center',
   },
   {
@@ -311,7 +311,7 @@ function rowActionsFn(user: User): RowAction[] {
       icon: 'edit',
       handler: () => onEditUser(user),
     },
-    ...(user.twoFactorEnabled
+    ...(user.secondFactorEnabled
       ? [
           {
             key: 'reset-2fa',
