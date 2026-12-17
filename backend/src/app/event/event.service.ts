@@ -23,6 +23,7 @@ import {
 } from '#app/event/event.util';
 import { isRetentionPurged } from '@inscriva/common/privacy';
 import { EVENT_LOGO_SLOT, EVENT_BANNER_SLOT } from '@inscriva/common/form';
+import { endAdminAccessTo } from '#core/permission/admin-access';
 
 type TableTemplateCreateData = OptionalByKeys<
   Prisma.TableTemplateCreateManyEventInput,
@@ -623,6 +624,7 @@ export class EventService extends BaseService {
       await tx.expense.deleteMany({ where });
       // The FK nulls `eventId` on the event's audit rows; retention purges them later.
       await tx.event.delete({ where: { id } });
+      await endAdminAccessTo('event', id);
 
       await this.audit.record({
         action: 'deleted',

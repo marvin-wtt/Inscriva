@@ -3,6 +3,7 @@ import { BaseService } from '#core/base/BaseService';
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
+import { endAdminAccessTo } from '#core/permission/admin-access';
 import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
 import type {
   OrganizationCreateData,
@@ -132,7 +133,10 @@ export class OrganizationService extends BaseService {
   }
 
   async deleteOrganization(id: string) {
-    await this.prisma.organization.delete({ where: { id } });
+    await this.transaction(async (tx) => {
+      await tx.organization.delete({ where: { id } });
+      await endAdminAccessTo('organization', id);
+    });
   }
 
   async countOwnedResources(id: string) {
