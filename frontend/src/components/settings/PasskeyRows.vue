@@ -66,6 +66,7 @@ import { useI18n } from 'vue-i18n';
 import type { Passkey } from '@inscriva/common/entities';
 import { passkeysSupported } from '@/lib/passkey';
 import SettingsRow from '@/components/settings/SettingsRow.vue';
+import PasskeyNameDialog from '@/components/settings/dialogs/PasskeyNameDialog.vue';
 
 const { t, d } = useI18n();
 const quasar = useQuasar();
@@ -102,25 +103,11 @@ const cancel = {
 function onRename(passkey: Passkey) {
   quasar
     .dialog({
-      title: t('rename.title'),
-      prompt: {
-        model: passkey.name,
-        type: 'text',
-        isValid: (value: string) =>
-          value.trim().length > 0 && value.length <= 255,
-        outlined: true,
-        rounded: true,
-      },
-      ok: {
-        label: t('action.save'),
-        color: 'primary',
-        unelevated: true,
-        rounded: true,
-      },
-      cancel,
+      component: PasskeyNameDialog,
+      componentProps: { name: passkey.name },
     })
     .onOk((name: string) => {
-      emit('rename', passkey.id, name.trim());
+      emit('rename', passkey.id, name);
     });
 }
 
@@ -150,8 +137,6 @@ deviceOnly: 'Only on this device'
 lastUsed: 'Last used {date}'
 neverUsed: 'Not used yet'
 unsupported: 'This browser doesn’t support passkeys.'
-rename:
-  title: 'Rename passkey'
 remove:
   title: 'Remove passkey'
   message: 'You can no longer sign in with “{name}”. Remove it from the device or password manager as well.'
@@ -159,7 +144,6 @@ action:
   add: 'Add a passkey'
   rename: 'Rename'
   remove: 'Remove'
-  save: 'Save'
   cancel: 'Cancel'
 </i18n>
 
@@ -170,8 +154,6 @@ deviceOnly: 'Nur auf diesem Gerät'
 lastUsed: 'Zuletzt verwendet {date}'
 neverUsed: 'Noch nicht verwendet'
 unsupported: 'Dieser Browser unterstützt keine Passkeys.'
-rename:
-  title: 'Passkey umbenennen'
 remove:
   title: 'Passkey entfernen'
   message: 'Du kannst dich nicht mehr mit „{name}“ anmelden. Entferne ihn auch vom Gerät oder aus dem Passwortmanager.'
@@ -179,7 +161,6 @@ action:
   add: 'Passkey hinzufügen'
   rename: 'Umbenennen'
   remove: 'Entfernen'
-  save: 'Speichern'
   cancel: 'Abbrechen'
 </i18n>
 
@@ -190,8 +171,6 @@ deviceOnly: 'Uniquement sur cet appareil'
 lastUsed: 'Dernière utilisation {date}'
 neverUsed: 'Pas encore utilisée'
 unsupported: 'Ce navigateur ne prend pas en charge les clés d’accès.'
-rename:
-  title: 'Renommer la clé d’accès'
 remove:
   title: 'Supprimer la clé d’accès'
   message: 'Vous ne pourrez plus vous connecter avec « {name} ». Supprimez-la aussi de l’appareil ou du gestionnaire de mots de passe.'
@@ -199,7 +178,6 @@ action:
   add: 'Ajouter une clé d’accès'
   rename: 'Renommer'
   remove: 'Supprimer'
-  save: 'Enregistrer'
   cancel: 'Annuler'
 </i18n>
 
@@ -210,8 +188,6 @@ deviceOnly: 'Tylko na tym urządzeniu'
 lastUsed: 'Ostatnio użyty {date}'
 neverUsed: 'Jeszcze nie użyty'
 unsupported: 'Ta przeglądarka nie obsługuje kluczy dostępu.'
-rename:
-  title: 'Zmień nazwę klucza dostępu'
 remove:
   title: 'Usuń klucz dostępu'
   message: 'Nie zalogujesz się już kluczem „{name}”. Usuń go także z urządzenia lub menedżera haseł.'
@@ -219,7 +195,6 @@ action:
   add: 'Dodaj klucz dostępu'
   rename: 'Zmień nazwę'
   remove: 'Usuń'
-  save: 'Zapisz'
   cancel: 'Anuluj'
 </i18n>
 
@@ -230,8 +205,6 @@ deviceOnly: 'Pouze na tomto zařízení'
 lastUsed: 'Naposledy použito {date}'
 neverUsed: 'Zatím nepoužito'
 unsupported: 'Tento prohlížeč nepodporuje přístupové klíče.'
-rename:
-  title: 'Přejmenovat přístupový klíč'
 remove:
   title: 'Odebrat přístupový klíč'
   message: 'Pomocí „{name}“ se již nepřihlásíte. Odeberte ho také ze zařízení nebo ze správce hesel.'
@@ -239,6 +212,5 @@ action:
   add: 'Přidat přístupový klíč'
   rename: 'Přejmenovat'
   remove: 'Odebrat'
-  save: 'Uložit'
   cancel: 'Zrušit'
 </i18n>
