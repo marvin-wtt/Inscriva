@@ -1,6 +1,12 @@
 import type { User } from '#generated/prisma/client';
-import { MailBase, MailQueuePriority } from '#core/mail/mail.base';
+import {
+  MailBase,
+  MailQueuePriority,
+  type MailableCtor,
+} from '#core/mail/mail.base';
 import type { Content } from '#core/mail/mail.types';
+import type { SendMailResult } from '#core/mail/mailer.types';
+import logger from '#core/logger';
 import { generateWebUrl } from '#utils/url';
 import { resolveActionCardText } from '#core/mail/actionCardText';
 import type {
@@ -22,6 +28,20 @@ abstract class UserMessage<T extends { user: User }> extends MailBase<T> {
 
   protected locale(): string {
     return this.payload.user.locale;
+  }
+
+  // Other mails log their sending at `debug` only; these answer support
+  // questions, so they are logged with the user they went to
+  public afterSend(result: SendMailResult) {
+    const { type } = this.constructor as MailableCtor<T>;
+    logger.info(
+      {
+        mailType: type,
+        userId: this.payload.user.id,
+        rejected: result.rejected.length > 0,
+      },
+      'Account mail sent',
+    );
   }
 }
 

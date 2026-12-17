@@ -194,8 +194,9 @@ account needs a strong second factor.
 > No session is created or accepted for an unverified address, whatever the
 > sign-in method: invitations bind to the address, so the user must have
 > proven they can read it (`sendAuthResponse`, `SessionService.authenticate`).
-> Registering a taken address mails its owner (`AccountExistsMessage`), at most
-> once an hour per address so it can't flood an inbox; an email change to one
+> Registering a taken address mails its owner (`AccountExistsMessage`), sharing one
+> budget of five an hour per address with password reset and verification
+> mails, so they can't be combined to flood an inbox; an email change to one
 > is accepted and refused only on confirmation, which only the inbox's owner
 > sees (`EMAIL_TAKEN`). An administrator's change of a user's address takes the
 > same confirmation, and administrators can clear "verified" but never set it. The

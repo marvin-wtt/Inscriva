@@ -23,7 +23,7 @@ import { hashRecoveryCode } from './utils/recoveryCode.js';
 import { randomUUID } from 'node:crypto';
 import { fetchCsrf } from '../utils/csrf.js';
 import * as OTPAuth from 'otpauth';
-import { expectEmailTo } from '../utils/mail.js';
+import { expectEmailCount, expectEmailTo } from '../utils/mail.js';
 import { wait } from '../utils/wait.js';
 
 // `__Host-auth` over HTTPS, `auth` over plain HTTP as in the tests
@@ -174,7 +174,7 @@ describe('/api/v1/auth', async () => {
       expectEmailTo('test@email.net', 'test');
     });
 
-    it('should mail the owner of a taken address only once an hour', async () => {
+    it('should mail the owner of a taken address at most five times an hour', async () => {
       await UserFactory.create({
         email: 'test@email.net',
         name: 'test',
@@ -190,10 +190,11 @@ describe('/api/v1/auth', async () => {
           })
           .expect(201);
 
-      await register();
-      await register();
+      for (let i = 0; i < 6; i++) {
+        await register();
+      }
 
-      expectEmailTo('test@email.net', 'test');
+      expectEmailCount(5);
     });
 
     it('should refuse a password built from the name or email address', async () => {
@@ -1093,6 +1094,22 @@ describe('/api/v1/auth', async () => {
 
       expectEmailTo('test@email.net');
     });
+
+    it('should mail an address at most five times an hour', async () => {
+      await UserFactory.create({
+        email: 'test@email.net',
+      });
+
+      for (let i = 0; i < 6; i++) {
+        await request()
+          .post('/api/v1/auth/forgot-password')
+          .send({ email: 'test@email.net' })
+          .expect(204);
+      }
+
+      await wait(100);
+      expectEmailCount(5);
+    });
   });
 
   describe('POST /api/v1/auth/reset-password', () => {
@@ -1264,6 +1281,40 @@ describe('/api/v1/auth', async () => {
         .post(`/api/v1/auth/send-verification-email/`)
         .send({ token })
         .expect(400);
+    });
+
+    it('should share its budget with the other mails to the address', async () => {
+      const user = await UserFactory.create({
+        email: 'test@email.net',
+        emailVerified: false,
+      });
+      const token = await generateSendVerifyEmailToken(user);
+
+      for (let i = 0; i < 5; i++) {
+        await request()
+          .post('/api/v1/auth/forgot-password')
+          .send({ email: 'test@email.net' })
+          .expect(204);
+      }
+
+      await request()
+        .post(`/api/v1/auth/send-verification-email/`)
+        .send({ token })
+        .expect(429);
+    });
+
+    it('should refuse a sixth email within an hour', async () => {
+      const user = await UserFactory.create({
+        emailVerified: false,
+      });
+      const token = await generateSendVerifyEmailToken(user);
+      const resend = () =>
+        request().post(`/api/v1/auth/send-verification-email/`).send({ token });
+
+      for (let i = 0; i < 5; i++) {
+        await resend().expect(204);
+      }
+      await resend().expect(429);
     });
 
     it('should respond with `400` status code when the email is already verified', async () => {

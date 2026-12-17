@@ -27,13 +27,26 @@ import { RecoveryCodeService } from '#app/recoveryCode/recovery-code.service';
 import { simulatePasswordMatch } from '#core/encryption';
 import { PASSKEY_REQUIRED } from '@inscriva/common/entities';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
+import logger from '#core/logger';
 
-// Registering a taken address mails its owner; once an hour, so it can't be
-// used to flood their inbox
-const accountExistsNotices = new AttemptLimit('AccountExists', {
-  limit: 1,
-  windowMs: 60 * 60 * 1000,
+// Mails anyone can have sent to an address, sharing one budget so they can't
+// be combined to flood an inbox
+const accountMails = new AttemptLimit('AccountMail', {
+  limit: 5,
+  windowMs: 60 * 60 * 1000, // one hour
 });
+
+type SkipReason = 'limit' | 'unknown-address' | 'already-verified';
+
+// So "I never got the email" can be answered from the logs. Identified by user
+// id, or by the address's hash when there is no account: never the address.
+const logMailSkipped = (
+  mailType: string,
+  reason: SkipReason,
+  who: { userId: string } | { addressKey: string },
+) => {
+  logger.info({ mailType, reason, ...who }, 'Account mail not sent');
+};
 
 @injectable()
 export class AuthController extends BaseController {
@@ -62,8 +75,12 @@ export class AuthController extends BaseController {
       // The same answer, and about as slow, as for a new account; the owner
       // learns of it by email instead
       await simulatePasswordMatch(password);
-      if (await accountExistsNotices.allow(addressKey(email))) {
+      if (await accountMails.allow(addressKey(email))) {
         await AccountExistsMessage.enqueue({ user: existing });
+      } else {
+        logMailSkipped(AccountExistsMessage.type, 'limit', {
+          userId: existing.id,
+        });
       }
       res.status(httpStatus.CREATED).json({ name, email, locale });
       return;
@@ -309,12 +326,20 @@ export class AuthController extends BaseController {
     if (!user) {
       // No not throw error so that it's not possible to check wherever a user
       //  exists by abusing this function.
+      logMailSkipped(ResetPasswordMessage.type, 'unknown-address', {
+        addressKey: addressKey(email),
+      });
       res.sendStatus(httpStatus.NO_CONTENT);
       return;
     }
 
-    const token = await this.tokenService.generateResetPasswordToken(user.id);
-    await ResetPasswordMessage.enqueue({ user, token });
+    // Answered the same way, so it doesn't tell whether the address is known
+    if (await accountMails.allow(addressKey(user.email))) {
+      const token = await this.tokenService.generateResetPasswordToken(user.id);
+      await ResetPasswordMessage.enqueue({ user, token });
+    } else {
+      logMailSkipped(ResetPasswordMessage.type, 'limit', { userId: user.id });
+    }
 
     res.sendStatus(httpStatus.NO_CONTENT);
   }
@@ -339,7 +364,17 @@ export class AuthController extends BaseController {
     const user = await this.userService.getUserByIdOrFail(userId);
 
     if (user.emailVerified) {
+      logMailSkipped(VerifyEmailMessage.type, 'already-verified', {
+        userId: user.id,
+      });
       throw new ApiError(httpStatus.BAD_REQUEST, 'Email already verified');
+    }
+    if (!(await accountMails.allow(addressKey(user.email)))) {
+      logMailSkipped(VerifyEmailMessage.type, 'limit', { userId: user.id });
+      throw new ApiError(
+        httpStatus.TOO_MANY_REQUESTS,
+        'Too many emails to this address. Try again later.',
+      );
     }
 
     const verifyEmailToken =
