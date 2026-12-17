@@ -434,11 +434,12 @@ describe('/api/v1/auth/passkey/', () => {
     });
 
     it('should respond with a partial auth when the email is not verified', async () => {
-      const user = await UserFactory.create({
-        password: 'password',
-        emailVerified: false,
-      });
+      const user = await UserFactory.create({ password: 'password' });
       const { authenticator } = await registerPasskey(user);
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { emailVerified: false },
+      });
 
       const { body } = await loginWithPasskey(authenticator, 403);
 

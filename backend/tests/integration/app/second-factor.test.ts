@@ -186,6 +186,7 @@ describe('second factor', () => {
         secondFactor: false,
       });
       await generateAccessToken(user);
+      const before = (await sessionsOf(user.id)).map((s) => s.id);
 
       await request()
         .get('/api/v1/profile')
@@ -201,7 +202,8 @@ describe('second factor', () => {
         .expect(403);
 
       expect(body.errorCode).toBe('SECOND_FACTOR_REQUIRED');
-      expect(await sessionsOf(user.id)).toHaveLength(2);
+      const after = (await sessionsOf(user.id)).map((s) => s.id);
+      expect(after).toStrictEqual(before);
     });
   });
 

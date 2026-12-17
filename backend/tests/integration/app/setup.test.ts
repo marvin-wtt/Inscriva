@@ -46,7 +46,7 @@ describe('/api/v1/setup', () => {
         token: resolve(SetupService).issueToken(),
         name: 'Admin User',
         email: 'admin@email.net',
-        password: 'Password1',
+        password: 'Lantern-Harbor-41',
       };
     });
 
