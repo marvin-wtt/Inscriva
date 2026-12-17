@@ -34,8 +34,7 @@ export function secureCookieName(name: string): string {
   return secure ? `__Host-${name}` : name;
 }
 
-// Safely reads a string cookie by its exact name. Shared by the JWT cookie
-// extractor and the refresh-token reader so they can't diverge.
+// Safely reads a string cookie by its exact name.
 export function getStringCookie(req: Request, name: string): string | null {
   const cookies: unknown = req.cookies;
   if (
@@ -57,8 +56,8 @@ export function createCookieIfMissing(
 ): string {
   const cookieName = secureCookieName(name);
 
-  const existing: unknown = req.cookies[cookieName];
-  if (existing && typeof existing === 'string') {
+  const existing = getStringCookie(req, cookieName);
+  if (existing) {
     return existing;
   }
 
