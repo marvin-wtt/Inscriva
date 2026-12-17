@@ -82,12 +82,20 @@ export class SessionService extends BaseService {
       return null;
     }
 
+    // The user's last seen follows along, at the same throttled rate
     if (now.getTime() - session.lastUsedAt.getTime() >= TOUCH_INTERVAL_MS) {
-      await this.prisma.session.updateMany({
-        where: { id: session.id },
-        data: { lastUsedAt: now },
-      });
+      await this.prisma.$transaction([
+        this.prisma.session.updateMany({
+          where: { id: session.id },
+          data: { lastUsedAt: now },
+        }),
+        this.prisma.user.updateMany({
+          where: { id: session.userId },
+          data: { lastSeen: now },
+        }),
+      ]);
       session.lastUsedAt = now;
+      session.user.lastSeen = now;
     }
 
     return session;

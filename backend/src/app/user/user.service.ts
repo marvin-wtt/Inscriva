@@ -204,15 +204,6 @@ export class UserService extends BaseService {
     });
   }
 
-  async updateUserLastSeenById(userId: string) {
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        lastSeen: new Date(),
-      },
-    });
-  }
-
   async updateUserLastSeenByIdWithEvents(userId: string) {
     const user = await this.prisma.user.update({
       where: { id: userId },
