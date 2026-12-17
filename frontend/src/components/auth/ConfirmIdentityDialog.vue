@@ -1,137 +1,128 @@
 <template>
-  <q-dialog
+  <responsive-dialog
     ref="dialogRef"
     @hide="onDialogHide"
   >
-    <q-card class="confirm-card">
-      <q-form @submit="onSubmit">
-        <q-card-section class="q-pb-none">
-          <div class="row items-center no-wrap q-gutter-x-sm">
-            <q-icon
-              name="lock"
-              size="sm"
-              color="primary"
-            />
-            <div class="text-h6">{{ t('title') }}</div>
-          </div>
-          <div class="text-body2 text-on-surface-variant q-mt-sm">
-            {{ message }}
-          </div>
-        </q-card-section>
-
-        <q-card-section class="q-gutter-y-md">
-          <template v-if="passkeyAvailable">
-            <m-btn
-              :label="t('action.passkey')"
-              :loading="form.isLoading.value"
-              icon="key"
-              color="primary"
-              rounded
-              class="full-width"
-              data-test="confirm-identity-passkey"
-              @click="onPasskey"
-            />
-            <div
-              v-if="passwordAccepted"
-              class="text-center text-body2 text-on-surface-variant"
-            >
-              {{ t('or') }}
-            </div>
-          </template>
-
-          <q-input
-            v-if="passwordAccepted"
-            v-model="password"
-            :label="t('field.password.label')"
-            type="password"
-            autocomplete="current-password"
-            :autofocus="!passkeyAvailable"
-            :rules="[
-              (val?: string) => !!val || t('field.password.rule.required'),
-            ]"
-            hide-bottom-space
-            outlined
-            rounded
-            color="primary"
-            data-test="confirm-identity-password"
-          >
-            <template #prepend>
-              <q-icon name="password" />
-            </template>
-          </q-input>
-
-          <two-factor-code-input
-            v-if="passwordAccepted && twoFactorEnabled"
-            v-model="otp"
-            hide-bottom-space
-            outlined
-            rounded
-            color="primary"
-          />
-
-          <q-input
-            v-else-if="useRecoveryCode"
-            v-model="otp"
-            :label="t('recovery.label')"
-            :rules="[(val?: string) => !!val || t('recovery.required')]"
-            hide-bottom-space
-            outlined
-            rounded
-            color="primary"
-            data-test="confirm-identity-recovery-code"
-          >
-            <template #prepend>
-              <q-icon name="vpn_key" />
-            </template>
-          </q-input>
-
-          <div
-            v-if="!passwordAccepted"
-            class="text-center"
-          >
-            <m-btn
-              :label="t('recovery.use')"
-              color="primary"
-              text
-              rounded
-              data-test="confirm-identity-use-recovery-code"
-              @click="useRecoveryCode = true"
-            />
-          </div>
-
-          <q-banner
-            v-if="form.error.value"
-            dense
-            class="error-banner rounded-md"
-          >
-            <template #avatar>
-              <q-icon name="warning" />
-            </template>
-            {{ form.error.value }}
-          </q-banner>
-        </q-card-section>
-
-        <q-card-actions align="right">
+    <dialog-card
+      :title="t('title')"
+      :subtitle="message"
+      icon="lock"
+      :width="440"
+      @submit="onSubmit"
+      @cancel="onDialogCancel"
+    >
+      <div class="column q-gutter-y-md">
+        <template v-if="passkeyAvailable">
           <m-btn
-            :label="t('action.cancel')"
+            :label="t('action.passkey')"
+            :loading="form.isLoading.value"
+            icon="key"
+            color="primary"
+            rounded
+            class="full-width"
+            data-test="confirm-identity-passkey"
+            @click="onPasskey"
+          />
+          <div
+            v-if="passwordAccepted"
+            class="text-center text-body2 text-on-surface-variant"
+          >
+            {{ t('or') }}
+          </div>
+        </template>
+
+        <q-input
+          v-if="passwordAccepted"
+          v-model="password"
+          :label="t('field.password.label')"
+          type="password"
+          autocomplete="current-password"
+          :autofocus="!passkeyAvailable"
+          :rules="[
+            (val?: string) => !!val || t('field.password.rule.required'),
+          ]"
+          hide-bottom-space
+          outlined
+          rounded
+          color="primary"
+          data-test="confirm-identity-password"
+        >
+          <template #prepend>
+            <q-icon name="password" />
+          </template>
+        </q-input>
+
+        <two-factor-code-input
+          v-if="passwordAccepted && twoFactorEnabled"
+          v-model="otp"
+          hide-bottom-space
+          outlined
+          rounded
+          color="primary"
+        />
+
+        <q-input
+          v-else-if="useRecoveryCode"
+          v-model="otp"
+          :label="t('recovery.label')"
+          :rules="[(val?: string) => !!val || t('recovery.required')]"
+          hide-bottom-space
+          outlined
+          rounded
+          color="primary"
+          data-test="confirm-identity-recovery-code"
+        >
+          <template #prepend>
+            <q-icon name="vpn_key" />
+          </template>
+        </q-input>
+
+        <div
+          v-if="!passwordAccepted"
+          class="text-center"
+        >
+          <m-btn
+            :label="t('recovery.use')"
             color="primary"
             text
             rounded
-            @click="onDialogCancel"
+            data-test="confirm-identity-use-recovery-code"
+            @click="useRecoveryCode = true"
           />
-          <m-btn
-            v-if="passwordAccepted"
-            :label="t('action.confirm')"
-            :loading="form.isLoading.value"
-            type="submit"
-            color="primary"
-            rounded
-            data-test="confirm-identity-submit"
-          />
-        </q-card-actions>
-      </q-form>
-    </q-card>
-  </q-dialog>
+        </div>
+
+        <q-banner
+          v-if="form.error.value"
+          dense
+          class="error-banner rounded-md"
+        >
+          <template #avatar>
+            <q-icon name="warning" />
+          </template>
+          {{ form.error.value }}
+        </q-banner>
+      </div>
+
+      <template #actions>
+        <m-btn
+          :label="t('action.cancel')"
+          color="primary"
+          text
+          rounded
+          @click="onDialogCancel"
+        />
+        <m-btn
+          v-if="passwordAccepted"
+          :label="t('action.confirm')"
+          :loading="form.isLoading.value"
+          type="submit"
+          color="primary"
+          rounded
+          data-test="confirm-identity-submit"
+        />
+      </template>
+    </dialog-card>
+  </responsive-dialog>
 </template>
 
 <script lang="ts" setup>
@@ -148,6 +139,8 @@ import {
   startAuthentication,
 } from '@/lib/passkey';
 import { markReported } from '@/utils/reportedError';
+import DialogCard from '@/components/common/dialogs/DialogCard.vue';
+import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 
 defineEmits([...useDialogPluginComponent.emits]);
 
@@ -221,11 +214,6 @@ function onSubmit() {
 </script>
 
 <style scoped>
-.confirm-card {
-  width: 440px;
-  max-width: 90vw;
-}
-
 .error-banner {
   background: var(--md3-error-container);
   color: var(--md3-on-error-container);
