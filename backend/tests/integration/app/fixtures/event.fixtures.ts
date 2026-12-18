@@ -216,6 +216,22 @@ export const eventCreatedBody: CreateBodyData[] = [
     },
     expected: 400,
   },
+  {
+    name: 'Countries unknown code',
+    data: {
+      ...eventCreateInternational,
+      countries: ['de', 'xx'],
+    },
+    expected: 400,
+  },
+  {
+    name: 'Countries duplicated',
+    data: {
+      ...eventCreateInternational,
+      countries: ['de', 'de'],
+    },
+    expected: 400,
+  },
   // Name
   {
     name: 'Name missing',

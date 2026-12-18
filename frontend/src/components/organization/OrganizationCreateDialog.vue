@@ -110,7 +110,7 @@
               v-model="data.country"
               data-test="organization-country"
               :label="t('field.country')"
-              group="EEA"
+              :countries="EEA_COUNTRY_CODES"
               :rules="[required]"
               class="col-12 col-sm-6"
               rounded
@@ -181,6 +181,7 @@ import { useI18n } from 'vue-i18n';
 import { ref } from 'vue';
 import { useOrganizationsStore } from '@/stores/organizations-store';
 import CountrySelect from '@/components/common/inputs/CountrySelect.vue';
+import { EEA_COUNTRY_CODES } from '@inscriva/common/utils';
 import { isValidWebsiteUrl, normalizeWebsiteUrl } from '@/utils/websiteUrl';
 import type { OrganizationCreateData } from '@inscriva/common/entities';
 

@@ -47,13 +47,4 @@ export default {
     unavailable: 'Service temporarily unavailable. Please try again later.',
     unknown: 'Service temporary not available.',
   },
-
-  country: {
-    de: 'Germany',
-    gb: 'United Kingdom',
-    fr: 'France',
-    us: 'USA',
-    pl: 'Poland',
-    cz: 'Czechia',
-  },
 };

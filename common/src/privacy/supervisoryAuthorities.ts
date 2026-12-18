@@ -125,14 +125,6 @@ export const SUPERVISORY_AUTHORITIES: Record<string, SupervisoryAuthority> = {
     website: 'https://www.datenschutzstelle.li',
   },
   no: { name: 'Datatilsynet', website: 'https://www.datatilsynet.no' },
-  ch: {
-    name: 'Eidgenössischer Datenschutz- und Öffentlichkeitsbeauftragter',
-    website: 'https://www.edoeb.admin.ch',
-  },
-  gb: {
-    name: "Information Commissioner's Office",
-    website: 'https://ico.org.uk',
-  },
 };
 
 /**

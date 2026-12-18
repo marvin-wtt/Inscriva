@@ -24,11 +24,11 @@ test.describe('first event', () => {
     await page.getByTestId('organization-addressStreet').fill('Main Street 1');
     await page.getByTestId('organization-addressZipCode').fill('10115');
     await page.getByTestId('organization-addressCity').fill('Berlin');
-    // The test id lands on the select's inner input, which stays hidden on
-    // phones (the select opens as a dialog there) — click the field instead.
+    // The test id lands on the select's inner input on desktop and on the
+    // field itself on phones, where it opens a full-screen picker.
     await page
       .getByTestId('organization-country')
-      .locator('xpath=ancestor::label[1]')
+      .locator('xpath=ancestor-or-self::label[1]')
       .click();
     await page.keyboard.type('Germany');
     await page.getByRole('option', { name: 'Germany', exact: true }).click();
