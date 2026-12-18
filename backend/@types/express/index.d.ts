@@ -44,6 +44,7 @@ declare global {
     interface Models {
       user?: UserModel & {
         twoFactor: { confirmedAt: Date | null } | null;
+        _count: { passkeys: number };
       };
       event?: EventWithRelations;
       registration?: Registration;

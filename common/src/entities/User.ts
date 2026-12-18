@@ -6,7 +6,8 @@ export interface User extends Identifiable {
   locale: string;
   role: 'USER' | 'ADMIN';
   emailVerified: boolean;
-  twoFactorEnabled: boolean;
+  /** A confirmed authenticator app or at least one passkey. */
+  secondFactorEnabled: boolean;
   locked: boolean;
   lastSeen: string | null;
   createdAt: string;
@@ -20,7 +21,7 @@ export type UserCreateData = Omit<
   UserWithPassword,
   | 'id'
   | 'emailVerified'
-  | 'twoFactorEnabled'
+  | 'secondFactorEnabled'
   | 'lastSeen'
   | 'createdAt'
   | 'role'
@@ -30,7 +31,7 @@ export type UserCreateData = Omit<
   Partial<Pick<UserWithPassword, 'role' | 'locale' | 'locked'>>;
 
 export type UserUpdateData = Partial<
-  Omit<UserWithPassword, 'id' | 'twoFactorEnabled' | 'createdAt'>
+  Omit<UserWithPassword, 'id' | 'secondFactorEnabled' | 'createdAt'>
 >;
 
 export type UserStatus = 'active' | 'locked' | 'unverified';
