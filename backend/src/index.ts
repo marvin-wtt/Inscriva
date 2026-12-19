@@ -1,3 +1,4 @@
+import { type IncomingMessage, ServerResponse } from 'node:http';
 import config from '#config/index';
 import logger from '#core/logger';
 import { errorTrackingRegistry } from '#core/errorTracking/errorTracking.registry';
@@ -67,6 +68,20 @@ async function main() {
       void exit(1);
     }, 10_000).unref();
   };
+
+  // Node prints warnings as a bare line; through the logger they keep their
+  // stack, which names the caller (for a listener leak, whoever added the one
+  // over the limit). A leak on a response also names its route.
+  process.on('warning', (warning) => {
+    const emitter = (warning as { emitter?: unknown }).emitter;
+    // Express sets `originalUrl`; Node's own request type doesn't know it.
+    const req =
+      emitter instanceof ServerResponse
+        ? (emitter.req as IncomingMessage & { originalUrl?: string })
+        : undefined;
+    const path = (req?.originalUrl ?? req?.url)?.split('?', 1)[0];
+    logger.warn({ err: warning, ...(path && { path }) }, warning.message);
+  });
 
   process.on('uncaughtException', exitHandler);
   process.on('unhandledRejection', exitHandler);
