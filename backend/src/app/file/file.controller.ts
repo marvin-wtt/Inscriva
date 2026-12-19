@@ -65,6 +65,11 @@ export class FileController extends BaseController {
 
     // pipeline (unlike pipe) propagates stream errors and tears the whole
     // chain down when either side fails or the client disconnects.
+    // It adds seven 'close' listeners of its own to the response, on top of
+    // the request log's, the metrics' and Sentry's: past Node's default of
+    // ten, which would warn of a leak on every download. All are removed when
+    // the response ends.
+    res.setMaxListeners(res.getMaxListeners() + 10);
     try {
       await pipeline(fileStream, res);
     } catch (error) {
