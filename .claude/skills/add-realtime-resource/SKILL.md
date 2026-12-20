@@ -1,6 +1,6 @@
 ---
 name: add-realtime-resource
-description: Wire a resource into the SSE live-update stream — the RealtimeResource union, controller emits, and the frontend collection composable. Use when a camp-scoped resource should refresh in other clients after a write, or when an existing realtime resource behaves wrong.
+description: Wire a resource into the SSE live-update stream — the RealtimeResource union, controller emits, and the frontend collection composable. Use when an event-scoped resource should refresh in other clients after a write, or when an existing realtime resource behaves wrong.
 ---
 
 # Adding realtime to a module
@@ -19,22 +19,22 @@ entry in `RESOURCE_VIEW_PERMISSION`. Then rebuild: `npm run build --workspace co
 
 Resources that are embedded in another entity don't get their own entry — bed
 mutations emit `{ resource: 'room', id: roomId, operation: 'updated' }`, since beds
-live in `Room.beds` and are covered by `camp.rooms.view`.
+live in `Room.beds` and are covered by `event.rooms.view`.
 
 ## 2. Emit from the controller
 
 Inject `RealtimeService` into the **controller** and call it after each write:
 
 ```ts
-void realtimeService.emit(campId, '<resource>', id, op);
-void realtimeService.emitInvalidation(campId, '<resource>'); // bulk operations
+void realtimeService.emit(eventId, '<resource>', id, op);
+void realtimeService.emitInvalidation(eventId, '<resource>'); // bulk operations
 ```
 
 - **Controllers only.** Never inject `RealtimeService` into a service.
 - **Fire-and-forget** — `void`, not `await`. Errors are swallowed internally, so
   awaiting only adds latency to the response.
 - **Source ids from the bound model**, not the raw route param:
-  `req.modelOrFail('camp').id` and the id off the entity the service returned. The
+  `req.modelOrFail('event').id` and the id off the entity the service returned. The
   binding already fetched and validated the entity.
 - Use `invalidated` for bulk operations; per-entity events would trigger a refetch
   stampede.
