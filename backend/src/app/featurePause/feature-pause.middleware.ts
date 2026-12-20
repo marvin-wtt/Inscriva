@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import httpStatus from 'http-status';
 import {
   FEATURE_PAUSED,
@@ -9,7 +10,10 @@ import { catchMiddlewareAsync } from '#core/router/catchAsync';
 import { resolve } from '#core/ioc/container';
 import { FeaturePauseService } from './feature-pause.service.js';
 
-async function assertNotPaused(feature: PausableFeature): Promise<void> {
+/** Throws the 503 every paused feature answers with; for services that gate themselves. */
+export async function assertFeatureNotPaused(
+  feature: PausableFeature,
+): Promise<void> {
   if (await resolve(FeaturePauseService).isPaused(feature)) {
     // 503, not 403: nobody lacks a permission, the feature is temporarily off.
     // Anticipated, so it stays out of the error log.
@@ -26,7 +30,7 @@ async function assertNotPaused(feature: PausableFeature): Promise<void> {
  * before validation and captcha, so a paused feature costs nothing.
  */
 export function pausable(feature: PausableFeature) {
-  return catchMiddlewareAsync(() => assertNotPaused(feature));
+  return catchMiddlewareAsync(() => assertFeatureNotPaused(feature));
 }
 
 /**
@@ -37,7 +41,27 @@ export function pausable(feature: PausableFeature) {
  */
 export function featureNotPaused(feature: PausableFeature): GuardFn {
   return async () => {
-    await assertNotPaused(feature);
+    await assertFeatureNotPaused(feature);
     return true;
   };
 }
+
+/**
+ * For routes where files are optional (a message with attachments): refuses
+ * only a request that carries files while uploads are paused, so text alone
+ * still goes through. After `multipart()`, which has already written the
+ * files to the tmp dir; the hourly tmp cleanup removes them.
+ */
+export const refuseUploadsWhilePaused = catchMiddlewareAsync(
+  async (req: Request) => {
+    const files = req.file
+      ? [req.file]
+      : Array.isArray(req.files)
+        ? req.files
+        : Object.values(req.files ?? {}).flat();
+
+    if (files.length > 0) {
+      await assertFeatureNotPaused('uploads');
+    }
+  },
+);

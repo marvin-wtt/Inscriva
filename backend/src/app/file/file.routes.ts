@@ -6,6 +6,7 @@ import { ModuleRouter } from '#core/router/ModuleRouter';
 import fileAccessGuard from './file.guard.js';
 import { FileService } from '#app/file/file.service';
 import { inject, injectable } from 'inversify';
+import { pausable } from '#app/featurePause/feature-pause.middleware';
 
 @injectable()
 export class FileRouter extends ModuleRouter {
@@ -30,6 +31,7 @@ export class FileRouter extends ModuleRouter {
     );
     this.router.post(
       '/',
+      pausable('uploads'),
       multipart('file'),
       controller(this.fileController, 'store'),
     );

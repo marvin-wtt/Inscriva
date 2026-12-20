@@ -258,6 +258,40 @@ describe('EventPage', () => {
     });
   });
 
+  describe('while uploads are paused', () => {
+    const withFile = {
+      form: { pages: [{ elements: [{ type: 'file', name: 'passport' }] }] },
+    } as unknown as Partial<EventDetails>;
+
+    it('warns before a form with a file question, then opens it', async () => {
+      pausedFeatures.add('uploads');
+
+      const wrapper = await mountPage(['de'], '/events/event-1', withFile);
+
+      expect(
+        wrapper
+          .find('[data-test="event-registration-status-uploadsPaused"]')
+          .exists(),
+      ).toBe(true);
+      expect(form(wrapper).exists()).toBe(false);
+
+      await wrapper
+        .find('[data-test="registration-continue"]')
+        .trigger('click');
+      await flushPromises();
+
+      expect(form(wrapper).exists()).toBe(true);
+    });
+
+    it('opens a form without file questions directly', async () => {
+      pausedFeatures.add('uploads');
+
+      const wrapper = await mountPage(['de']);
+
+      expect(form(wrapper).exists()).toBe(true);
+    });
+  });
+
   describe('contacts while registration is closed', () => {
     const closed = {
       registrationStatus: 'closed',

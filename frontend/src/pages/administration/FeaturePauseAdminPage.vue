@@ -148,6 +148,11 @@ const ICONS: Record<PausableFeature, string> = {
   registrations: 'how_to_reg',
   organizations: 'apartment',
   newsletterSignups: 'mark_email_read',
+  events: 'event',
+  uploads: 'upload_file',
+  messages: 'outgoing_mail',
+  receiptScan: 'document_scanner',
+  translation: 'translate',
 };
 
 const { t, d } = useI18n();
@@ -258,10 +263,10 @@ action:
 
 feature:
   signup:
-    label: 'Sign-up'
+    label: 'New accounts'
     description: 'Nobody can create a new account. Signing in, password resets and accounts created by administrators keep working.'
   registrations:
-    label: 'Registrations'
+    label: 'Event registrations'
     description: 'Nobody can register for an event. Event managers can still add registrations by hand.'
   organizations:
     label: 'New organizations'
@@ -269,6 +274,21 @@ feature:
   newsletterSignups:
     label: 'Newsletter sign-ups'
     description: 'Nobody can subscribe through a public newsletter page. Confirmation and unsubscribe links keep working.'
+  events:
+    label: 'New events'
+    description: 'Nobody can create a new event. Existing events and their registrations keep working.'
+  uploads:
+    label: 'File uploads'
+    description: 'Nobody can upload a file: registration form files, event files and message attachments. Existing files stay available.'
+  messages:
+    label: 'Messages and newsletters'
+    description: 'Organizers can’t send event messages or newsletters. Automatic emails such as confirmations and password resets, and mail already queued, keep going.'
+  receiptScan:
+    label: 'Receipt scanning'
+    description: 'Receipts are no longer read automatically, a paid service. Expenses can still be entered by hand.'
+  translation:
+    label: 'Automatic translation'
+    description: 'Texts are no longer translated automatically, a paid service. Translating by hand keeps working.'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -286,10 +306,10 @@ action:
 
 feature:
   signup:
-    label: 'Registrierung'
-    description: 'Niemand kann ein neues Konto erstellen. Anmelden, Passwort zurücksetzen und von Administratoren angelegte Konten funktionieren weiter.'
+    label: 'Neue Konten'
+    description: 'Niemand kann ein neues Konto erstellen. Einloggen, Passwort zurücksetzen und von Administratoren angelegte Konten funktionieren weiter.'
   registrations:
-    label: 'Anmeldungen'
+    label: 'Anmeldungen zu Veranstaltungen'
     description: 'Niemand kann sich für eine Veranstaltung anmelden. Veranstaltungsverwaltende können Anmeldungen weiterhin von Hand hinzufügen.'
   organizations:
     label: 'Neue Organisationen'
@@ -297,6 +317,21 @@ feature:
   newsletterSignups:
     label: 'Newsletter-Anmeldungen'
     description: 'Niemand kann sich über eine öffentliche Newsletter-Seite anmelden. Bestätigungs- und Abmeldelinks funktionieren weiter.'
+  events:
+    label: 'Neue Veranstaltungen'
+    description: 'Niemand kann eine neue Veranstaltung erstellen. Bestehende Veranstaltungen und ihre Anmeldungen funktionieren weiter.'
+  uploads:
+    label: 'Datei-Uploads'
+    description: 'Niemand kann Dateien hochladen: Dateien in Anmeldeformularen, Veranstaltungsdateien und Anhänge von Nachrichten. Vorhandene Dateien bleiben verfügbar.'
+  messages:
+    label: 'Nachrichten und Newsletter'
+    description: 'Veranstaltende können keine Nachrichten oder Newsletter versenden. Automatische E-Mails wie Bestätigungen und Passwort-Resets sowie bereits eingereihte Mails gehen weiter raus.'
+  receiptScan:
+    label: 'Belege auslesen'
+    description: 'Belege werden nicht mehr automatisch ausgelesen, ein kostenpflichtiger Dienst. Ausgaben können weiterhin von Hand erfasst werden.'
+  translation:
+    label: 'Automatische Übersetzung'
+    description: 'Texte werden nicht mehr automatisch übersetzt, ein kostenpflichtiger Dienst. Von Hand übersetzen funktioniert weiter.'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -314,10 +349,10 @@ action:
 
 feature:
   signup:
-    label: 'Création de compte'
+    label: 'Nouveaux comptes'
     description: 'Personne ne peut créer de nouveau compte. La connexion, la réinitialisation du mot de passe et les comptes créés par les administrateurs continuent de fonctionner.'
   registrations:
-    label: 'Inscriptions'
+    label: 'Inscriptions aux événements'
     description: "Personne ne peut s'inscrire à un événement. Les gestionnaires d'événement peuvent toujours ajouter des inscriptions à la main."
   organizations:
     label: 'Nouvelles organisations'
@@ -325,6 +360,21 @@ feature:
   newsletterSignups:
     label: 'Inscriptions à la newsletter'
     description: "Personne ne peut s'abonner via une page publique de newsletter. Les liens de confirmation et de désabonnement continuent de fonctionner."
+  events:
+    label: 'Nouveaux événements'
+    description: 'Personne ne peut créer de nouvel événement. Les événements existants et leurs inscriptions continuent de fonctionner.'
+  uploads:
+    label: 'Envoi de fichiers'
+    description: 'Personne ne peut téléverser de fichier : fichiers des formulaires d’inscription, fichiers d’événement et pièces jointes. Les fichiers existants restent disponibles.'
+  messages:
+    label: 'Messages et newsletters'
+    description: 'Les organisateurs ne peuvent pas envoyer de messages ni de newsletters. Les e-mails automatiques comme les confirmations et réinitialisations de mot de passe, et les e-mails déjà en file, partent toujours.'
+  receiptScan:
+    label: 'Lecture des justificatifs'
+    description: 'Les justificatifs ne sont plus lus automatiquement, un service payant. Les dépenses peuvent toujours être saisies à la main.'
+  translation:
+    label: 'Traduction automatique'
+    description: 'Les textes ne sont plus traduits automatiquement, un service payant. La traduction à la main continue de fonctionner.'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -342,10 +392,10 @@ action:
 
 feature:
   signup:
-    label: 'Zakładanie kont'
+    label: 'Nowe konta'
     description: 'Nikt nie może założyć nowego konta. Logowanie, resetowanie hasła i konta tworzone przez administratorów działają dalej.'
   registrations:
-    label: 'Zgłoszenia'
+    label: 'Zgłoszenia na wydarzenia'
     description: 'Nikt nie może zgłosić się na wydarzenie. Menedżerowie wydarzeń nadal mogą dodawać zgłoszenia ręcznie.'
   organizations:
     label: 'Nowe organizacje'
@@ -353,6 +403,21 @@ feature:
   newsletterSignups:
     label: 'Zapisy do newslettera'
     description: 'Nikt nie może zapisać się przez publiczną stronę newslettera. Linki potwierdzające i wypisujące działają dalej.'
+  events:
+    label: 'Nowe wydarzenia'
+    description: 'Nikt nie może utworzyć nowego wydarzenia. Istniejące wydarzenia i ich zgłoszenia działają dalej.'
+  uploads:
+    label: 'Przesyłanie plików'
+    description: 'Nikt nie może przesłać pliku: plików w formularzach zgłoszeń, plików wydarzeń i załączników wiadomości. Istniejące pliki pozostają dostępne.'
+  messages:
+    label: 'Wiadomości i newslettery'
+    description: 'Organizatorzy nie mogą wysyłać wiadomości ani newsletterów. Automatyczne e-maile, np. potwierdzenia i reset hasła, oraz poczta już w kolejce, są nadal wysyłane.'
+  receiptScan:
+    label: 'Odczytywanie paragonów'
+    description: 'Paragony nie są już odczytywane automatycznie (płatna usługa). Wydatki nadal można wprowadzać ręcznie.'
+  translation:
+    label: 'Automatyczne tłumaczenie'
+    description: 'Teksty nie są już tłumaczone automatycznie (płatna usługa). Ręczne tłumaczenie działa dalej.'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -370,10 +435,10 @@ action:
 
 feature:
   signup:
-    label: 'Zakládání účtů'
+    label: 'Nové účty'
     description: 'Nikdo nemůže vytvořit nový účet. Přihlášení, obnovení hesla a účty vytvořené administrátory fungují dál.'
   registrations:
-    label: 'Přihlášky'
+    label: 'Přihlášky na akce'
     description: 'Nikdo se nemůže přihlásit na akci. Správci akcí mohou přihlášky dál přidávat ručně.'
   organizations:
     label: 'Nové organizace'
@@ -381,4 +446,19 @@ feature:
   newsletterSignups:
     label: 'Přihlášky k newsletteru'
     description: 'Nikdo se nemůže přihlásit k odběru přes veřejnou stránku newsletteru. Potvrzovací a odhlašovací odkazy fungují dál.'
+  events:
+    label: 'Nové akce'
+    description: 'Nikdo nemůže vytvořit novou akci. Stávající akce a jejich přihlášky fungují dál.'
+  uploads:
+    label: 'Nahrávání souborů'
+    description: 'Nikdo nemůže nahrát soubor: soubory v přihláškách, soubory akcí ani přílohy zpráv. Stávající soubory zůstávají dostupné.'
+  messages:
+    label: 'Zprávy a newslettery'
+    description: 'Pořadatelé nemohou posílat zprávy ani newslettery. Automatické e-maily, jako jsou potvrzení a obnovení hesla, i pošta už ve frontě se odesílají dál.'
+  receiptScan:
+    label: 'Čtení účtenek'
+    description: 'Účtenky se už nečtou automaticky (placená služba). Výdaje lze dál zadávat ručně.'
+  translation:
+    label: 'Automatický překlad'
+    description: 'Texty se už nepřekládají automaticky (placená služba). Ruční překlad funguje dál.'
 </i18n>

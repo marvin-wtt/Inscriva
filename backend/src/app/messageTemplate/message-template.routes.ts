@@ -7,6 +7,7 @@ import { controller } from '#core/router/bindController';
 import { ModuleRouter } from '#core/router/ModuleRouter';
 import { MessageTemplateService } from '#app/messageTemplate/message-template.service';
 import { inject, injectable } from 'inversify';
+import { refuseUploadsWhilePaused } from '#app/featurePause/feature-pause.middleware';
 
 @injectable()
 export class MessageTemplateRouter extends ModuleRouter {
@@ -46,6 +47,7 @@ export class MessageTemplateRouter extends ModuleRouter {
       '/',
       guard(hasEventPermission('event.message_templates.create')),
       multipart({ name: 'attachments' }),
+      refuseUploadsWhilePaused,
       controller(this.messageTemplateController, 'store'),
     );
     this.router.patch(

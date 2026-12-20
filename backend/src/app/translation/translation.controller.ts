@@ -17,8 +17,8 @@ export class TranslationController extends BaseController {
     super();
   }
 
-  status(_req: Request, res: Response) {
-    const available = this.translationService.isAvailable();
+  async status(_req: Request, res: Response) {
+    const available = await this.translationService.isAvailable();
 
     res.resource(new TranslationStatusResource({ available }));
   }

@@ -1,6 +1,6 @@
 # Paused Features — Design & Plan
 
-**Status:** phase 1 implemented (see [Phases](#phases)). Tracks #731.
+**Status:** implemented (see [Phases](#phases)). Tracks #731.
 
 **A system administrator can pause a self-service feature for the whole instance from the administration area, without
 a deploy, and resume it later.** These are kill switches for spam waves, abuse, runaway costs, provider outages and
@@ -31,17 +31,17 @@ and they are not per-event or per-organization settings.
 
 ### Pausable features
 
-| Feature             | Paused, it refuses                                                                   | Keeps working                                                           |
-| ------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `signup`            | `POST /auth/register`                                                                | login, password reset, email verification, admin `POST /users`          |
-| `registrations`     | the public branch of `POST /events/:eventId/registrations`                           | managers with `event.registrations.create`, editing registrations       |
-| `organizations`     | `POST /organizations`                                                                | editing, verification submissions and reviews                           |
-| `events`            | `POST /events`, including copying a reference event                                  | editing existing events, their registrations                            |
-| `newsletterSignups` | the public newsletter signup (`newsletter-signup.routes.ts`)                         | confirm and unsubscribe links, manager-side add/import                  |
-| `uploads`           | `POST /files`, message attachments, file questions in registration forms (see below) | downloading and deleting existing files                                 |
-| `bulkMessages`      | sending event messages (`POST /messages`, resend) and newsletter messages            | transactional mail (confirmations, password reset), already queued mail |
-| `receiptScan`       | `POST /events/:eventId/expenses/scan` (Azure Document Intelligence)                  | creating expenses and attaching receipts by hand                        |
-| `translation`       | `POST /translations` (DeepL or Google)                                               | entering translations by hand                                           |
+| Feature             | Paused, it refuses                                                            | Keeps working                                                           |
+| ------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `signup`            | `POST /auth/register`                                                         | login, password reset, email verification, admin `POST /users`          |
+| `registrations`     | the public branch of `POST /events/:eventId/registrations`                    | managers with `event.registrations.create`, editing registrations       |
+| `organizations`     | `POST /organizations`                                                         | editing, verification submissions and reviews                           |
+| `events`            | `POST /events`, including copying a reference event                           | editing existing events, their registrations                            |
+| `newsletterSignups` | the public newsletter signup (`newsletter-signup.routes.ts`)                  | confirm and unsubscribe links, manager-side add/import                  |
+| `uploads`           | `POST /files`, event files, attachments on messages and templates (see below) | downloading and deleting existing files                                 |
+| `messages`          | sending event messages (`POST /messages`, resend) and newsletter messages     | transactional mail (confirmations, password reset), already queued mail |
+| `receiptScan`       | `POST /events/:eventId/expenses/scan` (Azure Document Intelligence)           | creating expenses and attaching receipts by hand                        |
+| `translation`       | `POST /translations` (DeepL or Google)                                        | entering translations by hand                                           |
 
 **Events and capacity.** Event creators are members of verified organizations, so pausing `events` isn't about spam.
 It's the capacity lever: when storage, mail volume or server load runs short, it stops the instance from growing while
@@ -52,17 +52,24 @@ breaks events people already rely on.
 `TranslationService.isAvailable()` behind `GET /translations/status`, and `ReceiptScanService.isAvailableFor()` behind
 the receipt-scan status route. Today these return `false` when no provider is configured, and the UI already hides the
 translate and scan buttons in that case. The pause goes into that same check (configured **and** not paused), so these
-two need no middleware, no new error code and no frontend work beyond the admin page. The existing
-`RECEIPT_SCAN_NOT_AVAILABLE` response stays. "Available" describes the result; "paused" names the control. The checks
+two need no middleware and no frontend work beyond the admin page. A request that gets through anyway (a tab opened
+before the pause) is refused with `FEATURE_PAUSED` like every other paused feature; an unconfigured provider still
+answers `TRANSLATION_NOT_CONFIGURED` / `RECEIPT_SCAN_NOT_AVAILABLE`. "Available" describes the result; "paused" names the control. The checks
 become async, since the pause is read through the service cache. A third-party service added later follows the same
 pattern: one availability method, with the pause checked inside it.
 
-**Uploads and registration forms.** With `uploads` paused, a registration whose form contains a file question can't be
-completed. The registration page shows the paused notice when the event's form has a file question, and the backend
-refuses the submission with the same error. Silently letting registrations through without their files would leave
-organizers with incomplete data they can't detect.
+**Uploads and registration forms.** A registration form uploads its files through `POST /files` as they are picked,
+so the pause refuses them there; the registration itself carries only ids of files already uploaded, and needs no
+check of its own. Before a form with a file question, the event page shows an `uploadsPaused` status (like a
+closed event's) with a button to continue, so a registrant learns before filling it in; a file question that isn't
+required can still be skipped. SurveyJS draws the page's header itself, so a banner above the form would sit under
+the floating header.
 
-**Bulk messages and the queue.** Pausing `bulkMessages` stops new bulk sends. Mail that is already queued keeps going;
+**Attachments.** Messages and message templates take attachments in the same request as their text. There
+`refuseUploadsWhilePaused` runs after `multipart()` and refuses only a request that carries files, so text-only
+messages still send. The files multer already wrote are left to the hourly tmp cleanup.
+
+**Messages and the queue.** Pausing `messages` stops new sends. Mail that is already queued keeps going;
 stopping that is what pausing the mail queue on the queue admin page is for. The two answer different incidents (a
 spammer sending vs. a bad send already in flight), so this pause doesn't touch the queue.
 
@@ -93,7 +100,7 @@ captcha (`captcha/index.ts`):
     'events',
     'newsletterSignups',
     'uploads',
-    'bulkMessages',
+    'messages',
     'receiptScan',
     'translation',
   ] as const;
@@ -165,8 +172,8 @@ spend a captcha verification. The exceptions:
 featureNotPaused('registrations'))`, after the existing open/verified check. Managers pass; everyone else gets the 503,
   thrown so it isn't turned into a 403. A closed event still answers as before, since that check comes first.
 - `newsletterSignups`: after `signupOpen`, so a newsletter without a public page still answers 404.
-- `uploads` in registrations: `RegistrationService.store` (or the form parsing step) refuses when the submitted form has
-  file answers and uploads are paused.
+- `uploads` on message and template attachments: `refuseUploadsWhilePaused` after `multipart()` (see
+  [Attachments](#pausable-features)).
 - `receiptScan` and `translation`: inside the services' existing availability checks (see
   [External services](#pausable-features)), not as middleware.
 
@@ -186,8 +193,12 @@ featureNotPaused('registrations'))`, after the existing open/verified check. Man
   - Event page: a `paused` registration status beside `privacy`, for an open event; the manager override still shows
     the form, as the backend allows.
   - Newsletter signup page: the notice replaces the form, below the newsletter's name.
-  - Phase 2: "Create event", upload buttons, the send button of event and newsletter messages. The translate and
-    scan-receipt buttons already follow their status endpoints.
+  - Create-event dialog: the notice above the first step.
+  - Event messages (`ContactForm`): the `messages` and `uploads` notices above the composer; send or the attachment
+    input disabled. Newsletter compose tab: the `messages` notice, send disabled.
+  - Event page: an `uploadsPaused` status before a registration form with a file question, with **Continue to
+    the form** for everyone: a file question that isn't required can still be skipped.
+  - The translate and scan-receipt buttons follow their status endpoints.
 - `FeaturePauseAdminPage.vue` at `/administration/paused-features`: every pausable feature with what pausing it stops,
   a pause/resume action, and who paused it and when. Pausing asks for confirmation. In the administration rail and the
   dashboard's section launcher; the dashboard's "Needs attention" shows "n features paused", counted from the store.
@@ -209,8 +220,7 @@ above).
 
 1. **Done.** Common list, schema, service, middleware, public + admin endpoints, admin page. Wire `signup`,
    `organizations`, `newsletterSignups`, `registrations` (the spam vectors).
-2. The capacity and cost levers: `events`, `uploads` (with the registration-form check), `bulkMessages`, `receiptScan`,
-   `translation`.
+2. **Done.** The capacity and cost levers: `events`, `uploads`, `messages`, `receiptScan`, `translation`.
 3. **Done.** The admin-written, translatable note per pause ("Registrations are paused until Monday"), entered when
    pausing and editable while paused, shown below the paused notice.
 
@@ -218,6 +228,6 @@ above).
 
 - Should pausing `uploads` also refuse uploads by event managers (message attachments, receipts), or only anonymous
   ones? The plan says all, because the usual reason to pause it (storage full, malware scanning down) applies to
-  everyone.
-- Should pausing `newsletterSignups` also block manager-side import? The plan says no: pausing `bulkMessages` already
-  stops an imported list from being mailed.
+  everyone. Implemented as planned.
+- Should pausing `newsletterSignups` also block manager-side import? The plan says no: pausing `messages` already
+  stops an imported list from being mailed. Implemented as planned.

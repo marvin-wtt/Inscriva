@@ -10,12 +10,18 @@ import { ReceiptScanProviderFactory } from '#app/receiptScan/receipt-scan.factor
 import type { ReceiptScanProvider } from '#app/receiptScan/receipt-scan.provider';
 import { toScanResult } from '#app/receiptScan/receipt-scan.result';
 import type { ReceiptScanResult } from '@inscriva/common/entities';
+import { FeaturePauseService } from '#app/featurePause/feature-pause.service';
+import { assertFeatureNotPaused } from '#app/featurePause/feature-pause.middleware';
 
 @injectable()
 export class ReceiptScanService extends BaseService {
   private readonly provider: ReceiptScanProvider | undefined;
 
-  constructor(@inject(FileService) private readonly fileService: FileService) {
+  constructor(
+    @inject(FileService) private readonly fileService: FileService,
+    @inject(FeaturePauseService)
+    private readonly featurePauseService: FeaturePauseService,
+  ) {
     super();
 
     this.provider = new ReceiptScanProviderFactory().create(
@@ -28,10 +34,14 @@ export class ReceiptScanService extends BaseService {
 
   /**
    * Whether the event's expenses can be scanned. Providers have quotas, so
-   * this is per event: an organization setting will narrow it here.
+   * this is per event: an organization setting will narrow it here. An
+   * administrator can pause it for every event.
    */
-  isAvailableFor(_event: Event): boolean {
-    return this.provider !== undefined;
+  async isAvailableFor(_event: Event): Promise<boolean> {
+    return (
+      this.provider !== undefined &&
+      !(await this.featurePauseService.isPaused('receiptScan'))
+    );
   }
 
   /**
@@ -45,13 +55,16 @@ export class ReceiptScanService extends BaseService {
     sessionId: string,
   ): Promise<ReceiptScanResult> {
     const provider = this.provider;
-    if (!provider || !this.isAvailableFor(event)) {
+    if (!provider) {
       throw new ApiError(
         httpStatus.SERVICE_UNAVAILABLE,
         'Receipt scanning is not available.',
         { code: 'RECEIPT_SCAN_NOT_AVAILABLE', fault: false },
       );
     }
+    // Each scan is a paid request to the provider. Paused, it answers like
+    // every paused feature, so the client learns why and refreshes.
+    await assertFeatureNotPaused('receiptScan');
 
     const file = await this.prisma.file.findFirst({
       where: {

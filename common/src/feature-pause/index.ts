@@ -8,7 +8,12 @@ export const PAUSABLE_FEATURES = [
   'signup',
   'registrations',
   'organizations',
+  'events',
   'newsletterSignups',
+  'uploads',
+  'messages',
+  'receiptScan',
+  'translation',
 ] as const;
 
 export type PausableFeature = (typeof PAUSABLE_FEATURES)[number];

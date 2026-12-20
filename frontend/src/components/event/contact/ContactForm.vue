@@ -7,6 +7,16 @@
     @reset="reset()"
   >
     <div class="composer">
+      <div
+        v-if="
+          featurePauseStore.isPaused('messages') ||
+          featurePauseStore.isPaused('uploads')
+        "
+        class="composer-notices"
+      >
+        <feature-paused-notice feature="messages" />
+        <feature-paused-notice feature="uploads" />
+      </div>
       <div class="composer-fields">
         <div data-test="to">
           <contact-select
@@ -190,7 +200,7 @@
         <file-input
           v-model="attachments"
           :label="t('input.attachments')"
-          :disable="sendInProgress"
+          :disable="sendInProgress || featurePauseStore.isPaused('uploads')"
           max-file-size="20000000"
           max-total-size="20000000"
           multiple
@@ -224,7 +234,10 @@
         <q-btn
           :label="sendLabel"
           :loading="sendInProgress"
-          :disable="!can('event.messages.create')"
+          :disable="
+            !can('event.messages.create') ||
+            featurePauseStore.isPaused('messages')
+          "
           type="submit"
           icon-right="send"
           color="primary"
@@ -259,6 +272,8 @@ import FileInput, {
   type FileInputModel,
 } from '@/components/common/inputs/FileInput.vue';
 import { usePermissions } from '@/composables/permissions';
+import FeaturePausedNotice from '@/components/common/FeaturePausedNotice.vue';
+import { useFeaturePauseStore } from '@/stores/feature-pause-store';
 import MessageSendCheckDialog from '@/components/event/contact/MessageSendCheckDialog.vue';
 import {
   type StoredRecipient,
@@ -292,6 +307,7 @@ const apiService = useAPIService();
 const eventDetailsStore = useEventDetailsStore();
 const { run } = useAction();
 const { can } = usePermissions();
+const featurePauseStore = useFeaturePauseStore();
 const { contactFor } = useRegistrationContact();
 
 // Called at the end of setup, once the refs it fills are declared.
@@ -860,6 +876,16 @@ void initialize();
   flex-direction: column;
 }
 
+/* Kept at full height: the composer scrolls, and a shrunk banner would spill
+   its text over the fields below. */
+.composer-notices {
+  display: flex;
+  padding: 16px 20px 0;
+  gap: 8px;
+  flex: none;
+  flex-direction: column;
+}
+
 .composer-fields {
   display: flex;
   padding: 16px 20px;
@@ -921,6 +947,10 @@ void initialize();
 }
 
 @media (max-width: 599px) {
+  .composer-notices {
+    padding: 12px 16px 0;
+  }
+
   .composer-fields {
     padding: 12px 16px;
   }

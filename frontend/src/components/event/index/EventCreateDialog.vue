@@ -15,6 +15,14 @@
         @click="onDialogHide"
       />
 
+      <!-- Up front, before anyone works through every step. -->
+      <q-card-section
+        v-if="featurePauseStore.isPaused('events')"
+        class="q-pb-none q-pr-xl"
+      >
+        <feature-paused-notice feature="events" />
+      </q-card-section>
+
       <q-stepper
         v-model="step"
         vertical
@@ -534,6 +542,8 @@ import { useEventsStore } from '@/stores/events-store';
 import { useOrganizationsStore } from '@/stores/organizations-store';
 import { useOrganizationPermissions } from '@/composables/organizationPermissions';
 import OrganizationCreateDialog from '@/components/organization/OrganizationCreateDialog.vue';
+import FeaturePausedNotice from '@/components/common/FeaturePausedNotice.vue';
+import { useFeaturePauseStore } from '@/stores/feature-pause-store';
 import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
 import { browserTimezone } from '@/utils/timezones';
@@ -548,6 +558,7 @@ defineEmits([...useDialogPluginComponent.emits]);
 
 const assignedEventsStore = useAssignedEventsStore();
 const profileStore = useProfileStore();
+const featurePauseStore = useFeaturePauseStore();
 const eventStore = useEventsStore();
 const quasar = useQuasar();
 const { dialogRef, onDialogHide, onDialogOK } = useDialogPluginComponent();

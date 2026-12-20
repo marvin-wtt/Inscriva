@@ -7,6 +7,10 @@ import { controller } from '#core/router/bindController';
 import { ModuleRouter } from '#core/router/ModuleRouter';
 import { MessageService } from '#app/message/message.service';
 import { resolve } from '#core/ioc/container';
+import {
+  pausable,
+  refuseUploadsWhilePaused,
+} from '#app/featurePause/feature-pause.middleware';
 
 export class MessageRouter extends ModuleRouter {
   protected registerBindings() {
@@ -38,7 +42,9 @@ export class MessageRouter extends ModuleRouter {
     this.router.post(
       '/',
       guard(hasEventPermission('event.messages.create')),
+      pausable('messages'),
       multipart({ name: 'attachments' }),
+      refuseUploadsWhilePaused,
       controller(messageController, 'store'),
     );
     this.router.post(
@@ -49,6 +55,7 @@ export class MessageRouter extends ModuleRouter {
     this.router.post(
       '/:messageId/resend',
       guard(hasEventPermission('event.messages.create')),
+      pausable('messages'),
       controller(messageController, 'resend'),
     );
     this.router.delete(

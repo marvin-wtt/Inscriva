@@ -4,6 +4,7 @@ import {
   EventFactory,
   EventManagerFactory,
   NewsletterFactory,
+  NewsletterSubscriberFactory,
   OrganizationFactory,
   UserFactory,
 } from '../../../prisma/factories/index.js';
@@ -11,6 +12,10 @@ import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
 import { generateAccessToken } from './utils/token.js';
 import { eventListed } from './fixtures/registration.fixtures.js';
+import {
+  EVENT_CREATE_ORGANIZATION_ID,
+  eventCreateNational,
+} from './fixtures/event.fixtures.js';
 import { resolve } from '#core/ioc/container';
 import { FeaturePauseService } from '#app/featurePause/feature-pause.service';
 import type { PausableFeature } from '@inscriva/common/feature-pause';
@@ -328,6 +333,134 @@ describe('paused features', () => {
         .post(`/api/v1/events/${event.id}/registrations`)
         .send(registration)
         .expect(201);
+    });
+  });
+
+  describe('events', () => {
+    it('should refuse new events while paused', async () => {
+      const { user, accessToken } = await createUserWithToken();
+      await prisma.organization.create({
+        data: {
+          ...OrganizationFactory.build({
+            id: EVENT_CREATE_ORGANIZATION_ID,
+            verificationStatus: 'VERIFIED',
+          }),
+          members: { create: { userId: user.id, role: 'ADMIN' } },
+        },
+      });
+      await pause('events');
+
+      const { body } = await request()
+        .post('/api/v1/events/')
+        .send(eventCreateNational)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(503);
+
+      expect(body.errorCode).toBe('FEATURE_PAUSED');
+      expect(await prisma.event.count()).toBe(0);
+    });
+
+    // The permission check comes first, so a pause tells a stranger nothing.
+    it('should still answer `403` for a user outside the organization', async () => {
+      const { accessToken } = await createUserWithToken();
+      await prisma.organization.create({
+        data: OrganizationFactory.build({
+          id: EVENT_CREATE_ORGANIZATION_ID,
+          verificationStatus: 'VERIFIED',
+        }),
+      });
+      await pause('events');
+
+      await request()
+        .post('/api/v1/events/')
+        .send(eventCreateNational)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(403);
+    });
+  });
+
+  describe('uploads', () => {
+    it('should refuse file uploads while paused', async () => {
+      await pause('uploads');
+
+      const { body } = await request()
+        .post('/api/v1/files/')
+        .attach('file', `${__dirname}/resources/blank.pdf`)
+        .expect(503);
+
+      expect(body.errorCode).toBe('FEATURE_PAUSED');
+      expect(await prisma.file.count()).toBe(0);
+    });
+
+    it('should still send a message without attachments', async () => {
+      const event = await EventFactory.create(eventListed);
+      const { user, accessToken } = await createUserWithToken();
+      await EventManagerFactory.create({
+        event: { connect: { id: event.id } },
+        user: { connect: { id: user.id } },
+        role: 'DIRECTOR',
+      });
+      await pause('uploads');
+
+      await request()
+        .post(`/api/v1/events/${event.id}/messages`)
+        .send({
+          registrationIds: [],
+          subject: 'Hello',
+          body: 'World',
+          priority: 'normal',
+        })
+        .auth(accessToken, { type: 'bearer' })
+        .expect((res) => expect(res.status).not.toBe(503));
+    });
+  });
+
+  describe('messages', () => {
+    it('should refuse event messages while paused', async () => {
+      const event = await EventFactory.create(eventListed);
+      const { user, accessToken } = await createUserWithToken();
+      await EventManagerFactory.create({
+        event: { connect: { id: event.id } },
+        user: { connect: { id: user.id } },
+        role: 'DIRECTOR',
+      });
+      await pause('messages');
+
+      const { body } = await request()
+        .post(`/api/v1/events/${event.id}/messages`)
+        .send({
+          registrationIds: [],
+          subject: 'Hello',
+          body: 'World',
+          priority: 'normal',
+        })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(503);
+
+      expect(body.errorCode).toBe('FEATURE_PAUSED');
+      expect(await prisma.message.count()).toBe(0);
+    });
+
+    it('should refuse newsletter messages while paused', async () => {
+      const { user, accessToken } = await createUserWithToken();
+      const newsletter = await NewsletterFactory.create({
+        organization: {
+          create: OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
+        },
+        managers: { create: { userId: user.id, role: 'OWNER' } },
+      });
+      await NewsletterSubscriberFactory.create({
+        newsletter: { connect: { id: newsletter.id } },
+      });
+      await pause('messages');
+
+      await request()
+        .post(`/api/v1/newsletters/${newsletter.id}/messages`)
+        .send({ subject: 'Hello', body: '<p>World</p>' })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(503);
+
+      expect(await prisma.newsletterMessage.count()).toBe(0);
     });
   });
 });
