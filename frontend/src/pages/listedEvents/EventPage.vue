@@ -253,9 +253,12 @@ import { useErrorExtractor } from '@/composables/errorText';
 import { usePermissions } from '@/composables/permissions';
 import { useRouteQueryParams } from '@/composables/useRouteQueryParams';
 import CaptchaWidget from '@/components/common/CaptchaWidget.vue';
+import { useFeaturePauseStore } from '@/stores/feature-pause-store';
+import { appName } from '@/utils/appName';
 
 const { t, d, locale } = useI18n();
 const { to } = useObjectTranslation();
+const featurePauseStore = useFeaturePauseStore();
 const api = useAPIService();
 const { fetchEventNotice } = usePrivacyNoticeService();
 const route = useRoute();
@@ -421,7 +424,7 @@ const managerBlocked = computed<'purged' | 'privacy' | null>(() => {
 });
 
 type RegistrationStatus =
-  EventRegistrationStatus | 'unavailable' | 'not_found' | 'privacy';
+  EventRegistrationStatus | 'unavailable' | 'not_found' | 'privacy' | 'paused';
 
 const registrationStatus = computed<RegistrationStatus>(() => {
   if (knownError.value) {
@@ -435,6 +438,14 @@ const registrationStatus = computed<RegistrationStatus>(() => {
   // Open, but the server would refuse it: say so before the form is filled.
   if (event.value.registrationStatus === 'open' && privacyBlocked.value) {
     return 'privacy';
+  }
+
+  // Paused for the whole instance by an administrator.
+  if (
+    event.value.registrationStatus === 'open' &&
+    featurePauseStore.isPaused('registrations')
+  ) {
+    return 'paused';
   }
 
   return event.value.registrationStatus;
@@ -519,6 +530,8 @@ const statusIcon = computed<string>(() => {
       return 'schedule';
     case 'closed':
       return 'event_busy';
+    case 'paused':
+      return 'pause_circle';
     case 'not_found':
       return 'warning';
     default:
@@ -526,7 +539,12 @@ const statusIcon = computed<string>(() => {
   }
 });
 
+// The second line: the date registration opens, or the administrators' note.
 const statusDate = computed<string | null>(() => {
+  if (registrationStatus.value === 'paused') {
+    const note = featurePauseStore.pauseOf('registrations')?.note;
+    return note ? to(note) : null;
+  }
   if (
     registrationStatus.value === 'upcoming' &&
     event.value?.registrationOpensAt
@@ -546,6 +564,8 @@ const statusText = computed<string>(() => {
       return t('error.closed');
     case 'privacy':
       return t('error.privacy');
+    case 'paused':
+      return t('error.paused', { app: appName() });
     case 'not_found':
       return t('error.not_found');
     default:
@@ -708,6 +728,7 @@ error:
   upcoming: 'Registration for this event has not opened yet.'
   closed: 'Registration for this event is already closed.'
   privacy: 'Registration is not possible at the moment because the form is not complete yet. Please contact the organizer.'
+  paused: '{app} has paused registrations for all events for now. This wasn’t decided by the organizers. Please try again later.'
   unavailable: 'This event is not available.'
   not_found: 'The event you are looking for could not be found. Please check the URL.'
 </i18n>
@@ -737,6 +758,7 @@ error:
   upcoming: 'Die Anmeldung für diese Veranstaltung hat noch nicht begonnen.'
   closed: 'Die Anmeldung für diese Veranstaltung ist bereits geschlossen.'
   privacy: 'Eine Anmeldung ist gerade nicht möglich, weil das Formular noch nicht vollständig ist. Bitte wende dich an den Veranstalter.'
+  paused: '{app} hat Anmeldungen für alle Veranstaltungen vorübergehend pausiert. Das haben nicht die Veranstalter entschieden. Bitte versuche es später erneut.'
   unavailable: 'Diese Veranstaltung ist nicht verfügbar.'
   not_found: 'Die gesuchte Veranstaltung konnte nicht gefunden werden. Bitte überprüfe die URL.'
 </i18n>
@@ -766,6 +788,7 @@ error:
   upcoming: "L'inscription à cet événement n'a pas encore commencé."
   closed: "L'inscription à cet événement est déjà terminée."
   privacy: "L'inscription n'est pas possible pour le moment, car le formulaire n'est pas encore complet. Contacte l'organisateur."
+  paused: '{app} a suspendu les inscriptions à tous les événements pour le moment. Ce n’est pas une décision des organisateurs. Réessaie plus tard.'
   unavailable: "Cet événement n'est pas disponible."
   not_found: "L'événement que vous recherchez est introuvable. Veuillez vérifier l'URL."
 </i18n>
@@ -795,6 +818,7 @@ error:
   upcoming: 'Rejestracja na ten wydarzenie jeszcze się nie rozpoczęła.'
   closed: 'Rejestracja na ten wydarzenie jest już zamknięta.'
   privacy: 'Rejestracja nie jest obecnie możliwa, ponieważ formularz nie jest jeszcze kompletny. Skontaktuj się z organizatorem.'
+  paused: 'Zgłoszenia na wszystkie wydarzenia w {app} są tymczasowo wstrzymane. Nie jest to decyzja organizatorów. Spróbuj ponownie później.'
   unavailable: 'Ten wydarzenie jest niedostępny.'
   not_found: 'Nie znaleziono szukanego wydarzenia. Sprawdź adres URL.'
 </i18n>
@@ -824,6 +848,7 @@ error:
   upcoming: 'Registrace na tuto akci ještě nezačala.'
   closed: 'Registrace na tuto akci je již uzavřena.'
   privacy: 'Registrace teď není možná, protože formulář ještě není úplný. Obrať se prosím na pořadatele.'
+  paused: 'Přihlášky na všechny akce na {app} jsou dočasně pozastaveny. Nerozhodli o tom pořadatelé. Zkus to prosím později.'
   unavailable: 'Tato akce není dostupná.'
   not_found: 'Požadovaná akce nebyla nalezena. Zkontrolujte prosím URL adresu.'
 </i18n>

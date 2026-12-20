@@ -37,6 +37,8 @@ export default {
   },
 
   service: {
+    featurePaused:
+      'Ta funkcja jest tymczasowo wstrzymana dla wszystkich w @:app_name. Spróbuj ponownie później.',
     passwordTooCommon:
       'To hasło jest jednym z najczęściej używanych i łatwo je odgadnąć. Wybierz inne.',
     internal: 'Błąd wewnętrzny',

@@ -10,6 +10,7 @@ import profile from './profile';
 import programPlanner from './program-planner';
 import programPublishedDay from './program-published-day';
 import queue from './queue';
+import featurePause from './feature-pause';
 import newsletter from './newsletter';
 import newsletterSubscriber from './newsletter-subscriber';
 import newsletterMessage from './newsletter-message';
@@ -43,6 +44,7 @@ export default {
   programPlanner,
   programPublishedDay,
   queue,
+  featurePause,
   newsletter,
   newsletterSubscriber,
   newsletterMessage,

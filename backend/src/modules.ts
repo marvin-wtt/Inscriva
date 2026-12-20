@@ -25,6 +25,7 @@ import { TokenModule } from '#app/token/token.module';
 import { SessionModule } from '#app/session/session.module';
 import { HealthModule } from '#app/health/health.module';
 import { LegalModule } from '#app/legal/legal.module';
+import { FeaturePauseModule } from '#app/featurePause/feature-pause.module';
 import { PrivacyNoticeModule } from '#app/privacyNotice/privacy-notice.module';
 import { RetentionModule } from '#app/retention/retention.module';
 import { QueueModule } from '#app/queue/queue.module';
@@ -86,6 +87,7 @@ export const createAppModules = (): AppModule[] => [
   new SettingModule(),
   new HealthModule(),
   new CaptchaModule(),
+  new FeaturePauseModule(),
   new QueueModule(),
   new AuditModule(),
   new TokenModule(),

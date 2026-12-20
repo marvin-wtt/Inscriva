@@ -26,6 +26,7 @@ import { useProgramItemService } from '@/services/ProgramItemService';
 import { useProgramPublicService } from '@/services/ProgramPublicService';
 import { useProgramPublishedDayService } from '@/services/ProgramPublishedDayService';
 import { useQueueService } from '@/services/QueueService';
+import { useFeaturePauseService } from '@/services/FeaturePauseService';
 import { useTaskService } from '@/services/TaskService';
 import { useEventNoteService } from '@/services/EventNoteService';
 import { useChoreService } from '@/services/ChoreService';
@@ -72,6 +73,7 @@ export function useAPIService() {
     ...useProgramPublicService(),
     ...useProgramPublishedDayService(),
     ...useQueueService(),
+    ...useFeaturePauseService(),
     ...useTaskService(),
     ...useEventNoteService(),
     ...useChoreService(),

@@ -1,5 +1,22 @@
 <template>
+  <!-- Paused: say so up front instead of a form the server would refuse. -->
+  <auth-panel
+    v-if="featurePauseStore.isPaused('signup')"
+    :title="t('title')"
+  >
+    <template #description>
+      {{ t('has_account') }}
+      <router-link
+        :to="{ name: 'login', query: route.query }"
+        class="auth-link"
+      >
+        {{ t('action.login') }}
+      </router-link>
+    </template>
+    <feature-paused-notice feature="signup" />
+  </auth-panel>
   <user-registration-form
+    v-else
     :title="t('title')"
     :submit-label="t('action.register')"
     :loading="loading"
@@ -30,11 +47,15 @@ import UserRegistrationForm, {
   type RegistrationCredentials,
 } from '../../components/auth/UserRegistrationForm.vue';
 import CaptchaWidget from '@/components/common/CaptchaWidget.vue';
+import AuthPanel from '@/components/auth/AuthPanel.vue';
+import FeaturePausedNotice from '@/components/common/FeaturePausedNotice.vue';
+import { useFeaturePauseStore } from '@/stores/feature-pause-store';
 
 const { t } = useI18n();
 const route = useRoute();
 
 const authStore = useAuthStore();
+const featurePauseStore = useFeaturePauseStore();
 const { isLoading: loading, error } = storeToRefs(authStore);
 
 // Suppress any previous errors

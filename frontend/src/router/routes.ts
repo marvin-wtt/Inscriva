@@ -487,6 +487,12 @@ const routes: RouteRecordRaw[] = [
           import('@/pages/administration/AdminAccessAdminPage.vue'),
       },
       {
+        path: 'paused-features',
+        name: 'administration.pausedFeatures',
+        component: () =>
+          import('@/pages/administration/FeaturePauseAdminPage.vue'),
+      },
+      {
         path: 'legal',
         name: 'administration.legal',
         component: () =>

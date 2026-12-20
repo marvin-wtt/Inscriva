@@ -25,6 +25,16 @@ vi.mock('@/composables/permissions', () => ({
   usePermissions: () => ({ canFor: () => false }),
 }));
 
+// Which features an administrator paused; none unless a test says so.
+const pausedFeatures = new Set<string>();
+vi.mock('@/stores/feature-pause-store', () => ({
+  useFeaturePauseStore: () => ({
+    isPaused: (feature: string) => pausedFeatures.has(feature),
+    pauseOf: (feature: string) =>
+      pausedFeatures.has(feature) ? { feature, note: null } : undefined,
+  }),
+}));
+
 // Confirms every dialog, so `changeGroup` proceeds.
 vi.mock('quasar', async (importOriginal) => {
   const quasar = await importOriginal<typeof QuasarModule>();
@@ -112,6 +122,7 @@ const form = (wrapper: Awaited<ReturnType<typeof mountPage>>) =>
 
 beforeEach(() => {
   formMounts = 0;
+  pausedFeatures.clear();
   // The floating header's slot the group button is teleported into.
   const header = document.createElement('div');
   header.id = 'event-header-actions';
@@ -219,6 +230,31 @@ describe('EventPage', () => {
       data: { first_name: 'Ann' },
       locale: 'de-DE',
       group: 'fr',
+    });
+  });
+
+  describe('while registrations are paused', () => {
+    it('shows the paused notice instead of the form', async () => {
+      pausedFeatures.add('registrations');
+
+      const wrapper = await mountPage(['de']);
+
+      expect(form(wrapper).exists()).toBe(false);
+      expect(
+        wrapper.find('[data-test="event-registration-status-paused"]').exists(),
+      ).toBe(true);
+    });
+
+    it('keeps an event that is not open as it is', async () => {
+      pausedFeatures.add('registrations');
+
+      const wrapper = await mountPage(['de'], '/events/event-1', {
+        registrationStatus: 'closed',
+      });
+
+      expect(
+        wrapper.find('[data-test="event-registration-status-closed"]').exists(),
+      ).toBe(true);
     });
   });
 

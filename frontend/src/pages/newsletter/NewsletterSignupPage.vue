@@ -31,7 +31,15 @@
           </p>
         </q-card-section>
 
+        <q-card-section
+          v-if="featurePauseStore.isPaused('newsletterSignups')"
+          class="q-pa-lg"
+        >
+          <feature-paused-notice feature="newsletterSignups" />
+        </q-card-section>
+
         <q-form
+          v-else
           class="q-pa-lg column q-gutter-md"
           data-test="newsletter-signup-form"
           @submit="submit"
@@ -189,6 +197,8 @@ import { isAPIServiceError, useAPIService } from '@/services/APIService';
 import { useErrorExtractor } from '@/composables/errorText';
 import CaptchaWidget from '@/components/common/CaptchaWidget.vue';
 import type { NewsletterSignupInfo } from '@inscriva/common/entities';
+import FeaturePausedNotice from '@/components/common/FeaturePausedNotice.vue';
+import { useFeaturePauseStore } from '@/stores/feature-pause-store';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -196,6 +206,7 @@ const { t, locale } = useI18n();
 const route = useRoute();
 const api = useAPIService();
 const { extractErrorText } = useErrorExtractor();
+const featurePauseStore = useFeaturePauseStore();
 
 const newsletterId = route.params.newsletterId as string;
 

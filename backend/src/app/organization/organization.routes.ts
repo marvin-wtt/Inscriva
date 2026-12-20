@@ -6,6 +6,7 @@ import { resolve } from '#core/ioc/container';
 import { OrganizationController } from './organization.controller.js';
 import { OrganizationService } from './organization.service.js';
 import { organizationMember } from './organization.guard.js';
+import { pausable } from '#app/featurePause/feature-pause.middleware';
 
 export class OrganizationRouter extends ModuleRouter {
   protected registerBindings() {
@@ -23,7 +24,11 @@ export class OrganizationRouter extends ModuleRouter {
     // Any authenticated user may found an organization. It starts as a draft,
     // is submitted once its privacy notice is published, and cannot publish
     // anything until a system administrator verifies it.
-    this.router.post('/', controller(organizationController, 'store'));
+    this.router.post(
+      '/',
+      pausable('organizations'),
+      controller(organizationController, 'store'),
+    );
 
     this.router.get(
       '/:organizationId',

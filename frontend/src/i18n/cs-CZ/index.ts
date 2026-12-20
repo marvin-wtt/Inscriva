@@ -39,6 +39,8 @@ export default {
   },
 
   service: {
+    featurePaused:
+      'Tato funkce je na @:app_name dočasně pozastavena pro všechny. Zkuste to prosím později.',
     passwordTooCommon:
       'Toto heslo patří k nejčastěji používaným a dá se snadno uhodnout. Zvolte jiné.',
     internal: 'Interní chyba',

@@ -126,6 +126,11 @@ Phase 4 plugs in beside manual payments, not around them:
   manual one. Chargebacks become a refund `kind`.
 - Everything that records or removes money goes through `PaymentService`;
   reconciliation will call the same methods a dialog calls.
+- An `onlinePayments` [pausable feature](feature-pauses.md) ships with it:
+  a kill switch for a provider outage or abuse. Paused, it refuses starting a
+  new checkout and connecting a payment account, and the frontend hides the
+  pay button. Manual payments, refunds, and webhooks for checkouts already started
+  keep working, so money already in flight still reconciles.
 
 ## Registrations and deletion
 

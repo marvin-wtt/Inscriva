@@ -100,6 +100,7 @@ import AdministrationCard from '@/components/administration/AdministrationCard.v
 import AdministrationStatCard from '@/components/administration/AdministrationStatCard.vue';
 import { useAPIService } from '@/services/APIService';
 import { useResource } from '@/composables/resource';
+import { useFeaturePauseStore } from '@/stores/feature-pause-store';
 
 interface StatTile {
   key: string;
@@ -121,6 +122,7 @@ interface AttentionItem {
 const { t } = useI18n();
 const router = useRouter();
 const api = useAPIService();
+const featurePauseStore = useFeaturePauseStore();
 
 const {
   data: overview,
@@ -258,6 +260,18 @@ const attention = computed<AttentionItem[]>(() => {
     });
   }
 
+  // A pause is easy to forget once the incident is over.
+  const pausedCount = featurePauseStore.pauses.length;
+  if (pausedCount > 0) {
+    items.push({
+      key: 'pausedFeatures',
+      icon: 'pause_circle',
+      color: 'warning',
+      label: t('attention.pausedFeatures', { count: pausedCount }),
+      to: { name: 'administration.pausedFeatures' },
+    });
+  }
+
   const legalMissing = data.legal.total - data.legal.configured;
   if (legalMissing > 0) {
     items.push({
@@ -310,6 +324,13 @@ const sections = computed(() => [
     to: { name: 'administration.queues' },
   },
   {
+    name: 'pausedFeatures',
+    label: t('pausedFeatures.label'),
+    description: t('pausedFeatures.description'),
+    icon: 'pause_circle',
+    to: { name: 'administration.pausedFeatures' },
+  },
+  {
     name: 'legal',
     label: t('legal.label'),
     description: t('legal.description'),
@@ -350,6 +371,7 @@ attention:
   unverified: '{count} unverified users'
   organizationsPending: '{count} organizations awaiting review'
   legalMissing: '{count} legal documents missing'
+  pausedFeatures: '{count} features paused'
 
 sections:
   title: 'Manage'
@@ -369,6 +391,9 @@ newsletters:
 queues:
   label: 'Jobs'
   description: 'Monitor background jobs, retry or delete failed jobs.'
+pausedFeatures:
+  label: 'Paused features'
+  description: 'Pause sign-ups, registrations and other self-service features for the whole instance.'
 legal:
   label: 'Legal Content'
   description: 'Manage the Imprint and Privacy Policy shown to visitors.'
@@ -397,6 +422,7 @@ attention:
   unverified: '{count} unbestätigte Benutzer'
   organizationsPending: '{count} Organisationen warten auf Prüfung'
   legalMissing: '{count} fehlende rechtliche Inhalte'
+  pausedFeatures: '{count} pausierte Funktionen'
 
 sections:
   title: 'Verwalten'
@@ -416,6 +442,9 @@ newsletters:
 queues:
   label: 'Aufgaben'
   description: 'Hintergrundjobs überwachen, fehlgeschlagene Jobs wiederholen oder löschen.'
+pausedFeatures:
+  label: 'Pausierte Funktionen'
+  description: 'Registrierung, Anmeldungen und andere Selbstbedienungsfunktionen für die gesamte Instanz pausieren.'
 legal:
   label: 'Rechtliche Inhalte'
   description: 'Impressum und Datenschutzerklärung für Besucher verwalten.'
@@ -444,6 +473,7 @@ attention:
   unverified: '{count} utilisateurs non vérifiés'
   organizationsPending: '{count} organisations en attente de contrôle'
   legalMissing: '{count} documents légaux manquants'
+  pausedFeatures: '{count} fonctions suspendues'
 
 sections:
   title: 'Gérer'
@@ -463,6 +493,9 @@ newsletters:
 queues:
   label: 'Tâches'
   description: 'Surveiller les tâches en arrière-plan, relancer ou supprimer les tâches échouées.'
+pausedFeatures:
+  label: 'Fonctions suspendues'
+  description: "Suspendre la création de comptes, les inscriptions et d'autres fonctions en libre-service pour toute l'instance."
 legal:
   label: 'Contenu légal'
   description: 'Gérer les mentions légales et la politique de confidentialité affichées aux visiteurs.'
@@ -491,6 +524,7 @@ attention:
   unverified: '{count} niezweryfikowanych użytkowników'
   organizationsPending: '{count} organizacji oczekuje na sprawdzenie'
   legalMissing: '{count} brakujących dokumentów prawnych'
+  pausedFeatures: '{count} wstrzymanych funkcji'
 
 sections:
   title: 'Zarządzaj'
@@ -510,6 +544,9 @@ newsletters:
 queues:
   label: 'Zadania'
   description: 'Monitoruj zadania w tle, ponawiaj lub usuwaj nieudane zadania.'
+pausedFeatures:
+  label: 'Wstrzymane funkcje'
+  description: 'Wstrzymaj zakładanie kont, zgłoszenia i inne funkcje samoobsługowe dla całej instancji.'
 legal:
   label: 'Treści prawne'
   description: 'Zarządzaj notą prawną i polityką prywatności widoczną dla odwiedzających.'
@@ -538,6 +575,7 @@ attention:
   unverified: '{count} neověřených uživatelů'
   organizationsPending: '{count} organizací čeká na kontrolu'
   legalMissing: '{count} chybějících právních dokumentů'
+  pausedFeatures: '{count} pozastavených funkcí'
 
 sections:
   title: 'Spravovat'
@@ -557,6 +595,9 @@ newsletters:
 queues:
   label: 'Úlohy'
   description: 'Sledujte úlohy na pozadí, opakujte nebo mažte neúspěšné úlohy.'
+pausedFeatures:
+  label: 'Pozastavené funkce'
+  description: 'Pozastav zakládání účtů, přihlášky a další samoobslužné funkce pro celou instanci.'
 legal:
   label: 'Právní obsah'
   description: 'Spravujte tiráž a zásady ochrany osobních údajů zobrazované návštěvníkům.'

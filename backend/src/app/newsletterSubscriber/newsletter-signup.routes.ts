@@ -5,6 +5,7 @@ import ApiError from '#core/router/ApiError';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
 import { controller } from '#core/router/bindController';
 import { captcha } from '#core/captcha/captcha.middleware';
+import { pausable } from '#app/featurePause/feature-pause.middleware';
 import { createRateLimiter } from '#core/rate-limit/rate-limit';
 import { resolve } from '#core/ioc/container';
 import { newsletterPublicSignupOpen } from '#app/newsletter/newsletter.guard';
@@ -44,6 +45,7 @@ export class NewsletterSignupRouter extends ModuleRouter {
       '/',
       signupLimiter,
       signupOpen,
+      pausable('newsletterSignups'),
       captcha('newsletter-signup'),
       controller(subscriberController, 'signup'),
     );
