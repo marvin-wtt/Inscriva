@@ -49,13 +49,4 @@ export default {
       'Service temporairement indisponible. Veuillez réessayer plus tard.',
     unknown: 'Service temporairement indisponible.',
   },
-
-  country: {
-    de: 'Allemagne',
-    fr: 'France',
-    gb: 'Royaume-Uni',
-    us: 'USA',
-    pl: 'Pologne',
-    cz: 'Tchéquie',
-  },
 };

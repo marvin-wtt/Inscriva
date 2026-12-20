@@ -31,6 +31,7 @@
           :label="t('field.dueDate.label')"
           :hint="t('field.dueDate.hint')"
           clearable
+          open-on-today
         />
 
         <q-select

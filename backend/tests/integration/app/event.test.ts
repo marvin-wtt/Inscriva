@@ -1188,6 +1188,19 @@ describe('/api/v1/events', () => {
       await assertEventCreated(data, ['de', 'fr'], body);
     });
 
+    it('should write in English for a country whose language the app does not ship', async () => {
+      const accessToken = await createEventCreatorToken();
+      const data = { ...eventCreateNational, countries: ['at', 'nl'] };
+
+      const { body } = await request()
+        .post(`/api/v1/events/`)
+        .send(data)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(201);
+
+      await assertEventCreated(data, ['en', 'de'], body);
+    });
+
     it('should respond with `401` status code when unauthenticated', async () => {
       await request().post(`/api/v1/events/`).send().expect(401);
     });

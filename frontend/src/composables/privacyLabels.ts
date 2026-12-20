@@ -1,5 +1,6 @@
 import { computed, inject, provide, type InjectionKey } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { countryName } from '@/utils/countries';
 import {
   frameworkRecord,
   isCustomKey,
@@ -47,8 +48,7 @@ export function providePrivacyFramework(notice: NoticeLawGetter) {
  * the organization added itself can only read from the name it gave it.
  */
 export function usePrivacyLabels(notice?: NoticeLawGetter) {
-  // eslint-disable-next-line @typescript-eslint/unbound-method
-  const { t, te } = useI18n({ useScope: 'global' });
+  const { t, locale } = useI18n({ useScope: 'global' });
   const { to } = useObjectTranslation();
 
   // The notice passes its own law; controls on a privacy page get the page's.
@@ -136,11 +136,8 @@ export function usePrivacyLabels(notice?: NoticeLawGetter) {
       : t(`privacy.recipient.${entry.key}`);
   }
 
-  /** Not every country has a `country.*` key; fall back to the ISO code. */
   function countryLabel(code: string): string {
-    const key = `country.${code.toLowerCase()}`;
-
-    return te(key) ? t(key) : code.toUpperCase();
+    return countryName(code, locale.value);
   }
 
   /** The legal bases, as options for a select. */

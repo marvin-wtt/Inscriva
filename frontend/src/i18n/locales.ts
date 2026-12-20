@@ -1,7 +1,6 @@
 import {
   APP_LOCALES as APP_LOCALES_READONLY,
   type AppLocale,
-  EVENT_COUNTRIES as EVENT_COUNTRIES_READONLY,
   localesForCountries,
 } from '@inscriva/common/locales';
 
@@ -16,9 +15,6 @@ export { COUNTRY_LOCALES } from '@inscriva/common/locales';
  * Mutable on purpose: it is passed straight to `string[]` component props.
  */
 export const APP_LOCALES: AppLocale[] = [...APP_LOCALES_READONLY];
-
-/** The countries an event can be created for; mutable like `APP_LOCALES`. */
-export const EVENT_COUNTRIES: string[] = [...EVENT_COUNTRIES_READONLY];
 
 /**
  * The languages a event writes its own texts in. Every locale when the event

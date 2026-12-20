@@ -45,13 +45,4 @@ export default {
     unavailable: 'Usługa tymczasowo niedostępna. Spróbuj ponownie później.',
     unknown: 'Usługa tymczasowo niedostępna.',
   },
-
-  country: {
-    de: 'Niemcy',
-    fr: 'Francja',
-    gb: 'Wielka Brytania',
-    us: 'USA',
-    pl: 'Polska',
-    cz: 'Czechy',
-  },
 };
