@@ -121,7 +121,7 @@ async function load() {
 // An emptied imprint or policy is published as an empty version; `required`
 // keeps an agreement from getting here empty.
 async function onPublish(content: Translatable | null) {
-  const version = await publishDocument(type, content ?? {});
+  const version = await publishDocument(type, content);
   await load();
 
   return version.content;

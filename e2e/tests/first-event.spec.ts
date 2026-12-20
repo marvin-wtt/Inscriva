@@ -17,9 +17,10 @@ test.describe('first event', () => {
     await expect(required).toContainText(NO_ORGANIZATION_USER);
     await required.getByTestId('event-organization-required-create').click();
 
+    // Each step unmounts the one before, so match on the stepper itself.
     const dialog = page
       .getByRole('dialog')
-      .filter({ has: page.getByTestId('organization-name') });
+      .filter({ has: page.getByTestId('organization-stepper') });
     await page.getByTestId('organization-name').fill('New Organization');
     await page
       .getByTestId('organization-contactEmail')

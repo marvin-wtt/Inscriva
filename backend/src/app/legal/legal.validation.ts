@@ -1,5 +1,5 @@
 import { z, type ZodType } from 'zod';
-import { translatable } from '#core/validation/helper';
+import { nullableTranslatable } from '#core/validation/helper';
 import {
   LEGAL_DOCUMENT_TYPES,
   type LegalDocumentPublishData,
@@ -21,7 +21,7 @@ const version = z.object({
 const publish = z.object({
   params: z.object({ type: TypeSchema }),
   body: z.object({
-    content: translatable(z.string()),
+    content: nullableTranslatable(z.string()),
   }) satisfies ZodType<LegalDocumentPublishData>,
 });
 

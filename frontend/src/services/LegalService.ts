@@ -34,7 +34,7 @@ export function useLegalService() {
 
   async function publishDocument(
     type: LegalDocumentType,
-    content: Translatable,
+    content: Translatable | null,
   ): Promise<LegalDocumentVersion> {
     const response = await api.post(`legal/${type}/`, { content });
 

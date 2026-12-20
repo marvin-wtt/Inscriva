@@ -14,7 +14,7 @@ const BASE = '/api/v1/legal';
 const tokenFor = async (role: 'ADMIN' | 'USER') =>
   generateAccessToken(await UserFactory.create({ role }));
 
-const publish = async (type: string, content: object, status = 200) =>
+const publish = async (type: string, content: object | null, status = 200) =>
   request()
     .post(`${BASE}/${type}`)
     .send({ content })
@@ -52,8 +52,12 @@ describe(BASE, () => {
     });
 
     it('should let an imprint be emptied but not an agreement', async () => {
-      await publish('IMPRINT', {});
-      await publish('DATA_PROCESSING_AGREEMENT', {}, 422);
+      await publish('IMPRINT', { en: 'Imprint' });
+      const emptied = await publish('IMPRINT', null);
+      await publish('DATA_PROCESSING_AGREEMENT', null, 422);
+
+      expect(emptied.body.data.content).toEqual({});
+      expect(emptied.body.data.version).toBe(2);
     });
 
     it('should respond with `403` when a regular user publishes', async () => {

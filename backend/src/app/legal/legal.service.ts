@@ -52,14 +52,16 @@ export class LegalService extends BaseService {
    * Markdown is rendered with raw HTML disabled, so it is stored as written.
    * An empty imprint or policy clears it; an agreement can't be emptied.
    */
-  async publish(type: LegalDocumentType, content: Translatable) {
-    if (isAgreement(type) && Object.keys(content).length === 0) {
+  async publish(type: LegalDocumentType, text: Translatable | null) {
+    if (isAgreement(type) && text === null) {
       throw new ApiError(
         httpStatus.UNPROCESSABLE_ENTITY,
         'An agreement needs content.',
       );
     }
 
+    // An emptied document is stored as an empty version.
+    const content = text ?? {};
     const current = await this.getCurrent(type);
     if (current && isDeepStrictEqual(current.content, content)) {
       return current;

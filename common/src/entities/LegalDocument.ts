@@ -27,7 +27,8 @@ export interface LegalDocumentVersion {
 }
 
 export interface LegalDocumentPublishData {
-  content: Translatable;
+  /** `null` empties the document; an agreement can't be emptied. */
+  content: Translatable | null;
 }
 
 /**

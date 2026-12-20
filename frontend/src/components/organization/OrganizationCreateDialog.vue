@@ -17,6 +17,7 @@
       />
       <q-stepper
         v-model="step"
+        data-test="organization-stepper"
         vertical
         color="primary"
         animated
