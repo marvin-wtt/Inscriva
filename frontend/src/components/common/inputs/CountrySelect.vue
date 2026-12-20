@@ -8,24 +8,24 @@
     :label
     :disable
     :readonly
-    @click="openDialog"
   >
-    <template #control>
-      <div
+    <!-- The field's root is a label for this id, so a tap anywhere on it
+         presses the button. Chips are display-only: a button holds no
+         controls, and the picker un-ticks them. -->
+    <template #control="{ id }">
+      <button
+        :id
+        type="button"
         class="country-select__control row items-center q-gutter-xs"
-        :tabindex="disable || readonly ? -1 : 0"
-        role="button"
-        @keydown.enter.prevent="openDialog"
-        @keydown.space.prevent="openDialog"
+        :disabled="disable || readonly"
+        @click="dialogOpen = true"
       >
         <country-chip
           v-for="code in chosen"
           :key="code"
           :code
-          :removable="multiple && !readonly && !disable"
-          @remove="remove(code)"
         />
-      </div>
+      </button>
     </template>
     <template #append>
       <q-icon
@@ -198,16 +198,6 @@ const chosen = computed<string[]>({
   },
 });
 
-function openDialog() {
-  if (!disable && !readonly) {
-    dialogOpen.value = true;
-  }
-}
-
-function remove(code: string) {
-  chosen.value = chosen.value.filter((entry) => entry !== code);
-}
-
 /* ------------------------------------------------------------- dropdown */
 
 interface Option {
@@ -287,7 +277,19 @@ function onSelect(value: string | string[] | null) {
 <style scoped>
 .country-select__control {
   min-height: 24px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
   outline: none;
+}
+
+.country-select__control:disabled {
+  cursor: inherit;
 }
 </style>
 
