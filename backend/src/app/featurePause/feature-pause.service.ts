@@ -29,6 +29,9 @@ const INCLUDE = {
 export class FeaturePauseService extends BaseService {
   private cache: { pauses: FeaturePauseWithUser[]; expiresAt: number } | null =
     null;
+  // Bumped by every invalidation. A read that started before one may hold the
+  // state from before a pause or resume, so it must not be cached.
+  private generation = 0;
 
   /** Every paused feature; rows for features no longer in common are left out. */
   async paused(): Promise<FeaturePauseWithUser[]> {
@@ -36,6 +39,7 @@ export class FeaturePauseService extends BaseService {
       return this.cache.pauses;
     }
 
+    const generation = this.generation;
     const rows = await this.prisma.featurePause.findMany({
       include: INCLUDE,
       orderBy: { pausedAt: 'asc' },
@@ -44,7 +48,9 @@ export class FeaturePauseService extends BaseService {
       isPausableFeature(row.feature),
     );
 
-    this.cache = { pauses, expiresAt: Date.now() + CACHE_TTL_MS };
+    if (generation === this.generation) {
+      this.cache = { pauses, expiresAt: Date.now() + CACHE_TTL_MS };
+    }
 
     return pauses;
   }
@@ -89,5 +95,6 @@ export class FeaturePauseService extends BaseService {
   /** Forgets the last read, so the next check reads the table again. */
   invalidate(): void {
     this.cache = null;
+    this.generation++;
   }
 }

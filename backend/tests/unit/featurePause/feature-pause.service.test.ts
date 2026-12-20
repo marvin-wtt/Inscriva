@@ -97,6 +97,27 @@ describe('FeaturePauseService.pause', () => {
     expect(await service.isPaused('signup')).toBe(true);
   });
 
+  it('does not cache a read that a pause overtook', async () => {
+    // A read still waiting on the table while the feature gets paused.
+    let finishRead!: (rows: unknown[]) => void;
+    prismaMock.featurePause.findMany.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRead = resolve;
+      }),
+    );
+    const staleRead = service.isPaused('signup');
+
+    prismaMock.featurePause.upsert.mockResolvedValue(row('signup'));
+    await service.pause('signup', null, 'user-1');
+
+    finishRead([]);
+    expect(await staleRead).toBe(false);
+
+    // The next check reads again rather than trusting the stale result.
+    prismaMock.featurePause.findMany.mockResolvedValueOnce([row('signup')]);
+    expect(await service.isPaused('signup')).toBe(true);
+  });
+
   it('keeps who paused it when only the note changes', async () => {
     prismaMock.featurePause.upsert.mockResolvedValue(row('signup'));
 
