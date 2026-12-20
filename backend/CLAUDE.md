@@ -4,44 +4,7 @@ Backend-specific conventions. The repo-wide overview, commands, and pitfalls liv
 
 ## Module System
 
-Each feature is an `AppModule`; all lifecycle hooks are optional and called during boot:
-
-```ts
-class ExampleModule implements AppModule {
-  bindContainers(options: BindOptions): void {
-    /* DI bindings */
-  }
-  configure(options: ModuleOptions): void {
-    /* middleware */
-  }
-  registerRoutes(router: AppRouter): void {
-    /* mount router under /api/v1 */
-  }
-  registerWebRoutes(router: AppRouter): void {
-    /* browser-facing HTML, at the app root and ahead of the SPA shell */
-  }
-
-  registerPermissions(): ScopedPermissions {
-    /* RBAC, keyed by scope: { event?, newsletter?, organization? } */
-  }
-
-  registerScopeResolvers(): ScopeResolvers {
-    /* how a request becomes a permission set, for scopes this module owns */
-  }
-  registerJobs(scheduler: JobScheduler): void {
-    /* recurring cron jobs */
-  }
-  ready(): Promise<void> | void {
-    /* start consuming what other modules registered, e.g. a queue worker */
-  }
-  quiesce(): void {
-    /* stop producing new work, before any shutdown() runs */
-  }
-  shutdown(): Promise<void> | void {
-    /* cleanup on shutdown */
-  }
-}
-```
+Each feature is an `AppModule` (`src/core/base/AppModule.ts`); all lifecycle hooks are optional and called during boot.
 
 Cross-cutting mechanisms (`src/core/`: database, i18n, queue, scheduler, mail,
 realtime) implement `CoreModule` instead — the same lifecycle minus the
@@ -83,12 +46,7 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
   `{ default }` alone (untranslated) or locale keys alone, never both and never empty — validate them with
   `translatable()` / `nullableTranslatable()` from `#core/validation/helper`. Per-group values (`organizer`,
   `price`, …) are `PerGroup`, which may be bare
-- After changing `schema.prisma`, run `prisma migrate dev`. Never edit a migration that has already been applied;
-  hand-written backfill SQL added with `--create-only` _before_
-  the first apply is fine, and is sometimes the only option — **data migrations (`migration.ts`) run only after
-  `prisma migrate deploy` has applied every schema migration**, so a column cannot be backfilled by one and made
-  `NOT NULL` by another in the same release
-- Migrations in `backend/prisma/migrations/`
+- Schema changes and migrations: root pitfall 3 and the `prisma-migration` skill
 
 ## Authentication
 
@@ -146,10 +104,7 @@ export interface PermissionScopes {
 - **Type safety**: use `ScopePermission<'event'>` (or `EventScopedPermission`) for event-only APIs. `Permission` is the
   union of all three scopes — passing an organization string to a event API must be a compile error, not a silent
   `false`.
-- **Adding a permission**: add the string to its union in
-  `common/src/permissions/permissions.ts`, rebuild `common`, return it from the owning module's `registerPermissions()`,
-  guard the route, and update the registry snapshot. The role-permission dialog needs no edit — it renders
-  `GET /permissions`.
+- **Adding a permission**: use the `add-permission` skill.
 - **Never hardcode the matrix in the frontend.** `GET /permissions` serves
   `permissionRegistry.toMatrix()`; `usePermissionMatrix(scope)` consumes it.
 - **Own records**: grant `'event.<resource>.edit:own'` to reach only records the user
@@ -189,8 +144,6 @@ Two distinct systems, both wired through the module lifecycle:
 - Inject `QueueManager` and call `queueManager.create<Payload, Result>('name', options)`
   in a service constructor, then `.process(handler)` to consume and `.add(name, payload, opts)`
   to enqueue. `QueueManager` keeps every queue as a singleton and closes them on shutdown.
-- Queue options cover `maxAttempts`, `retryDelay`/`retryDelayType`, rate `limit`,
-  stalled-job handling, and `repeat` (cron/interval). Job options: `delay`, `priority`.
 - Admin queue inspection/retry lives in `src/app/queue/` (`/admin/queues` routes).
 
 **Recurring scheduler** (`src/core/scheduler/JobScheduler.ts`) — for cron-style
@@ -283,21 +236,8 @@ refetch via REST (single auth path). Echo suppression: the `X-Client-Id` header
 is stored in the ambient request context (`core/context/requestContext.ts`,
 AsyncLocalStorage) and stamped onto `event.origin` by `RealtimeService` itself.
 
-Adding realtime to a module (no routing/stream changes needed):
-
-1. `common/src/realtime/events.ts`: add the resource to `RealtimeResource` +
-   `RESOURCE_VIEW_PERMISSION`; rebuild `common`.
-2. Backend: inject `RealtimeService` into the **controller** and call
-   `void realtimeService.emit(eventId, '<resource>', id, op)` after each write
-   (`emitInvalidation(eventId, '<resource>')` for bulk operations) — fire-and-forget
-   (`void`, not `await`): errors are swallowed internally, so awaiting would only
-   add latency. Emits live exclusively in controllers — never inject
-   `RealtimeService` into services. Source `eventId`/`id` from the bound model
-   (`req.modelOrFail('event').id`, the service's returned entity) rather than
-   the raw route param — see the model binding note above.
-3. Frontend: call `useRealtimeCollection('<resource>', { data, invalidate, reload, fetchOne? })`
-   (`src/composables/realtimeCollection.ts`) in the feature store or page —
-   it handles refetch coalescing, ordering, and reconnect reloads.
+Emits live exclusively in controllers, fire-and-forget (`void`) — never inject `RealtimeService`
+into services. To add realtime to a module, use the `add-realtime-resource` skill.
 
 Driver: `REALTIME_DRIVER` env (`redis`/`memory`); defaults to `redis` only when
 `QUEUE_DRIVER=redis`. Multi-instance deploys on other queue drivers must set
@@ -305,79 +245,15 @@ Driver: `REALTIME_DRIVER` env (`redis`/`memory`); defaults to `redis` only when
 
 ## Link previews (Open Graph)
 
-Crawlers never run the SPA, so `/` (`app/seo`), `/events/:eventId` (and the legacy
-`/camps/:eventId`) are served with a `<head>` of their own. Three layers:
-
-- **The template** — `frontend/index.html`'s head is a Handlebars template over
-  `ShellContext` (`@inscriva/common/shell`); every tag the server owns (title,
-  `application-name`, description, `og:*`, `twitter:card`, canonical, robots) is
-  written there, once. To add a tag, add it to the template and, if it needs a
-  value, a field to `ShellContext`. Two build details keep it a template:
-  `htmlMinifyOptions.removeAttributeQuotes: false` (an unquoted `content={{x}}`
-  would end at the value's first space), and `shellTemplatePlugin` in
-  `quasar.config.ts`, which undoes Quasar's public-path prefix on templated
-  `href`s and renders the template on the dev server.
-- **`#core/seo/shell`** — `renderShell(context)` compiles the built shell (cached
-  per path by mtime, through `compileTemplate` from `#core/mail/templating`) and
-  renders it; `null` for no build or a broken template, whose callers then send
-  the file as is. Every page is rendered — the `#routes/static` fallback with
-  `defaultShellContext()` and each meta route with its page — so `APP_NAME`
-  renames the web UI (the SPA reads `application-name` into `app_name`,
-  `frontend/src/utils/appName.ts`) without rebuilding the frontend. The SPA's
-  `express.static` runs with `index: false`, so `/` is never sent unrendered.
-  Other deployment settings the SPA needs go in `PublicConfig`
-  (`@inscriva/common/shell`): `renderShell` writes it as JSON into
-  `<meta name="app-config">` on every page, `publicConfig()` reads it. Never
-  `defineEnv` — the image is built once. Everything in it is public.
-- **`#core/seo/metaRoute`** — `metaRoute(resolver)` owns the mechanism: resolve,
-  render, set cache headers (`public, no-cache`: shareable, but the entry
-  document must not outlive a deploy). A resolver returns `PageMeta` or `null`,
-  and _every_ way of not producing a page — declined, no build, a template that
-  does not render, a throw — continues to the next handler, which serves the
-  default head. A preview is never wrong, only ever absent.
-  `#core/seo/pageMeta`'s `pageShellContext` fits a page's text to a card
-  (whitespace, length); `#core/seo/sitemap` is the sitemap.xml counterpart, and
-  `app/seo` serves it and `robots.txt`.
-- **the module** — `EventModule.registerWebRoutes()` declares the route beside its
-  JSON routes; `buildEventPageMeta` turns the event into values. `#routes/web`
-  collects every module's web routes and `#routes/static` mounts them ahead of the shell.
-
-Paths are never written by hand: meta routes are declared with
-`webRoutes[...]` (`@inscriva/common/routes`) and links to frontend pages
-(`og:url`, emails, sitemap) built with `generateWebUrl(name, params, query?)`
-from `#utils/url`. A backend link to a new page needs its frontend route name
-added to `webRoutes`;
-`frontend/src/router/webRoutes.vitest.spec.ts` checks the table against the router.
-
-A resolver **must not depend on who is asking** — rendered pages are publicly
-cacheable and shared between viewers.
-
-**It publishes event data anonymously, so it must agree with
-`GET /api/v1/events/:eventId`.** Visibility comes from `eventPubliclyVisible`,
-the anonymous half of that route's `eventViewGuard` — narrow the anonymous rule
-there and both narrow together; never inline a condition in the meta route. The
-response must stay a pure function of the event (no permission branch, no
-`guard()` wrapper, whose `admin` OR would make it viewer-dependent and unsafe to
-cache), and its data must come from `EventResource`.
-`tests/integration/app/event-meta.test.ts` asserts both properties.
+`/`, `/events/:eventId` and the legacy `/camps/:eventId` are served with a server-rendered `<head>`. The mechanics live in
+`src/core/seo/CLAUDE.md`. Two rules hold everywhere: a page resolver **must not depend on who is asking** (rendered
+pages are publicly cacheable), and it publishes event data anonymously, so its visibility must come from
+`eventPubliclyVisible` and agree with `GET /api/v1/events/:eventId` — never inline a condition in the meta route.
 
 ## Bot protection (captcha)
 
-`#core/captcha` holds the `CaptchaProvider` drivers (`CAPTCHA_DRIVER`;
-Turnstile today), the injectable `CaptchaService` and the `captcha(action)`
-middleware. Unset driver → the middleware is a no-op, so tests and dev need no
-keys; integration tests turn it on by spying on `CaptchaService`. The frontend
-reads driver and site key from `GET /captcha` at runtime, so only the backend
-is configured. Protecting another anonymous endpoint takes:
-
-1. the action added to `CaptchaAction` (`common/src/captcha`)
-2. backend route: `captcha('<action>')` after the cheap guards
-3. frontend service: `withCaptcha('<action>')` on the request
-4. frontend page: `<captcha-widget action="<action>" />` near the submit button
-
-A new driver needs a backend `CaptchaProvider` and a frontend challenge
-component (`frontend/src/components/common/captcha/`) implementing
-`CaptchaChallenge`, plus its variant in `CaptchaClientConfig`.
+`#core/captcha`: the `captcha(action)` middleware, a no-op when `CAPTCHA_DRIVER` is unset. To protect an endpoint or add
+a driver, use the `add-captcha` skill.
 
 ## Backend Path Alias
 
