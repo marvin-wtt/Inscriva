@@ -190,8 +190,12 @@ describe('/api/v1/admin/overview', () => {
 
     it('should report how many legal documents are configured', async () => {
       const { accessToken } = await createAdminWithToken();
-      await prisma.legalDocument.create({
-        data: { type: 'IMPRINT', content: { default: 'Imprint content' } },
+      await prisma.legalDocumentVersion.create({
+        data: {
+          type: 'IMPRINT',
+          version: 1,
+          content: { default: 'Imprint content' },
+        },
       });
 
       const { body } = await request()
@@ -199,7 +203,7 @@ describe('/api/v1/admin/overview', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      expect(body.data.legal).toStrictEqual({ total: 2, configured: 1 });
+      expect(body.data.legal).toStrictEqual({ total: 4, configured: 1 });
     });
 
     it('should report no configured legal documents when none are set', async () => {
@@ -210,7 +214,7 @@ describe('/api/v1/admin/overview', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      expect(body.data.legal).toStrictEqual({ total: 2, configured: 0 });
+      expect(body.data.legal).toStrictEqual({ total: 4, configured: 0 });
     });
   });
 });

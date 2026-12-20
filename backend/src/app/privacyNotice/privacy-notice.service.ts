@@ -56,7 +56,7 @@ type PrivacyNoticeClient = Pick<
 export interface PrivacyNoticeStamp {
   organizationPrivacyNoticeVersionId: string | null;
   eventPrivacyNoticeVersionId: string | null;
-  platformPrivacyPolicyUpdatedAt: Date | null;
+  platformPrivacyPolicyVersionId: string | null;
 }
 
 @injectable()
@@ -389,14 +389,14 @@ export class PrivacyNoticeService extends BaseService {
         await Promise.all([
           this.latestVersion('ORGANIZATION', organizationId),
           this.latestVersion('EVENT', eventId),
-          this.legalService.getDocument('PRIVACY_POLICY'),
+          this.legalService.getCurrent('PRIVACY_POLICY'),
         ]);
 
       return {
         stamp: {
           organizationPrivacyNoticeVersionId: organizationVersion?.id ?? null,
           eventPrivacyNoticeVersionId: eventVersion?.id ?? null,
-          platformPrivacyPolicyUpdatedAt: platformPolicy.updatedAt ?? null,
+          platformPrivacyPolicyVersionId: platformPolicy?.id ?? null,
         },
         notice: composeVersions(organizationVersion, eventVersion),
       };

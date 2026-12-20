@@ -1,16 +1,18 @@
-import type { LegalDocument as PrismaLegalDocument } from '#generated/prisma/client.js';
-import type { LegalDocument as LegalDocumentResourceData } from '@inscriva/common/entities';
+import type { LegalDocumentVersion as PrismaLegalDocumentVersion } from '#generated/prisma/client.js';
+import type { LegalDocumentVersion } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 
-export class LegalDocumentResource extends JsonResource<
-  PrismaLegalDocument,
-  LegalDocumentResourceData
+export class LegalDocumentVersionResource extends JsonResource<
+  PrismaLegalDocumentVersion,
+  LegalDocumentVersion
 > {
-  transform(): LegalDocumentResourceData {
+  transform(): LegalDocumentVersion {
     return {
+      id: this.data.id,
       type: this.data.type,
+      version: this.data.version,
       content: this.data.content,
-      updatedAt: this.data.updatedAt?.toISOString() ?? null,
+      publishedAt: this.data.publishedAt.toISOString(),
     };
   }
 }

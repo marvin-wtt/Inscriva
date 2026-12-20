@@ -17,6 +17,7 @@ import type {
   PrivacyNoticeVersion,
   Registration,
   Room,
+  LegalDocumentVersion,
 } from '#generated/prisma/client';
 
 export interface RegistrationExportData {
@@ -30,6 +31,7 @@ export interface RegistrationExportData {
     })[];
     organizationPrivacyNotice: PrivacyNoticeVersion | null;
     eventPrivacyNotice: PrivacyNoticeVersion | null;
+    platformPrivacyPolicy: LegalDocumentVersion | null;
   };
   /** Oldest first. */
   history: AuditLog[];
@@ -132,7 +134,7 @@ export function buildRegistrationExport(
       privacyNotices: {
         organization: notice(registration.organizationPrivacyNotice),
         event: notice(registration.eventPrivacyNotice),
-        platformPolicyUpdatedAt: registration.platformPrivacyPolicyUpdatedAt,
+        platform: notice(registration.platformPrivacyPolicy),
       },
     },
     payment: {
@@ -266,7 +268,7 @@ function readme(
   ].join('\r\n');
 }
 
-function notice(version: PrivacyNoticeVersion | null) {
+function notice(version: PrivacyNoticeVersion | LegalDocumentVersion | null) {
   return version
     ? {
         version: version.version,

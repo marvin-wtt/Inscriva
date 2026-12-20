@@ -9,7 +9,7 @@
       outside-arrows
       active-color="primary"
       indicator-color="primary"
-      class="col locale-tabs text-on-surface-variant"
+      class="col-shrink locale-tabs text-on-surface-variant"
     >
       <q-tab
         v-for="loc in shownLocales"

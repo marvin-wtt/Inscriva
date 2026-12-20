@@ -5,6 +5,7 @@ import { seedE2eEvents } from './event.seeder.js';
 import { seedE2eEventManagers } from './event-manager.seeder.js';
 import { seedE2eRegistrations } from './registration.seeder.js';
 import { seedE2eNewsletters } from './newsletter.seeder.js';
+import { seedE2eLegalAgreements } from './legal-agreement.seeder.js';
 
 let tableNames: string[] | undefined;
 
@@ -62,6 +63,7 @@ export async function seedE2e(): Promise<void> {
   await clearAll();
   await seedE2eUsers();
   await seedE2eOrganizations();
+  await seedE2eLegalAgreements();
   await seedE2eEvents();
   await seedE2eEventManagers();
   await seedE2eRegistrations();

@@ -3,7 +3,9 @@ import type {
   Event,
   Newsletter,
   Organization,
-  OrganizationCreateData,
+  OrganizationStoreData,
+  LegalAgreementAcceptData,
+  LegalDocumentVersion,
   OrganizationDetails,
   OrganizationQuery,
   OrganizationReviewData,
@@ -44,7 +46,7 @@ export function useOrganizationService() {
   }
 
   async function createOrganization(
-    data: OrganizationCreateData,
+    data: OrganizationStoreData,
   ): Promise<OrganizationDetails> {
     const response = await api.post('organizations/', data);
 
@@ -129,7 +131,24 @@ export function useOrganizationService() {
     return response?.data?.data;
   }
 
+  async function fetchPendingAgreements(
+    id: string,
+  ): Promise<LegalDocumentVersion[]> {
+    const response = await api.get(`organizations/${id}/agreements/`);
+
+    return response?.data?.data;
+  }
+
+  async function acceptAgreements(
+    id: string,
+    data: LegalAgreementAcceptData,
+  ): Promise<void> {
+    await api.post(`organizations/${id}/agreements/`, data);
+  }
+
   return {
+    fetchPendingAgreements,
+    acceptAgreements,
     fetchAssignedOrganizations,
     fetchAllOrganizations,
     fetchAllOrganizationsPaginated,

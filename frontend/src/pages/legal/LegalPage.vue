@@ -18,6 +18,13 @@
         {{ title }}
       </h1>
 
+      <div
+        v-if="versionCaption"
+        class="text-body2 text-on-surface-variant q-mb-lg"
+      >
+        {{ versionCaption }}
+      </div>
+
       <legal-placeholder v-if="html === null" />
 
       <!-- eslint-disable-next-line vue/no-v-html -- operator-authored content, not user input -->
@@ -35,7 +42,11 @@ import { useI18n } from 'vue-i18n';
 import { useMeta } from 'quasar';
 import { useRouter } from 'vue-router';
 import { computed, ref, watch } from 'vue';
-import type { LegalDocumentType } from '@inscriva/common/entities';
+import type {
+  LegalDocumentVersion,
+  LegalDocumentType,
+} from '@inscriva/common/entities';
+import { createMarkdownConverter } from '@/utils/markdown';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import LegalPlaceholder from '@/components/legal/LegalPlaceholder.vue';
 import { useLegalService } from '@/services/LegalService';
@@ -44,21 +55,55 @@ import { useErrorExtractor } from '@/composables/errorText';
 
 const props = defineProps<{
   type: LegalDocumentType;
+  /** An earlier version; the current one when omitted. */
+  version?: number | undefined;
 }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const router = useRouter();
-const { fetchLegalDocument } = useLegalService();
+const { fetchCurrentDocuments, fetchDocumentVersion } = useLegalService();
 const { to } = useObjectTranslation();
 const { extractErrorText } = useErrorExtractor();
 
 const loading = ref<boolean>(true);
 const error = ref<string | null>(null);
 const html = ref<string | null>(null);
+const shown = ref<LegalDocumentVersion | null>(null);
 
-const title = computed<string>(() =>
-  props.type === 'IMPRINT' ? t('imprint') : t('privacyPolicy'),
-);
+const TITLES = {
+  IMPRINT: 'imprint',
+  PRIVACY_POLICY: 'privacyPolicy',
+  TERMS_OF_SERVICE: 'terms',
+  DATA_PROCESSING_AGREEMENT: 'dpa',
+} as const;
+
+const title = computed<string>(() => t(TITLES[props.type]));
+
+// The imprint only matters as it stands, so it shows no version.
+const versionCaption = computed<string | null>(() => {
+  if (!shown.value || props.type === 'IMPRINT') {
+    return null;
+  }
+
+  return t('version', {
+    version: shown.value.version,
+    date: new Date(shown.value.publishedAt).toLocaleDateString(locale.value, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }),
+  });
+});
+
+async function fetchShown(type: LegalDocumentType) {
+  if (props.version !== undefined) {
+    return fetchDocumentVersion(type, props.version);
+  }
+
+  const current = await fetchCurrentDocuments();
+
+  return current.find((version) => version.type === type) ?? null;
+}
 
 useMeta(() => {
   return {
@@ -67,18 +112,25 @@ useMeta(() => {
   };
 });
 
-watch(() => props.type, loadDocument, { immediate: true });
+watch(
+  () => [props.type, props.version] as const,
+  ([type]) => loadDocument(type),
+  {
+    immediate: true,
+  },
+);
 
 async function loadDocument(type: LegalDocumentType) {
   loading.value = true;
   error.value = null;
   html.value = null;
+  shown.value = null;
 
   try {
-    const document = await fetchLegalDocument(type);
-    // Content is operator-authored HTML from the rich-text editor, rendered
-    // directly (locale resolved via `to`).
-    html.value = to(document.content) || null;
+    // Operator-authored Markdown; markdown-it escapes raw HTML by default.
+    shown.value = await fetchShown(type);
+    const markdown = to(shown.value?.content);
+    html.value = markdown ? createMarkdownConverter().render(markdown) : null;
   } catch (err) {
     error.value = extractErrorText(err);
   } finally {
@@ -137,28 +189,43 @@ function goBack() {
 imprint: 'Imprint'
 privacyPolicy: 'Privacy Policy'
 back: 'Back'
+terms: 'Terms of Service'
+dpa: 'Data Processing Agreement'
+version: 'Version {version} of {date}'
 </i18n>
 
 <i18n lang="yaml" locale="de">
 imprint: 'Impressum'
 privacyPolicy: 'Datenschutzerklärung'
 back: 'Zurück'
+terms: 'Nutzungsbedingungen'
+dpa: 'Auftragsverarbeitungsvertrag'
+version: 'Version {version} vom {date}'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
 imprint: 'Mentions légales'
 privacyPolicy: 'Politique de confidentialité'
 back: 'Retour'
+terms: 'Conditions d’utilisation'
+dpa: 'Accord de traitement des données'
+version: 'Version {version} du {date}'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
 imprint: 'Nota prawna'
 privacyPolicy: 'Polityka prywatności'
 back: 'Wstecz'
+terms: 'Warunki korzystania'
+dpa: 'Umowa powierzenia przetwarzania danych'
+version: 'Wersja {version} z {date}'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
 imprint: 'Tiráž'
 privacyPolicy: 'Zásady ochrany osobních údajů'
 back: 'Zpět'
+terms: 'Podmínky užívání'
+dpa: 'Smlouva o zpracování osobních údajů'
+version: 'Verze {version} ze dne {date}'
 </i18n>

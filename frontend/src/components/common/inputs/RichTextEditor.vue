@@ -121,9 +121,12 @@ import { useQuasar } from 'quasar';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
+import { Markdown } from '@tiptap/markdown';
 
-const { placeholder } = defineProps<{
+const { placeholder, markdown = false } = defineProps<{
   placeholder?: string;
+  /** Reads and writes Markdown instead of HTML; Markdown has no underline. */
+  markdown?: boolean;
 }>();
 
 const model = defineModel<string>({ default: '' });
@@ -141,6 +144,7 @@ const editor = useEditor({
   extensions: [
     StarterKit.configure({
       heading: { levels: [2, 3] },
+      ...(markdown ? { underline: false, trailingNode: false } : {}),
       link: {
         openOnClick: false,
         autolink: true,
@@ -150,13 +154,19 @@ const editor = useEditor({
     Placeholder.configure({
       placeholder: () => placeholder ?? '',
     }),
+    ...(markdown ? [Markdown.configure({ markedOptions: { gfm: true } })] : []),
   ],
   content: model.value,
+  ...(markdown ? { contentType: 'markdown' as const } : {}),
   onUpdate: ({ editor }) => {
     // Normalise TipTap's empty document (`<p></p>`) to an empty string so an
     // untouched editor is not treated as content.
     isInternalUpdate = true;
-    model.value = editor.isEmpty ? '' : editor.getHTML();
+    model.value = editor.isEmpty
+      ? ''
+      : markdown
+        ? editor.getMarkdown()
+        : editor.getHTML();
   },
 });
 
@@ -172,7 +182,10 @@ watch(model, (value) => {
     return;
   }
 
-  editor.value.commands.setContent(value || '', { emitUpdate: false });
+  editor.value.commands.setContent(value || '', {
+    emitUpdate: false,
+    ...(markdown ? { contentType: 'markdown' as const } : {}),
+  });
 });
 
 function setLink() {
@@ -231,12 +244,16 @@ const inlineActions = [
     label: t('italic'),
     run: () => editor.value?.chain().focus().toggleItalic().run(),
   },
-  {
-    name: 'underline',
-    icon: 'format_underlined',
-    label: t('underline'),
-    run: () => editor.value?.chain().focus().toggleUnderline().run(),
-  },
+  ...(markdown
+    ? []
+    : [
+        {
+          name: 'underline',
+          icon: 'format_underlined',
+          label: t('underline'),
+          run: () => editor.value?.chain().focus().toggleUnderline().run(),
+        },
+      ]),
 ];
 
 onBeforeUnmount(() => {

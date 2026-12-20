@@ -1,37 +1,50 @@
 import { api } from '@/services/api';
 import type {
-  LegalDocument,
   LegalDocumentType,
+  LegalDocumentVersion,
   Translatable,
 } from '@inscriva/common/entities';
 
 export function useLegalService() {
-  async function fetchLegalDocuments(): Promise<LegalDocument[]> {
+  /** The current version of every published document. */
+  async function fetchCurrentDocuments(): Promise<LegalDocumentVersion[]> {
     const response = await api.get('legal/');
 
     return response?.data?.data;
   }
 
-  async function fetchLegalDocument(
+  async function fetchDocumentVersions(
     type: LegalDocumentType,
-  ): Promise<LegalDocument> {
-    const response = await api.get(`legal/${type}/`);
+  ): Promise<LegalDocumentVersion[]> {
+    const response = await api.get(`legal/${type}/versions/`);
 
     return response?.data?.data;
   }
 
-  async function updateLegalDocument(
+  async function fetchDocumentVersion(
     type: LegalDocumentType,
-    content: Translatable | null,
-  ): Promise<LegalDocument> {
-    const response = await api.patch(`legal/${type}/`, { content });
+    version: number,
+  ): Promise<LegalDocumentVersion> {
+    const response = await api.get(
+      `legal/${type}/versions/${version.toString()}/`,
+    );
+
+    return response?.data?.data;
+  }
+
+  async function publishDocument(
+    type: LegalDocumentType,
+    content: Translatable,
+  ): Promise<LegalDocumentVersion> {
+    const response = await api.post(`legal/${type}/`, { content });
 
     return response?.data?.data;
   }
 
   return {
-    fetchLegalDocuments,
-    fetchLegalDocument,
-    updateLegalDocument,
+    fetchCurrentDocuments,
+    fetchDocumentVersions,
+    fetchDocumentVersion,
+    publishDocument,
   };
 }

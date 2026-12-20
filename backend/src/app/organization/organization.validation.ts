@@ -1,6 +1,10 @@
 import { z, type ZodType } from 'zod';
+import {
+  LEGAL_AGREEMENT_TYPES,
+  type LegalAgreementAcceptData,
+  type OrganizationStoreData,
+} from '@inscriva/common/entities';
 import type {
-  OrganizationCreateData,
   OrganizationUpdateData,
   OrganizationQuery,
   OrganizationReviewData,
@@ -55,8 +59,26 @@ const organizationBody = {
   verificationNote: z.string().max(5000).nullable().optional(),
 };
 
+// Whether these are the versions in force is checked against the database.
+const agreementAcceptance = {
+  acceptedVersionIds: z.partialRecord(z.enum(LEGAL_AGREEMENT_TYPES), z.ulid()),
+  authorityConfirmed: z.literal(true),
+};
+
 const store = z.object({
-  body: z.object(organizationBody) satisfies ZodType<OrganizationCreateData>,
+  body: z.object({
+    ...organizationBody,
+    ...agreementAcceptance,
+  }) satisfies ZodType<OrganizationStoreData>,
+});
+
+const acceptAgreements = z.object({
+  params: z.object({
+    organizationId: z.ulid(),
+  }),
+  body: z.object(
+    agreementAcceptance,
+  ) satisfies ZodType<LegalAgreementAcceptData>,
 });
 
 const update = z.object({
@@ -128,4 +150,5 @@ export default {
   review,
   events,
   newsletters,
+  acceptAgreements,
 };

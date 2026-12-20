@@ -1,64 +1,81 @@
-import { Prisma } from '#generated/prisma/client.js';
-import { BaseService } from '#core/base/BaseService';
+import { isDeepStrictEqual } from 'node:util';
 import { injectable } from 'inversify';
-import type { LegalDocumentType } from '@inscriva/common/entities';
-import { sanitizeHtmlContent } from '#utils/sanitize';
-import type { Translatable } from '@inscriva/common/entities';
-import { mapTranslatable } from '@inscriva/common/utils';
+import httpStatus from 'http-status';
+import { BaseService } from '#core/base/BaseService';
+import ApiError from '#core/router/ApiError';
+import {
+  LEGAL_AGREEMENT_TYPES,
+  LEGAL_DOCUMENT_TYPES,
+  type LegalDocumentType,
+  type Translatable,
+} from '@inscriva/common/entities';
 
-type NullableTranslation = Translatable | null;
+const isAgreement = (type: LegalDocumentType) =>
+  (LEGAL_AGREEMENT_TYPES as readonly LegalDocumentType[]).includes(type);
 
-const ALL_TYPES: LegalDocumentType[] = ['IMPRINT', 'PRIVACY_POLICY'];
-
-function placeholder(type: LegalDocumentType) {
-  return { id: '', type, content: null, updatedAt: null };
-}
-
+/** Legal documents are append-only: the current text is the latest version. */
 @injectable()
 export class LegalService extends BaseService {
-  async getDocument(type: LegalDocumentType) {
-    const document = await this.prisma.legalDocument.findUnique({
+  async getCurrent(type: LegalDocumentType) {
+    return this.db.legalDocumentVersion.findFirst({
       where: { type },
+      orderBy: { version: 'desc' },
     });
-
-    return document ?? placeholder(type);
   }
 
-  async getAllDocuments() {
-    const documents = await this.prisma.legalDocument.findMany();
-
-    return ALL_TYPES.map(
-      (type) =>
-        documents.find((document) => document.type === type) ??
-        placeholder(type),
+  /** The current version of every published type. */
+  async getCurrentVersions(
+    types: readonly LegalDocumentType[] = LEGAL_DOCUMENT_TYPES,
+  ) {
+    const versions = await Promise.all(
+      types.map((type) => this.getCurrent(type)),
     );
+
+    return versions.filter((version) => version !== null);
   }
 
-  async upsertDocument(type: LegalDocumentType, content: NullableTranslation) {
-    const jsonContent = this.sanitizeContent(content) ?? Prisma.JsonNull;
-
-    return this.prisma.legalDocument.upsert({
-      where: { type },
-      create: {
-        type,
-        content: jsonContent,
-      },
-      update: { content: jsonContent },
+  async getVersion(type: LegalDocumentType, version: number) {
+    return this.prisma.legalDocumentVersion.findUnique({
+      where: { type_version: { type, version } },
     });
   }
 
-  private sanitizeContent(content: NullableTranslation) {
-    return content === null
-      ? null
-      : mapTranslatable(content, sanitizeHtmlContent);
+  async listVersions(type: LegalDocumentType) {
+    return this.prisma.legalDocumentVersion.findMany({
+      where: { type },
+      orderBy: { version: 'desc' },
+    });
+  }
+
+  /**
+   * Appends a version; publishing the current text again changes nothing.
+   * Markdown is rendered with raw HTML disabled, so it is stored as written.
+   * An empty imprint or policy clears it; an agreement can't be emptied.
+   */
+  async publish(type: LegalDocumentType, content: Translatable) {
+    if (isAgreement(type) && Object.keys(content).length === 0) {
+      throw new ApiError(
+        httpStatus.UNPROCESSABLE_ENTITY,
+        'An agreement needs content.',
+      );
+    }
+
+    const current = await this.getCurrent(type);
+    if (current && isDeepStrictEqual(current.content, content)) {
+      return current;
+    }
+
+    return this.prisma.legalDocumentVersion.create({
+      data: { type, version: (current?.version ?? 0) + 1, content },
+    });
   }
 
   async getOverviewCounts() {
-    const documents = await this.getAllDocuments();
-    const configured = documents.filter(
-      (document) => document.content !== null,
+    const current = await this.getCurrentVersions();
+    const configured = current.filter(
+      ({ content }) => Object.keys(content).length > 0,
     ).length;
 
-    return { total: ALL_TYPES.length, configured };
+    return { total: LEGAL_DOCUMENT_TYPES.length, configured };
   }
 }

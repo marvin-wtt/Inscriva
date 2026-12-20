@@ -17,10 +17,14 @@ test.describe('first event', () => {
     await expect(required).toContainText(NO_ORGANIZATION_USER);
     await required.getByTestId('event-organization-required-create').click();
 
+    const dialog = page
+      .getByRole('dialog')
+      .filter({ has: page.getByTestId('organization-name') });
     await page.getByTestId('organization-name').fill('New Organization');
     await page
       .getByTestId('organization-contactEmail')
       .fill('new-org@example.com');
+    await dialog.getByRole('button', { name: 'Continue' }).click();
     await page.getByTestId('organization-addressStreet').fill('Main Street 1');
     await page.getByTestId('organization-addressZipCode').fill('10115');
     await page.getByTestId('organization-addressCity').fill('Berlin');
@@ -32,7 +36,11 @@ test.describe('first event', () => {
       .click();
     await page.keyboard.type('Germany');
     await page.getByRole('option', { name: 'Germany', exact: true }).click();
-    await page.getByTestId('organization-submit').click();
+    await dialog.getByRole('button', { name: 'Continue' }).click();
+    for (const key of ['authority', 'terms', 'dpa']) {
+      await page.getByTestId(`organization-accept-${key}`).click();
+    }
+    await dialog.getByRole('button', { name: 'Create' }).click();
 
     await expect(page.getByTestId('event-organization')).toHaveValue(
       'New Organization',

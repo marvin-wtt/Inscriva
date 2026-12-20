@@ -23,5 +23,6 @@ export * from './chore-assignment.factory';
 export * from './event-setting.factory';
 export * from './organization.factory';
 export * from './privacy-notice.factory';
+export * from './legal-agreement.factory';
 export * from './organization-member.factory';
 export * from './admin-access-grant.factory';

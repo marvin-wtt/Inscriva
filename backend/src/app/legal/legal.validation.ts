@@ -1,25 +1,32 @@
 import { z, type ZodType } from 'zod';
-import { nullableTranslatable } from '#core/validation/helper';
-import type { LegalDocumentUpdateData } from '@inscriva/common/entities';
+import { translatable } from '#core/validation/helper';
+import {
+  LEGAL_DOCUMENT_TYPES,
+  type LegalDocumentPublishData,
+} from '@inscriva/common/entities';
 
-const LegalDocumentTypeSchema = z.enum(['IMPRINT', 'PRIVACY_POLICY']);
+const TypeSchema = z.enum(LEGAL_DOCUMENT_TYPES);
 
-const show = z.object({
+const versions = z.object({
+  params: z.object({ type: TypeSchema }),
+});
+
+const version = z.object({
   params: z.object({
-    type: LegalDocumentTypeSchema,
+    type: TypeSchema,
+    version: z.coerce.number().int().positive(),
   }),
 });
 
-const update = z.object({
-  params: z.object({
-    type: LegalDocumentTypeSchema,
-  }),
+const publish = z.object({
+  params: z.object({ type: TypeSchema }),
   body: z.object({
-    content: nullableTranslatable(z.string()),
-  }) satisfies ZodType<LegalDocumentUpdateData>,
+    content: translatable(z.string()),
+  }) satisfies ZodType<LegalDocumentPublishData>,
 });
 
 export default {
-  show,
-  update,
+  versions,
+  version,
+  publish,
 };

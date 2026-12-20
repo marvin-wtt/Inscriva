@@ -36,6 +36,12 @@
         </template>
       </page-header>
 
+      <organization-agreements-banner
+        v-if="canOrg('organization.edit')"
+        :organization-id="organization.id"
+        :organization-name="organization.name"
+      />
+
       <!-- The one thing worth interrupting for: nothing this org makes reaches
            anyone until it is verified. A rejection carries the error role. -->
       <div
@@ -192,6 +198,7 @@ import { useQuasar } from 'quasar';
 import { storeToRefs } from 'pinia';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
+import OrganizationAgreementsBanner from '@/components/organization/OrganizationAgreementsBanner.vue';
 import { useOrganizationDetailsStore } from '@/stores/organization-details-store';
 import { useOrganizationPermissions } from '@/composables/organizationPermissions';
 import { useCreateEventFlow } from '@/composables/createEventFlow';

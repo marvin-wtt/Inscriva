@@ -270,8 +270,9 @@ export class RegistrationService extends BaseService {
       currency: event.currency,
       proofRecords: Object.keys(proof).length > 0 ? proof : undefined,
       displayedProofRecords: displayedProof ?? undefined,
-      platformPrivacyPolicyUpdatedAt:
-        privacyStamp.platformPrivacyPolicyUpdatedAt,
+      platformPrivacyPolicy: connectVersion(
+        privacyStamp.platformPrivacyPolicyVersionId,
+      ),
       organizationPrivacyNotice: connectVersion(
         privacyStamp.organizationPrivacyNoticeVersionId,
       ),
@@ -435,6 +436,7 @@ export class RegistrationService extends BaseService {
         },
         organizationPrivacyNotice: true,
         eventPrivacyNotice: true,
+        platformPrivacyPolicy: true,
       },
     });
     if (!registration) {
