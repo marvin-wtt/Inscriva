@@ -48,6 +48,7 @@ model User {
   updatedEventNotes             EventNote[]             @relation("EventNoteUpdatedBy")
   passkeys                      UserPasskey[]
   passkeyChallenges             PasskeyChallenge[]
+  featurePauses                 FeaturePause[]          @relation("FeaturePausePausedBy")
 
   @@map("users")
 }
@@ -1381,6 +1382,22 @@ model LegalDocument {
   updatedAt DateTime?         @updatedAt @map("updated_at")
 
   @@map("legal_documents")
+}
+
+/// A row means the feature is paused for the whole instance; resuming deletes
+/// it. See architecture/feature-pauses.md.
+model FeaturePause {
+  /// A PausableFeature from common; rows for unknown features are ignored
+  feature        String   @id @db.VarChar(64)
+  /// ![PrismaJson.Translatable] Shown instead of the generic notice
+  note           Json?    @db.Json
+  pausedAt       DateTime @default(now()) @map("paused_at")
+  pausedByUserId String?  @map("paused_by_user_id") @db.Char(26)
+
+  pausedBy User? @relation("FeaturePausePausedBy", fields: [pausedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "feature_pauses_paused_by_user_id_foreign")
+
+  @@index([pausedByUserId], map: "feature_pauses_paused_by_user_id_index")
+  @@map("feature_pauses")
 }
 
 enum PrivacyNoticeScope {

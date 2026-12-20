@@ -9,6 +9,7 @@ import config from '#config/index';
 import { mockMailer } from './mocks/mockMailer.js';
 import { bootOnce } from './utils/app.js';
 import { resetAttemptLimits } from '#core/rate-limit/attempt-limit';
+import { FeaturePauseService } from '#app/featurePause/feature-pause.service';
 
 export { app } from './utils/app.js';
 
@@ -20,6 +21,8 @@ beforeEach(async () => {
   mockMailer();
 
   await resetDb();
+  // The pause cache outlives the rows it read; a pause must not leak.
+  resolve(FeaturePauseService).invalidate();
   await resetAttemptLimits();
   // This worker's own directories — see `worker-env.ts`.
   await clearDirectory(config.storage.tmpDir);

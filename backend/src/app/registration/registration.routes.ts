@@ -7,6 +7,7 @@ import { controller } from '#core/router/bindController';
 import { ModuleRouter } from '#core/router/ModuleRouter';
 import { RegistrationService } from '#app/registration/registration.service';
 import { resolve } from '#core/ioc/container';
+import { featureNotPaused } from '#app/featurePause/feature-pause.middleware';
 import {
   eventNotPurged,
   eventOrganizationVerified,
@@ -57,6 +58,11 @@ export class RegistrationRouter extends ModuleRouter {
           or(
             and(registrationOpen, eventOrganizationVerified),
             hasEventPermission('event.registrations.create'),
+          ),
+          // A pause stops the public only; managers still add registrations.
+          or(
+            hasEventPermission('event.registrations.create'),
+            featureNotPaused('registrations'),
           ),
           // After the access check: its 409 must not tell a stranger more.
           eventNotPurged,

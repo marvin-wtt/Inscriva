@@ -176,9 +176,23 @@
           </q-list>
         </section>
 
+        <!-- A file question can't be answered, but one that isn't required
+             can be skipped: warn, then let everyone go on. -->
+        <div
+          v-if="registrationStatus === 'uploadsPaused'"
+          class="column items-center"
+        >
+          <m-btn
+            primary
+            icon-right="arrow_forward"
+            :label="t('action.continue_to_form')"
+            data-test="registration-continue"
+            @click="uploadsPausedAcknowledged = true"
+          />
+        </div>
         <!-- The server refuses these for the event team too. -->
         <div
-          v-if="canCreateRegistrationAsManager && managerBlocked"
+          v-else-if="canCreateRegistrationAsManager && managerBlocked"
           class="text-caption text-on-surface-variant text-center"
           data-test="registration-override-blocked"
         >
@@ -253,9 +267,13 @@ import { useErrorExtractor } from '@/composables/errorText';
 import { usePermissions } from '@/composables/permissions';
 import { useRouteQueryParams } from '@/composables/useRouteQueryParams';
 import CaptchaWidget from '@/components/common/CaptchaWidget.vue';
+import { useFeaturePauseStore } from '@/stores/feature-pause-store';
+import { appName } from '@/utils/appName';
+import { formHasFileQuestion } from '@/utils/formHasFileQuestion';
 
 const { t, d, locale } = useI18n();
 const { to } = useObjectTranslation();
+const featurePauseStore = useFeaturePauseStore();
 const api = useAPIService();
 const { fetchEventNotice } = usePrivacyNoticeService();
 const route = useRoute();
@@ -266,6 +284,7 @@ const { canFor } = usePermissions();
 const { getEnumQueryParam } = useRouteQueryParams();
 
 const managerRegistrationOverrideEnabled = ref<boolean>(false);
+const uploadsPausedAcknowledged = ref<boolean>(false);
 const formActive = ref<boolean>(true);
 const bgColor = ref<string>();
 const event = ref<EventDetails | undefined>();
@@ -421,7 +440,12 @@ const managerBlocked = computed<'purged' | 'privacy' | null>(() => {
 });
 
 type RegistrationStatus =
-  EventRegistrationStatus | 'unavailable' | 'not_found' | 'privacy';
+  | EventRegistrationStatus
+  | 'unavailable'
+  | 'not_found'
+  | 'privacy'
+  | 'paused'
+  | 'uploadsPaused';
 
 const registrationStatus = computed<RegistrationStatus>(() => {
   if (knownError.value) {
@@ -435,6 +459,24 @@ const registrationStatus = computed<RegistrationStatus>(() => {
   // Open, but the server would refuse it: say so before the form is filled.
   if (event.value.registrationStatus === 'open' && privacyBlocked.value) {
     return 'privacy';
+  }
+
+  // Paused for the whole instance by an administrator.
+  if (
+    event.value.registrationStatus === 'open' &&
+    featurePauseStore.isPaused('registrations')
+  ) {
+    return 'paused';
+  }
+
+  // The form asks for a file that can't be uploaded now: say so first.
+  if (
+    event.value.registrationStatus === 'open' &&
+    !uploadsPausedAcknowledged.value &&
+    featurePauseStore.isPaused('uploads') &&
+    formHasFileQuestion(event.value.form)
+  ) {
+    return 'uploadsPaused';
   }
 
   return event.value.registrationStatus;
@@ -519,6 +561,9 @@ const statusIcon = computed<string>(() => {
       return 'schedule';
     case 'closed':
       return 'event_busy';
+    case 'paused':
+    case 'uploadsPaused':
+      return 'pause_circle';
     case 'not_found':
       return 'warning';
     default:
@@ -526,7 +571,16 @@ const statusIcon = computed<string>(() => {
   }
 });
 
+// The second line: the date registration opens, or the administrators' note.
 const statusDate = computed<string | null>(() => {
+  if (registrationStatus.value === 'paused') {
+    const note = featurePauseStore.pauseOf('registrations')?.note;
+    return note ? to(note) : null;
+  }
+  if (registrationStatus.value === 'uploadsPaused') {
+    const note = featurePauseStore.pauseOf('uploads')?.note;
+    return note ? to(note) : null;
+  }
   if (
     registrationStatus.value === 'upcoming' &&
     event.value?.registrationOpensAt
@@ -546,6 +600,10 @@ const statusText = computed<string>(() => {
       return t('error.closed');
     case 'privacy':
       return t('error.privacy');
+    case 'paused':
+      return t('error.paused', { app: appName() });
+    case 'uploadsPaused':
+      return t('error.uploadsPaused', { app: appName() });
     case 'not_found':
       return t('error.not_found');
     default:
@@ -697,6 +755,7 @@ group:
 action:
   open_form_anyway: 'Open form anyway'
   open_form_anyway_hint: 'Only the event team sees this'
+  continue_to_form: 'Continue to the form'
   override_blocked:
     purged: 'Registration data of this event was deleted, so nobody can register any more, the event team included.'
     privacy: 'The event team cannot register anyone either while the form asks for data the privacy notice does not cover.'
@@ -708,6 +767,8 @@ error:
   upcoming: 'Registration for this event has not opened yet.'
   closed: 'Registration for this event is already closed.'
   privacy: 'Registration is not possible at the moment because the form is not complete yet. Please contact the organizer.'
+  paused: '{app} has paused registrations for all events for now. This wasn’t decided by the organizers. Please try again later.'
+  uploadsPaused: '{app} has paused file uploads for now, so this form’s file questions can’t be answered. This wasn’t decided by the organizers. File questions that aren’t required can be skipped.'
   unavailable: 'This event is not available.'
   not_found: 'The event you are looking for could not be found. Please check the URL.'
 </i18n>
@@ -726,6 +787,7 @@ group:
 action:
   open_form_anyway: 'Formular trotzdem öffnen'
   open_form_anyway_hint: 'Nur für das Veranstaltungsteam sichtbar'
+  continue_to_form: 'Weiter zum Formular'
   override_blocked:
     purged: 'Die Anmeldedaten dieser Veranstaltung wurden gelöscht, daher kann sich niemand mehr anmelden, auch nicht über das Veranstaltungsteam.'
     privacy: 'Auch das Veranstaltungsteam kann niemanden anmelden, solange das Formular Daten abfragt, die die Datenschutzhinweise nicht abdecken.'
@@ -737,6 +799,8 @@ error:
   upcoming: 'Die Anmeldung für diese Veranstaltung hat noch nicht begonnen.'
   closed: 'Die Anmeldung für diese Veranstaltung ist bereits geschlossen.'
   privacy: 'Eine Anmeldung ist gerade nicht möglich, weil das Formular noch nicht vollständig ist. Bitte wende dich an den Veranstalter.'
+  paused: '{app} hat Anmeldungen für alle Veranstaltungen vorübergehend pausiert. Das haben nicht die Veranstalter entschieden. Bitte versuche es später erneut.'
+  uploadsPaused: '{app} hat Datei-Uploads vorübergehend pausiert, daher können die Datei-Fragen dieses Formulars nicht beantwortet werden. Das haben nicht die Veranstalter entschieden. Datei-Fragen, die nicht Pflicht sind, können übersprungen werden.'
   unavailable: 'Diese Veranstaltung ist nicht verfügbar.'
   not_found: 'Die gesuchte Veranstaltung konnte nicht gefunden werden. Bitte überprüfe die URL.'
 </i18n>
@@ -755,6 +819,7 @@ group:
 action:
   open_form_anyway: 'Ouvrir le formulaire quand même'
   open_form_anyway_hint: "Visible uniquement par l'équipe de l'événement"
+  continue_to_form: 'Continuer vers le formulaire'
   override_blocked:
     purged: "Les données d'inscription de cet événement ont été supprimées : plus personne ne peut s'inscrire, pas même via l'équipe de l'événement."
     privacy: "L'équipe de l'événement ne peut inscrire personne non plus tant que le formulaire demande des données que la notice de confidentialité ne couvre pas."
@@ -766,6 +831,8 @@ error:
   upcoming: "L'inscription à cet événement n'a pas encore commencé."
   closed: "L'inscription à cet événement est déjà terminée."
   privacy: "L'inscription n'est pas possible pour le moment, car le formulaire n'est pas encore complet. Contacte l'organisateur."
+  paused: '{app} a suspendu les inscriptions à tous les événements pour le moment. Ce n’est pas une décision des organisateurs. Réessaie plus tard.'
+  uploadsPaused: '{app} a suspendu l’envoi de fichiers pour le moment : les questions de ce formulaire qui demandent un fichier ne peuvent pas recevoir de réponse. Ce n’est pas une décision des organisateurs. Les questions facultatives demandant un fichier peuvent être ignorées.'
   unavailable: "Cet événement n'est pas disponible."
   not_found: "L'événement que vous recherchez est introuvable. Veuillez vérifier l'URL."
 </i18n>
@@ -784,6 +851,7 @@ group:
 action:
   open_form_anyway: 'Otwórz formularz mimo to'
   open_form_anyway_hint: 'Widoczne tylko dla zespołu wydarzenia'
+  continue_to_form: 'Przejdź do formularza'
   override_blocked:
     purged: 'Dane zgłoszeń tego wydarzenia zostały usunięte, więc nikt nie może się już zarejestrować, również przez zespół wydarzenia.'
     privacy: 'Zespół wydarzenia również nie może nikogo zarejestrować, dopóki formularz pyta o dane nieobjęte informacją o prywatności.'
@@ -795,6 +863,8 @@ error:
   upcoming: 'Rejestracja na ten wydarzenie jeszcze się nie rozpoczęła.'
   closed: 'Rejestracja na ten wydarzenie jest już zamknięta.'
   privacy: 'Rejestracja nie jest obecnie możliwa, ponieważ formularz nie jest jeszcze kompletny. Skontaktuj się z organizatorem.'
+  paused: 'Zgłoszenia na wszystkie wydarzenia w {app} są tymczasowo wstrzymane. Nie jest to decyzja organizatorów. Spróbuj ponownie później.'
+  uploadsPaused: 'Przesyłanie plików w {app} jest tymczasowo wstrzymane, więc na pytania tego formularza wymagające pliku nie można odpowiedzieć. Nie jest to decyzja organizatorów. Nieobowiązkowe pytania o plik można pominąć.'
   unavailable: 'Ten wydarzenie jest niedostępny.'
   not_found: 'Nie znaleziono szukanego wydarzenia. Sprawdź adres URL.'
 </i18n>
@@ -813,6 +883,7 @@ group:
 action:
   open_form_anyway: 'Přesto otevřít formulář'
   open_form_anyway_hint: 'Viditelné pouze pro tým akce'
+  continue_to_form: 'Pokračovat na formulář'
   override_blocked:
     purged: 'Údaje z přihlášek této akce byly smazány, takže se už nikdo nemůže registrovat, ani prostřednictvím týmu akce.'
     privacy: 'Ani tým akce nemůže nikoho registrovat, dokud formulář požaduje údaje, které informace o ochraně osobních údajů nepokrývají.'
@@ -824,6 +895,8 @@ error:
   upcoming: 'Registrace na tuto akci ještě nezačala.'
   closed: 'Registrace na tuto akci je již uzavřena.'
   privacy: 'Registrace teď není možná, protože formulář ještě není úplný. Obrať se prosím na pořadatele.'
+  paused: 'Přihlášky na všechny akce na {app} jsou dočasně pozastaveny. Nerozhodli o tom pořadatelé. Zkus to prosím později.'
+  uploadsPaused: 'Nahrávání souborů na {app} je dočasně pozastaveno, takže na otázky tohoto formuláře vyžadující soubor nelze odpovědět. Nerozhodli o tom pořadatelé. Nepovinné otázky se souborem lze přeskočit.'
   unavailable: 'Tato akce není dostupná.'
   not_found: 'Požadovaná akce nebyla nalezena. Zkontrolujte prosím URL adresu.'
 </i18n>

@@ -13,6 +13,7 @@ import { ModuleRouter } from '#core/router/ModuleRouter';
 import { resolve } from '#core/ioc/container';
 import ApiError from '#core/router/ApiError';
 import { eventGroup } from '@inscriva/common/domain/event';
+import { pausable } from '#app/featurePause/feature-pause.middleware';
 
 export class EventFilesRouter extends ModuleRouter {
   private readonly fileService = resolve(FileService);
@@ -66,6 +67,7 @@ export class EventFilesRouter extends ModuleRouter {
       '/',
       auth(),
       guard(hasEventPermission('event.files.create')),
+      pausable('uploads'),
       multipart('file'),
       controller(fileController, 'store'),
     );

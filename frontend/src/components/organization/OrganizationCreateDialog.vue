@@ -12,6 +12,13 @@
           </div>
         </q-card-section>
 
+        <q-card-section
+          v-if="paused"
+          class="q-pb-none"
+        >
+          <feature-paused-notice feature="organizations" />
+        </q-card-section>
+
         <q-card-section class="q-gutter-y-md">
           <div class="section-label">{{ t('section.identity') }}</div>
 
@@ -168,6 +175,7 @@
             rounded
             no-caps
             :loading
+            :disable="paused"
           />
         </q-card-actions>
       </q-form>
@@ -178,12 +186,14 @@
 <script lang="ts" setup>
 import { useDialogPluginComponent } from 'quasar';
 import { useI18n } from 'vue-i18n';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useOrganizationsStore } from '@/stores/organizations-store';
 import CountrySelect from '@/components/common/inputs/CountrySelect.vue';
 import { EEA_COUNTRY_CODES } from '@inscriva/common/utils';
 import { isValidWebsiteUrl, normalizeWebsiteUrl } from '@/utils/websiteUrl';
 import type { OrganizationCreateData } from '@inscriva/common/entities';
+import FeaturePausedNotice from '@/components/common/FeaturePausedNotice.vue';
+import { useFeaturePauseStore } from '@/stores/feature-pause-store';
 
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
@@ -191,6 +201,9 @@ const { t } = useI18n();
 defineEmits([...useDialogPluginComponent.emits]);
 
 const store = useOrganizationsStore();
+const featurePauseStore = useFeaturePauseStore();
+// The form stays readable, so nobody loses what they typed when it resumes.
+const paused = computed(() => featurePauseStore.isPaused('organizations'));
 const loading = ref<boolean>(false);
 
 // The full dataset is collected up front: publishing the privacy notice later

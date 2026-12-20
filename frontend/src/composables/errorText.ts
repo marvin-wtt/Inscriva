@@ -2,6 +2,7 @@ import { useI18n } from 'vue-i18n';
 import { hasMessage } from '@/composables/errorChecker';
 import { isAPIServiceError } from '@/services/APIService';
 import { PASSWORD_TOO_COMMON } from '@inscriva/common/domain/password';
+import { FEATURE_PAUSED } from '@inscriva/common/feature-pause';
 
 // Turns any thrown value into text for the user: the API's own message where
 // there is one, otherwise a generic one.
@@ -22,6 +23,9 @@ export function useErrorExtractor() {
       { message?: unknown; errorCode?: unknown } | null | undefined;
     if (body?.errorCode === PASSWORD_TOO_COMMON) {
       return t('service.passwordTooCommon');
+    }
+    if (body?.errorCode === FEATURE_PAUSED) {
+      return t('service.featurePaused');
     }
 
     const message: unknown = body?.message;

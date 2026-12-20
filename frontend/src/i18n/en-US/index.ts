@@ -39,6 +39,8 @@ export default {
   },
 
   service: {
+    featurePaused:
+      '@:app_name has paused this for everyone for now. Please try again later.',
     passwordTooCommon:
       'This password is one of the most commonly used and easy to guess. Choose another one.',
     internal: 'Internal error',

@@ -23,7 +23,7 @@ export class ReceiptScanController extends BaseController {
 
     res.resource(
       new ReceiptScanStatusResource({
-        available: this.receiptScanService.isAvailableFor(event),
+        available: await this.receiptScanService.isAvailableFor(event),
       }),
     );
   }

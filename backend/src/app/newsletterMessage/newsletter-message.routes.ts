@@ -10,6 +10,7 @@ import {
 } from '#app/newsletter/newsletter.guard';
 import { and } from '#core/guard';
 import { resolve } from '#core/ioc/container';
+import { pausable } from '#app/featurePause/feature-pause.middleware';
 
 export class NewsletterMessageRouter extends ModuleRouter {
   protected registerBindings() {
@@ -41,6 +42,7 @@ export class NewsletterMessageRouter extends ModuleRouter {
           newsletterOrganizationVerified,
         ),
       ),
+      pausable('messages'),
       controller(messageController, 'store'),
     );
     this.router.delete(

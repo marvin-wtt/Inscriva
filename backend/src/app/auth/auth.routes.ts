@@ -4,6 +4,7 @@ import {
   passkeyChallengeLimiter,
 } from '#core/rate-limit/limiters';
 import { captcha } from '#core/captcha/captcha.middleware';
+import { pausable } from '#app/featurePause/feature-pause.middleware';
 import { ensureCsrfSession } from '#core/auth/csrf.middleware';
 import { AuthController } from '#app/auth/auth.controller';
 import { controller } from '#core/router/bindController';
@@ -22,6 +23,7 @@ export class AuthRouter extends ModuleRouter {
       '/register',
       authLimiter,
       guest(),
+      pausable('signup'),
       captcha('signup'),
       controller(authController, 'register'),
     );

@@ -67,6 +67,13 @@ const items = computed<NavigationItemProps[]>(() => [
     to: { name: 'administration.queues' },
   },
   {
+    // One word: rail labels get a single line. The page title says it in full.
+    name: 'pausedFeatures',
+    label: t('pausedFeatures'),
+    icon: 'pause_circle',
+    to: { name: 'administration.pausedFeatures' },
+  },
+  {
     name: 'legal',
     label: t('legal'),
     icon: 'gavel',
@@ -86,6 +93,7 @@ queues: 'Jobs'
 users: 'Users'
 settings: 'Settings'
 legal: 'Legal Content'
+pausedFeatures: 'Paused'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -99,6 +107,7 @@ queues: 'Aufgaben'
 users: 'Benutzer'
 settings: 'Einstellungen'
 legal: 'Rechtliches'
+pausedFeatures: 'Pausiert'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -112,6 +121,7 @@ queues: 'Tâches'
 users: 'Utilisateurs'
 settings: 'Paramètres'
 legal: 'Contenu légal'
+pausedFeatures: 'Suspendu'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -125,6 +135,7 @@ queues: 'Zadania'
 users: 'Użytkownicy'
 settings: 'Ustawienia'
 legal: 'Treści prawne'
+pausedFeatures: 'Wstrzymane'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -138,6 +149,7 @@ queues: 'Úlohy'
 users: 'Uživatelé'
 settings: 'Nastavení'
 legal: 'Právní obsah'
+pausedFeatures: 'Pozastaveno'
 </i18n>
 
 <style scoped></style>

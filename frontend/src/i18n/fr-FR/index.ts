@@ -40,6 +40,8 @@ export default {
   },
 
   service: {
+    featurePaused:
+      '@:app_name a suspendu cette fonction pour tout le monde pour le moment. Veuillez réessayer plus tard.',
     passwordTooCommon:
       'Ce mot de passe fait partie des plus utilisés et se devine facilement. Choisissez-en un autre.',
     internal: 'Erreur interne',

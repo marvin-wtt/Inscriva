@@ -14,6 +14,7 @@ import {
 } from '#app/event/event.guard';
 import { organizationFromBody } from '#app/organization/organization.middleware';
 import { organizationMember } from '#app/organization/organization.guard';
+import { pausable } from '#app/featurePause/feature-pause.middleware';
 
 export class EventRouter extends ModuleRouter {
   protected registerBindings() {
@@ -57,6 +58,7 @@ export class EventRouter extends ModuleRouter {
           canCopyReferenceEvent,
         ),
       ),
+      pausable('events'),
       controller(eventController, 'store'),
     );
 

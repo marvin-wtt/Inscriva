@@ -1,17 +1,22 @@
 import { inspect } from 'node:util';
-import { injectable } from 'inversify';
+import { inject, injectable } from 'inversify';
 import { TranslationProviderFactory } from '#app/translation/translation.factory';
 import type { TranslationProvider } from '#app/translation/translation.provider';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import config from '#config/index';
 import logger from '#core/logger';
+import { FeaturePauseService } from '#app/featurePause/feature-pause.service';
+import { assertFeatureNotPaused } from '#app/featurePause/feature-pause.middleware';
 
 @injectable()
 export class TranslationService {
   private readonly provider: TranslationProvider | undefined;
 
-  constructor() {
+  constructor(
+    @inject(FeaturePauseService)
+    private readonly featurePauseService: FeaturePauseService,
+  ) {
     const factory = new TranslationProviderFactory();
     this.provider = factory.create(config.translation.driver);
 
@@ -20,8 +25,12 @@ export class TranslationService {
     }
   }
 
-  isAvailable(): boolean {
-    return this.provider !== undefined;
+  /** Configured, and not paused by an administrator. */
+  async isAvailable(): Promise<boolean> {
+    return (
+      this.provider !== undefined &&
+      !(await this.featurePauseService.isPaused('translation'))
+    );
   }
 
   async translate(
@@ -36,6 +45,8 @@ export class TranslationService {
         { code: 'TRANSLATION_NOT_CONFIGURED', fault: false },
       );
     }
+    // Each call is a paid request to the provider.
+    await assertFeatureNotPaused('translation');
 
     const provider = this.provider;
     const results = await Promise.allSettled(

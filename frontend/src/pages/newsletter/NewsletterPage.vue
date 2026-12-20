@@ -141,6 +141,10 @@
                     newsletter.organizationVerificationStatus
                   "
                 />
+                <feature-paused-notice
+                  feature="messages"
+                  class="composer__notice"
+                />
 
                 <q-input
                   v-model="sendSubject"
@@ -736,6 +740,8 @@ import NewsletterSubscriberImportDialog from '@/components/newsletter/Newsletter
 import NewsletterManagerAddDialog from '@/components/newsletter/NewsletterManagerAddDialog.vue';
 import { useAPIService } from '@/services/APIService';
 import OrganizationUnverifiedNotice from '@/components/organization/OrganizationUnverifiedNotice.vue';
+import FeaturePausedNotice from '@/components/common/FeaturePausedNotice.vue';
+import { useFeaturePauseStore } from '@/stores/feature-pause-store';
 import { useNewsletterPermissions } from '@/composables/newsletterPermissions';
 import { useProfileStore } from '@/stores/profile-store';
 import { useRouteTab } from '@/composables/routeTab';
@@ -830,6 +836,8 @@ const userEmail = computed<string | undefined>(() => {
   return profileStore.user?.email;
 });
 
+const featurePauseStore = useFeaturePauseStore();
+
 const newsletter = computed(() =>
   newsletterStore.data?.find((n) => n.id === newsletterId.value),
 );
@@ -857,6 +865,7 @@ const messages = computed<NewsletterMessage[]>(() => messageStore.data ?? []);
 
 const canSend = computed<boolean>(
   () =>
+    !featurePauseStore.isPaused('messages') &&
     !!sendSubject.value &&
     !!sendBody.value &&
     confirmedSubscribers.value.length > 0 &&
@@ -1588,6 +1597,11 @@ managers:
   flex: 1 1 auto;
   flex-direction: column;
   gap: 16px;
+}
+
+/* The composer may be shorter than its content; a notice keeps its height. */
+.composer__notice {
+  flex: none;
 }
 
 .composer__body {

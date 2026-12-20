@@ -40,6 +40,8 @@ export default {
   },
 
   service: {
+    featurePaused:
+      '@:app_name hat das vorübergehend für alle pausiert. Bitte versuche es später erneut.',
     passwordTooCommon:
       'Dieses Passwort gehört zu den am häufigsten verwendeten und ist leicht zu erraten. Wähle ein anderes.',
     internal: 'Interner Fehler',

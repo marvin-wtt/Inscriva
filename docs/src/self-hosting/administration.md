@@ -15,7 +15,7 @@ administrator is an ordinary user.
 
 Counts of users, organizations, events, registrations and files, and a **Needs
 attention** list: organizations awaiting review, failed background jobs, users
-who never confirmed their email, and missing legal documents.
+who never confirmed their email, paused features, and missing legal documents.
 
 ## Organizations
 
@@ -60,6 +60,41 @@ Background work such as sending email runs in queues. _Jobs_ shows each queue
 with its pending, active and failed jobs. Failed jobs can be **retried** or
 **deleted**, per queue. A growing number of failed mail jobs usually means an
 [email setting](./email#troubleshooting) is wrong.
+
+## Paused features
+
+_Paused features_ stops a self-service feature for the whole instance, for
+example during a spam wave or when storage runs short. Visitors see a notice
+that the instance paused it, so nobody takes it for an organizer's decision;
+nothing already stored is touched. **Resume** turns it back
+on.
+
+| Feature                      | Paused, nobody can…                        | Still works                                  |
+| ---------------------------- | ------------------------------------------ | -------------------------------------------- |
+| **New accounts**             | create an account                          | signing in, password resets, **Create user** |
+| **Event registrations**      | register for an event                      | managers adding registrations by hand        |
+| **New organizations**        | create an organization                     | existing organizations and their review      |
+| **Newsletter sign-ups**      | subscribe through a public newsletter page | confirmation and unsubscribe links           |
+| **New events**               | create an event                            | existing events and their registrations      |
+| **File uploads**             | upload files or attach them to messages    | existing files; messages without attachments |
+| **Messages and newsletters** | send event messages or newsletters         | automatic emails, mail already queued        |
+| **Receipt scanning**         | have receipts read automatically           | entering expenses by hand                    |
+| **Automatic translation**    | translate texts automatically              | translating by hand                          |
+
+Pausing **New events** or **File uploads** keeps the instance from growing
+when storage or load runs short; receipt scanning and automatic translation
+are paid services you can stop on a budget. While uploads are paused, an event
+page whose registration form asks for a file says so before opening it;
+visitors can go on and skip file questions that aren't required.
+
+Pausing asks for an optional **note**, for example when it comes back; visitors
+see it below the notice, and **Edit note** changes it while paused. Each pause
+shows who paused it and when. It takes effect within about ten
+seconds on every server of the instance.
+
+To take the whole instance offline instead, set `MAINTENANCE_MODE=true` in the
+server environment; every API request is then answered with _503 Service
+Unavailable_.
 
 ## Administrator access
 
