@@ -6,12 +6,12 @@ why an event is or isn't visible, and where a setting lives.
 
 ```mermaid
 flowchart TB
-  admins(["System administrators"])
+  admins(["Administrators"])
   account(["Your account"])
 
-  subgraph instance["Instance: one installation, e.g. events.example.org"]
-    subgraph org["Organization: a club, an association, a school"]
-      events["Events<br/>camps, seminars, workshops …"]
+  subgraph instance["Instance"]
+    subgraph org["Organization"]
+      events["Events"]
       newsletters["Newsletters"]
       registrations["Registrations"]
       subscribers["Subscribers"]
@@ -25,8 +25,8 @@ flowchart TB
   account -- team --> events
   account -- team --> newsletters
 
-  participant(["Participants, no account"]) -- register --> registrations
-  reader(["Readers, no account"]) -- subscribe --> subscribers
+  participant(["Participants"]) -- register --> registrations
+  reader(["Readers"]) -- subscribe --> subscribers
 ```
 
 ## Instance
