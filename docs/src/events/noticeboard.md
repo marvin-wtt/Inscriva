@@ -8,7 +8,9 @@ drive.
 Each note has a **title**, an **icon**, optional **content** (with formatting,
 lists, checklists and links) and, for events with several groups, the
 **group** it is about. Pinned notes come first and open expanded; the others
-open with a tap and show their first line until then.
+open with a tap and show their first line until then. When a note holds a
+phone number or a link, a button on its row calls the first one or opens it
+(a maps link as **Open map**) without opening the note.
 
 ## Writing notes
 

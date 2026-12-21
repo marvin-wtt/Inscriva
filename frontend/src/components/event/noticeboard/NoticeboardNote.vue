@@ -1,7 +1,7 @@
 <template>
   <article
-    class="note rounded-xl"
-    :class="{ 'note--open': open }"
+    class="note"
+    :class="{ 'note--open': open, 'note--pinned': note.pinned }"
     :data-test="`noticeboard-note-${note.id}`"
   >
     <div class="note__header row no-wrap items-center">
@@ -18,7 +18,7 @@
         <div class="note__icon rounded-md row items-center justify-center">
           <q-icon
             :name="note.icon"
-            size="22px"
+            size="24px"
           />
         </div>
         <div class="note__heading col">
@@ -44,13 +44,24 @@
           :country="note.group"
           class="note__flag"
         />
-        <q-icon
-          v-if="body"
-          name="expand_more"
-          class="note__chevron"
-          :class="{ 'note__chevron--open': open }"
-        />
       </div>
+
+      <m-btn
+        v-if="action"
+        :href="action.href"
+        :target="opensPage ? '_blank' : undefined"
+        :rel="opensPage ? 'noopener noreferrer' : undefined"
+        :aria-label="actionLabel"
+        :icon="ACTION_ICONS[action.kind]"
+        data-test="noticeboard-action"
+        class="note__action"
+        secondary
+        tonal
+        no-caps
+        dense
+      >
+        <span class="note__action-label ellipsis">{{ actionLabel }}</span>
+      </m-btn>
 
       <m-btn
         v-if="canEdit || canDelete"
@@ -124,13 +135,17 @@
 
     <div
       v-if="open"
-      class="note__meta"
+      class="note__meta row no-wrap items-center justify-end"
+      :title="edited"
+      :aria-label="edited"
     >
-      {{
-        note.updatedBy
-          ? t('editedBy', { name: note.updatedBy.name, date: updated })
-          : t('edited', { date: updated })
-      }}
+      <q-icon
+        name="history"
+        size="14px"
+      />
+      <span class="ellipsis">
+        {{ note.updatedBy ? `${note.updatedBy.name} · ${updated}` : updated }}
+      </span>
     </div>
   </article>
 </template>
@@ -142,6 +157,12 @@ import type { EventNote } from '@inscriva/common/entities';
 import NotesView from '@/components/common/notes/NotesView.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import { useObjectTranslation } from '@/composables/objectTranslation';
+import {
+  type NoteAction,
+  type NoteActionKind,
+  noteAction,
+  notePreview,
+} from '@/components/event/noticeboard/noteAction';
 
 const {
   note,
@@ -170,16 +191,41 @@ const { to } = useObjectTranslation();
 const title = computed<string>(() => to(note.title));
 const body = computed<string>(() => (note.body ? to(note.body).trim() : ''));
 
-// The first line, without Markdown marks, as a hint of what opens.
-const preview = computed<string>(() => {
-  const line = body.value.split('\n').find((text) => text.trim()) ?? '';
-  return line
-    .replace(/^\s*(?:[-*+]\s+(?:\[[ x]]\s+)?|\d+\.\s+|#+\s+)/, '')
-    .replace(/[*_~`]/g, '')
-    .replace(/\[([^\]]*)]\([^)]*\)/g, '$1');
+const preview = computed<string>(() => notePreview(body.value));
+
+// A number to call or a place to open from the row, without opening the note.
+const action = computed<NoteAction | null>(() =>
+  noteAction(body.value, phoneCountry),
+);
+
+const opensPage = computed<boolean>(
+  () => action.value?.kind === 'link' || action.value?.kind === 'map',
+);
+
+const ACTION_ICONS: Record<NoteActionKind, string> = {
+  call: 'call',
+  map: 'map',
+  mail: 'mail',
+  link: 'open_in_new',
+};
+
+const actionLabel = computed<string>(() => {
+  const value = action.value;
+  if (!value) {
+    return '';
+  }
+  return value.kind === 'link' && value.host
+    ? value.host
+    : t(`quick.${value.kind}`);
 });
 
 const updated = computed<string>(() => d(new Date(note.updatedAt), 'date'));
+
+const edited = computed<string>(() =>
+  note.updatedBy
+    ? t('editedBy', { name: note.updatedBy.name, date: updated.value })
+    : t('edited', { date: updated.value }),
+);
 
 function toggle() {
   if (body.value) {
@@ -189,10 +235,20 @@ function toggle() {
 </script>
 
 <style scoped>
+/* Small corners: the list rounds its outer ones, so the notes read as one
+   connected group. */
 .note {
-  padding: 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
   background: var(--md3-surface-container-high);
-  transition: background-color 150ms ease;
+  container-type: inline-size;
+  transition:
+    background-color 150ms ease,
+    border-radius 200ms ease;
+}
+
+.note--open {
+  background: var(--md3-surface-container-highest);
 }
 
 .note__header {
@@ -212,16 +268,30 @@ function toggle() {
   cursor: default;
 }
 
-/* MD3 state layer on the part that opens the note. */
-.note__toggle:not(.note__toggle--static):hover,
+/* MD3 state layer on the part that opens the note. Hover only where a pointer
+   hovers: touch browsers keep :hover on the last row tapped. */
 .note__toggle:focus-visible {
   background: color-mix(in srgb, var(--md3-on-surface) 8%, transparent);
 }
 
+@media (hover: hover) {
+  .note__toggle:not(.note__toggle--static):hover {
+    background: color-mix(in srgb, var(--md3-on-surface) 8%, transparent);
+  }
+}
+
+/* A bare icon; the tonal box marks only pinned and open notes. */
 .note__icon {
   flex: 0 0 auto;
   width: 40px;
   height: 40px;
+  color: var(--md3-on-surface-variant);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.note--pinned .note__icon {
   color: var(--md3-on-secondary-container);
   background: var(--md3-secondary-container);
 }
@@ -260,14 +330,26 @@ function toggle() {
   border-radius: 2px;
 }
 
-.note__chevron {
-  flex: 0 0 auto;
-  color: var(--md3-on-surface-variant);
-  transition: transform 200ms ease;
+.note__action {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+  padding: 0 12px;
 }
 
-.note__chevron--open {
-  transform: rotate(180deg);
+.note__action-label {
+  margin-left: 6px;
+}
+
+/* Narrow cards: the action shrinks to its icon. */
+@container (max-width: 360px) {
+  .note__action {
+    padding: 0 8px;
+  }
+
+  .note__action-label {
+    display: none;
+  }
 }
 
 /* Aligned with the title, past the icon. */
@@ -284,10 +366,11 @@ function toggle() {
 }
 
 .note__meta {
-  padding-top: 4px;
-  padding-bottom: 4px;
+  gap: 4px;
+  padding-top: 2px;
+  padding-bottom: 2px;
   color: var(--md3-on-surface-variant);
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
 }
 
 /* Phones: the text takes the full width under the icon. */
@@ -300,13 +383,18 @@ function toggle() {
 
 @media (prefers-reduced-motion: reduce) {
   .note,
-  .note__chevron {
+  .note__icon {
     transition: none;
   }
 }
 </style>
 
 <i18n lang="yaml" locale="en">
+quick:
+  call: 'Call'
+  map: 'Open map'
+  mail: 'Email'
+  link: 'Open'
 pinned: 'Pinned'
 edited: 'Edited on {date}'
 editedBy: 'Edited by {name} on {date}'
@@ -319,6 +407,11 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="de">
+quick:
+  call: 'Anrufen'
+  map: 'Karte öffnen'
+  mail: 'E-Mail'
+  link: 'Öffnen'
 pinned: 'Angeheftet'
 edited: 'Bearbeitet am {date}'
 editedBy: 'Bearbeitet von {name} am {date}'
@@ -331,6 +424,11 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+quick:
+  call: 'Appeler'
+  map: 'Ouvrir la carte'
+  mail: 'E-mail'
+  link: 'Ouvrir'
 pinned: 'Épinglée'
 edited: 'Modifiée le {date}'
 editedBy: 'Modifiée par {name} le {date}'
@@ -343,6 +441,11 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+quick:
+  call: 'Zadzwoń'
+  map: 'Otwórz mapę'
+  mail: 'E-mail'
+  link: 'Otwórz'
 pinned: 'Przypięta'
 edited: 'Edytowano {date}'
 editedBy: 'Edytował(a) {name}, {date}'
@@ -355,6 +458,11 @@ action:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+quick:
+  call: 'Zavolat'
+  map: 'Otevřít mapu'
+  mail: 'E-mail'
+  link: 'Otevřít'
 pinned: 'Připnuto'
 edited: 'Upraveno {date}'
 editedBy: 'Upravil(a) {name}, {date}'
