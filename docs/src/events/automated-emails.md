@@ -15,12 +15,14 @@ _Event → Settings → Automated emails_.
 | **Accepted from the waitlist** | A waitlisted registration is accepted                               |
 | **Registration updated**       | A registration's answers are changed after submitting               |
 | **Registration canceled**      | A registration is deleted                                           |
+| **Payment requested**          | Payment is [requested](./money#asking-for-payment)                  |
+| **Payment reminder**           | A requested payment is overdue                                      |
 | **Payment received**           | A payment is recorded for the registration                          |
 
 Each goes to every email address of the registration (all questions tagged
 [_Email_](./form/data-tags)), with replies going to the group's contact email.
 
-A new event gets all seven from its preset, or copies them from the event it
+A new event gets all nine from its preset, or copies them from the event it
 was copied from.
 
 ## One email per group
@@ -47,12 +49,16 @@ text editor is the same as for messages; see
 ## Which variables you get
 
 Every email can use the registrant's name, contact details, address, form
-answers, group, price and payment reference, and the event's details. Two
+answers, group, price and payment reference, and the event's details. Some
 emails have extras:
 
 - _Registration updated_: **Changes**, the fields the edit changed with their
   new values.
 - _Payment received_: **Amount received**, **Paid on** and **Still open**.
+- _Payment requested_ and _Payment reminder_: **Amount requested**, **Still
+  open**, **Due on**, **How to pay**, the account's **IBAN** and **holder**,
+  and on a reminder its **number**.
+- _Registration confirmed_ and _Accepted from the waitlist_: **How to pay**.
 
 ## Good to know
 

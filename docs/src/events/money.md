@@ -54,14 +54,37 @@ Search by name or payment reference and open a registration to:
 Mistakes are corrected by deleting the entry and recording it again. Every
 step is recorded in the audit log.
 
+## Asking for payment
+
+Nothing asks anyone for money unless you do. Open a registration and choose
+**Request payment**, or filter by **Not requested** and request them all at
+once. You set the due date and can ask for a **deposit**, a fixed amount or a
+share of the fee, and request the rest later. Each gets the _Payment requested_
+[email](./automated-emails) with how to pay.
+
+How to pay comes from the group's [fee fund](./finances#funds): a bank transfer
+to its account, or cash at the event for a cash box. **Without bank details no
+payment email is sent**, since it couldn't say how to pay.
+
+**Payment requests** in the income tab sets the default due date and two
+switches, both off by default:
+
+- **Request payment on acceptance**: the request goes out right after the
+  confirmation.
+- **Remind overdue payments**: reminders after the due date, at most as many as
+  you set, between 9:00 and 20:00, until paid.
+
+The **Overdue** filter lists requests past their due date. From a registration
+you can also send a reminder by hand or change the due date.
+
 ## Who sees what
 
-| Role                | Registration fees                  |
-| ------------------- | ---------------------------------- |
-| Director, treasurer | Everything: record, refund, adjust |
-| Coordinator         | See and record payments            |
-| Viewer              | See                                |
-| Counselor           | Nothing                            |
+| Role                | Registration fees                                   |
+| ------------------- | --------------------------------------------------- |
+| Director, treasurer | Everything: record, refund, adjust, request payment |
+| Coordinator         | See and record payments                             |
+| Viewer              | See                                                 |
+| Counselor           | Nothing                                             |
 
 Treasurers see fees **without the registrations' answers**: name, contact
 email, group, status, payment reference and amounts, nothing else.

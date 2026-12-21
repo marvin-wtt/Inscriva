@@ -20,10 +20,10 @@ checkout. Mails print them as one pre-rendered block,
 `{{ payment.instructions }}`, like `{{ registration.changes }}` today. A
 **payment request** records that a registration was asked to pay and by when. By
 default a manager sends requests by hand, one at a time or in bulk. An event can
-opt in to automation: then an hourly job sends the request after acceptance and,
-if reminders are switched on too, reminds overdue registrations until they have
-paid, up to a limit. The platform never asks anyone for money unless a manager
-chose to.
+opt in to automation: then the request goes out at acceptance, right after the
+confirmation, and, if reminders are switched on too, an hourly job reminds
+overdue registrations until they have paid, up to a limit. The platform never
+asks anyone for money unless a manager chose to.
 
 ## Payment options
 
@@ -46,10 +46,9 @@ type PaymentOption =
 - **No options, no payment mail.** A request that can't say how to pay helps
   nobody, so neither the job nor a manager sends `payment_requested` or
   `payment_reminder` to a registration whose list is empty:
-  - The job skips it and tries again on the next tick. With `ON_ACCEPT`,
-    registrations accepted meanwhile are requested once bank details are added,
-    because they still have no request. Reminders pause the same way if a fund
-    later loses its IBAN.
+  - An automatic request at acceptance is skipped; the registration shows up
+    under _Not requested_ and is asked by hand once bank details are added.
+    Reminders pause the same way if a fund later loses its IBAN.
   - The manual actions are disabled for it, saying why and linking to the fund.
     A bulk request sends to the others and reports how many it skipped.
   - Settings warn per group (see [UI](#ui)).
@@ -89,7 +88,6 @@ payment: {
   dueOn,                                  // formatted in the reader's language
   reminderNumber,                         // 1, 2, … ; empty on the request
   instructions,                           // pre-rendered HTML, see below
-  url,                                    // the pay page (phase 3b), else empty
   bankTransfer: { holder, iban, bic } | empty,  // for organizers who lay it out themselves
 }
 ```
@@ -170,34 +168,36 @@ Per-event settings, in a new `PaymentCollection` row (eventId PK). It is kept
 apart from `EventFinance`, which only hands out numbers. Defaults are shown in
 brackets:
 
-| Setting                | Meaning                                                     |
-| ---------------------- | ----------------------------------------------------------- |
-| `requestMode`          | `MANUAL` or `ON_ACCEPT` [`MANUAL`]                          |
-| `requestDelayDays`     | days after acceptance, e.g. after a cancellation window [0] |
-| `dueRule`              | `AFTER_REQUEST`, `FIXED_DATE` or `BEFORE_START` [first]     |
-| `dueDays`              | days after the request, or before the start [14]            |
-| `dueDate`              | the fixed date, for `FIXED_DATE`                            |
-| `minDueDays`           | the due date is never sooner than this after a request [7]  |
-| `remindersEnabled`     | send reminders automatically [off]                          |
-| `reminderAfterDays`    | first reminder this long after the due date [3]             |
-| `reminderIntervalDays` | then every this many days [7]                               |
-| `maxReminders`         | at most this many automatic reminders [2]                   |
+| Setting                | Meaning                                                    |
+| ---------------------- | ---------------------------------------------------------- |
+| `autoRequests`         | request payment at acceptance [off]                        |
+| `dueRule`              | `AFTER_REQUEST`, `FIXED_DATE` or `BEFORE_START` [first]    |
+| `dueDays`              | days after the request, or before the start [14]           |
+| `dueDate`              | the fixed date, for `FIXED_DATE`                           |
+| `minDueDays`           | the due date is never sooner than this after a request [7] |
+| `autoRemindersSince`   | when automatic reminders were turned on; `null` = off      |
+| `reminderAfterDays`    | first reminder this long after the due date [3]            |
+| `reminderIntervalDays` | then every this many days [7]                              |
+| `maxReminders`         | at most this many automatic reminders [2]                  |
 
-- **Both are opt-in, separately.** `MANUAL` and reminders off are the defaults
-  for every event, new or existing, and no preset changes them. The due-date
-  settings apply to manual requests too (as the prefilled due date). Reminders
-  work with either mode: an organizer can request by hand and still let the job
-  chase overdue requests.
+- **Both are opt-in, separately.** Manual requests and reminders off are the
+  defaults for every event, new or existing, and no preset changes them. The
+  due-date settings apply to manual requests too (as the prefilled due date).
+  Reminders work with either: an organizer can request by hand and still let the
+  job chase overdue requests. The API exposes `autoReminders` as a boolean;
+  storing the time it was turned on means requests already long overdue are
+  counted from then, so switching it on doesn't mail them all at once.
+- **Automatic requests go out at acceptance**, after the confirmation mail, and
+  only if the registration has no request yet. There is no delay setting: a
+  cancellation window is better served by requesting by hand.
 
-- **The job** (`payment-requests`, hourly at `:10`, like `task-due-reminder`)
-  does two passes per event. Requests, only for `ON_ACCEPT`: registrations that
-  were accepted, are past the delay, have no request yet, and owe something.
-  Reminders, only with `remindersEnabled`: current requests that are past the
-  next reminder date, below the limit, and short of their target. It sends only
-  between 09:00 and 20:00 in the event's time zone, so nobody is mailed at
-  night; what falls due outside waits for the next morning. Each send updates
-  its `PaymentRequest` row in the same transaction as the queueing, so a retried
-  tick never mails twice.
+- **The job** (`payment-reminders`, hourly at `:10`, like `task-due-reminder`)
+  sends reminders only, with automatic reminders on: current requests that are
+  past the next reminder date, below the limit, and short of their target. It
+  sends only between 09:00 and 20:00 in the event's time zone, so nobody is
+  mailed at night; what falls due outside waits for the next morning. Each send
+  updates its `PaymentRequest` row in the same transaction as the queueing, so a
+  retried tick never mails twice.
 - **The balance is checked when sending, not when scheduling.** A payment
   recorded an hour ago stops the reminder. Registrations that owe nothing
   (`NOT_REQUIRED`, a `null` amount due) are never asked.
@@ -211,9 +211,9 @@ brackets:
   accepted months ahead all pay by the same date, and `minDueDays` keeps a late
   acceptance from getting a date already past or only days away: the due date is
   the later of the rule's date and request + `minDueDays`.
-- **Switching automation on never mails a backlog.** `ON_ACCEPT` only requests
-  registrations accepted after the switch, and reminders only count from the
-  switch: a request that was already overdue gets its first reminder
+- **Switching automation on never mails a backlog.** Automatic requests only
+  reach registrations accepted after the switch, and reminders only count from
+  the switch: a request that was already overdue gets its first reminder
   `reminderAfterDays` after reminders were turned on. The rest are left to the
   manual actions, e.g. **Request payment from N registrations**, a single
   confirmed bulk action.
@@ -243,15 +243,15 @@ outstanding one. `registration_fee` realtime updates carry the request state.
 
 ## UI
 
-- **Settings → Payments** (beside the fund settings): the timing table above,
-  with the two switches (automatic requests, automatic reminders) on top and
-  their settings shown once each is on. A **preview per group** shows its fund
-  and what the mail will say, e.g. "Bank transfer to DE89 … 3000 (Verein e.V.)",
-  "Cash at the event", or a warning "No bank details: this group can't be asked
-  to pay until you add them to _Shared funds_", linked to the fund. It also
-  links to the two templates and says whether each is active, and warns when a
-  switch is on but its template is missing or paused, since nothing would be
-  sent.
+- **Payment requests dialog** (a button beside _Fee funds_ in the income tab,
+  since finances have no settings page): the timing table above, with the two
+  switches (automatic requests, automatic reminders) on top and their settings
+  shown once each is on. A **preview per group** shows its fund and what the
+  mail will say, e.g. "Bank transfer to DE89 … 3000 (Verein e.V.)", "Cash at the
+  event", or a warning "No bank details: this group can't be asked to pay until
+  you add them to _Shared funds_", linked to the fund. It also links to the two
+  templates and says whether each is active, and warns when a switch is on but
+  its template is missing or paused, since nothing would be sent.
 - **Fees view**: the row shows "requested 3 Jan, due 17 Jan", "deposit €100
   paid, rest not requested" or "overdue, reminded 2×", or "no payment details"
   when its fund offers no option. New filters **Not requested** (accepted and
@@ -271,10 +271,9 @@ outstanding one. `registration_fee` realtime updates carry the request state.
 
 ## Pay page (phase 3b, optional before providers)
 
-`/pay/:token`: a public page per request, linked as `{{ payment.url }}`. It
-shows the event, the name, what is open, the due date, and the options. A
-transfer also gets an **EPC QR code (GiroCode)**, which most European banking
-apps can scan.
+`/pay/:token`: a public page per request, linked as `a pay link`. It shows the
+event, the name, what is open, the due date, and the options. A transfer also
+gets an **EPC QR code (GiroCode)**, which most European banking apps can scan.
 
 - The token is random (≥ 128 bits) and only its hash is stored. It shows nothing
   beyond the fees projection's name and amounts and authorizes nothing else. It
@@ -306,8 +305,8 @@ the schedule), SMS, and matching bank statements automatically.
 
 ## Decisions
 
-- **One mail or two?** Two: the request stays its own mail, also with
-  `ON_ACCEPT` and delay 0. Organizers who want one mail put
+- **One mail or two?** Two: the request stays its own mail, also when sent
+  automatically at acceptance. Organizers who want one mail put
   `{{ payment.instructions }}` in the confirmation.
 - **Waitlisted and pending registrations** are never requested; a deposit before
   acceptance is out of scope.
