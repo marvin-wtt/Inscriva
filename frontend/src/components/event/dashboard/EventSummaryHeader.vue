@@ -356,12 +356,13 @@ async function saveWindow(result: RegistrationScheduleResult) {
   white-space: nowrap;
 }
 
+/* One row, shared evenly: a lone shortcut takes the full width. */
 .header-shortcuts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 8px;
-  padding: 12px 16px 16px;
-  background: var(--md3-surface);
+  padding: 0 16px 16px;
 }
 
 @media (max-width: 599px) {

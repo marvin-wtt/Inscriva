@@ -13,14 +13,11 @@
           "
           #actions
         >
-          <template v-if="shortcutsLoading">
-            <q-skeleton
-              v-for="width in ['132px', '116px']"
-              :key="width"
-              type="QBtn"
-              class="shortcut-skeleton"
-            />
-          </template>
+          <q-skeleton
+            v-if="shortcutsLoading"
+            type="QBtn"
+            class="shortcut-skeleton"
+          />
           <template v-else>
             <m-btn
               v-for="action in quickActions"
@@ -533,6 +530,7 @@ const quickActions = computed<QuickAction[]>(() =>
 }
 
 .shortcut-skeleton {
+  width: 100%;
   height: 40px;
   border-radius: 999px;
 }
