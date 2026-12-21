@@ -20,6 +20,7 @@
       <q-stepper-navigation>
         <q-btn
           :label="nextLabel"
+          :disable="nextDisabled"
           color="primary"
           rounded
           type="submit"
@@ -53,9 +54,18 @@ type Props = QStepProps & {
   name: number;
   title?: string;
   last?: boolean;
+  /** Replaces "Finish" on the last step. */
+  finishLabel?: string | undefined;
+  nextDisabled?: boolean;
 };
 
-const { name, title = '', last = false } = defineProps<Props>();
+const {
+  name,
+  title = '',
+  last = false,
+  finishLabel = undefined,
+  nextDisabled = false,
+} = defineProps<Props>();
 const emit = defineEmits<{
   (e: 'next-step'): void;
   (e: 'previous-step'): void;
@@ -64,7 +74,7 @@ const emit = defineEmits<{
 const hasError = ref<boolean>();
 
 const nextLabel = computed<string>(() => {
-  return last ? t('action.finish') : t('action.continue');
+  return last ? (finishLabel ?? t('action.finish')) : t('action.continue');
 });
 
 const isDone = computed<boolean>(() => {

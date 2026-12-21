@@ -1,3 +1,4 @@
+import type { LegalAgreementAcceptData } from './LegalDocument.js';
 import type { Identifiable } from './Identifiable.js';
 
 // DRAFT: not submitted yet — submission waits for a published privacy notice.
@@ -56,6 +57,10 @@ export interface OrganizationCreateData {
   registrationNumber?: string | null;
   verificationNote?: string | null;
 }
+
+/** Creating also accepts the current agreements on the organization's behalf. */
+export type OrganizationStoreData = OrganizationCreateData &
+  LegalAgreementAcceptData;
 
 export type OrganizationUpdateData = Partial<OrganizationCreateData>;
 

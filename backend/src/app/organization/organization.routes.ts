@@ -60,6 +60,18 @@ export class OrganizationRouter extends ModuleRouter {
       controller(organizationController, 'newsletters'),
     );
 
+    // Accepting agreements binds the organization, so it takes an ADMIN.
+    this.router.get(
+      '/:organizationId/agreements',
+      guard(organizationMember('organization.view')),
+      controller(organizationController, 'pendingAgreements'),
+    );
+    this.router.post(
+      '/:organizationId/agreements',
+      guard(organizationMember('organization.edit')),
+      controller(organizationController, 'acceptAgreements'),
+    );
+
     // Resubmit after a rejection.
     this.router.post(
       '/:organizationId/verification',

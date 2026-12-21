@@ -217,13 +217,15 @@ export async function up(tx: Prisma.TransactionClient): Promise<void> {
     }
   }
 
-  const documents = await tx.legalDocument.findMany({
+  // Legal documents moved to `legal_document_versions` later; on an upgrade
+  // past both releases the rows are already there when this runs.
+  const documents = await tx.legalDocumentVersion.findMany({
     select: { id: true, content: true },
   });
   for (const document of documents) {
     const content = wrap(document.content as Json, true) as Json;
     if (changed(document.content, content)) {
-      await tx.legalDocument.update({
+      await tx.legalDocumentVersion.update({
         where: { id: document.id },
         data: { content: json(content) },
       });

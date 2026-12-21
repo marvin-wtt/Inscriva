@@ -1,20 +1,14 @@
 <template>
-  <q-dialog
+  <responsive-dialog
     ref="dialogRef"
     persistent
     @hide="onDialogHide"
   >
-    <q-card class="q-dialog-plugin q-pb-none event-create-dialog-card">
-      <q-btn
-        icon="close"
-        class="absolute-top-right z-top"
-        style="margin: 8px"
-        flat
-        dense
-        round
-        @click="onDialogHide"
-      />
-
+    <dialog-card
+      :title="t('title')"
+      no-form
+      @cancel="onDialogCancel"
+    >
       <!-- Up front, before anyone works through every step. -->
       <q-card-section
         v-if="featurePauseStore.isPaused('events')"
@@ -30,6 +24,7 @@
         animated
         flat
         header-nav
+        class="event-stepper bg-transparent q-pt-none"
       >
         <!-- Organization -->
         <event-edit-step
@@ -505,8 +500,8 @@
           </div>
         </event-edit-step>
       </q-stepper>
-    </q-card>
-  </q-dialog>
+    </dialog-card>
+  </responsive-dialog>
 </template>
 
 <script setup lang="ts">
@@ -521,6 +516,8 @@ import {
   type QSelectOption,
   useDialogPluginComponent,
 } from 'quasar';
+import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
+import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import TimeInput from '@/components/common/inputs/TimeInput.vue';
 import EventEditStep from '@/components/event/settings/create/EventEditStep.vue';
 import CountrySelect from '@/components/common/inputs/CountrySelect.vue';
@@ -561,7 +558,8 @@ const profileStore = useProfileStore();
 const featurePauseStore = useFeaturePauseStore();
 const eventStore = useEventsStore();
 const quasar = useQuasar();
-const { dialogRef, onDialogHide, onDialogOK } = useDialogPluginComponent();
+const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
+  useDialogPluginComponent();
 
 const DEFAULT_DATA = {
   confirmationMode: 'AUTOMATIC',
@@ -828,8 +826,9 @@ function createOrganization() {
 </script>
 
 <style scoped>
-.event-create-dialog-card {
-  width: 500px;
+/* Aligns the step icons with the title instead of doubling the body padding. */
+.event-stepper {
+  margin-inline: -16px;
 }
 
 .unverified-note {
@@ -846,6 +845,7 @@ function createOrganization() {
 </style>
 
 <i18n lang="yaml" locale="en">
+title: 'Create event'
 step:
   organization: 'Organization'
   general: 'General'
@@ -940,6 +940,7 @@ confirmation_mode:
 </i18n>
 
 <i18n lang="yaml" locale="de">
+title: 'Veranstaltung erstellen'
 step:
   organization: 'Organisation'
   general: 'Allgemein'
@@ -1034,6 +1035,7 @@ confirmation_mode:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+title: 'Créer un événement'
 step:
   organization: 'Organisation'
   general: 'Général'
@@ -1128,6 +1130,7 @@ confirmation_mode:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+title: 'Utwórz wydarzenie'
 step:
   organization: 'Organizacja'
   general: 'Ogólne'
@@ -1222,6 +1225,7 @@ confirmation_mode:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+title: 'Vytvořit akci'
 step:
   organization: 'Organizace'
   general: 'Obecné'

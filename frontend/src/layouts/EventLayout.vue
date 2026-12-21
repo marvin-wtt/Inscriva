@@ -89,6 +89,12 @@
         </router-link>
         <router-link
           class="event-footer__link"
+          :to="{ name: 'terms' }"
+        >
+          {{ t('footer.terms') }}
+        </router-link>
+        <router-link
+          class="event-footer__link"
           :to="{ name: 'contact' }"
         >
           {{ t('footer.contact') }}
@@ -375,6 +381,7 @@ footer:
   label: 'Footer navigation'
   imprint: 'Imprint'
   privacy_policy: 'Privacy Policy'
+  terms: 'Terms of Service'
   contact: 'Contact'
   help: 'Help'
 </i18n>
@@ -386,6 +393,7 @@ footer:
   label: 'Fußzeilennavigation'
   imprint: 'Impressum'
   privacy_policy: 'Datenschutzerklärung'
+  terms: 'Nutzungsbedingungen'
   contact: 'Kontakt'
   help: 'Hilfe'
 </i18n>
@@ -397,6 +405,7 @@ footer:
   label: 'Navigation de pied de page'
   imprint: 'Mentions légales'
   privacy_policy: 'Politique de confidentialité'
+  terms: 'Conditions d’utilisation'
   contact: 'Contact'
   help: 'Aide'
 </i18n>
@@ -408,6 +417,7 @@ footer:
   label: 'Nawigacja w stopce'
   imprint: 'Nota prawna'
   privacy_policy: 'Polityka prywatności'
+  terms: 'Warunki korzystania'
   contact: 'Kontakt'
   help: 'Pomoc'
 </i18n>
@@ -419,6 +429,7 @@ footer:
   label: 'Navigace v zápatí'
   imprint: 'Tiráž'
   privacy_policy: 'Zásady ochrany osobních údajů'
+  terms: 'Podmínky užívání'
   contact: 'Kontakt'
   help: 'Nápověda'
 </i18n>

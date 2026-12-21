@@ -50,7 +50,9 @@ admin: the last one can't leave or be removed.
 
 Two kinds of details:
 
-- **Legal identity**: name, address, country and registration number. These
+- **Legal identity**: name, address, country and registration number. You may
+  rename the organization, but not turn it into a different legal entity:
+  create a new organization for that. These
   are what administrators verify. **Changing them sends a verified organization
   back for review**: until it's verified again, its events leave the public
   list and stop accepting registrations. The page warns before saving.

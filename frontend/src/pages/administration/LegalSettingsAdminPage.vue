@@ -1,8 +1,6 @@
 <template>
   <page-state-handler
-    :loading
-    :error
-    :prevent-leave="imprintModified || privacyPolicyModified"
+    :prevent-leave="anyModified"
     style="height: 1px"
   >
     <div class="absolute fit row no-wrap justify-center q-pa-md">
@@ -13,7 +11,7 @@
           <div class="text-body2 text-grey-6 q-mt-xs">{{ t('subtitle') }}</div>
         </div>
 
-        <!-- A tabbed document switcher (rather than stacking both editors)
+        <!-- A tabbed document switcher (rather than stacking the editors)
              makes it obvious there is more than one legal document to edit. -->
         <div class="column no-wrap col legal-tabs">
           <q-tabs
@@ -25,17 +23,12 @@
             class="q-mb-none text-on-surface-variant"
           >
             <q-tab
-              name="IMPRINT"
-              icon="badge"
-              :label="t('imprint.title')"
-              :alert="imprintModified ? 'warning' : false"
-              alert-icon="circle"
-            />
-            <q-tab
-              name="PRIVACY_POLICY"
-              icon="shield"
-              :label="t('privacyPolicy.title')"
-              :alert="privacyPolicyModified ? 'warning' : false"
+              v-for="document in DOCUMENTS"
+              :key="document.type"
+              :name="document.type"
+              :icon="document.icon"
+              :label="t(`${document.label}.title`)"
+              :alert="modified[document.type] ? 'warning' : false"
               alert-icon="circle"
             />
           </q-tabs>
@@ -48,27 +41,15 @@
             class="col bg-transparent legal-panels"
           >
             <q-tab-panel
-              name="IMPRINT"
+              v-for="document in DOCUMENTS"
+              :key="document.type"
+              :name="document.type"
               class="q-pa-none q-pt-lg"
               style="overflow-y: auto"
             >
-              <legal-document-editor
-                ref="imprintEditorRef"
-                type="IMPRINT"
-                :content="imprintContent"
-                class="full-height"
-              />
-            </q-tab-panel>
-
-            <q-tab-panel
-              name="PRIVACY_POLICY"
-              class="q-pa-none q-pt-lg"
-              style="overflow-y: auto"
-            >
-              <legal-document-editor
-                ref="privacyPolicyEditorRef"
-                type="PRIVACY_POLICY"
-                :content="privacyPolicyContent"
+              <legal-document-panel
+                :ref="(el) => setPanel(document.type, el)"
+                :type="document.type"
                 class="full-height"
               />
             </q-tab-panel>
@@ -80,65 +61,47 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref } from 'vue';
+import { computed, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
-import LegalDocumentEditor from '@/components/administration/legal/LegalDocumentEditor.vue';
-import { useLegalService } from '@/services/LegalService';
-import { useErrorExtractor } from '@/composables/errorText';
+import LegalDocumentPanel from '@/components/administration/legal/LegalDocumentPanel.vue';
 import { useRouteTab } from '@/composables/routeTab';
-import type { LegalDocument } from '@inscriva/common/entities';
+import type { LegalDocumentType } from '@inscriva/common/entities';
 
-const TABS = ['IMPRINT', 'PRIVACY_POLICY'] as const;
+const DOCUMENTS = [
+  { type: 'IMPRINT', icon: 'badge', label: 'imprint' },
+  { type: 'PRIVACY_POLICY', icon: 'shield', label: 'privacyPolicy' },
+  { type: 'TERMS_OF_SERVICE', icon: 'gavel', label: 'terms' },
+  { type: 'DATA_PROCESSING_AGREEMENT', icon: 'handshake', label: 'dpa' },
+] as const satisfies readonly {
+  type: LegalDocumentType;
+  icon: string;
+  label: string;
+}[];
+
+const TABS = DOCUMENTS.map(({ type }) => type);
 
 const { t } = useI18n();
-const { fetchLegalDocuments } = useLegalService();
-const { extractErrorText } = useErrorExtractor();
-
-const documents = ref<LegalDocument[]>([]);
-const loading = ref<boolean>(true);
-const error = ref<string | null>(null);
 const tab = useRouteTab(TABS);
 
-const imprintEditorRef = ref<InstanceType<typeof LegalDocumentEditor> | null>(
-  null,
-);
-const privacyPolicyEditorRef = ref<InstanceType<
-  typeof LegalDocumentEditor
-> | null>(null);
+type Panel = InstanceType<typeof LegalDocumentPanel>;
+const panels = reactive<Partial<Record<LegalDocumentType, Panel>>>({});
 
-const imprintModified = computed(
-  () => imprintEditorRef.value?.isModified ?? false,
-);
-const privacyPolicyModified = computed(
-  () => privacyPolicyEditorRef.value?.isModified ?? false,
-);
-
-void loadDocuments();
-
-async function loadDocuments() {
-  try {
-    documents.value = await fetchLegalDocuments();
-  } catch (err) {
-    error.value = extractErrorText(err);
-  } finally {
-    loading.value = false;
+function setPanel(type: LegalDocumentType, el: unknown) {
+  if (el) {
+    panels[type] = el as Panel;
+  } else {
+    delete panels[type];
   }
 }
 
-const imprintContent = computed(() => {
-  return (
-    documents.value.find((document) => document.type === 'IMPRINT')?.content ??
-    null
-  );
-});
-
-const privacyPolicyContent = computed(() => {
-  return (
-    documents.value.find((document) => document.type === 'PRIVACY_POLICY')
-      ?.content ?? null
-  );
-});
+// Flags unsaved edits on the tab, so switching never silently drops them.
+const modified = computed(() =>
+  Object.fromEntries(
+    DOCUMENTS.map(({ type }) => [type, panels[type]?.isModified ?? false]),
+  ),
+);
+const anyModified = computed(() => Object.values(modified.value).some(Boolean));
 </script>
 
 <style scoped>
@@ -172,6 +135,10 @@ imprint:
   title: 'Imprint'
 privacyPolicy:
   title: 'Privacy Policy'
+terms:
+  title: 'Terms of Service'
+dpa:
+  title: 'Data Processing Agreement'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -181,6 +148,10 @@ imprint:
   title: 'Impressum'
 privacyPolicy:
   title: 'Datenschutzerklärung'
+terms:
+  title: 'Nutzungsbedingungen'
+dpa:
+  title: 'Auftragsverarbeitungsvertrag'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -190,6 +161,10 @@ imprint:
   title: 'Mentions légales'
 privacyPolicy:
   title: 'Politique de confidentialité'
+terms:
+  title: 'Conditions d’utilisation'
+dpa:
+  title: 'Accord de traitement des données'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -199,6 +174,10 @@ imprint:
   title: 'Nota prawna'
 privacyPolicy:
   title: 'Polityka prywatności'
+terms:
+  title: 'Warunki korzystania'
+dpa:
+  title: 'Umowa powierzenia'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -208,4 +187,8 @@ imprint:
   title: 'Tiráž'
 privacyPolicy:
   title: 'Zásady ochrany osobních údajů'
+terms:
+  title: 'Podmínky užívání'
+dpa:
+  title: 'Smlouva o zpracování'
 </i18n>

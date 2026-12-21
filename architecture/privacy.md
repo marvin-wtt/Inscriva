@@ -41,8 +41,10 @@ only appear here where they touch registrant data.
   author must check it, and that the organization is responsible for it
   (`PrivacyResponsibilityNotice.vue`, in `PrivacyPublishCard.vue`), in either
   mode.
-- **[accepted]** The data processing agreement between platform and organization is
-  concluded outside the app; nothing in it records one.
+- **[implemented]** The data processing agreement between platform and organization is
+  accepted in the app when the organization is created, as a versioned document next
+  to the Terms of Service; each acceptance records the version shown
+  (`architecture/legal-agreements.md`).
 
 ## 2. The privacy notice (Art. 12, 13)
 
@@ -209,18 +211,17 @@ clone rules in `PrivacyNoticeService`.
   (empty) version, never a deletion. There is no server-side draft: unpublished
   edits live in the author's browser.
 - **[implemented]** Each registration stores the organization version, event
-  version and platform-policy timestamp it was submitted under
+  version and platform-policy version it was submitted under
   (`Registration.organizationPrivacyNoticeVersionId` and siblings, written in
   `RegistrationService` via `getStampForEvent`). Registrations from before the
   feature have `null` and are not backfilled.
 - **[implemented]** The disclosure is shown under the form while it is being filled
   in (`PrivacyNoticeDisclosure.vue`), with the full text in a dialog and a
   permanent link (`/events/:id/privacy`).
-- **[gap]** The platform privacy policy is a single `LegalDocument` row overwritten
-  on every edit (`LegalService.upsertDocument`); registrations record only its
-  `updatedAt`. Low priority: the organization's notice, which carries the processing
-  of registrant data, is fully versioned. **[review]** whether the platform policy
-  needs the same.
+- **[implemented]** The platform privacy policy is versioned like every legal
+  document (`LegalDocumentVersion`, append-only); registrations reference the
+  version (`platformPrivacyPolicyVersionId`). Registrations from before the
+  change keep a reference only when they were made under the then-current text.
 
 ### Completeness gates
 
@@ -1162,6 +1163,23 @@ policy rather than the organization's notice.
   processor, so the organization notice only names "the operator of this
   registration platform"; the platform policy must name it.
 
+### Data the platform holds about organizations
+
+Processed by the operator for its own purposes, so covered by the platform
+privacy policy, not an organization's notice.
+
+| Data                                        | Purpose                                      | Basis             |
+| ------------------------------------------- | -------------------------------------------- | ----------------- |
+| Name, address, country, registration number | Verification; controller identity in notices | Art. 6(1)(b), (f) |
+| Contact email, phone, website               | Contact for participants and the operator    | Art. 6(1)(b)      |
+| Note for the reviewer                       | Verification                                 | Art. 6(1)(b)      |
+| Agreement acceptances (user and org name)   | Proof of the contract                        | Art. 6(1)(f)      |
+
+- **[review]** For sole traders and associations registered at a private address,
+  the address, email and phone are personal data of a natural person.
+- **[review]** Whether phone is needed at all (data minimisation).
+- **[review]** The platform privacy policy must name the acceptance records.
+
 ## 8. Retention and deletion (Art. 5(1)(e), 17)
 
 Deletion is manual. The platform reminds, shows and records; what has to be kept
@@ -1190,6 +1208,11 @@ keep data.
   (`special_category_retention`), not only on one declaring a special category:
   events may add one but have no retention editor, so they inherit the period. At
   most `maxSpecialCategoryWeeks` (4 weeks per month of the main period).
+
+### Agreement acceptances [implemented]
+
+Kept after the organization is deleted, with name snapshots, as proof of the
+contract (Art. 17(3)(e)); a daily job removes them 3 years after the deletion.
 
 ### Two kinds of data, two deadlines [implemented]
 
@@ -1406,7 +1429,7 @@ keep data.
 | Objection shown separately             | 21(4)             | List item plus note                                      | review                |
 | Children                               | 8                 | Guardian confirmation in preset                          | implemented / review  |
 | Newsletter consent                     | 6(1)(a), ePrivacy | Consent purpose; import only with recorded consent       | implemented           |
-| Processor agreement                    | 28                | Outside the app                                          | accepted              |
+| Processor agreement                    | 28                | Accepted at organization creation, versioned             | implemented           |
 | DPIA                                   | 35                | Outside the app (organizer)                              | review                |
 
 ## 13. Open questions for legal review

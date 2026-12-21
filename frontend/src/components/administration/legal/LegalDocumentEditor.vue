@@ -44,6 +44,7 @@
       <q-card-section class="col q-pa-none legal-document-editor__content">
         <rich-text-editor
           v-model="activeContent"
+          markdown
           :placeholder="t('placeholder')"
           class="fit"
         />
@@ -53,11 +54,11 @@
 
       <q-card-actions>
         <q-btn
-          :label="t('action.save')"
+          :label="saveLabel ?? t('action.save')"
           type="submit"
           color="primary"
           :loading="saving"
-          :disable="!isModified"
+          :disable="!isModified || (required && isEmpty)"
           rounded
         />
         <q-btn
@@ -78,22 +79,28 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import LocaleTabs from '@/components/common/localization/LocaleTabs.vue';
 import RichTextEditor from '@/components/common/inputs/RichTextEditor.vue';
-import { useLegalService } from '@/services/LegalService';
 import { useAction } from '@/composables/action';
 import { isDeepEqual } from '@/utils/deepEqual';
 import {
   DEFAULT_LOCALE_KEY,
-  type LegalDocumentType,
   type Translatable,
 } from '@inscriva/common/entities';
 
-const { type, content: initialContent } = defineProps<{
-  type: LegalDocumentType;
+const {
+  content: initialContent,
+  save,
+  saveLabel = undefined,
+  required = false,
+} = defineProps<{
   content: Translatable | null;
+  /** Stores the content and returns what was stored. */
+  save: (content: Translatable | null) => Promise<Translatable | null>;
+  saveLabel?: string | undefined;
+  /** Refuses to save an empty document. */
+  required?: boolean;
 }>();
 
 const { t } = useI18n();
-const { updateLegalDocument } = useLegalService();
 const { run } = useAction();
 
 // The app's fixed locale set (see CLAUDE.md) — legal content is instance-wide,
@@ -212,6 +219,10 @@ const currentContent = computed<Translatable | null>(() =>
   sharedMode.value ? { [DEFAULT_LOCALE_KEY]: shared.value } : translations,
 );
 
+const isEmpty = computed<boolean>(
+  () => normalize(currentContent.value) === null,
+);
+
 const isModified = computed<boolean>(() => {
   // As the editor holds it, so an untranslated text it spread over the locales
   // doesn't count as a change until one is edited.
@@ -227,12 +238,10 @@ async function onSave() {
   try {
     const payload = normalize(currentContent.value);
 
-    const document = await run(
-      'save',
-      () => updateLegalDocument(type, payload),
-      { feedback: 'result' },
-    );
-    applyContent(document.content);
+    const stored = await run('save', () => save(payload), {
+      feedback: 'result',
+    });
+    applyContent(stored);
   } finally {
     saving.value = false;
   }

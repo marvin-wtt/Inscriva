@@ -5,8 +5,9 @@ import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
 import { endAdminAccessTo } from '#core/permission/admin-access';
 import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
+import { LegalAgreementService } from '#app/legal/legal-agreement.service';
 import type {
-  OrganizationCreateData,
+  OrganizationStoreData,
   OrganizationUpdateData,
   OrganizationVerificationStatus,
 } from '@inscriva/common/entities';
@@ -18,6 +19,8 @@ export class OrganizationService extends BaseService {
   constructor(
     @inject(PrivacyNoticeService)
     private readonly privacyNoticeService: PrivacyNoticeService,
+    @inject(LegalAgreementService)
+    private readonly agreementService: LegalAgreementService,
   ) {
     super();
   }
@@ -80,16 +83,31 @@ export class OrganizationService extends BaseService {
    * The creating user becomes its first ADMIN, so an organization is never
    * ownerless. It starts as a draft: it can't be verified before it publishes a
    * privacy notice, and that notice can only be written once it exists.
+   * Creating it accepts the current agreements on its behalf.
    */
-  async createOrganization(userId: string, data: OrganizationCreateData) {
-    return this.prisma.organization.create({
-      data: {
-        ...data,
-        verificationStatus: 'DRAFT',
-        members: {
-          create: { userId, role: 'ADMIN' },
+  async createOrganization(userId: string, data: OrganizationStoreData) {
+    // The validator already required the authority confirmation.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { acceptedVersionIds, authorityConfirmed, ...fields } = data;
+
+    return this.transaction(async () => {
+      const organization = await this.db.organization.create({
+        data: {
+          ...fields,
+          verificationStatus: 'DRAFT',
+          members: {
+            create: { userId, role: 'ADMIN' },
+          },
         },
-      },
+      });
+
+      await this.agreementService.accept(
+        organization,
+        userId,
+        acceptedVersionIds,
+      );
+
+      return organization;
     });
   }
 
@@ -134,6 +152,8 @@ export class OrganizationService extends BaseService {
 
   async deleteOrganization(id: string) {
     await this.transaction(async (tx) => {
+      // Acceptances outlive the organization as proof of the contract.
+      await this.agreementService.markOrganizationDeleted(id);
       await tx.organization.delete({ where: { id } });
       await endAdminAccessTo('organization', id);
     });

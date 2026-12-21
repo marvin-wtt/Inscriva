@@ -44,6 +44,14 @@ requires joining the organization that owns it, and the existing invite-by-email
 invitations. Both are resolved side by side in
 `AuthController.register`.
 
+## Agreements
+
+Creating an organization accepts the platform's Terms of Service and data processing agreement on its behalf, with an
+explicit confirmation that the user may act for it. Acceptances are versioned and **outlive the organization** — the one
+exception to the cascade rules here, kept 3 years as proof of the contract. Renaming is allowed; turning an organization
+into a different legal entity is not, since the acceptances name the entity that signed. See
+[`legal-agreements.md`](./legal-agreements.md).
+
 ## Verification lifecycle
 
 ```

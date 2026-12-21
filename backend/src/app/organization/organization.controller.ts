@@ -16,6 +16,8 @@ import { NewsletterService } from '#app/newsletter/newsletter.service';
 import { NewsletterResource } from '#app/newsletter/newsletter.resource';
 import { OrganizationMemberService } from '#app/organizationMember/organization-member.service';
 import { UserService } from '#app/user/user.service';
+import { LegalAgreementService } from '#app/legal/legal-agreement.service';
+import { LegalDocumentVersionResource } from '#app/legal/legal.resource';
 import {
   OrganizationReviewPendingMessage,
   OrganizationVerifiedMessage,
@@ -33,6 +35,8 @@ export class OrganizationController extends BaseController {
     @inject(OrganizationMemberService)
     private readonly organizationMemberService: OrganizationMemberService,
     @inject(UserService) private readonly userService: UserService,
+    @inject(LegalAgreementService)
+    private readonly agreementService: LegalAgreementService,
   ) {
     super();
   }
@@ -197,6 +201,30 @@ export class OrganizationController extends BaseController {
     }
 
     res.resource(await this.toDetailsResource(updated));
+  }
+
+  /** The agreements in force that the organization has not accepted yet. */
+  async pendingAgreements(req: Request, res: Response) {
+    const organization = req.modelOrFail('organization');
+
+    const pending = await this.agreementService.getPending(organization.id);
+
+    res.resource(LegalDocumentVersionResource.collection(pending));
+  }
+
+  async acceptAgreements(req: Request, res: Response) {
+    const organization = req.modelOrFail('organization');
+    const {
+      body: { acceptedVersionIds },
+    } = await req.validate(validator.acceptAgreements);
+
+    await this.agreementService.accept(
+      organization,
+      req.authUserId(),
+      acceptedVersionIds,
+    );
+
+    res.status(httpStatus.NO_CONTENT).send();
   }
 
   async destroy(req: Request, res: Response) {

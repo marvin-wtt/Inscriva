@@ -4,13 +4,29 @@ Inscriva is built around a few things that belong to each other. Knowing how
 they fit together explains most of what you see in the app: who can open what,
 why an event is or isn't visible, and where a setting lives.
 
-```
-Instance  (one installation, e.g. events.example.org)
- └─ Organization  (the legal entity: a club, an association, a school)
-     ├─ Events        (camps, seminars, workshops …)
-     │   └─ Registrations
-     └─ Newsletters
-         └─ Subscribers
+```mermaid
+flowchart TB
+  admins(["Administrators"])
+  account(["Your account"])
+
+  subgraph instance["Instance"]
+    subgraph org["Organization"]
+      events["Events"]
+      newsletters["Newsletters"]
+      registrations["Registrations"]
+      subscribers["Subscribers"]
+      events --> registrations
+      newsletters --> subscribers
+    end
+  end
+
+  admins -. verify .-> org
+  account -- member --> org
+  account -- team --> events
+  account -- team --> newsletters
+
+  participant(["Participants"]) -- register --> registrations
+  reader(["Readers"]) -- subscribe --> subscribers
 ```
 
 ## Instance
