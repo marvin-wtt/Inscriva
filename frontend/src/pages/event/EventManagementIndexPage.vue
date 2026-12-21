@@ -397,7 +397,9 @@ function onCreateEvent() {
 
 .results-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  /* As in EventCardSection, so the skeletons match the cards. Wide enough for
+     a two-line title; `min()` keeps one full-width column on narrow phones. */
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
   gap: 16px;
   align-items: stretch;
 
