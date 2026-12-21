@@ -1,12 +1,15 @@
 <template>
-  <q-card class="mgmt-card">
-    <!-- Header: monogram, title, timing, overflow -->
+  <!-- The whole card opens the event; the header is its link for keyboards
+       and screen readers, so the menu button isn't nested inside a link. -->
+  <q-card
+    class="mgmt-card"
+    @click="openEvent"
+  >
     <div
       class="mgmt-card__head"
       role="link"
       tabindex="0"
       :aria-label="to(event.name)"
-      @click="openEvent"
       @keyup.enter="openEvent"
     >
       <event-avatar
@@ -106,23 +109,6 @@
         class="mgmt-card__status"
       />
     </div>
-
-    <!-- Quick navigation -->
-    <div
-      v-if="quickLinks.length"
-      class="mgmt-card__nav"
-    >
-      <q-btn
-        v-for="link in quickLinks"
-        :key="link.key"
-        class="mgmt-card__nav-btn"
-        :icon="link.icon"
-        :label="link.label"
-        no-caps
-        unelevated
-        @click="go(link.name)"
-      />
-    </div>
   </q-card>
 </template>
 
@@ -134,11 +120,9 @@ import { useI18n } from 'vue-i18n';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { copyToClipboard, useQuasar } from 'quasar';
 import type { Event } from '@inscriva/common/entities';
-import type { ScopePermission } from '@inscriva/common/permissions';
 import { sumGroupValues, zonedInstant } from '@inscriva/common/utils';
 import { computed, ref } from 'vue';
 import EventRegistrationStatusChip from '@/components/event/EventRegistrationStatusChip.vue';
-import { usePermissions } from '@/composables/permissions';
 import { useEventArchive } from '@/composables/eventArchive';
 
 const { setArchived } = useEventArchive();
@@ -146,7 +130,6 @@ const router = useRouter();
 const quasar = useQuasar();
 const { t, locale } = useI18n();
 const { to } = useObjectTranslation();
-const { canFor } = usePermissions();
 
 const { event } = defineProps<{
   event: Event;
@@ -261,34 +244,6 @@ const shareWarning = computed<string | null>(() => {
   }
 });
 
-interface QuickLink {
-  key: string;
-  icon: string;
-  label: string;
-  name: string;
-  permission: ScopePermission<'event'>;
-}
-
-const quickLinks = computed<QuickLink[]>(() => {
-  const links: QuickLink[] = [
-    {
-      key: 'dashboard',
-      icon: 'dashboard',
-      label: t('nav.dashboard'),
-      name: 'management.event.dashboard',
-      permission: 'event.registrations.view',
-    },
-    {
-      key: 'participants',
-      icon: 'groups',
-      label: t('nav.participants'),
-      name: 'management.event.participants',
-      permission: 'event.registrations.view',
-    },
-  ];
-  return links.filter((link) => canFor(event.id, link.permission));
-});
-
 function go(name: string) {
   void router.push({ name, params: { eventId: event.id } });
 }
@@ -348,6 +303,7 @@ function archiveAction(archived: boolean) {
 
   background: var(--md3-surface-container);
   box-shadow: none;
+  cursor: pointer;
 
   transition:
     box-shadow 0.2s cubic-bezier(0.2, 0, 0, 1),
@@ -368,7 +324,6 @@ function archiveAction(archived: boolean) {
 
   margin: -4px -4px 0 0;
   border-radius: 12px;
-  cursor: pointer;
 }
 
 .mgmt-card__head:focus-visible {
@@ -450,8 +405,7 @@ function archiveAction(archived: boolean) {
   flex-direction: column;
   gap: 10px;
 
-  /* Pin the lower block (capacity + status + nav) to the bottom so cards
-     stay aligned even when the title or timing wraps to two lines */
+  /* Pinned to the bottom so cards stay aligned when the title wraps */
   margin-top: auto;
 }
 
@@ -510,38 +464,9 @@ function archiveAction(archived: boolean) {
 .mgmt-card__status {
   align-self: flex-start;
 }
-
-/* Quick navigation */
-.mgmt-card__nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-
-  padding-top: 14px;
-  border-top: 1px solid var(--md3-outline-variant);
-}
-
-.mgmt-card__nav-btn {
-  flex: 1 1 auto;
-
-  border-radius: 10px;
-
-  background: var(--md3-surface-container-high);
-  color: var(--md3-on-surface);
-
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.mgmt-card__nav-btn:hover {
-  background: var(--md3-surface-container-highest);
-}
 </style>
 
 <i18n lang="yaml" locale="en">
-nav:
-  dashboard: 'Dashboard'
-  participants: 'Participants'
 capacity:
   label: 'Participants'
 phase:
@@ -559,9 +484,6 @@ notification:
 </i18n>
 
 <i18n lang="yaml" locale="de">
-nav:
-  dashboard: 'Dashboard'
-  participants: 'Teilnehmende'
 capacity:
   label: 'Teilnehmende'
 phase:
@@ -579,9 +501,6 @@ notification:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-nav:
-  dashboard: 'Tableau de bord'
-  participants: 'Participants'
 capacity:
   label: 'Participants'
 phase:
@@ -601,9 +520,6 @@ notification:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-nav:
-  dashboard: 'Panel'
-  participants: 'Uczestnicy'
 capacity:
   label: 'Uczestnicy'
 phase:
@@ -621,9 +537,6 @@ notification:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-nav:
-  dashboard: 'Přehled'
-  participants: 'Účastníci'
 capacity:
   label: 'Účastníci'
 phase:

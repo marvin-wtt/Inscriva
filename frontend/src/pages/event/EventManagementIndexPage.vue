@@ -9,7 +9,8 @@
       <page-header
         class="event-mgmt__header"
         :title="t('title')"
-        :subtitle="t('subtitle')"
+        :subtitle="quasar.screen.xs ? undefined : t('subtitle')"
+        :inline-actions="quasar.screen.xs"
       >
         <template #actions>
           <q-btn
@@ -27,6 +28,23 @@
         </template>
       </page-header>
 
+      <q-input
+        v-if="showSearch"
+        v-model="search"
+        :placeholder="t('search.placeholder')"
+        class="event-mgmt__search"
+        outlined
+        rounded
+        dense
+        clearable
+        debounce="150"
+        data-test="event-search"
+      >
+        <template #prepend>
+          <q-icon name="search" />
+        </template>
+      </q-input>
+
       <!-- Loading -->
       <div
         v-if="loading"
@@ -38,83 +56,36 @@
         />
       </div>
 
-      <!-- Archive -->
-      <section
-        v-else-if="activeView === 'archived'"
-        class="event-mgmt__archive"
-        data-test="event-archive"
-      >
-        <div class="row items-center no-wrap q-gutter-x-sm">
-          <q-btn
-            icon="arrow_back"
-            :aria-label="t('action.backToActive')"
-            flat
-            round
-            dense
-            data-test="event-archive-back"
-            @click="view = 'active'"
-          />
-          <div class="text-subtitle1 text-weight-medium">
-            {{ t('view.archived') }}
-          </div>
-          <q-badge
-            rounded
-            class="event-mgmt__count"
-            :label="archivedEvents.length"
-          />
-        </div>
-        <div class="event-mgmt__subtitle text-body2 q-mt-xs">
-          {{ t('group.archivedHint') }}
-        </div>
-        <div class="results-grid">
-          <event-management-card
-            v-for="event in archivedEvents"
-            :key="event.id"
-            :event
-          />
-        </div>
-      </section>
-
-      <!-- Empty: no events at all, or every event is archived -->
+      <!-- Empty: no events at all, or nothing matches the search -->
       <div
-        v-else-if="groups.length === 0"
+        v-else-if="noEvents || noMatches"
         class="event-mgmt__empty column items-center justify-center"
         data-test="event-empty"
       >
         <q-icon
-          :name="hasArchived ? 'inventory_2' : 'cabin'"
+          :name="noEvents ? 'cabin' : 'search_off'"
           size="64px"
           class="event-mgmt__empty-icon"
         />
-        <div class="text-h6 q-mt-md">
-          {{ hasArchived ? t('allArchived.title') : t('empty.title') }}
+        <div class="text-h6 q-mt-md text-center">
+          {{ noEvents ? t('empty.title') : t('noMatches.title') }}
         </div>
         <div class="event-mgmt__subtitle text-body2 q-mt-xs text-center">
-          {{ hasArchived ? t('allArchived.message') : t('empty.message') }}
+          {{ noEvents ? t('empty.message') : t('noMatches.message') }}
         </div>
-        <div class="row q-gutter-sm justify-center q-mt-lg">
-          <q-btn
-            :label="t('action.create')"
-            color="primary"
-            icon="add"
-            unelevated
-            no-caps
-            rounded
-            @click="onCreateEvent()"
-          />
-          <q-btn
-            v-if="hasArchived"
-            :label="t('action.showArchive')"
-            icon="inventory_2"
-            flat
-            no-caps
-            rounded
-            @click="view = 'archived'"
-          />
-        </div>
+        <q-btn
+          v-if="noEvents"
+          :label="t('action.create')"
+          color="primary"
+          icon="add"
+          class="q-mt-lg"
+          unelevated
+          no-caps
+          rounded
+          @click="onCreateEvent()"
+        />
       </div>
 
-      <!-- Timeline groups -->
       <template v-else>
         <event-card-section
           v-for="group in groups"
@@ -124,24 +95,77 @@
           :events="group.events"
         />
 
-        <!-- Quiet way into the archive, below everything that is active -->
         <div
-          v-if="hasArchived"
-          class="event-mgmt__archive-link"
+          v-if="allArchived"
+          class="event-mgmt__all-archived row items-center no-wrap q-gutter-x-md"
+          data-test="event-all-archived"
         >
-          <q-btn
-            :label="
-              t('action.showArchiveCount', { count: archivedEvents.length })
-            "
-            icon="inventory_2"
-            icon-right="chevron_right"
-            flat
-            no-caps
-            rounded
-            data-test="event-archive-open"
-            @click="view = 'archived'"
+          <q-icon
+            name="inventory_2"
+            size="32px"
+            class="event-mgmt__empty-icon"
           />
+          <div class="col">
+            <div class="text-subtitle1 text-weight-medium">
+              {{ t('allArchived.title') }}
+            </div>
+            <div class="event-mgmt__subtitle text-body2">
+              {{ t('allArchived.message') }}
+            </div>
+          </div>
         </div>
+
+        <!-- Archive: collapsed below everything active, by year -->
+        <section
+          v-if="archivedEvents.length > 0"
+          class="event-mgmt__archive"
+          data-test="event-archive"
+        >
+          <!-- A search always shows its archived matches: no toggle then -->
+          <component
+            :is="searching ? 'div' : QBtn"
+            v-bind="searching ? {} : archiveToggleProps"
+            class="event-mgmt__archive-toggle"
+            data-test="event-archive-toggle"
+            @click="toggleArchive()"
+          >
+            <div class="row items-center no-wrap q-gutter-x-sm">
+              <q-icon
+                name="inventory_2"
+                size="20px"
+                class="event-mgmt__archive-icon"
+              />
+              <div class="text-subtitle1 text-weight-medium">
+                {{ t('view.archived') }}
+              </div>
+              <q-badge
+                rounded
+                class="event-mgmt__count"
+                :label="archivedEvents.length"
+              />
+              <q-icon
+                v-if="!searching"
+                name="expand_more"
+                size="20px"
+                class="event-mgmt__chevron"
+                :class="{ 'event-mgmt__chevron--open': archiveExpanded }"
+              />
+            </div>
+          </component>
+
+          <template v-if="archiveExpanded">
+            <div class="event-mgmt__subtitle text-body2 q-mt-xs">
+              {{ t('group.archivedHint') }}
+            </div>
+            <event-card-section
+              v-for="year in archivedByYear"
+              :key="year.year"
+              :header="year.year"
+              :events="year.events"
+              data-test="event-archive-year"
+            />
+          </template>
+        </section>
       </template>
     </div>
   </page-state-handler>
@@ -156,14 +180,17 @@ import { useAssignedEventsStore } from '@/stores/assigned-events-store';
 import { storeToRefs } from 'pinia';
 import EventCardSection from '@/components/event/index/EventCardSection.vue';
 import EventCardSkeleton from '@/components/event/index/EventCardSkeleton.vue';
-import EventManagementCard from '@/components/event/index/EventManagementCard.vue';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import { isEventArchived, phaseOf, type EventPhase } from '@/utils/eventPhase';
-import { useQuasar } from 'quasar';
+import { QBtn, useQuasar } from 'quasar';
+import { useRoute, useRouter } from 'vue-router';
+import { eventMatches } from '@/utils/eventSearch';
 import { useCreateEventFlow } from '@/composables/createEventFlow';
 
 const { t } = useI18n();
 const quasar = useQuasar();
+const route = useRoute();
+const router = useRouter();
 const assignedEventsStore = useAssignedEventsStore();
 const { createEvent } = useCreateEventFlow();
 
@@ -184,16 +211,34 @@ interface Group {
   events: Event[];
 }
 
-const groups = computed<Group[]>(() => {
-  const all = (events.value ?? []).filter((event) => !isEventArchived(event));
+// Below this, the whole list fits on a screen or two.
+const SEARCH_THRESHOLD = 8;
 
-  const ongoing = all
+const allEvents = computed<Event[]>(() => events.value ?? []);
+const showSearch = computed<boolean>(
+  () => allEvents.value.length > SEARCH_THRESHOLD,
+);
+
+const search = ref<string | null>('');
+const searching = computed<boolean>(
+  () => showSearch.value && !!search.value?.trim(),
+);
+const visibleEvents = computed<Event[]>(() =>
+  searching.value
+    ? allEvents.value.filter((event) => eventMatches(event, search.value ?? ''))
+    : allEvents.value,
+);
+
+const groups = computed<Group[]>(() => {
+  const active = visibleEvents.value.filter((event) => !isEventArchived(event));
+
+  const ongoing = active
     .filter((event) => phaseOf(event) === 'ongoing')
     .toSorted(byStartAsc);
-  const upcoming = all
+  const upcoming = active
     .filter((event) => phaseOf(event) === 'upcoming')
     .toSorted(byStartAsc);
-  const ended = all
+  const ended = active
     .filter((event) => phaseOf(event) === 'ended')
     .toSorted(byStartDesc);
 
@@ -219,20 +264,52 @@ const groups = computed<Group[]>(() => {
   ].filter((group) => group.events.length > 0);
 });
 
-const archivedEvents = computed<Event[]>(() => {
-  return (events.value ?? []).filter(isEventArchived).toSorted(byStartDesc);
+const archivedEvents = computed<Event[]>(() =>
+  visibleEvents.value.filter(isEventArchived).toSorted(byStartDesc),
+);
+
+// `startAt` is a naive local datetime, so its first four characters are the year.
+const archivedByYear = computed<{ year: string; events: Event[] }[]>(() => {
+  const years = Map.groupBy(archivedEvents.value, (event) =>
+    event.startAt.slice(0, 4),
+  );
+  return [...years].map(([year, events]) => ({ year, events }));
 });
 
-const hasArchived = computed<boolean>(() => archivedEvents.value.length > 0);
-
-type View = 'active' | 'archived';
-
-// Only the user's choice is stored; the archive view falls back to the active
-// one once its last event is unarchived.
-const view = ref<View>('active');
-const activeView = computed<View>(() =>
-  view.value === 'archived' && hasArchived.value ? 'archived' : 'active',
+const noEvents = computed<boolean>(() => allEvents.value.length === 0);
+const noMatches = computed<boolean>(
+  () => searching.value && visibleEvents.value.length === 0,
 );
+const allArchived = computed<boolean>(
+  () => !searching.value && groups.value.length === 0,
+);
+
+// In the URL, so coming back from an archived event finds the archive open.
+// Only the user's choice is stored; with no active events it opens by itself.
+const archiveChoice = computed<boolean | undefined>(() => {
+  const value = route.query.archive;
+  return value === '1' ? true : value === '0' ? false : undefined;
+});
+const archiveExpanded = computed<boolean>(
+  () => searching.value || (archiveChoice.value ?? allArchived.value),
+);
+
+const archiveToggleProps = computed(() => ({
+  flat: true,
+  noCaps: true,
+  rounded: true,
+  align: 'left' as const,
+  ariaExpanded: archiveExpanded.value,
+}));
+
+function toggleArchive() {
+  if (searching.value) {
+    return;
+  }
+  void router.replace({
+    query: { ...route.query, archive: archiveExpanded.value ? '0' : '1' },
+  });
+}
 
 function byStartAsc(a: Event, b: Event) {
   return new Date(a.startAt).getTime() - new Date(b.startAt).getTime();
@@ -257,21 +334,53 @@ function onCreateEvent() {
   margin-top: 1rem;
 }
 
+/* The search and section headers below are bare too: share their left edge */
+.event-mgmt .event-mgmt__header {
+  padding-left: 0;
+}
+
 .event-mgmt__subtitle {
   color: var(--md3-on-surface-variant);
 }
 
+.event-mgmt__search {
+  max-width: 360px;
+  margin-top: 20px;
+}
+
+@media (max-width: 599.98px) {
+  .event-mgmt__search {
+    max-width: none;
+    margin-top: 12px;
+  }
+}
+
 .event-mgmt__archive {
-  margin-top: 28px;
+  margin-top: 40px;
 }
 
-.event-mgmt__archive .results-grid {
-  margin-top: 16px;
+/* Lines the label up with the section headers above */
+.event-mgmt__archive-toggle {
+  margin-left: -12px;
+  padding: 4px 12px;
 }
 
-.event-mgmt__archive-link {
-  margin-top: 32px;
+.event-mgmt__archive-icon {
   color: var(--md3-on-surface-variant);
+}
+
+.event-mgmt__chevron {
+  color: var(--md3-on-surface-variant);
+  transition: transform 0.2s;
+}
+
+.event-mgmt__chevron--open {
+  transform: rotate(180deg);
+}
+
+.event-mgmt__all-archived {
+  margin-top: 28px;
+  padding: 16px;
 }
 
 .event-mgmt__count {
@@ -288,7 +397,9 @@ function onCreateEvent() {
 
 .results-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  /* As in EventCardSection, so the skeletons match the cards. Wide enough for
+     a two-line title; `min()` keeps one full-width column on narrow phones. */
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
   gap: 16px;
   align-items: stretch;
 
@@ -317,15 +428,17 @@ view:
   archived: 'Archived'
 action:
   create: 'Create event'
-  showArchive: 'Show archive'
-  showArchiveCount: 'Archived events ({count})'
-  backToActive: 'Back to active events'
 empty:
   title: 'No events yet'
   message: 'Create your first event to start managing registrations, rooms and program.'
 allArchived:
   title: 'No active events'
-  message: 'All your events are archived. Create a new event, or find past ones in the archive.'
+  message: 'All your events are archived. Create a new one, or open a past one from the archive below.'
+search:
+  placeholder: 'Search events'
+noMatches:
+  title: 'No matching events'
+  message: 'Try another name, place or organization.'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -340,15 +453,17 @@ view:
   archived: 'Archiviert'
 action:
   create: 'Veranstaltung erstellen'
-  showArchive: 'Archiv anzeigen'
-  showArchiveCount: 'Archivierte Veranstaltungen ({count})'
-  backToActive: 'Zurück zu aktiven Veranstaltungen'
 empty:
   title: 'Noch keine Veranstaltungen'
   message: 'Erstelle deine erste Veranstaltung, um Anmeldungen, Räume und Programm zu verwalten.'
 allArchived:
   title: 'Keine aktiven Veranstaltungen'
-  message: 'Alle deine Veranstaltungen sind archiviert. Erstelle eine neue Veranstaltung oder finde vergangene im Archiv.'
+  message: 'Alle deine Veranstaltungen sind archiviert. Erstelle eine neue oder öffne eine vergangene im Archiv unten.'
+search:
+  placeholder: 'Veranstaltungen suchen'
+noMatches:
+  title: 'Keine passenden Veranstaltungen'
+  message: 'Versuch es mit einem anderen Namen, Ort oder einer anderen Organisation.'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -363,15 +478,17 @@ view:
   archived: 'Archivés'
 action:
   create: 'Créer un événement'
-  showArchive: 'Voir les archives'
-  showArchiveCount: 'Événements archivés ({count})'
-  backToActive: 'Retour aux événements actifs'
 empty:
   title: 'Aucun événement pour le moment'
   message: 'Créez votre premier événement pour gérer les inscriptions, les chambres et le programme.'
 allArchived:
   title: 'Aucun événement actif'
-  message: 'Tous vos événements sont archivés. Créez un nouvel événement ou retrouvez les précédents dans les archives.'
+  message: 'Tous vos événements sont archivés. Créez-en un nouveau ou ouvrez un événement passé dans les archives ci-dessous.'
+search:
+  placeholder: 'Rechercher des événements'
+noMatches:
+  title: 'Aucun événement correspondant'
+  message: 'Essayez un autre nom, lieu ou organisation.'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -386,15 +503,17 @@ view:
   archived: 'Zarchiwizowane'
 action:
   create: 'Utwórz wydarzenie'
-  showArchive: 'Pokaż archiwum'
-  showArchiveCount: 'Zarchiwizowane wydarzenia ({count})'
-  backToActive: 'Wróć do aktywnych wydarzeń'
 empty:
   title: 'Brak wydarzeń'
   message: 'Utwórz swoje pierwsze wydarzenie, aby zarządzać zapisami, pokojami i programem.'
 allArchived:
   title: 'Brak aktywnych wydarzeń'
-  message: 'Wszystkie Twoje wydarzenia są zarchiwizowane. Utwórz nowe wydarzenie lub znajdź poprzednie w archiwum.'
+  message: 'Wszystkie Twoje wydarzenia są zarchiwizowane. Utwórz nowe lub otwórz wcześniejsze w archiwum poniżej.'
+search:
+  placeholder: 'Szukaj wydarzeń'
+noMatches:
+  title: 'Brak pasujących wydarzeń'
+  message: 'Spróbuj innej nazwy, miejsca lub organizacji.'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -409,13 +528,15 @@ view:
   archived: 'Archivované'
 action:
   create: 'Vytvořit akci'
-  showArchive: 'Zobrazit archiv'
-  showArchiveCount: 'Archivované akce ({count})'
-  backToActive: 'Zpět na aktivní akce'
 empty:
   title: 'Zatím žádné akce'
   message: 'Vytvořte svou první akci a začněte spravovat registrace, pokoje a program.'
 allArchived:
   title: 'Žádné aktivní akce'
-  message: 'Všechny vaše akce jsou archivované. Vytvořte novou akci nebo najděte dřívější v archivu.'
+  message: 'Všechny vaše akce jsou archivované. Vytvořte novou nebo otevřete dřívější v archivu níže.'
+search:
+  placeholder: 'Hledat akce'
+noMatches:
+  title: 'Žádné odpovídající akce'
+  message: 'Zkuste jiný název, místo nebo organizaci.'
 </i18n>

@@ -9,6 +9,8 @@ import {
 import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
 import { generateAccessToken } from './utils/token.js';
+import { resolve } from '#core/ioc/container';
+import { FeaturePauseService } from '#app/featurePause/feature-pause.service';
 
 describe('/api/v1/admin/overview', () => {
   const createAdminWithToken = async () => {
@@ -94,7 +96,25 @@ describe('/api/v1/admin/overview', () => {
         files: {
           total: expect.any(Number),
         },
+        features: {
+          paused: expect.any(Number),
+        },
       });
+    });
+
+    it('should count paused features', async () => {
+      const { accessToken } = await createAdminWithToken();
+      await prisma.featurePause.createMany({
+        data: [{ feature: 'signup' }, { feature: 'uploads' }],
+      });
+      resolve(FeaturePauseService).invalidate();
+
+      const { body } = await request()
+        .get('/api/v1/admin/overview')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
+      expect(body.data.features.paused).toBe(2);
     });
 
     it('should count users by verification status', async () => {

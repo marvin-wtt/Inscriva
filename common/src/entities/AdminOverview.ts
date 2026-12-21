@@ -29,4 +29,7 @@ export interface AdminOverview {
   files: {
     total: number;
   };
+  features: {
+    paused: number;
+  };
 }

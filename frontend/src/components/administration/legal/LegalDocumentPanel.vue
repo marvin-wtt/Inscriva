@@ -3,7 +3,41 @@
        up and below it on phones. -->
   <div class="row q-col-gutter-lg">
     <div class="col-12 col-md-8 column no-wrap document-panel">
+      <q-skeleton
+        v-if="isLoading"
+        type="rect"
+        class="col rounded-md"
+      />
+      <div
+        v-else-if="error || !versions"
+        class="col column items-center justify-center q-gutter-y-sm text-center"
+        data-test="legal-document-error"
+      >
+        <q-icon
+          name="error_outline"
+          size="48px"
+          color="error"
+        />
+        <div class="text-body1">{{ t('error.title') }}</div>
+        <div
+          v-if="error"
+          class="text-body2 text-on-surface-variant"
+        >
+          {{ error }}
+        </div>
+        <m-btn
+          :label="t('error.retry')"
+          icon="refresh"
+          color="primary"
+          rounded
+          unelevated
+          no-caps
+          @click="load()"
+        />
+      </div>
+      <!-- Mounted only once the versions are in: it takes its text at setup. -->
       <legal-document-editor
+        v-else
         class="col"
         ref="editorRef"
         :content="current?.content ?? null"
@@ -19,7 +53,29 @@
     <div class="col-12 col-md-4">
       <div class="text-subtitle2 q-mb-sm">{{ t('history') }}</div>
       <q-list
-        v-if="versions.length > 0"
+        v-if="isLoading"
+        bordered
+        separator
+        class="rounded-md"
+      >
+        <q-item
+          v-for="n in 3"
+          :key="n"
+        >
+          <q-item-section>
+            <q-skeleton
+              type="text"
+              width="40%"
+            />
+            <q-skeleton
+              type="text"
+              width="25%"
+            />
+          </q-item-section>
+        </q-item>
+      </q-list>
+      <q-list
+        v-else-if="versions && versions.length > 0"
         bordered
         separator
         class="rounded-md"
@@ -69,7 +125,7 @@
         </q-item>
       </q-list>
       <div
-        v-else
+        v-else-if="versions"
         class="text-body2 text-on-surface-variant"
       >
         {{ t('none') }}
@@ -84,6 +140,7 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import LegalDocumentEditor from '@/components/administration/legal/LegalDocumentEditor.vue';
 import { useLegalService } from '@/services/LegalService';
+import { useResource } from '@/composables/resource';
 import {
   LEGAL_AGREEMENT_TYPES,
   type LegalDocumentType,
@@ -127,8 +184,16 @@ function download(version: LegalDocumentVersion) {
   window.location.assign(getDocumentPdfUrl(type, version.id, locale.value));
 }
 
-const versions = ref<LegalDocumentVersion[]>([]);
-const current = computed(() => versions.value[0]);
+const {
+  data: versions,
+  isLoading,
+  error,
+  load,
+  reload,
+} = useResource<LegalDocumentVersion[]>({
+  fetch: () => fetchDocumentVersions(type),
+});
+const current = computed(() => versions.value?.[0]);
 const editorRef = ref<InstanceType<typeof LegalDocumentEditor> | null>(null);
 const isModified = computed(() => editorRef.value?.isModified ?? false);
 
@@ -140,15 +205,12 @@ function formatDate(value: string) {
   });
 }
 
-async function load() {
-  versions.value = await fetchDocumentVersions(type);
-}
-
 // An emptied imprint or policy is published as an empty version; `required`
-// keeps an agreement from getting here empty.
+// keeps an agreement from getting here empty. The reload runs in the
+// background, so the editor stays mounted.
 async function onPublish(content: Translatable | null) {
   const version = await publishDocument(type, content);
-  await load();
+  await reload();
 
   return version.content;
 }
@@ -181,6 +243,9 @@ saveHint: 'Saving keeps the previous text in the history.'
 download: 'Download PDF'
 action:
   publish: 'Publish new version'
+error:
+  title: 'This document could not be loaded'
+  retry: 'Try again'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -193,6 +258,9 @@ saveHint: 'Beim Speichern bleibt der vorherige Text im Verlauf erhalten.'
 download: 'PDF herunterladen'
 action:
   publish: 'Neue Version veröffentlichen'
+error:
+  title: 'Das Dokument konnte nicht geladen werden'
+  retry: 'Erneut versuchen'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -205,6 +273,9 @@ saveHint: 'L’enregistrement conserve le texte précédent dans l’historique.
 download: 'Télécharger le PDF'
 action:
   publish: 'Publier une nouvelle version'
+error:
+  title: 'Impossible de charger ce document'
+  retry: 'Réessayer'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -217,6 +288,9 @@ saveHint: 'Zapisanie zachowuje poprzedni tekst w historii.'
 download: 'Pobierz PDF'
 action:
   publish: 'Opublikuj nową wersję'
+error:
+  title: 'Nie udało się wczytać tego dokumentu'
+  retry: 'Spróbuj ponownie'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -229,4 +303,7 @@ saveHint: 'Uložením zůstane předchozí text v historii.'
 download: 'Stáhnout PDF'
 action:
   publish: 'Zveřejnit novou verzi'
+error:
+  title: 'Dokument se nepodařilo načíst'
+  retry: 'Zkusit znovu'
 </i18n>

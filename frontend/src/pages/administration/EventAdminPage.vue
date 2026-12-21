@@ -1,5 +1,5 @@
 <template>
-  <page-state-handler :error>
+  <page-state-handler :error="pageError">
     <div class="admin-page column no-wrap fit">
       <admin-list-toolbar
         v-model:search="search"
@@ -155,6 +155,17 @@
             <row-actions :actions="rowActionsFn(props.row)" />
           </q-td>
         </template>
+        <template
+          v-if="error"
+          #bottom-row="{ cols }"
+        >
+          <admin-table-error-row
+            :error
+            :columns="cols.length"
+            :more="rows.length > 0"
+            @retry="retry"
+          />
+        </template>
       </q-table>
     </div>
   </page-state-handler>
@@ -170,6 +181,7 @@ import type {
 } from '@inscriva/common/entities';
 import { useI18n } from 'vue-i18n';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
+import AdminTableErrorRow from '@/components/administration/AdminTableErrorRow.vue';
 import AdminListToolbar from '@/components/administration/AdminListToolbar.vue';
 import RowActions, {
   type RowAction,
@@ -225,6 +237,8 @@ const {
   search,
   loading,
   error,
+  pageError,
+  retry,
   total,
   pagination,
   onVirtualScroll,
