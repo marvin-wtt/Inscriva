@@ -61,7 +61,6 @@
         v-for="index in 2"
         :key="index"
         height="56px"
-        class="rounded-xl"
       />
     </div>
     <div
@@ -219,9 +218,28 @@ function showDelete(note: EventNote) {
   border-radius: 2px;
 }
 
+/* Single-line, so a note is as wide as the card: Quasar's wrapping .column
+   sizes a line to its widest item, and a long unbroken preview (a URL)
+   pushed the note past the card's edge. */
 .note-list {
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 2px;
   padding: 0 12px 12px;
+}
+
+/* A connected list: large outer corners, small ones between the notes. */
+.note-list > * {
+  border-radius: 4px;
+}
+
+.note-list > :first-child {
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+}
+
+.note-list > :last-child {
+  border-bottom-left-radius: 20px;
+  border-bottom-right-radius: 20px;
 }
 </style>
 
