@@ -100,7 +100,6 @@ import AdministrationCard from '@/components/administration/AdministrationCard.v
 import AdministrationStatCard from '@/components/administration/AdministrationStatCard.vue';
 import { useAPIService } from '@/services/APIService';
 import { useResource } from '@/composables/resource';
-import { useFeaturePauseStore } from '@/stores/feature-pause-store';
 
 interface StatTile {
   key: string;
@@ -122,7 +121,6 @@ interface AttentionItem {
 const { t } = useI18n();
 const router = useRouter();
 const api = useAPIService();
-const featurePauseStore = useFeaturePauseStore();
 
 const {
   data: overview,
@@ -260,8 +258,9 @@ const attention = computed<AttentionItem[]>(() => {
     });
   }
 
-  // A pause is easy to forget once the incident is over.
-  const pausedCount = featurePauseStore.pauses.length;
+  // A pause is easy to forget once the incident is over. Counted in the
+  // overview, so it loads and fails with the rest of the page.
+  const pausedCount = data.features.paused;
   if (pausedCount > 0) {
     items.push({
       key: 'pausedFeatures',

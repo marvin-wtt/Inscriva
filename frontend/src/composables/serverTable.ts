@@ -70,7 +70,13 @@ export function useServerTable<TRow, TQuery>(
     // just the first one. Without the `hasMore` guard, `refresh()` below would
     // run — and its internal `scrollTo(prevToIndex)` fights the user's actual
     // scroll position, snapping the table back toward the top.
-    if (!list.hasMore.value || details.to < list.rows.value.length - 1) {
+    // After a failure the error row offers the retry, so scrolling doesn't
+    // fire the failing request again on every tick.
+    if (
+      !list.hasMore.value ||
+      list.error.value !== null ||
+      details.to < list.rows.value.length - 1
+    ) {
       return;
     }
 
