@@ -193,10 +193,12 @@ export class EventService extends BaseService {
       organization: {
         select: { id: true, name: true, verificationStatus: true },
       },
-      files: this.fileService.publicSlotFileInclude([
-        EVENT_LOGO_SLOT,
-        EVENT_BANNER_SLOT,
-      ]),
+      // The slot files: the logo and banner, and the documents a form links
+      // to, which are part of its version.
+      files: {
+        where: { field: { not: null } },
+        orderBy: { createdAt: 'desc' },
+      },
     } satisfies Prisma.EventInclude;
   }
 
@@ -646,21 +648,30 @@ const enrichFreePlaces = <
   ...calculateFreePlaces(event.maxParticipants, event.registrations),
 });
 
-// `files` (from `publicSlotFileInclude`) only ever tells us which of the
-// reserved slots have a ready, public file — collapse it to booleans here,
-// right where the query's intent is known, instead of forwarding the array
-// for every caller to reinterpret.
-const withMediaFlags = <
-  T extends { files: { id: string; field: string | null }[] },
->(
+const publicReady = (files: File[], slot: string) =>
+  files.some(
+    (file) =>
+      file.field === slot &&
+      file.uploadStatus === 'READY' &&
+      file.accessLevel === 'public',
+  );
+
+// The reserved slots collapse to whether each has a ready, public file;
+// `EventResource` addresses them by slot, not by id.
+const withMediaFlags = <T extends { files: File[] }>(
   event: T,
-): Omit<T, 'files'> & { hasLogo: boolean; hasBanner: boolean } => {
+): Omit<T, 'files'> & {
+  hasLogo: boolean;
+  hasBanner: boolean;
+  slotFiles: File[];
+} => {
   const { files, ...rest } = event;
 
   return {
     ...rest,
-    hasLogo: files.some((file) => file.field === EVENT_LOGO_SLOT),
-    hasBanner: files.some((file) => file.field === EVENT_BANNER_SLOT),
+    hasLogo: publicReady(files, EVENT_LOGO_SLOT),
+    hasBanner: publicReady(files, EVENT_BANNER_SLOT),
+    slotFiles: files,
   };
 };
 

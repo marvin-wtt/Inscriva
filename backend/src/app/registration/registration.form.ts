@@ -256,6 +256,11 @@ export class RegistrationForm {
     return this;
   }
 
+  /** The locale the form renders in; empty for the survey's default. */
+  get locale(): string {
+    return this.survey.locale;
+  }
+
   /** The response after the form's logic ran — computed values included. */
   get data(): Record<string, unknown> {
     return this.survey.data as Record<string, unknown>;

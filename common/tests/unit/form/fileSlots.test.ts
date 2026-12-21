@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { SurveyModel } from 'survey-core';
 import {
   fileSlotPath,
+  formFileSlots,
+  linkedFileSlots,
   prepareEventSurvey,
   proofRecords,
 } from '../../../src/form/index.js';
@@ -41,5 +43,36 @@ describe('prepareEventSurvey file links', () => {
     expect(proofRecords(model).consent_rules.title).toBe(
       'I accept the [rules](/api/v1/events/event-1/files/slots/rules/?locale=de-DE&group=fr).',
     );
+  });
+});
+
+describe('formFileSlots', () => {
+  it('finds each slot the form links to once, in any text', () => {
+    const form = {
+      title: { de: 'Siehe {_file.rules}', en: 'See {_file.rules}' },
+      elements: [{ type: 'html', html: '<a href="{_file.toc}">Terms</a>' }],
+    };
+
+    expect(formFileSlots(form)).toEqual(['rules', 'toc']);
+  });
+
+  it('ignores other placeholders', () => {
+    expect(formFileSlots({ title: '{event.logo} {first_name}' })).toEqual([]);
+  });
+});
+
+describe('linkedFileSlots', () => {
+  it('tells a slot apart from one whose name it starts', () => {
+    const text = `[rules](${fileSlotPath('event-1', 'rules2', { locale: 'de' })})`;
+
+    expect(linkedFileSlots([text], 'event-1', ['rules', 'rules2'])).toEqual([
+      'rules2',
+    ]);
+  });
+
+  it("ignores another event's link", () => {
+    const text = `[rules](${fileSlotPath('event-2', 'rules')})`;
+
+    expect(linkedFileSlots([text], 'event-1', ['rules'])).toEqual([]);
   });
 });

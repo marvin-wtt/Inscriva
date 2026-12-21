@@ -106,6 +106,7 @@ export function useRegistrationDecision() {
         component: RegistrationReviewDialog,
         componentProps: {
           registration,
+          eventId: event.value?.id,
           placesLeft: placesLeft(registration),
           hasTemplate: {
             ACCEPTED: acceptTemplate,

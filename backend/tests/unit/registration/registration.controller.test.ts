@@ -73,7 +73,7 @@ const event = {
 type RegistrationEntity = Prisma.RegistrationGetPayload<{
   include: {
     bed: { include: { room: true } };
-    files: { select: { id: true; field: true } };
+    files: { select: { id: true; field: true; originalName: true } };
   };
 }>;
 

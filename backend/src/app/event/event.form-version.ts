@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { Event } from '#generated/prisma/client';
+import type { Event, File } from '#generated/prisma/client';
+import { formFileSlots } from '@inscriva/common/form';
 
 // The event data a form shows or computes with (`setVariables`, file links,
 // `computeAmountDue`). Not the waiting list: it is compared for the
@@ -22,14 +23,22 @@ const FORM_INPUTS = [
 ] as const satisfies readonly (keyof Event)[];
 
 /**
- * Changes whenever the event's form, or the event data it shows, changes. The
- * registration page sends back the one it was opened with
- * (`RegistrationDisplayed.formVersion`).
+ * Changes whenever the event's form, the event data it shows, or a file it
+ * links to changes. The registration page sends back the one it was opened
+ * with (`RegistrationDisplayed.formVersion`).
  */
 export function formVersionOf(
-  event: Pick<Event, (typeof FORM_INPUTS)[number]>,
+  event: Pick<Event, (typeof FORM_INPUTS)[number]> & {
+    slotFiles: Pick<File, 'id' | 'field'>[];
+  },
 ): string {
-  const inputs = FORM_INPUTS.map((key) => event[key]);
+  // A replaced document is another one to agree to (architecture/stale-forms.md).
+  const slots = new Set(formFileSlots(event.form));
+  const linkedFiles = event.slotFiles
+    .filter((file) => file.field !== null && slots.has(file.field))
+    .map((file) => file.id)
+    .sort();
+  const inputs = [...FORM_INPUTS.map((key) => event[key]), linkedFiles];
 
   return createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
 }

@@ -89,6 +89,7 @@ export default {
       json: 'toutes les données dans un format lisible par machine',
       csv: 'tes réponses au formulaire, une par ligne',
       files: 'les fichiers envoyés avec l’inscription',
+      proof: 'les documents que tu as acceptés, tels qu’ils étaient affichés',
       emails: 'les e-mails qui t’ont été envoyés à ce sujet',
       contact:
         'Pour toute question sur tes données, adresse-toi à l’organisateur de l’événement.',

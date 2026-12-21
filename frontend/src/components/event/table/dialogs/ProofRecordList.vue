@@ -4,7 +4,7 @@
        wording too. -->
   <div class="column q-gutter-y-md">
     <section
-      v-for="{ path, record, shown, differs } in entries"
+      v-for="{ path, record, shown, differs, documents } in entries"
       :key="path"
       class="proof-record rounded-lg q-pa-md"
       :class="{ 'proof-record--differs': differs }"
@@ -23,6 +23,30 @@
 
       <template v-if="record">
         <proof-wording :wording="record" />
+
+        <!-- The documents its links opened, as kept on submission. -->
+        <div
+          v-if="documents.length"
+          class="row items-center q-gutter-x-sm q-mt-xs"
+        >
+          <span class="text-caption text-on-surface-variant">
+            {{ t('documents') }}
+          </span>
+          <m-btn
+            v-for="document in documents"
+            :key="document.id"
+            :label="document.name"
+            :href="api.getFileUrl(document.id)"
+            target="_blank"
+            rel="noopener"
+            icon="description"
+            color="primary"
+            text
+            no-caps
+            size="sm"
+            data-test="proof-record-document"
+          />
+        </div>
 
         <div class="q-mt-sm">
           <div
@@ -97,19 +121,48 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { ProofRecords, ProofWordings } from '@inscriva/common/entities';
+import type {
+  ProofFile,
+  ProofRecords,
+  ProofWordings,
+} from '@inscriva/common/entities';
 import {
   differingProofPaths,
+  proofTexts,
   proofWordings,
 } from '@inscriva/common/domain/registration';
+import { linkedFileSlots } from '@inscriva/common/form';
 import ProofWording from '@/components/event/table/dialogs/ProofWording.vue';
+import { useAPIService } from '@/services/APIService';
 
-const { records, displayed = null } = defineProps<{
+const {
+  records,
+  displayed = null,
+  eventId,
+  files = {},
+} = defineProps<{
   records: ProofRecords;
   displayed?: ProofWordings | null;
+  eventId?: string | undefined;
+  // The kept copies of the documents the records linked to, by slot.
+  files?: Record<string, ProofFile> | undefined;
 }>();
 
 const { t } = useI18n();
+const api = useAPIService();
+
+function documentsOf(path: string): ProofFile[] {
+  const record = records[path];
+  if (!record || !eventId) {
+    return [];
+  }
+
+  return linkedFileSlots(
+    proofTexts({ [path]: record }),
+    eventId,
+    Object.keys(files),
+  ).flatMap((slot) => files[slot] ?? []);
+}
 
 const entries = computed(() => {
   const differing = new Set(
@@ -126,6 +179,7 @@ const entries = computed(() => {
     record: records[path],
     shown: displayed?.[path],
     differs: differing.has(path),
+    documents: documentsOf(path),
   }));
 });
 </script>
@@ -158,6 +212,7 @@ differs: 'Shown differently to the registrant'
 shown: "As the registrant's browser showed it:"
 notShown: 'Not shown'
 notSaved: 'Not part of the saved form'
+documents: 'Document shown:'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -168,6 +223,7 @@ differs: 'Der angemeldeten Person anders angezeigt'
 shown: 'So hat der Browser der angemeldeten Person sie angezeigt:'
 notShown: 'Nicht angezeigt'
 notSaved: 'Nicht Teil des gespeicherten Formulars'
+documents: 'Angezeigtes Dokument:'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -178,6 +234,7 @@ differs: 'Affichée autrement à la personne inscrite'
 shown: "Telle que le navigateur de la personne inscrite l'a affichée :"
 notShown: 'Non affichée'
 notSaved: 'Ne fait pas partie du formulaire enregistré'
+documents: 'Document affiché :'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -188,6 +245,7 @@ differs: 'Wyświetlone inaczej osobie zgłaszającej'
 shown: 'Tak, jak wyświetliła je przeglądarka osoby zgłaszającej:'
 notShown: 'Nie wyświetlono'
 notSaved: 'Nie jest częścią zapisanego formularza'
+documents: 'Wyświetlony dokument:'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -198,4 +256,5 @@ differs: 'Přihlášené osobě zobrazeno jinak'
 shown: 'Jak ji zobrazil prohlížeč přihlášené osoby:'
 notShown: 'Nezobrazeno'
 notSaved: 'Není součástí uloženého formuláře'
+documents: 'Zobrazený dokument:'
 </i18n>

@@ -1,8 +1,15 @@
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { notRetentionPurged } from '#app/event/event.util';
-import { Prisma, type Registration } from '#generated/prisma/client.js';
-import type { EventWithFreePlaces } from '#app/event/event.types';
+import {
+  Prisma,
+  type File,
+  type Registration,
+} from '#generated/prisma/client.js';
+import type {
+  EventForRegistration,
+  EventWithFreePlaces,
+} from '#app/event/event.types';
 import { computeAmountDue } from '@inscriva/common/domain/payment';
 import { eventGroupFields } from '@inscriva/common/domain/event';
 import { assertAmountWithinLimit } from './registration.price-check.js';
@@ -16,7 +23,9 @@ import {
 import { BaseService } from '#core/base/BaseService';
 import {
   CUSTOM_FILE_FIELD_PREFIX,
+  PROOF_FILE_FIELD_PREFIX,
   customFileSlots,
+  linkedProofFiles,
 } from '#app/registration/registration.helper';
 import { registrationColumns } from '#app/registration/registration.columns';
 import { initialStatus } from '#app/registration/registration.status';
@@ -80,6 +89,8 @@ interface PreparedSubmission {
   /** The browser's proof wording where it differed: flags it for review. */
   displayedProof: ProofWordings | null;
   privacyStamp: PrivacyNoticeStamp;
+  /** The files the proof texts linked to, by slot, to be kept. */
+  proofFiles: Map<string, File>;
 }
 
 export type RegistrationUpdate = Omit<RegistrationUpdateData, 'customData'> & {
@@ -106,13 +117,19 @@ export class RegistrationService extends BaseService {
   /**
    * `files` is the read model for custom file slots: the slot assignments
    * live solely on the File rows (`field = 'custom:<slot>'`) and are projected
-   * into the resource's `files` record on read.
+   * into the resource's `files` record on read; the kept proof files are
+   * projected the same way.
    */
   private readonly registrationInclude = {
     bed: { include: { room: true } },
     files: {
-      select: { id: true, field: true },
-      where: { field: { startsWith: CUSTOM_FILE_FIELD_PREFIX } },
+      select: { id: true, field: true, originalName: true },
+      where: {
+        OR: [
+          { field: { startsWith: CUSTOM_FILE_FIELD_PREFIX } },
+          { field: { startsWith: PROOF_FILE_FIELD_PREFIX } },
+        ],
+      },
     },
   } satisfies Prisma.RegistrationInclude;
 
@@ -167,7 +184,10 @@ export class RegistrationService extends BaseService {
     return { total };
   }
 
-  async createRegistration(event: EventWithFreePlaces, input: NewRegistration) {
+  async createRegistration(
+    event: EventForRegistration,
+    input: NewRegistration,
+  ) {
     const submission = await this.prepareSubmission(event, input);
 
     const registration = await this.transaction(
@@ -213,9 +233,10 @@ export class RegistrationService extends BaseService {
    * Serializable.
    */
   private async prepareSubmission(
-    event: EventWithFreePlaces,
-    { form, group, displayed }: NewRegistration,
+    event: EventForRegistration,
+    input: NewRegistration,
   ): Promise<PreparedSubmission> {
+    const { form, group, displayed } = input;
     // Stored whether or not anyone is asked to pay: it is what this person
     // agreed to, at its group's price.
     const quotedAmount = computeAmountDue(event, form.paymentAmounts(), group);
@@ -248,6 +269,14 @@ export class RegistrationService extends BaseService {
       proof,
       displayedProof,
       privacyStamp: stamp,
+      // From the slot files the version was computed from, so what is kept
+      // is what the form linked to.
+      proofFiles: linkedProofFiles(
+        event,
+        proof,
+        form.locale || input.locale,
+        group,
+      ),
     };
   }
 
@@ -257,8 +286,14 @@ export class RegistrationService extends BaseService {
     submission: PreparedSubmission,
     assigned: Pick<Registration, 'status' | 'paymentReference'>,
   ): Prisma.RegistrationCreateInput {
-    const { columns, quotedAmount, proof, displayedProof, privacyStamp } =
-      submission;
+    const {
+      columns,
+      quotedAmount,
+      proof,
+      displayedProof,
+      privacyStamp,
+      proofFiles,
+    } = submission;
 
     return {
       ...columns,
@@ -279,10 +314,15 @@ export class RegistrationService extends BaseService {
         privacyStamp.eventPrivacyNoticeVersionId,
       ),
       event: { connect: { id: event.id } },
-      files: this.fileService.getFileConnectInput(
-        input.form.getFileIds(),
-        input.uploadSessionId,
-      ),
+      files: {
+        ...this.fileService.getFileConnectInput(
+          input.form.getFileIds(),
+          input.uploadSessionId,
+        ),
+        create: [...proofFiles].map(([slot, file]) =>
+          this.fileService.sharedCopyData(file, PROOF_FILE_FIELD_PREFIX + slot),
+        ),
+      },
     };
   }
 

@@ -85,6 +85,7 @@ export default {
       json: 'všechny údaje ve strojově čitelném formátu',
       csv: 'tvoje odpovědi ve formuláři, jedna na řádek',
       files: 'soubory nahrané s přihláškou',
+      proof: 'dokumenty, se kterými jsi souhlasil/a, tak jak byly zobrazeny',
       emails: 'e-maily, které ti k ní byly odeslány',
       contact: 'S dotazy k tvým údajům se obracej na pořadatele akce.',
     },

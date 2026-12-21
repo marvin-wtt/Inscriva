@@ -1,3 +1,10 @@
+import type { Event, File } from '#generated/prisma/client';
+import type { ProofFile, ProofRecords } from '@inscriva/common/entities';
+import { formFileSlots, linkedFileSlots } from '@inscriva/common/form';
+import { proofTexts } from '@inscriva/common/domain/registration';
+import { eventGroup } from '@inscriva/common/domain/event';
+import { pickSlotFile } from '#app/file/file.utils';
+
 /**
  * Field namespace on `File` rows for custom registration files
  * (`field = 'custom:<slot>'`). The File row is the single source of truth for
@@ -17,4 +24,61 @@ export function customFileSlots(
         : [],
     ),
   );
+}
+
+/**
+ * Field namespace for the copies of the files proof texts linked to
+ * (`field = 'proof:<slot>'`): the documents as shown, kept with the
+ * registration. A copy shares its event file's stored blob.
+ */
+export const PROOF_FILE_FIELD_PREFIX = 'proof:';
+
+/** The kept proof files by slot; other files are skipped. */
+export function proofFileSlots(
+  files: { id: string; field: string | null; originalName?: string }[],
+): Record<string, ProofFile> {
+  return Object.fromEntries(
+    files.flatMap((file) =>
+      file.field?.startsWith(PROOF_FILE_FIELD_PREFIX)
+        ? [
+            [
+              file.field.slice(PROOF_FILE_FIELD_PREFIX.length),
+              { id: file.id, name: file.originalName ?? '' },
+            ],
+          ]
+        : [],
+    ),
+  );
+}
+
+/**
+ * The event files the proof texts link to, by slot: what each link served
+ * when the form was submitted (`fileSlotPath`, `pickSlotFile`).
+ */
+export function linkedProofFiles<T extends File>(
+  event: Pick<Event, 'id' | 'form' | 'countries'> & { slotFiles: T[] },
+  proof: ProofRecords,
+  locale: string,
+  group: string | null,
+): Map<string, T> {
+  const slots = linkedFileSlots(
+    proofTexts(proof),
+    event.id,
+    formFileSlots(event.form),
+  );
+  const files = new Map<string, T>();
+  for (const slot of slots) {
+    // As the slot route resolves a link without a group.
+    const file = pickSlotFile(
+      event.slotFiles,
+      slot,
+      locale,
+      eventGroup(event, group),
+    );
+    if (file) {
+      files.set(slot, file);
+    }
+  }
+
+  return files;
 }

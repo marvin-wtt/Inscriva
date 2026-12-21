@@ -95,7 +95,12 @@ export {
   EVENT_BANNER_SLOT,
   FILE_VARIABLE,
 } from './files.js';
-export { fileSlotPath, type FileSlotOptions } from './fileSlots.js';
+export {
+  fileSlotPath,
+  formFileSlots,
+  linkedFileSlots,
+  type FileSlotOptions,
+} from './fileSlots.js';
 export {
   prepareEventSurvey,
   type EventSurvey,

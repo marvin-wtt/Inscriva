@@ -90,6 +90,7 @@ export default {
       json: 'all data in a machine-readable format',
       csv: 'your form answers, one per line',
       files: 'the files uploaded with the registration',
+      proof: 'the documents you agreed to, as they were shown',
       emails: 'the emails sent to you about it',
       contact: 'Questions about your data go to the organizer of the event.',
     },
