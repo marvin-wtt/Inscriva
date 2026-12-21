@@ -23,13 +23,22 @@ export function useLegalService() {
 
   async function fetchDocumentVersion(
     type: LegalDocumentType,
-    version: number,
+    id: string,
   ): Promise<LegalDocumentVersion> {
-    const response = await api.get(
-      `legal/${type}/versions/${version.toString()}/`,
-    );
+    const response = await api.get(`legal/${type}/versions/${id}/`);
 
     return response?.data?.data;
+  }
+
+  function getDocumentPdfUrl(
+    type: LegalDocumentType,
+    id: string,
+    locale: string,
+  ): string {
+    return api.getUri({
+      url: `legal/${type}/versions/${id}/pdf`,
+      params: { locale },
+    });
   }
 
   async function publishDocument(
@@ -45,6 +54,7 @@ export function useLegalService() {
     fetchCurrentDocuments,
     fetchDocumentVersions,
     fetchDocumentVersion,
+    getDocumentPdfUrl,
     publishDocument,
   };
 }

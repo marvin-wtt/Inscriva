@@ -74,23 +74,100 @@ describe(BASE, () => {
   });
 
   describe(`GET ${BASE}/:type/versions`, () => {
-    it('should list every version, newest first, and serve each', async () => {
+    it('should list every version to an administrator, newest first', async () => {
       await publish('PRIVACY_POLICY', { en: 'v1' });
       await publish('PRIVACY_POLICY', { en: 'v2' });
 
       const { body } = await request()
         .get(`${BASE}/PRIVACY_POLICY/versions`)
+        .auth(await tokenFor('ADMIN'), { type: 'bearer' })
         .expect(200);
       expect(
         body.data.map(({ version }: { version: number }) => version),
       ).toEqual([2, 1]);
+    });
 
-      const { body: first } = await request()
-        .get(`${BASE}/PRIVACY_POLICY/versions/1`)
+    it('should not list versions to anyone else', async () => {
+      await request().get(`${BASE}/PRIVACY_POLICY/versions`).expect(401);
+      await request()
+        .get(`${BASE}/PRIVACY_POLICY/versions`)
+        .auth(await tokenFor('USER'), { type: 'bearer' })
+        .expect(403);
+    });
+  });
+
+  describe(`GET ${BASE}/:type/versions/:id`, () => {
+    it('should serve an earlier version by its id, only under its own type', async () => {
+      const first = await publish('PRIVACY_POLICY', { en: 'v1' });
+      await publish('PRIVACY_POLICY', { en: 'v2' });
+      const id = first.body.data.id as string;
+
+      const { body } = await request()
+        .get(`${BASE}/PRIVACY_POLICY/versions/${id}`)
         .expect(200);
-      expect(first.data.content).toEqual({ en: 'v1' });
+      expect(body.data.content).toEqual({ en: 'v1' });
 
-      await request().get(`${BASE}/PRIVACY_POLICY/versions/3`).expect(404);
+      await request()
+        .get(`${BASE}/TERMS_OF_SERVICE/versions/${id}`)
+        .expect(404);
+    });
+
+    it('should respond with `400` for a version number', async () => {
+      await publish('PRIVACY_POLICY', { en: 'v1' });
+
+      await request().get(`${BASE}/PRIVACY_POLICY/versions/1`).expect(400);
+    });
+  });
+
+  describe(`GET ${BASE}/:type/versions/:id/pdf`, () => {
+    it('should serve a version as a cacheable PDF, keyed by its language', async () => {
+      const { body } = await publish('DATA_PROCESSING_AGREEMENT', {
+        en: 'DPA',
+        de: 'AVV',
+      });
+      const url = `${BASE}/DATA_PROCESSING_AGREEMENT/versions/${body.data.id}/pdf`;
+
+      const response = await request()
+        .get(url)
+        .query({ locale: 'de-DE' })
+        .expect(200)
+        .expect('Content-Type', 'application/pdf')
+        .expect('Content-Disposition', /data-processing-agreement-v1-de\.pdf/);
+      expect(response.headers['cache-control']).toContain('immutable');
+
+      await request()
+        .get(url)
+        .query({ locale: 'de' })
+        .set('If-None-Match', response.headers.etag as string)
+        .expect(304);
+      await request()
+        .get(url)
+        .query({ locale: 'fr' })
+        .set('If-None-Match', response.headers.etag as string)
+        .expect(200);
+    });
+
+    it('should respond with `404` for an emptied version but serve older ones', async () => {
+      const first = await publish('IMPRINT', { en: 'Imprint' });
+      const emptied = await publish('IMPRINT', null);
+
+      await request()
+        .get(`${BASE}/IMPRINT/versions/${emptied.body.data.id}/pdf`)
+        .query({ locale: 'en' })
+        .expect(404);
+      await request()
+        .get(`${BASE}/IMPRINT/versions/${first.body.data.id}/pdf`)
+        .query({ locale: 'en' })
+        .expect(200);
+    });
+
+    it('should respond with `400` for a locale the app does not ship', async () => {
+      const { body } = await publish('TERMS_OF_SERVICE', { en: 'Terms' });
+
+      await request()
+        .get(`${BASE}/TERMS_OF_SERVICE/versions/${body.data.id}/pdf`)
+        .query({ locale: 'es' })
+        .expect(400);
     });
   });
 

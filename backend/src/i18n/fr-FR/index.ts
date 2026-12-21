@@ -3,6 +3,7 @@ import auth from './auth/index.js';
 import email from './email/index.js';
 import feedback from './feedback/index.js';
 import finance from './finance/index.js';
+import legal from './legal/index.js';
 import manager from './manager/index.js';
 import newsletter from './newsletter/index.js';
 import organization from './organization/index.js';
@@ -20,6 +21,7 @@ export default {
   email,
   feedback,
   finance,
+  legal,
   manager,
   newsletter,
   organization,

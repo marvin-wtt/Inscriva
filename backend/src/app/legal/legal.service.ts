@@ -34,9 +34,9 @@ export class LegalService extends BaseService {
     return versions.filter((version) => version !== null);
   }
 
-  async getVersion(type: LegalDocumentType, version: number) {
-    return this.prisma.legalDocumentVersion.findUnique({
-      where: { type_version: { type, version } },
+  async getVersion(type: LegalDocumentType, id: string) {
+    return this.prisma.legalDocumentVersion.findFirst({
+      where: { id, type },
     });
   }
 

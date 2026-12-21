@@ -140,6 +140,49 @@ const quasar = useQuasar();
 // and comparing HTML it just produced itself.
 let isInternalUpdate = false;
 
+// Ctrl+Shift+V asks for plain text, so it is left alone.
+let plainPaste = false;
+
+function onKeyDown(_view: unknown, event: KeyboardEvent) {
+  plainPaste =
+    event.shiftKey &&
+    (event.ctrlKey || event.metaKey) &&
+    event.key.toLowerCase() === 'v';
+  return false;
+}
+
+// Code editors put highlighted HTML beside the source; the source is meant.
+const CODE_EDITOR_CLIPBOARD = 'vscode-editor-data';
+
+function onPaste(_view: unknown, event: ClipboardEvent) {
+  const data = event.clipboardData;
+  const text = data?.getData('text/plain');
+  const asPlainText = plainPaste;
+  plainPaste = false;
+
+  if (!editor.value || !data || !text || asPlainText) {
+    return false;
+  }
+  const marked = editor.value.markdown?.instance;
+  const hasHtml =
+    data.types.includes('text/html') &&
+    !data.types.includes(CODE_EDITOR_CLIPBOARD);
+  if (!marked || hasHtml) {
+    return false;
+  }
+
+  // Plain text pasted as Markdown keeps its lines; stored text stays standard.
+  const breaks = marked.defaults.breaks ?? false;
+  marked.setOptions({ breaks: true });
+  try {
+    return editor.value.commands.insertContent(text, {
+      contentType: 'markdown',
+    });
+  } finally {
+    marked.setOptions({ breaks });
+  }
+}
+
 const editor = useEditor({
   extensions: [
     StarterKit.configure({
@@ -157,7 +200,12 @@ const editor = useEditor({
     ...(markdown ? [Markdown.configure({ markedOptions: { gfm: true } })] : []),
   ],
   content: model.value,
-  ...(markdown ? { contentType: 'markdown' as const } : {}),
+  ...(markdown
+    ? {
+        contentType: 'markdown' as const,
+        editorProps: { handleKeyDown: onKeyDown, handlePaste: onPaste },
+      }
+    : {}),
   onUpdate: ({ editor }) => {
     // Normalise TipTap's empty document (`<p></p>`) to an empty string so an
     // untouched editor is not treated as content.
@@ -304,10 +352,27 @@ onBeforeUnmount(() => {
   color: var(--md3-on-surface-variant);
 }
 
+/* Section headings, sized as the legal page shows them; Quasar's global h2
+   scale is a display size. */
 .rich-text-editor__content :deep(.ProseMirror h2),
 .rich-text-editor__content :deep(.ProseMirror h3) {
   color: var(--md3-on-surface);
-  margin: 0.8em 0 0.4em;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: normal;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.rich-text-editor__content :deep(.ProseMirror h2) {
+  font-size: 1.5rem;
+}
+
+.rich-text-editor__content :deep(.ProseMirror h3) {
+  font-size: 1.25rem;
+}
+
+.rich-text-editor__content :deep(.ProseMirror > :first-child) {
+  margin-top: 0;
 }
 
 .rich-text-editor__content :deep(.ProseMirror a) {

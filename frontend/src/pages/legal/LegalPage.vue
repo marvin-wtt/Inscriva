@@ -19,10 +19,23 @@
       </h1>
 
       <div
-        v-if="versionCaption"
-        class="text-body2 text-on-surface-variant q-mb-lg"
+        v-if="versionCaption || pdfUrl"
+        class="row items-center justify-between q-gutter-sm q-mb-lg"
       >
-        {{ versionCaption }}
+        <div class="text-body2 text-on-surface-variant">
+          {{ versionCaption }}
+        </div>
+        <m-btn
+          v-if="pdfUrl"
+          :href="pdfUrl"
+          :label="t('download')"
+          icon="download"
+          color="primary"
+          outline
+          rounded
+          no-caps
+          data-test="legal-download-pdf"
+        />
       </div>
 
       <legal-placeholder v-if="html === null" />
@@ -55,13 +68,14 @@ import { useErrorExtractor } from '@/composables/errorText';
 
 const props = defineProps<{
   type: LegalDocumentType;
-  /** An earlier version; the current one when omitted. */
-  version?: number | undefined;
+  /** An earlier version's id; the current one when omitted. */
+  versionId?: string | undefined;
 }>();
 
 const { t, locale } = useI18n();
 const router = useRouter();
-const { fetchCurrentDocuments, fetchDocumentVersion } = useLegalService();
+const { fetchCurrentDocuments, fetchDocumentVersion, getDocumentPdfUrl } =
+  useLegalService();
 const { to } = useObjectTranslation();
 const { extractErrorText } = useErrorExtractor();
 
@@ -95,9 +109,15 @@ const versionCaption = computed<string | null>(() => {
   });
 });
 
+const pdfUrl = computed<string | null>(() =>
+  shown.value && html.value !== null
+    ? getDocumentPdfUrl(props.type, shown.value.id, locale.value)
+    : null,
+);
+
 async function fetchShown(type: LegalDocumentType) {
-  if (props.version !== undefined) {
-    return fetchDocumentVersion(type, props.version);
+  if (props.versionId !== undefined) {
+    return fetchDocumentVersion(type, props.versionId);
   }
 
   const current = await fetchCurrentDocuments();
@@ -113,7 +133,7 @@ useMeta(() => {
 });
 
 watch(
-  () => [props.type, props.version] as const,
+  () => [props.type, props.versionId] as const,
   ([type]) => loadDocument(type),
   {
     immediate: true,
@@ -192,6 +212,7 @@ back: 'Back'
 terms: 'Terms of Service'
 dpa: 'Data Processing Agreement'
 version: 'Version {version} of {date}'
+download: 'Download PDF'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -201,6 +222,7 @@ back: 'Zurück'
 terms: 'Nutzungsbedingungen'
 dpa: 'Auftragsverarbeitungsvertrag'
 version: 'Version {version} vom {date}'
+download: 'PDF herunterladen'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -210,6 +232,7 @@ back: 'Retour'
 terms: 'Conditions d’utilisation'
 dpa: 'Accord de traitement des données'
 version: 'Version {version} du {date}'
+download: 'Télécharger le PDF'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -219,6 +242,7 @@ back: 'Wstecz'
 terms: 'Warunki korzystania'
 dpa: 'Umowa powierzenia przetwarzania danych'
 version: 'Wersja {version} z {date}'
+download: 'Pobierz PDF'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -228,4 +252,5 @@ back: 'Zpět'
 terms: 'Podmínky užívání'
 dpa: 'Smlouva o zpracování osobních údajů'
 version: 'Verze {version} ze dne {date}'
+download: 'Stáhnout PDF'
 </i18n>

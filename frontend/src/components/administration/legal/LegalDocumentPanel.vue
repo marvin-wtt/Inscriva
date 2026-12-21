@@ -27,7 +27,7 @@
         <q-item
           v-for="version in versions"
           :key="version.id"
-          :href="versionHref(version.version)"
+          :href="versionHref(version.id)"
           :clickable="!!route"
           target="_blank"
         >
@@ -48,6 +48,23 @@
               color="primary"
               rounded
             />
+          </q-item-section>
+          <q-item-section
+            v-if="hasContent(version)"
+            side
+          >
+            <!-- A button, not a link: the item itself is already a link. -->
+            <m-btn
+              :aria-label="t('download')"
+              icon="download"
+              color="on-surface-variant"
+              flat
+              round
+              dense
+              @click.stop.prevent="download(version)"
+            >
+              <q-tooltip :delay="300">{{ t('download') }}</q-tooltip>
+            </m-btn>
           </q-item-section>
         </q-item>
       </q-list>
@@ -80,7 +97,8 @@ const { type } = defineProps<{
 
 const { t, locale } = useI18n();
 const router = useRouter();
-const { fetchDocumentVersions, publishDocument } = useLegalService();
+const { fetchDocumentVersions, getDocumentPdfUrl, publishDocument } =
+  useLegalService();
 
 const agreement = (
   LEGAL_AGREEMENT_TYPES as readonly LegalDocumentType[]
@@ -94,11 +112,19 @@ const ROUTES: Record<LegalDocumentType, string | null> = {
 };
 const route = ROUTES[type];
 
-function versionHref(version: number) {
+function versionHref(id: string) {
   return route
-    ? router.resolve({ name: route, params: { version: version.toString() } })
-        .href
+    ? router.resolve({ name: route, params: { versionId: id } }).href
     : undefined;
+}
+
+// An emptied imprint or policy has nothing to download.
+function hasContent(version: LegalDocumentVersion) {
+  return Object.keys(version.content).length > 0;
+}
+
+function download(version: LegalDocumentVersion) {
+  window.location.assign(getDocumentPdfUrl(type, version.id, locale.value));
 }
 
 const versions = ref<LegalDocumentVersion[]>([]);
@@ -152,6 +178,7 @@ current: 'In force'
 none: 'Nothing published yet.'
 publishHint: 'Publishing creates a new version. Organizations are asked to accept it.'
 saveHint: 'Saving keeps the previous text in the history.'
+download: 'Download PDF'
 action:
   publish: 'Publish new version'
 </i18n>
@@ -163,6 +190,7 @@ current: 'Gültig'
 none: 'Noch nichts veröffentlicht.'
 publishHint: 'Veröffentlichen erstellt eine neue Version. Organisationen werden gebeten, sie zu akzeptieren.'
 saveHint: 'Beim Speichern bleibt der vorherige Text im Verlauf erhalten.'
+download: 'PDF herunterladen'
 action:
   publish: 'Neue Version veröffentlichen'
 </i18n>
@@ -174,6 +202,7 @@ current: 'En vigueur'
 none: 'Rien n’est encore publié.'
 publishHint: 'Publier crée une nouvelle version. Les organisations sont invitées à l’accepter.'
 saveHint: 'L’enregistrement conserve le texte précédent dans l’historique.'
+download: 'Télécharger le PDF'
 action:
   publish: 'Publier une nouvelle version'
 </i18n>
@@ -185,6 +214,7 @@ current: 'Obowiązująca'
 none: 'Nic jeszcze nie opublikowano.'
 publishHint: 'Publikacja tworzy nową wersję. Organizacje zostaną poproszone o jej akceptację.'
 saveHint: 'Zapisanie zachowuje poprzedni tekst w historii.'
+download: 'Pobierz PDF'
 action:
   publish: 'Opublikuj nową wersję'
 </i18n>
@@ -196,6 +226,7 @@ current: 'Platná'
 none: 'Zatím nic nezveřejněno.'
 publishHint: 'Zveřejnění vytvoří novou verzi. Organizace budou požádány o její přijetí.'
 saveHint: 'Uložením zůstane předchozí text v historii.'
+download: 'Stáhnout PDF'
 action:
   publish: 'Zveřejnit novou verzi'
 </i18n>
