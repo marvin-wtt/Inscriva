@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NoOpMailer } from '#core/mail/drivers/noop.mailer';
 import {
   EventFactory,
+  LegalAgreementFactory,
   OrganizationFactory,
   UserFactory,
 } from '../../../prisma/factories/index.js';
@@ -24,6 +25,13 @@ const validBody = () => ({
   addressZipCode: '10115',
   addressCity: 'Berlin',
   registrationNumber: 'VR123456',
+  acceptedVersionIds: {},
+  authorityConfirmed: true,
+});
+
+const publishAgreements = async () => ({
+  terms: await LegalAgreementFactory.createVersion('TERMS_OF_SERVICE'),
+  dpa: await LegalAgreementFactory.createVersion('DATA_PROCESSING_AGREEMENT'),
 });
 
 const createOrganizationWithRole = async (
@@ -165,6 +173,135 @@ describe(BASE, () => {
         .send({ ...validBody(), ...patch })
         .auth(accessToken, { type: 'bearer' })
         .expect(400);
+    });
+  });
+
+  describe(`POST ${BASE} agreements`, () => {
+    it('should record the acceptance of every current agreement', async () => {
+      const user = await UserFactory.create({ name: 'Ada Admin' });
+      const accessToken = await generateAccessToken(user);
+      const { terms, dpa } = await publishAgreements();
+
+      const { body } = await request()
+        .post(BASE)
+        .send({
+          ...validBody(),
+          acceptedVersionIds: {
+            TERMS_OF_SERVICE: terms.id,
+            DATA_PROCESSING_AGREEMENT: dpa.id,
+          },
+        })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(201);
+
+      const acceptances = await prisma.legalAgreementAcceptance.findMany({
+        where: { organizationId: body.data.id },
+      });
+      expect(acceptances.map(({ versionId }) => versionId).sort()).toEqual(
+        [terms.id, dpa.id].sort(),
+      );
+      expect(acceptances[0]).toMatchObject({
+        userId: user.id,
+        userName: 'Ada Admin',
+        organizationName: 'Youth Adventures',
+      });
+    });
+
+    it.each([
+      [
+        'a missing agreement',
+        (ids: Record<string, string>) => ({ TERMS_OF_SERVICE: ids.terms }),
+      ],
+      [
+        'an outdated version',
+        (ids: Record<string, string>) => ({
+          TERMS_OF_SERVICE: ids.terms,
+          DATA_PROCESSING_AGREEMENT: ids.oldDpa,
+        }),
+      ],
+    ])(
+      'should respond with `409` and create nothing for %s',
+      async (_case, build) => {
+        const user = await UserFactory.create();
+        const accessToken = await generateAccessToken(user);
+        const oldDpa = await LegalAgreementFactory.createVersion(
+          'DATA_PROCESSING_AGREEMENT',
+        );
+        const terms =
+          await LegalAgreementFactory.createVersion('TERMS_OF_SERVICE');
+        await LegalAgreementFactory.createVersion(
+          'DATA_PROCESSING_AGREEMENT',
+          2,
+        );
+
+        await request()
+          .post(BASE)
+          .send({
+            ...validBody(),
+            acceptedVersionIds: build({ terms: terms.id, oldDpa: oldDpa.id }),
+          })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(409);
+
+        await expect(prisma.organization.count()).resolves.toBe(0);
+      },
+    );
+
+    it('should respond with `400` without the authority confirmation', async () => {
+      const user = await UserFactory.create();
+      const accessToken = await generateAccessToken(user);
+
+      await request()
+        .post(BASE)
+        .send({ ...validBody(), authorityConfirmed: false })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(400);
+    });
+  });
+
+  describe(`${BASE}/:organizationId/agreements`, () => {
+    it('should list a newly published version as pending and accept it', async () => {
+      const { accessToken, organization } =
+        await createOrganizationWithRole('ADMIN');
+      const terms =
+        await LegalAgreementFactory.createVersion('TERMS_OF_SERVICE');
+
+      const { body } = await request()
+        .get(`${BASE}/${organization.id}/agreements`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+      expect(body.data.map(({ id }: { id: string }) => id)).toEqual([terms.id]);
+
+      await request()
+        .post(`${BASE}/${organization.id}/agreements`)
+        .send({
+          acceptedVersionIds: { TERMS_OF_SERVICE: terms.id },
+          authorityConfirmed: true,
+        })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(204);
+
+      const { body: after } = await request()
+        .get(`${BASE}/${organization.id}/agreements`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+      expect(after.data).toEqual([]);
+    });
+
+    it('should respond with `403` when a MEMBER accepts', async () => {
+      const { accessToken, organization } =
+        await createOrganizationWithRole('MEMBER');
+      const terms =
+        await LegalAgreementFactory.createVersion('TERMS_OF_SERVICE');
+
+      await request()
+        .post(`${BASE}/${organization.id}/agreements`)
+        .send({
+          acceptedVersionIds: { TERMS_OF_SERVICE: terms.id },
+          authorityConfirmed: true,
+        })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(403);
     });
   });
 
@@ -400,6 +537,33 @@ describe(BASE, () => {
       await expect(
         prisma.organization.findUnique({ where: { id: organization.id } }),
       ).resolves.toBeNull();
+    });
+
+    it('should keep its acceptances and start their retention period', async () => {
+      const { accessToken, organization, user } =
+        await createOrganizationWithRole('ADMIN');
+      const terms =
+        await LegalAgreementFactory.createVersion('TERMS_OF_SERVICE');
+      const acceptance = await prisma.legalAgreementAcceptance.create({
+        data: {
+          versionId: terms.id,
+          organizationId: organization.id,
+          organizationName: organization.name,
+          userId: user.id,
+          userName: user.name,
+        },
+      });
+
+      await request()
+        .delete(`${BASE}/${organization.id}`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(204);
+
+      const kept = await prisma.legalAgreementAcceptance.findUniqueOrThrow({
+        where: { id: acceptance.id },
+      });
+      expect(kept.organizationId).toBeNull();
+      expect(kept.organizationDeletedAt).not.toBeNull();
     });
 
     it('should respond with `409` while it still owns a event', async () => {

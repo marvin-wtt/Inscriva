@@ -25,6 +25,7 @@ model User {
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime? @updatedAt @map("updated_at")
 
+  legalAgreementAcceptances     LegalAgreementAcceptance[]
   eventRoles                    EventManager[]
   tokens                        Token[]
   sessions                      Session[]
@@ -32,20 +33,20 @@ model User {
   sentNewsletterMessages        NewsletterMessage[]
   sentMessages                  Message[]
   organizationMembers           OrganizationMember[]
-  reviewedOrganizations         Organization[]          @relation("OrganizationReviewer")
+  reviewedOrganizations         Organization[]             @relation("OrganizationReviewer")
   twoFactor                     UserTwoFactor?
   recoveryCodes                 TwoFactorRecoveryCode[]
-  paidExpenses                  Expense[]               @relation("ExpensePaidBy")
-  createdExpenses               Expense[]               @relation("ExpenseCreatedBy")
-  receivedPayouts               Payout[]                @relation("PayoutRecipient")
-  createdPayouts                Payout[]                @relation("PayoutCreatedBy")
-  createdIncomes                Income[]                @relation("IncomeCreatedBy")
-  createdFundTransfers          FundTransfer[]          @relation("FundTransferCreatedBy")
-  createdPayments               Payment[]               @relation("PaymentCreatedBy")
-  createdPaymentRefunds         PaymentRefund[]         @relation("PaymentRefundCreatedBy")
-  postponedEventRetentionStates EventRetentionState[]   @relation("EventRetentionStatePostponedBy")
+  paidExpenses                  Expense[]                  @relation("ExpensePaidBy")
+  createdExpenses               Expense[]                  @relation("ExpenseCreatedBy")
+  receivedPayouts               Payout[]                   @relation("PayoutRecipient")
+  createdPayouts                Payout[]                   @relation("PayoutCreatedBy")
+  createdIncomes                Income[]                   @relation("IncomeCreatedBy")
+  createdFundTransfers          FundTransfer[]             @relation("FundTransferCreatedBy")
+  createdPayments               Payment[]                  @relation("PaymentCreatedBy")
+  createdPaymentRefunds         PaymentRefund[]            @relation("PaymentRefundCreatedBy")
+  postponedEventRetentionStates EventRetentionState[]      @relation("EventRetentionStatePostponedBy")
   adminAccessGrants             AdminAccessGrant[]
-  updatedEventNotes             EventNote[]             @relation("EventNoteUpdatedBy")
+  updatedEventNotes             EventNote[]                @relation("EventNoteUpdatedBy")
   passkeys                      UserPasskey[]
   passkeyChallenges             PasskeyChallenge[]
   featurePauses                 FeaturePause[]          @relation("FeaturePausePausedBy")
@@ -200,11 +201,12 @@ model Organization {
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime? @updatedAt @map("updated_at")
 
-  reviewedBy  User?                    @relation("OrganizationReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "organizations_reviewed_by_user_id_foreign")
-  members     OrganizationMember[]
-  invitations OrganizationInvitation[]
-  events      Event[]
-  newsletters Newsletter[]
+  reviewedBy                User?                      @relation("OrganizationReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "organizations_reviewed_by_user_id_foreign")
+  members                   OrganizationMember[]
+  invitations               OrganizationInvitation[]
+  events                    Event[]
+  newsletters               Newsletter[]
+  legalAgreementAcceptances LegalAgreementAcceptance[]
 
   @@index([verificationStatus], map: "organizations_verification_status_index")
   @@index([reviewedByUserId], map: "organizations_reviewed_by_user_id_index")
@@ -437,7 +439,7 @@ model Registration {
   // registrations predating the feature were shown none — do not backfill.
   organizationPrivacyNoticeVersionId String?            @map("organization_privacy_notice_version_id") @db.Char(26)
   eventPrivacyNoticeVersionId        String?            @map("event_privacy_notice_version_id") @db.Char(26)
-  platformPrivacyPolicyUpdatedAt     DateTime?          @map("platform_privacy_policy_updated_at")
+  platformPrivacyPolicyVersionId     String?            @map("platform_privacy_policy_version_id") @db.Char(26)
   // The questions kept as proof — consents (Art. 7(1)) and marked ones — as
   // shown, by answer path. Null when the form kept none.
   /// ![Record<string, unknown>]
@@ -449,6 +451,7 @@ model Registration {
   updatedAt                          DateTime?          @updatedAt @map("updated_at")
 
   event                     Event                   @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "registrations_event_id_foreign")
+  platformPrivacyPolicy     LegalDocumentVersion?   @relation(fields: [platformPrivacyPolicyVersionId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "registrations_platform_privacy_policy_version_id_foreign")
   organizationPrivacyNotice PrivacyNoticeVersion?   @relation("RegistrationOrganizationPrivacyNotice", fields: [organizationPrivacyNoticeVersionId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "registrations_organization_privacy_notice_version_id_foreign")
   eventPrivacyNotice        PrivacyNoticeVersion?   @relation("RegistrationEventPrivacyNotice", fields: [eventPrivacyNoticeVersionId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "registrations_event_privacy_notice_version_id_foreign")
   bed                       Bed?
@@ -460,6 +463,7 @@ model Registration {
   roommateWishedBy          RoommatePreference[]    @relation("RoommatePreferenceTo")
 
   @@index([organizationPrivacyNoticeVersionId], map: "registrations_organization_privacy_notice_version_id_index")
+  @@index([platformPrivacyPolicyVersionId], map: "registrations_platform_privacy_policy_version_id_index")
   @@index([eventPrivacyNoticeVersionId], map: "registrations_event_privacy_notice_version_id_index")
   // Counted per group on every registration, for its participant limit.
   @@index([eventId, group], map: "registrations_event_id_group_index")
@@ -1372,16 +1376,50 @@ model ChoreAssignmentMember {
 enum LegalDocumentType {
   IMPRINT
   PRIVACY_POLICY
+  TERMS_OF_SERVICE
+  DATA_PROCESSING_AGREEMENT
 }
 
-model LegalDocument {
-  id        String            @id @unique(map: "legal_documents_id_unique") @default(ulid()) @db.Char(26)
-  type      LegalDocumentType @unique(map: "legal_documents_type_unique")
+/// Append-only: every save of a legal document adds a version, and the current
+/// text is the latest. Acceptances and registrations point at the exact text.
+model LegalDocumentVersion {
+  id      String            @id @unique(map: "legal_document_versions_id_unique") @default(ulid()) @db.Char(26)
+  type    LegalDocumentType
+  version Int
   /// ![PrismaJson.Translatable]
-  content   Json?             @db.Json
-  updatedAt DateTime?         @updatedAt @map("updated_at")
+  content Json              @db.Json
 
-  @@map("legal_documents")
+  publishedAt DateTime @default(now()) @map("published_at")
+
+  acceptances   LegalAgreementAcceptance[]
+  registrations Registration[]
+
+  @@unique([type, version], map: "legal_document_versions_type_version_unique")
+  @@map("legal_document_versions")
+}
+
+/// Proof of a contract. Outlives the organization and the user, hence the name
+/// snapshots; removed 3 years after the organization is deleted.
+model LegalAgreementAcceptance {
+  id               String  @id @unique(map: "legal_agreement_acceptances_id_unique") @default(ulid()) @db.Char(26)
+  versionId        String  @map("version_id") @db.Char(26)
+  organizationId   String? @map("organization_id") @db.Char(26)
+  organizationName String  @map("organization_name") @db.VarChar(255)
+  userId           String? @map("user_id") @db.Char(26)
+  userName         String  @map("user_name") @db.VarChar(255)
+
+  acceptedAt            DateTime  @default(now()) @map("accepted_at")
+  organizationDeletedAt DateTime? @map("organization_deleted_at")
+
+  version      LegalDocumentVersion @relation(fields: [versionId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "legal_agreement_acceptances_version_id_foreign")
+  organization Organization?        @relation(fields: [organizationId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "legal_agreement_acceptances_organization_id_foreign")
+  user         User?                @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "legal_agreement_acceptances_user_id_foreign")
+
+  @@index([versionId], map: "legal_agreement_acceptances_version_id_index")
+  @@index([organizationId], map: "legal_agreement_acceptances_organization_id_index")
+  @@index([userId], map: "legal_agreement_acceptances_user_id_index")
+  @@index([organizationDeletedAt], map: "legal_agreement_acceptances_organization_deleted_at_index")
+  @@map("legal_agreement_acceptances")
 }
 
 /// A row means the feature is paused for the whole instance; resuming deletes

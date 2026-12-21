@@ -6,7 +6,7 @@ import { useProfileStore } from '@/stores/profile-store';
 import { removeById, replaceById, upsertById } from '@/utils/collection';
 import type {
   Organization,
-  OrganizationCreateData,
+  OrganizationStoreData,
 } from '@inscriva/common/entities';
 
 /** The organizations the signed-in user belongs to. */
@@ -35,7 +35,7 @@ export const useOrganizationsStore = defineStore('organizations', () => {
   }
 
   async function createData(
-    createData: OrganizationCreateData,
+    createData: OrganizationStoreData,
   ): Promise<Organization> {
     // Without a loaded list there is nothing to add to; the next load
     // brings the new organization along.

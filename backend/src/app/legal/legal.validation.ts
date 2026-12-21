@@ -1,25 +1,47 @@
 import { z, type ZodType } from 'zod';
 import { nullableTranslatable } from '#core/validation/helper';
-import type { LegalDocumentUpdateData } from '@inscriva/common/entities';
+import { APP_LOCALES } from '@inscriva/common/locales';
+import {
+  LEGAL_DOCUMENT_TYPES,
+  type LegalDocumentPublishData,
+} from '@inscriva/common/entities';
 
-const LegalDocumentTypeSchema = z.enum(['IMPRINT', 'PRIVACY_POLICY']);
+const TypeSchema = z.enum(LEGAL_DOCUMENT_TYPES);
 
-const show = z.object({
-  params: z.object({
-    type: LegalDocumentTypeSchema,
+const versions = z.object({
+  params: z.object({ type: TypeSchema }),
+});
+
+const VersionParamsSchema = z.object({
+  type: TypeSchema,
+  id: z.ulid(),
+});
+
+const version = z.object({
+  params: VersionParamsSchema,
+});
+
+const pdf = z.object({
+  params: VersionParamsSchema,
+  query: z.object({
+    // `de-DE` reads as `de`; only app locales, so each version has five PDFs.
+    locale: z
+      .string()
+      .transform((locale) => locale.toLowerCase().split('-')[0])
+      .pipe(z.enum(APP_LOCALES)),
   }),
 });
 
-const update = z.object({
-  params: z.object({
-    type: LegalDocumentTypeSchema,
-  }),
+const publish = z.object({
+  params: z.object({ type: TypeSchema }),
   body: z.object({
     content: nullableTranslatable(z.string()),
-  }) satisfies ZodType<LegalDocumentUpdateData>,
+  }) satisfies ZodType<LegalDocumentPublishData>,
 });
 
 export default {
-  show,
-  update,
+  versions,
+  version,
+  pdf,
+  publish,
 };

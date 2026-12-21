@@ -17,10 +17,15 @@ test.describe('first event', () => {
     await expect(required).toContainText(NO_ORGANIZATION_USER);
     await required.getByTestId('event-organization-required-create').click();
 
+    // Each step unmounts the one before, so match on the stepper itself.
+    const dialog = page
+      .getByRole('dialog')
+      .filter({ has: page.getByTestId('organization-stepper') });
     await page.getByTestId('organization-name').fill('New Organization');
     await page
       .getByTestId('organization-contactEmail')
       .fill('new-org@example.com');
+    await dialog.getByRole('button', { name: 'Continue' }).click();
     await page.getByTestId('organization-addressStreet').fill('Main Street 1');
     await page.getByTestId('organization-addressZipCode').fill('10115');
     await page.getByTestId('organization-addressCity').fill('Berlin');
@@ -32,7 +37,14 @@ test.describe('first event', () => {
       .click();
     await page.keyboard.type('Germany');
     await page.getByRole('option', { name: 'Germany', exact: true }).click();
-    await page.getByTestId('organization-submit').click();
+    await dialog.getByRole('button', { name: 'Continue' }).click();
+    for (const key of ['authority', 'terms', 'dpa']) {
+      // The box itself: the label's centre can be the document's link.
+      const checkbox = page.getByTestId(`organization-accept-${key}`);
+      await checkbox.locator('.q-checkbox__inner').click();
+      await expect(checkbox).toBeChecked();
+    }
+    await dialog.getByRole('button', { name: 'Create' }).click();
 
     await expect(page.getByTestId('event-organization')).toHaveValue(
       'New Organization',

@@ -1,27 +1,35 @@
 <template>
-  <q-dialog
+  <responsive-dialog
     ref="dialogRef"
     @hide="onDialogHide"
   >
-    <q-card class="organization-create-card">
-      <q-form @submit="onSubmit">
-        <q-card-section class="q-pb-none">
-          <div class="text-h6">{{ t('title') }}</div>
-          <div class="text-body2 text-on-surface-variant q-mt-xs">
-            {{ t('description') }}
-          </div>
-        </q-card-section>
-
-        <q-card-section
-          v-if="paused"
-          class="q-pb-none"
+    <dialog-card
+      :title="t('title')"
+      :subtitle="t('description')"
+      :width="640"
+      no-form
+      @cancel="onDialogCancel"
+    >
+      <feature-paused-notice
+        v-if="paused"
+        feature="organizations"
+        class="q-mb-md"
+      />
+      <q-stepper
+        v-model="step"
+        data-test="organization-stepper"
+        vertical
+        color="primary"
+        animated
+        flat
+        class="organization-stepper bg-transparent q-pt-none"
+      >
+        <event-edit-step
+          v-model="step"
+          :name="1"
+          :title="t('section.identity')"
+          icon="contact_mail"
         >
-          <feature-paused-notice feature="organizations" />
-        </q-card-section>
-
-        <q-card-section class="q-gutter-y-md">
-          <div class="section-label">{{ t('section.identity') }}</div>
-
           <q-input
             v-model="data.name"
             data-test="organization-name"
@@ -72,10 +80,14 @@
             outlined
             @blur="data.website = normalizeWebsiteUrl(data.website ?? '')"
           />
+        </event-edit-step>
 
-          <q-separator spaced />
-          <div class="section-label">{{ t('section.registration') }}</div>
-
+        <event-edit-step
+          v-model="step"
+          :name="2"
+          :title="t('section.registration')"
+          icon="apartment"
+        >
           <q-input
             v-model="data.addressStreet"
             data-test="organization-addressStreet"
@@ -120,7 +132,9 @@
               :countries="EEA_COUNTRY_CODES"
               :rules="[required]"
               class="col-12 col-sm-6"
+              hide-bottom-space
               rounded
+              outlined
             />
             <q-input
               v-model="data.registrationNumber"
@@ -143,6 +157,78 @@
             rounded
             outlined
           />
+        </event-edit-step>
+
+        <event-edit-step
+          v-model="step"
+          :name="3"
+          :title="t('section.agreements')"
+          icon="handshake"
+          last
+          :finish-label="t('action.create')"
+          :next-disabled="paused || agreementsLoading || agreementsFailed"
+          @next-step="onSubmit"
+        >
+          <!-- Without the versions in force the server would refuse the
+               organization, so a failed load replaces the checkboxes and
+               disables Create until a retry succeeds. -->
+          <div
+            v-if="agreementsFailed"
+            class="agreements-error row items-center no-wrap q-gutter-x-sm rounded-md bg-error-container text-on-error-container"
+          >
+            <q-icon
+              name="error_outline"
+              size="20px"
+            />
+            <span class="col text-body2">{{ t('agreementsFailed') }}</span>
+            <m-btn
+              :label="t('action.retry')"
+              icon="refresh"
+              :loading="agreementsLoading"
+              text
+              no-caps
+              @click="loadAgreements"
+            />
+          </div>
+
+          <q-field
+            v-for="item in agreementsFailed ? [] : shownKeys"
+            :key="item"
+            :model-value="isAccepted(item)"
+            :rules="[(val: boolean) => val || t('rule.accept')]"
+            color="on-surface"
+            borderless
+            dense
+            hide-bottom-space
+          >
+            <q-checkbox
+              :model-value="isAccepted(item)"
+              @update:model-value="(val: boolean) => setAccepted(item, val)"
+              :data-test="`organization-accept-${item}`"
+              color="primary"
+            >
+              <i18n-t
+                :keypath="`agreement.${item}`"
+                tag="span"
+              >
+                <template #name>
+                  <strong>{{ data.name }}</strong>
+                </template>
+                <template #link>
+                  <a
+                    v-if="item !== 'authority'"
+                    :href="linkOf(item)"
+                    target="_blank"
+                    rel="noopener"
+                    class="text-primary"
+                    @click.stop
+                  >
+                    {{ t(`document.${item}`) }}
+                  </a>
+                </template>
+              </i18n-t>
+            </q-checkbox>
+          </q-field>
 
           <!-- Publishing the privacy notice submits the organization, and that
                notice can only be written once it exists — so the next step is
@@ -154,46 +240,34 @@
             />
             <span class="text-body2">{{ t('privacyNote') }}</span>
           </div>
-        </q-card-section>
+        </event-edit-step>
+      </q-stepper>
 
-        <q-card-actions align="right">
-          <q-btn
-            :label="t('action.cancel')"
-            flat
-            rounded
-            no-caps
-            color="primary"
-            :disable="loading"
-            @click="onDialogCancel"
-          />
-          <q-btn
-            :label="t('action.create')"
-            type="submit"
-            data-test="organization-submit"
-            color="primary"
-            unelevated
-            rounded
-            no-caps
-            :loading
-            :disable="paused"
-          />
-        </q-card-actions>
-      </q-form>
-    </q-card>
-  </q-dialog>
+      <q-inner-loading :showing="loading" />
+    </dialog-card>
+  </responsive-dialog>
 </template>
 
 <script lang="ts" setup>
 import { useDialogPluginComponent } from 'quasar';
 import { useI18n } from 'vue-i18n';
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { useOrganizationsStore } from '@/stores/organizations-store';
-import CountrySelect from '@/components/common/inputs/CountrySelect.vue';
-import { EEA_COUNTRY_CODES } from '@inscriva/common/utils';
-import { isValidWebsiteUrl, normalizeWebsiteUrl } from '@/utils/websiteUrl';
-import type { OrganizationCreateData } from '@inscriva/common/entities';
+import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
+import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import FeaturePausedNotice from '@/components/common/FeaturePausedNotice.vue';
 import { useFeaturePauseStore } from '@/stores/feature-pause-store';
+import CountrySelect from '@/components/common/inputs/CountrySelect.vue';
+import EventEditStep from '@/components/event/settings/create/EventEditStep.vue';
+import { EEA_COUNTRY_CODES } from '@inscriva/common/utils';
+import { isValidWebsiteUrl, normalizeWebsiteUrl } from '@/utils/websiteUrl';
+import {
+  LEGAL_AGREEMENT_TYPES,
+  type LegalDocumentVersion,
+  type OrganizationCreateData,
+} from '@inscriva/common/entities';
+import { useLegalService } from '@/services/LegalService';
 
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
@@ -205,6 +279,57 @@ const featurePauseStore = useFeaturePauseStore();
 // The form stays readable, so nobody loses what they typed when it resumes.
 const paused = computed(() => featurePauseStore.isPaused('organizations'));
 const loading = ref<boolean>(false);
+const step = ref<number>(1);
+
+type AgreementKey = 'authority' | 'terms' | 'dpa';
+const AGREEMENT_TYPES = {
+  terms: 'TERMS_OF_SERVICE',
+  dpa: 'DATA_PROCESSING_AGREEMENT',
+} as const;
+const router = useRouter();
+const AGREEMENT_LINKS = {
+  terms: router.resolve({ name: 'terms' }).href,
+  dpa: router.resolve({ name: 'data-processing-agreement' }).href,
+};
+
+const accepted = reactive({ authority: false, terms: false, dpa: false });
+
+// Only agreements the operator has published are offered and accepted.
+const { fetchCurrentDocuments } = useLegalService();
+const agreements = ref<LegalDocumentVersion[]>([]);
+const agreementsFailed = ref<boolean>(false);
+const agreementsLoading = ref<boolean>(false);
+
+async function loadAgreements() {
+  agreementsLoading.value = true;
+  try {
+    const current = await fetchCurrentDocuments();
+    agreements.value = current.filter(({ type }) =>
+      (LEGAL_AGREEMENT_TYPES as readonly string[]).includes(type),
+    );
+    agreementsFailed.value = false;
+  } catch {
+    agreementsFailed.value = true;
+  } finally {
+    agreementsLoading.value = false;
+  }
+}
+
+void loadAgreements();
+
+const isAccepted = (key: AgreementKey) => accepted[key];
+const setAccepted = (key: AgreementKey, value: boolean) => {
+  accepted[key] = value;
+};
+const linkOf = (key: AgreementKey) =>
+  key === 'authority' ? undefined : AGREEMENT_LINKS[key];
+
+const shownKeys = computed<AgreementKey[]>(() => [
+  'authority',
+  ...(['terms', 'dpa'] as const).filter((key) =>
+    agreements.value.some(({ type }) => type === AGREEMENT_TYPES[key]),
+  ),
+]);
 
 // The full dataset is collected up front: publishing the privacy notice later
 // submits it for moderation without a second round of questions.
@@ -228,6 +353,8 @@ const website = (val?: string | null) =>
   t('rule.website');
 
 async function onSubmit() {
+  // The last step advances the stepper before emitting; stay on it.
+  step.value = 3;
   loading.value = true;
   try {
     const organization = await store.createData({
@@ -236,6 +363,10 @@ async function onSubmit() {
       website: normalizeWebsiteUrl(data.value.website ?? '') || null,
       registrationNumber: data.value.registrationNumber || null,
       verificationNote: data.value.verificationNote || null,
+      acceptedVersionIds: Object.fromEntries(
+        agreements.value.map(({ type, id }) => [type, id]),
+      ),
+      authorityConfirmed: true,
     });
 
     onDialogOK(organization);
@@ -246,9 +377,14 @@ async function onSubmit() {
 </script>
 
 <style lang="scss" scoped>
-.organization-create-card {
-  width: 640px;
-  max-width: 90vw;
+.agreements-error {
+  padding: 8px 8px 8px 14px;
+}
+
+// The stepper's own tab padding doubles the card body's; align the step icons
+// with the title instead.
+.organization-stepper {
+  margin-inline: -16px;
 }
 
 .privacy-note {
@@ -259,14 +395,6 @@ async function onSubmit() {
   background: var(--md3-secondary-container);
   color: var(--md3-on-secondary-container);
 }
-
-.section-label {
-  color: var(--md3-on-surface-variant);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
 </style>
 
 <i18n lang="yaml" locale="en">
@@ -276,9 +404,11 @@ privacyNote: 'It is submitted for verification once you publish its privacy noti
 section:
   identity: 'Contact'
   registration: 'Registered address'
+  agreements: 'Agreements'
 rule:
   required: 'This field is required'
   website: 'Enter a valid website address, e.g. https://example.com'
+  accept: 'Please confirm to continue'
 hint:
   name: 'The registered name of your organization'
   registrationNumber: 'As shown in the official register'
@@ -293,9 +423,17 @@ field:
   country: 'Country'
   registrationNumber: 'Registration number (optional)'
   verificationNote: 'Note for the reviewer (optional)'
+agreement:
+  authority: 'I confirm that I am authorised to act on behalf of {name}.'
+  terms: 'I accept the {link} on behalf of {name}.'
+  dpa: 'I accept the {link} on behalf of {name}.'
+document:
+  terms: 'Terms of Service'
+  dpa: 'Data Processing Agreement'
 action:
+  retry: 'Retry'
   create: 'Create'
-  cancel: 'Cancel'
+agreementsFailed: 'The agreements could not be loaded.'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -305,9 +443,11 @@ privacyNote: 'Sie wird zur Verifizierung eingereicht, sobald du ihre Datenschutz
 section:
   identity: 'Kontakt'
   registration: 'Eingetragene Adresse'
+  agreements: 'Vereinbarungen'
 rule:
   required: 'Dieses Feld ist erforderlich'
   website: 'Gib eine gültige Webadresse ein, z. B. https://example.com'
+  accept: 'Bitte bestätige, um fortzufahren'
 hint:
   name: 'Der eingetragene Name deiner Organisation'
   registrationNumber: 'Wie im offiziellen Register angegeben'
@@ -322,9 +462,17 @@ field:
   country: 'Land'
   registrationNumber: 'Registernummer (optional)'
   verificationNote: 'Hinweis für die Prüfung (optional)'
+agreement:
+  authority: 'Ich bestätige, dass ich berechtigt bin, im Namen von {name} zu handeln.'
+  terms: 'Ich akzeptiere die {link} im Namen von {name}.'
+  dpa: 'Ich akzeptiere den {link} im Namen von {name}.'
+document:
+  terms: 'Nutzungsbedingungen'
+  dpa: 'Auftragsverarbeitungsvertrag'
 action:
+  retry: 'Erneut versuchen'
   create: 'Erstellen'
-  cancel: 'Abbrechen'
+agreementsFailed: 'Die Vereinbarungen konnten nicht geladen werden.'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -334,9 +482,11 @@ privacyNote: 'Elle est soumise à la vérification dès que tu publies sa politi
 section:
   identity: 'Contact'
   registration: 'Adresse enregistrée'
+  agreements: 'Accords'
 rule:
   required: 'Ce champ est requis'
   website: 'Saisis une adresse web valide, p. ex. https://example.com'
+  accept: 'Confirme pour continuer'
 hint:
   name: 'Le nom enregistré de ton organisation'
   registrationNumber: 'Tel qu’indiqué au registre officiel'
@@ -351,9 +501,17 @@ field:
   country: 'Pays'
   registrationNumber: "Numéro d'enregistrement (optionnel)"
   verificationNote: 'Note pour le vérificateur (optionnel)'
+agreement:
+  authority: 'Je confirme être autorisé·e à agir au nom de {name}.'
+  terms: 'J’accepte les {link} au nom de {name}.'
+  dpa: 'J’accepte l’{link} au nom de {name}.'
+document:
+  terms: 'Conditions d’utilisation'
+  dpa: 'Accord de traitement des données'
 action:
+  retry: 'Réessayer'
   create: 'Créer'
-  cancel: 'Annuler'
+agreementsFailed: 'Les accords n’ont pas pu être chargés.'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -363,9 +521,11 @@ privacyNote: 'Zostanie zgłoszona do weryfikacji, gdy opublikujesz jej informacj
 section:
   identity: 'Kontakt'
   registration: 'Adres rejestrowy'
+  agreements: 'Umowy'
 rule:
   required: 'To pole jest wymagane'
   website: 'Podaj prawidłowy adres strony, np. https://example.com'
+  accept: 'Potwierdź, aby kontynuować'
 hint:
   name: 'Zarejestrowana nazwa Twojej organizacji'
   registrationNumber: 'Zgodnie z oficjalnym rejestrem'
@@ -380,9 +540,17 @@ field:
   country: 'Kraj'
   registrationNumber: 'Numer rejestrowy (opcjonalnie)'
   verificationNote: 'Uwaga dla weryfikatora (opcjonalnie)'
+agreement:
+  authority: 'Potwierdzam, że jestem upoważniony(-a) do działania w imieniu {name}.'
+  terms: 'Akceptuję {link} w imieniu {name}.'
+  dpa: 'Akceptuję {link} w imieniu {name}.'
+document:
+  terms: 'Warunki korzystania'
+  dpa: 'Umowę powierzenia przetwarzania danych'
 action:
+  retry: 'Spróbuj ponownie'
   create: 'Utwórz'
-  cancel: 'Anuluj'
+agreementsFailed: 'Nie udało się wczytać umów.'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -392,9 +560,11 @@ privacyNote: 'K ověření se odešle, jakmile zveřejníš její zásady ochran
 section:
   identity: 'Kontakt'
   registration: 'Registrovaná adresa'
+  agreements: 'Smlouvy'
 rule:
   required: 'Toto pole je povinné'
   website: 'Zadej platnou webovou adresu, např. https://example.com'
+  accept: 'Pro pokračování potvrď'
 hint:
   name: 'Registrovaný název tvé organizace'
   registrationNumber: 'Jak je uvedeno v oficiálním rejstříku'
@@ -409,7 +579,15 @@ field:
   country: 'Země'
   registrationNumber: 'Registrační číslo (volitelné)'
   verificationNote: 'Poznámka pro ověřovatele (volitelné)'
+agreement:
+  authority: 'Potvrzuji, že jsem oprávněn(a) jednat jménem {name}.'
+  terms: 'Přijímám {link} jménem {name}.'
+  dpa: 'Přijímám {link} jménem {name}.'
+document:
+  terms: 'Podmínky užívání'
+  dpa: 'Smlouvu o zpracování osobních údajů'
 action:
+  retry: 'Zkusit znovu'
   create: 'Vytvořit'
-  cancel: 'Zrušit'
+agreementsFailed: 'Smlouvy se nepodařilo načíst.'
 </i18n>

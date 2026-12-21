@@ -72,10 +72,31 @@ const routes: RouteRecordRaw[] = [
         props: { type: 'IMPRINT' },
       },
       {
-        path: 'privacy-policy',
+        path: 'privacy-policy/:versionId?',
         name: 'privacy-policy',
         component: () => import('@/pages/legal/LegalPage.vue'),
-        props: { type: 'PRIVACY_POLICY' },
+        props: (route) => ({
+          type: 'PRIVACY_POLICY',
+          versionId: route.params.versionId || undefined,
+        }),
+      },
+      {
+        path: 'terms/:versionId?',
+        name: 'terms',
+        component: () => import('@/pages/legal/LegalPage.vue'),
+        props: (route) => ({
+          type: 'TERMS_OF_SERVICE',
+          versionId: route.params.versionId || undefined,
+        }),
+      },
+      {
+        path: 'data-processing-agreement/:versionId?',
+        name: 'data-processing-agreement',
+        component: () => import('@/pages/legal/LegalPage.vue'),
+        props: (route) => ({
+          type: 'DATA_PROCESSING_AGREEMENT',
+          versionId: route.params.versionId || undefined,
+        }),
       },
       {
         path: 'contact',

@@ -52,6 +52,7 @@
             <q-input
               v-model="form.name"
               :label="t('field.name')"
+              :hint="t('field.nameHint')"
               :rules="[required]"
               :disable="locked"
               hide-bottom-space
@@ -123,7 +124,9 @@
               :rules="[required]"
               :disable="locked"
               class="col-12"
+              hide-bottom-space
               rounded
+              outlined
             />
           </div>
         </settings-section>
@@ -518,6 +521,7 @@ field:
   addressZipCode: 'Postal code'
   addressCity: 'City'
   country: 'Country'
+  nameHint: 'Renaming only, not a different legal entity'
   registrationNumber: 'Registration number'
   registrationNumberHint: 'Optional, e.g. the register of associations'
 action:
@@ -571,6 +575,7 @@ field:
   addressZipCode: 'Postleitzahl'
   addressCity: 'Stadt'
   country: 'Land'
+  nameHint: 'Nur umbenennen, keine andere juristische Person'
   registrationNumber: 'Registernummer'
   registrationNumberHint: 'Optional, z. B. die Vereinsregisternummer'
 action:
@@ -624,6 +629,7 @@ field:
   addressZipCode: 'Code postal'
   addressCity: 'Ville'
   country: 'Pays'
+  nameHint: 'Renommer uniquement, pas une autre entité juridique'
   registrationNumber: "Numéro d'enregistrement"
   registrationNumberHint: 'Facultatif, par ex. le registre des associations'
 action:
@@ -677,6 +683,7 @@ field:
   addressZipCode: 'Kod pocztowy'
   addressCity: 'Miasto'
   country: 'Kraj'
+  nameHint: 'Tylko zmiana nazwy, nie inny podmiot prawny'
   registrationNumber: 'Numer rejestrowy'
   registrationNumberHint: 'Opcjonalnie, np. numer w rejestrze stowarzyszeń'
 action:
@@ -730,6 +737,7 @@ field:
   addressZipCode: 'PSČ'
   addressCity: 'Město'
   country: 'Země'
+  nameHint: 'Jen přejmenování, ne jiná právnická osoba'
   registrationNumber: 'Registrační číslo'
   registrationNumberHint: 'Nepovinné, např. číslo ve spolkovém rejstříku'
 action:

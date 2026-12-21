@@ -16,6 +16,11 @@ _Profile menu → Organizations → Create organization._ You need its registere
 name, a contact email and its registered address; the registration number is
 optional. Whoever creates the organization becomes its first admin.
 
+The last step asks you to confirm that you may act on behalf of the
+organization, and to accept the platform's Terms of Service and data processing
+agreement for it. When a new version of either is published, the
+organization's admins see a notice on its dashboard asking them to accept it.
+
 You can start building events for it right away. They just can't go public yet.
 
 ## Verification
