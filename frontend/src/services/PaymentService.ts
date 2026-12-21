@@ -6,6 +6,10 @@ import type {
   PaymentRefundCreateData,
   PaymentFundMoveData,
   PaymentUpdateData,
+  PaymentCollection,
+  PaymentCollectionUpdateData,
+  PaymentRequestCreateData,
+  PaymentRequestResult,
   RegistrationFee,
 } from '@inscriva/common/entities';
 import { api } from '@/services/api';
@@ -116,7 +120,66 @@ export function usePaymentService() {
     return response?.data?.data;
   }
 
+  async function fetchPaymentCollection(
+    eventId: string,
+  ): Promise<PaymentCollection> {
+    const response = await api.get(
+      `events/${eventId}/payment-requests/collection/`,
+    );
+
+    return response?.data?.data;
+  }
+
+  async function updatePaymentCollection(
+    eventId: string,
+    data: PaymentCollectionUpdateData,
+  ): Promise<PaymentCollection> {
+    const response = await api.patch(
+      `events/${eventId}/payment-requests/collection/`,
+      data,
+    );
+
+    return response?.data?.data;
+  }
+
+  async function requestPayment(
+    eventId: string,
+    data: PaymentRequestCreateData,
+  ): Promise<PaymentRequestResult> {
+    const response = await api.post(
+      `events/${eventId}/payment-requests/`,
+      data,
+    );
+
+    return response?.data?.data;
+  }
+
+  async function sendPaymentReminder(
+    eventId: string,
+    registrationId: string,
+  ): Promise<void> {
+    await api.post(
+      `events/${eventId}/payment-requests/registrations/${registrationId}/reminders/`,
+    );
+  }
+
+  async function updatePaymentDueDate(
+    eventId: string,
+    registrationId: string,
+    dueOn: string,
+  ): Promise<void> {
+    await api.put(
+      `events/${eventId}/payment-requests/registrations/${registrationId}/due-date/`,
+      { dueOn },
+    );
+  }
+
   return {
+    fetchPaymentCollection,
+    updatePaymentCollection,
+    requestPayment,
+    sendPaymentReminder,
+    updatePaymentDueDate,
     fetchRegistrationFees,
     fetchRegistrationFee,
     fetchOrphanedPayments,

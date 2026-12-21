@@ -15,6 +15,10 @@ import type {
   PaymentRefundCreateData,
   PaymentFundMove,
   PaymentUpdateData,
+  PaymentCollection,
+  PaymentCollectionUpdateData,
+  PaymentRequestCreateData,
+  PaymentRequestResult,
   RegistrationFee,
 } from '@inscriva/common/entities';
 
@@ -42,6 +46,13 @@ export const useFeeStore = defineStore('fee', () => {
     name: 'fee',
     key,
     fetch: (eventId) => api.fetchOrphanedPayments(eventId),
+  });
+
+  // How the event asks for payment: loaded where it is shown.
+  const collection = useResource<PaymentCollection>({
+    name: 'fee',
+    key,
+    fetch: (eventId) => api.fetchPaymentCollection(eventId),
   });
 
   const byId = computed(
@@ -149,7 +160,62 @@ export const useFeeStore = defineStore('fee', () => {
     );
   }
 
+  function fetchCollection() {
+    return collection.load();
+  }
+
+  function updateCollection(data: PaymentCollectionUpdateData) {
+    return collection.mutate(
+      'updateCollection',
+      (eventId) => api.updatePaymentCollection(eventId, data),
+      { apply: (_, result) => result, feedback: 'result' },
+    );
+  }
+
+  /** Many registrations may change: the ledger is read again. */
+  function requestPayment(
+    data: PaymentRequestCreateData,
+  ): Promise<PaymentRequestResult> {
+    return registrations.mutate(
+      'requestPayment',
+      (eventId) => api.requestPayment(eventId, data),
+      { reload: true, multiWrite: true },
+    );
+  }
+
+  function sendReminder(registrationId: string): Promise<RegistrationFee> {
+    return registrations.mutate(
+      'sendReminder',
+      async (eventId) => {
+        await api.sendPaymentReminder(eventId, registrationId);
+        return api.fetchRegistrationFee(eventId, registrationId);
+      },
+      { apply: replaceById, feedback: 'result' },
+    );
+  }
+
+  function changeDueDate(
+    registrationId: string,
+    dueOn: string,
+  ): Promise<RegistrationFee> {
+    return registrations.mutate(
+      'changeDueDate',
+      async (eventId) => {
+        await api.updatePaymentDueDate(eventId, registrationId, dueOn);
+        return api.fetchRegistrationFee(eventId, registrationId);
+      },
+      { apply: replaceById, feedback: 'result' },
+    );
+  }
+
   return {
+    collection: collection.data,
+    collectionLoading: collection.isLoading,
+    fetchCollection,
+    updateCollection,
+    requestPayment,
+    sendReminder,
+    changeDueDate,
     registrations: registrations.data,
     orphanedPayments: orphaned.data,
     byId,

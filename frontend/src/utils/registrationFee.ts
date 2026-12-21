@@ -1,11 +1,25 @@
 import type {
   PaymentBalance,
+  PaymentRequest,
   RegistrationFee,
 } from '@inscriva/common/entities';
-import { parsePaymentReference } from '@inscriva/common/domain/payment';
+import {
+  isRequestOverdue,
+  parsePaymentReference,
+  requestTarget,
+  requestedOpen,
+} from '@inscriva/common/domain/payment';
 import { formatPersonName } from '@/utils/formatters/personName';
+import { formatLocalDate } from '@/utils/date';
 
-export const FEE_FILTERS = ['owing', 'overpaid', 'paid', 'all'] as const;
+export const FEE_FILTERS = [
+  'owing',
+  'notRequested',
+  'overdue',
+  'overpaid',
+  'paid',
+  'all',
+] as const;
 export type FeeFilter = (typeof FEE_FILTERS)[number];
 
 export const FEE_SORTS = [
@@ -31,17 +45,57 @@ export function isOwing(fee: RegistrationFee): boolean {
   return fee.status === 'ACCEPTED' && fee.balance.outstanding > 0;
 }
 
+/** Where asking a registration to pay stands. */
+export interface FeeRequestState {
+  /** The current request; `null` before the first. */
+  current: PaymentRequest | null;
+  /** What the current request still asks for. */
+  open: number;
+  overdue: boolean;
+  /** Owes more than was asked for: nothing yet, or only a deposit. */
+  unrequested: boolean;
+  /** The current request asked for a deposit. */
+  deposit: boolean;
+}
+
+export function feeRequestState(
+  fee: RegistrationFee,
+  today: string,
+): FeeRequestState {
+  const current = fee.requests.at(-1) ?? null;
+  const open = requestedOpen(fee.requests, fee.balance);
+  const target = requestTarget(fee.requests, fee.balance.amountDue);
+
+  return {
+    current,
+    open,
+    overdue:
+      fee.status === 'ACCEPTED' &&
+      current !== null &&
+      isRequestOverdue(current, open, today),
+    unrequested:
+      isOwing(fee) &&
+      (target === null || target < (fee.balance.amountDue ?? 0)),
+    deposit: current?.amount != null,
+  };
+}
+
 /**
  * Whether a fee belongs in a filter. `all` leaves out what isn't anyone's
- * business yet: not accepted, nothing paid.
+ * business yet: not accepted, nothing paid. `today` is the event's date.
  */
 export function matchesFeeFilter(
   fee: RegistrationFee,
   filter: FeeFilter,
+  today: string = formatLocalDate(new Date()),
 ): boolean {
   switch (filter) {
     case 'owing':
       return isOwing(fee);
+    case 'notRequested':
+      return feeRequestState(fee, today).unrequested;
+    case 'overdue':
+      return feeRequestState(fee, today).overdue;
     case 'overpaid':
       return fee.balance.overpaid > 0;
     case 'paid':

@@ -89,6 +89,18 @@
             data-test="income-fee-funds"
             @click="feeDialogs.feeFunds()"
           />
+          <m-btn
+            v-if="can('event.payments.request')"
+            :label="t('finance.fee.request.settings')"
+            icon="request_quote"
+            color="primary"
+            text
+            rounded
+            no-caps
+            dense
+            data-test="income-payment-requests"
+            @click="feeDialogs.collection()"
+          />
         </div>
         <q-list class="income-list rounded-xl">
           <q-item

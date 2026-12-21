@@ -118,5 +118,21 @@ export default {
       success: 'Zwrot usunięty',
       error: 'Nie udało się usunąć zwrotu',
     },
+    requestPayment: { error: 'Nie udało się wysłać prośby o płatność' },
+    sendReminder: {
+      success: 'Przypomnienie wysłane',
+      error: 'Nie udało się wysłać przypomnienia',
+    },
+    changeDueDate: {
+      success: 'Termin zmieniony',
+      error: 'Nie udało się zmienić terminu',
+    },
+    fetchCollection: {
+      error: 'Nie udało się pobrać ustawień próśb o płatność',
+    },
+    updateCollection: {
+      success: 'Ustawienia zapisane',
+      error: 'Nie udało się zapisać ustawień',
+    },
   },
 };

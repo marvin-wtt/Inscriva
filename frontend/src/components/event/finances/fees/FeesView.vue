@@ -109,6 +109,26 @@
         </div>
       </bottom-sheet>
 
+      <!-- The filter leads to the step: ask them all at once. -->
+      <div
+        v-if="filter === 'notRequested' && canRequest && shown.length > 0"
+        class="row items-center no-wrap fee-bulk rounded-lg q-pa-sm q-pl-md"
+        data-test="fee-request-bulk"
+      >
+        <span class="col text-body2 text-on-surface-variant">
+          {{ t('bulkHint') }}
+        </span>
+        <m-btn
+          :label="t('finance.fee.request.requestAll', { n: shown.length })"
+          icon="request_quote"
+          rounded
+          unelevated
+          color="primary"
+          data-test="fee-request-all"
+          @click="dialogs.request(shown)"
+        />
+      </div>
+
       <div
         v-if="shown.length === 0"
         class="row items-center fee-empty text-body2 text-on-surface-variant q-py-lg"
@@ -141,6 +161,20 @@
             >
               <span class="text-amount">{{ fee.reference }}</span>
               <payment-status-chip :status="fee.balance.status" />
+            </q-item-label>
+            <q-item-label
+              v-if="feeRequest.describe(fee)"
+              caption
+              class="ellipsis"
+              :class="
+                feeRequest.state(fee).overdue ||
+                feeRequest.state(fee).current?.bounced
+                  ? 'text-warning'
+                  : undefined
+              "
+              data-test="fee-request-state"
+            >
+              {{ feeRequest.describe(fee) }}
             </q-item-label>
           </q-item-section>
           <q-item-section side>
@@ -217,6 +251,7 @@ import FinanceHeadline from '@/components/event/finances/FinanceHeadline.vue';
 import FinanceTabLayout from '@/components/event/finances/FinanceTabLayout.vue';
 import PaymentStatusChip from '@/components/event/finances/fees/PaymentStatusChip.vue';
 import { useFeeDialogs } from '@/composables/feeDialogs';
+import { useFeeRequest } from '@/composables/feeRequest';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { usePermissions } from '@/composables/permissions';
 import { useRouteQueryParams } from '@/composables/useRouteQueryParams';
@@ -248,6 +283,8 @@ const { getEnumQueryParam, getStringQueryParam, setQueryParams } =
 const eventStore = useEventDetailsStore();
 const feeStore = useFeeStore();
 const dialogs = useFeeDialogs();
+const feeRequest = useFeeRequest();
+const canRequest = feeRequest.canRequest;
 
 // Started here, not awaited: the store flags itself loading first.
 void feeStore.fetchData();
@@ -333,7 +370,9 @@ const counts = computed(
     Object.fromEntries(
       FEE_FILTERS.map((value) => [
         value,
-        inGroup.value.filter((fee) => matchesFeeFilter(fee, value)).length,
+        inGroup.value.filter((fee) =>
+          matchesFeeFilter(fee, value, feeRequest.today.value),
+        ).length,
       ]),
     ) as Record<FeeFilter, number>,
 );
@@ -342,7 +381,7 @@ const shown = computed(() =>
   sortFees(
     inGroup.value.filter(
       (fee) =>
-        matchesFeeFilter(fee, filter.value) &&
+        matchesFeeFilter(fee, filter.value, feeRequest.today.value) &&
         matchesFeeSearch(fee, search.value ?? ''),
     ),
     sort.value,
@@ -389,6 +428,11 @@ function refunded(payment: Payment): number {
   gap: 8px;
 }
 
+.fee-bulk {
+  gap: 8px;
+  background: var(--md3-secondary-container);
+}
+
 .fee-list {
   overflow: hidden;
   background: var(--md3-surface-container);
@@ -396,6 +440,7 @@ function refunded(payment: Payment): number {
 </style>
 
 <i18n lang="yaml" locale="en">
+bulkHint: 'Owe more than they were asked for so far.'
 headline:
   received: 'Fees received'
   ofExpected: 'of {amount} expected'
@@ -409,6 +454,8 @@ otherCurrency: 'also {received} received, {outstanding} open'
 search: 'Name or transfer reference'
 filter:
   owing: 'Owing ({count})'
+  notRequested: 'Not requested ({count})'
+  overdue: 'Overdue ({count})'
   overpaid: 'Overpaid ({count})'
   paid: 'Paid ({count})'
   all: 'All ({count})'
@@ -421,6 +468,7 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="de">
+bulkHint: 'Schulden mehr, als bisher angefordert wurde.'
 headline:
   received: 'Beiträge eingegangen'
   ofExpected: 'von {amount} erwartet'
@@ -434,6 +482,8 @@ otherCurrency: 'dazu {received} eingegangen, {outstanding} offen'
 search: 'Name oder Verwendungszweck'
 filter:
   owing: 'Offen ({count})'
+  notRequested: 'Nicht angefordert ({count})'
+  overdue: 'Überfällig ({count})'
   overpaid: 'Überzahlt ({count})'
   paid: 'Bezahlt ({count})'
   all: 'Alle ({count})'
@@ -446,6 +496,7 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+bulkHint: 'Doivent plus que ce qui leur a été demandé jusqu’ici.'
 headline:
   received: 'Frais reçus'
   ofExpected: 'sur {amount} attendus'
@@ -459,6 +510,8 @@ otherCurrency: 'plus {received} reçus, {outstanding} en attente'
 search: 'Nom ou référence du virement'
 filter:
   owing: 'À payer ({count})'
+  notRequested: 'Non demandé ({count})'
+  overdue: 'En retard ({count})'
   overpaid: 'Trop payé ({count})'
   paid: 'Payé ({count})'
   all: 'Tous ({count})'
@@ -471,6 +524,7 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+bulkHint: 'Zalegają więcej, niż dotąd poproszono.'
 headline:
   received: 'Wpłacone opłaty'
   ofExpected: 'z oczekiwanych {amount}'
@@ -484,6 +538,8 @@ otherCurrency: 'oraz {received} wpłynęło, {outstanding} do zapłaty'
 search: 'Imię i nazwisko lub tytuł przelewu'
 filter:
   owing: 'Do zapłaty ({count})'
+  notRequested: 'Bez prośby ({count})'
+  overdue: 'Zaległe ({count})'
   overpaid: 'Nadpłacone ({count})'
   paid: 'Zapłacone ({count})'
   all: 'Wszystkie ({count})'
@@ -496,6 +552,7 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+bulkHint: 'Dluží víc, než bylo dosud vyžádáno.'
 headline:
   received: 'Přijaté poplatky'
   ofExpected: 'z očekávaných {amount}'
@@ -509,6 +566,8 @@ otherCurrency: 'navíc {received} přijato, {outstanding} neuhrazeno'
 search: 'Jméno nebo reference platby'
 filter:
   owing: 'Dluží ({count})'
+  notRequested: 'Nevyžádáno ({count})'
+  overdue: 'Po splatnosti ({count})'
   overpaid: 'Přeplaceno ({count})'
   paid: 'Zaplaceno ({count})'
   all: 'Vše ({count})'

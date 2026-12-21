@@ -245,6 +245,8 @@ const TEMPLATE_ICONS: Record<string, string> = {
   registration_updated: 'edit',
   registration_canceled: 'cancel',
   payment_received: 'o_payments',
+  payment_requested: 'request_quote',
+  payment_reminder: 'notifications_active',
 };
 
 const TEMPLATE_ORDER = [
@@ -254,6 +256,8 @@ const TEMPLATE_ORDER = [
   'registration_waitlist_accepted',
   'registration_updated',
   'registration_canceled',
+  'payment_requested',
+  'payment_reminder',
   'payment_received',
 ] as const;
 
@@ -507,6 +511,12 @@ template:
   registration_canceled:
     label: 'Registration canceled'
     description: 'Triggered when a registration is canceled.'
+  payment_requested:
+    label: 'Payment requested'
+    description: 'Sent when payment is requested, by hand or on acceptance if turned on in the payment request settings. Only goes out with payment details.'
+  payment_reminder:
+    label: 'Payment reminder'
+    description: 'Sent when a requested payment is overdue, by hand or automatically if turned on.'
   payment_received:
     label: 'Payment received'
     description: 'Triggered when a payment for a registration is recorded.'
@@ -570,6 +580,12 @@ template:
   registration_canceled:
     label: 'Anmeldung storniert'
     description: 'Wird ausgelöst, wenn eine Anmeldung storniert wird.'
+  payment_requested:
+    label: 'Zahlung angefordert'
+    description: 'Wird gesendet, wenn eine Zahlung angefordert wird, von Hand oder bei Annahme, wenn das in den Einstellungen zu Zahlungsaufforderungen eingeschaltet ist. Geht nur mit Zahlungsangaben raus.'
+  payment_reminder:
+    label: 'Zahlungserinnerung'
+    description: 'Wird gesendet, wenn eine angeforderte Zahlung überfällig ist, von Hand oder automatisch, wenn eingeschaltet.'
   payment_received:
     label: 'Zahlung eingegangen'
     description: 'Wird ausgelöst, wenn eine Zahlung für eine Anmeldung erfasst wird.'
@@ -633,6 +649,12 @@ template:
   registration_canceled:
     label: 'Inscription annulée'
     description: "Déclenché lorsque l'inscription est annulée."
+  payment_requested:
+    label: 'Paiement demandé'
+    description: 'Envoyé lorsque le paiement est demandé, à la main ou à l’acceptation si activé dans les paramètres des demandes de paiement. Seulement avec des coordonnées de paiement.'
+  payment_reminder:
+    label: 'Rappel de paiement'
+    description: 'Envoyé lorsqu’un paiement demandé est en retard, à la main ou automatiquement si activé.'
   payment_received:
     label: 'Paiement reçu'
     description: "Déclenché lorsqu'un paiement est enregistré pour une inscription."
@@ -696,6 +718,12 @@ template:
   registration_canceled:
     label: 'Rejestracja anulowana'
     description: 'Wyzwalane, gdy rejestracja zostaje anulowana.'
+  payment_requested:
+    label: 'Prośba o płatność'
+    description: 'Wysyłane przy prośbie o płatność, ręcznie lub po akceptacji, jeśli włączono to w ustawieniach próśb o płatność. Tylko z danymi do płatności.'
+  payment_reminder:
+    label: 'Przypomnienie o płatności'
+    description: 'Wysyłane, gdy płatność, o którą poproszono, jest zaległa, ręcznie lub automatycznie, jeśli włączono.'
   payment_received:
     label: 'Płatność otrzymana'
     description: 'Wyzwalane, gdy zostanie zarejestrowana płatność za rejestrację.'
@@ -759,6 +787,12 @@ template:
   registration_canceled:
     label: 'Registrace zrušena'
     description: 'Spouští se, když je registrace zrušena.'
+  payment_requested:
+    label: 'Platba vyžádána'
+    description: 'Odesílá se při vyžádání platby, ručně nebo při přijetí, pokud je to zapnuto v nastavení výzev k platbě. Jen s platebními údaji.'
+  payment_reminder:
+    label: 'Upomínka platby'
+    description: 'Odesílá se, když je vyžádaná platba po splatnosti, ručně nebo automaticky, pokud je zapnuto.'
   payment_received:
     label: 'Platba přijata'
     description: 'Spouští se, když je zaznamenána platba za registraci.'

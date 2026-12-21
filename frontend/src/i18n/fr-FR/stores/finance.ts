@@ -121,5 +121,21 @@ export default {
       success: 'Remboursement supprimé',
       error: 'Échec de la suppression du remboursement',
     },
+    requestPayment: { error: 'Échec de la demande de paiement' },
+    sendReminder: {
+      success: 'Rappel envoyé',
+      error: 'Échec de l’envoi du rappel',
+    },
+    changeDueDate: {
+      success: 'Échéance modifiée',
+      error: 'Échec de la modification de l’échéance',
+    },
+    fetchCollection: {
+      error: 'Échec du chargement des paramètres des demandes de paiement',
+    },
+    updateCollection: {
+      success: 'Paramètres enregistrés',
+      error: 'Échec de l’enregistrement des paramètres',
+    },
   },
 };

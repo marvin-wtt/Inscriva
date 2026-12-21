@@ -79,7 +79,8 @@ import { useEventFilesStore } from '@/stores/event-files-store';
 import { useEventStatistics } from '@/composables/eventStatistics';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useFeeStore } from '@/stores/fee-store';
-import { isOwing } from '@/utils/registrationFee';
+import { feeRequestState, isOwing } from '@/utils/registrationFee';
+import { currentDateInTimeZone } from '@inscriva/common/utils';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import type { EventPhase } from '@/composables/eventPhase';
 import { usePermissions } from '@/composables/permissions';
@@ -154,6 +155,10 @@ const items = computed<AttentionItem[]>(() => {
   const running = phase === 'running';
   const feesShown = !!showFees;
   const fees = feeStore.registrations ?? [];
+  const today = currentDateInTimeZone(event?.timezone ?? 'UTC');
+  const requestStates = feesShown
+    ? fees.map((fee) => feeRequestState(fee, today))
+    : [];
 
   const missingInfo = participants.filter(
     (r) => !helper.email(r) || !helper.fullName(r),
@@ -264,6 +269,27 @@ const items = computed<AttentionItem[]>(() => {
       icon: 'currency_exchange',
       route: 'management.event.finances',
       query: { tab: 'income', view: 'fees', fees: 'overpaid' },
+      shown: feesShown && phase !== 'setup',
+    },
+    {
+      key: 'feesOverdue',
+      label: t('item.feesOverdue'),
+      count: requestStates.filter((state) => state.overdue).length,
+      icon: 'schedule',
+      route: 'management.event.finances',
+      query: { tab: 'income', view: 'fees', fees: 'overdue' },
+      shown: feesShown && phase !== 'setup',
+    },
+    {
+      // The address is wrong: a reminder won't arrive either.
+      key: 'feesBounced',
+      label: t('item.feesBounced'),
+      count: requestStates.filter(
+        (state) => state.open > 0 && state.current?.bounced,
+      ).length,
+      icon: 'unsubscribe',
+      route: 'management.event.finances',
+      query: { tab: 'income', view: 'fees', fees: 'owing' },
       shown: feesShown && phase !== 'setup',
     },
     {
@@ -395,6 +421,8 @@ item:
   unpaidInvoices: 'Invoices to pay'
   feesOverpaid: 'Fees paid too much'
   feesOwing: 'Fees still open'
+  feesOverdue: 'Payments overdue'
+  feesBounced: 'Payment emails bounced'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -413,6 +441,8 @@ item:
   unpaidInvoices: 'Offene Rechnungen'
   feesOverpaid: 'Zu viel gezahlte Beiträge'
   feesOwing: 'Offene Beiträge'
+  feesOverdue: 'Überfällige Zahlungen'
+  feesBounced: 'Unzustellbare Zahlungs-E-Mails'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -431,6 +461,8 @@ item:
   unpaidInvoices: 'Factures à payer'
   feesOverpaid: 'Frais trop payés'
   feesOwing: 'Frais encore dus'
+  feesOverdue: 'Paiements en retard'
+  feesBounced: 'E-mails de paiement non distribués'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -449,6 +481,8 @@ item:
   unpaidInvoices: 'Faktury do zapłaty'
   feesOverpaid: 'Nadpłacone opłaty'
   feesOwing: 'Nieopłacone opłaty'
+  feesOverdue: 'Zaległe płatności'
+  feesBounced: 'Niedostarczone e-maile o płatności'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -467,4 +501,6 @@ item:
   unpaidInvoices: 'Faktury k zaplacení'
   feesOverpaid: 'Přeplacené poplatky'
   feesOwing: 'Nezaplacené poplatky'
+  feesOverdue: 'Platby po splatnosti'
+  feesBounced: 'Nedoručené platební e-maily'
 </i18n>

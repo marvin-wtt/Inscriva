@@ -6,6 +6,13 @@ import RefundPaymentDialog from '@/components/event/finances/fees/dialogs/Refund
 import AmountDueDialog from '@/components/event/finances/fees/dialogs/AmountDueDialog.vue';
 import PaymentFundDialog from '@/components/event/finances/fees/dialogs/PaymentFundDialog.vue';
 import FeeFundsDialog from '@/components/event/finances/fees/dialogs/FeeFundsDialog.vue';
+import RequestPaymentDialog from '@/components/event/finances/fees/dialogs/RequestPaymentDialog.vue';
+import PaymentDueDateDialog from '@/components/event/finances/fees/dialogs/PaymentDueDateDialog.vue';
+import PaymentCollectionDialog from '@/components/event/finances/fees/dialogs/PaymentCollectionDialog.vue';
+import { useI18n } from 'vue-i18n';
+import { requestedOpen } from '@inscriva/common/domain/payment';
+import { useFeeStore } from '@/stores/fee-store';
+import { useFinanceFormat } from '@/composables/financeFormat';
 import { useMessageTemplateService } from '@/services/MessageTemplateService';
 import { usePermissions } from '@/composables/permissions';
 import { useFinanceStore } from '@/stores/finance-store';
@@ -19,6 +26,9 @@ export function useFeeDialogs() {
   const { can } = usePermissions();
   const financeStore = useFinanceStore();
   const eventKey = useRouteKey('eventId');
+  const { t } = useI18n();
+  const { money } = useFinanceFormat();
+  const feeStore = useFeeStore();
 
   function details(fee: RegistrationFee) {
     quasar.dialog({
@@ -84,7 +94,53 @@ export function useFeeDialogs() {
     );
   }
 
+  /** Asks one registration, or every one given, to pay. */
+  function request(fees: RegistrationFee[]) {
+    quasar.dialog({
+      component: RequestPaymentDialog,
+      componentProps: { fees },
+    });
+  }
+
+  function dueDate(fee: RegistrationFee) {
+    quasar.dialog({ component: PaymentDueDateDialog, componentProps: { fee } });
+  }
+
+  /** How the event asks for payment: automation, due dates, reminders. */
+  function collection() {
+    quasar.dialog({ component: PaymentCollectionDialog });
+  }
+
+  function remind(fee: RegistrationFee) {
+    const open = requestedOpen(fee.requests, fee.balance);
+    quasar
+      .dialog({
+        title: t('finance.fee.request.remindTitle'),
+        message: t('finance.fee.request.remindMessage', {
+          amount: money(open, fee.balance.currency),
+        }),
+        ok: {
+          label: t('finance.fee.request.send'),
+          color: 'primary',
+          rounded: true,
+        },
+        cancel: {
+          label: t('finance.action.cancel'),
+          color: 'primary',
+          flat: true,
+          rounded: true,
+        },
+      })
+      .onOk(() => {
+        void feeStore.sendReminder(fee.id).catch(() => undefined);
+      });
+  }
+
   return {
+    request,
+    dueDate,
+    collection,
+    remind,
     details,
     record,
     refund,

@@ -72,6 +72,14 @@
             :value="`−${money(fee.amountDue.reductions, currency)}`"
           />
           <detail-row
+            v-if="requestText"
+            icon="mark_email_read"
+            :label="t('request')"
+            :value="requestText"
+            :warn="requestState.overdue || !!requestState.current?.bounced"
+            data-test="fee-request-state"
+          />
+          <detail-row
             v-if="fee.status !== 'ACCEPTED'"
             icon="info"
             :label="t('status')"
@@ -230,6 +238,7 @@ import DetailRow from '@/components/event/finances/DetailRow.vue';
 import FinanceHero from '@/components/event/finances/FinanceHero.vue';
 import PaymentStatusChip from '@/components/event/finances/fees/PaymentStatusChip.vue';
 import { useFeeDialogs } from '@/composables/feeDialogs';
+import { useFeeRequest } from '@/composables/feeRequest';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { usePermissions } from '@/composables/permissions';
 import { useFeeStore } from '@/stores/fee-store';
@@ -258,6 +267,7 @@ const { money, fundName } = useFinanceFormat();
 const { can } = usePermissions();
 const feeStore = useFeeStore();
 const dialogs = useFeeDialogs();
+const feeRequest = useFeeRequest();
 const fundStore = useFundStore();
 // Opened from a registration too, where the funds aren't loaded yet.
 void fundStore.fetchData({ transfers: false });
@@ -300,17 +310,47 @@ const amountDueText = computed(() => {
   return due === null ? t('noAmountDue') : money(due, currency.value);
 });
 
-const menu = computed<ResponsiveMenuItem[]>(() =>
-  can('event.payments.adjust')
-    ? [
-        {
-          label: t('setAmountDue'),
-          icon: 'price_change',
-          onClick: () => dialogs.amountDue(fee.value),
-        },
-      ]
-    : [],
-);
+const requestState = computed(() => feeRequest.state(fee.value));
+const requestText = computed(() => {
+  const text = feeRequest.describe(fee.value);
+  if (text) {
+    return text;
+  }
+  return requestState.value.unrequested && !requestState.value.current
+    ? t('finance.fee.request.none')
+    : null;
+});
+
+const menu = computed<ResponsiveMenuItem[]>(() => {
+  const requests = feeRequest.canRequest.value;
+  const state = requestState.value;
+  return [
+    {
+      label: t('finance.fee.request.request'),
+      icon: 'request_quote',
+      hidden: !requests || !state.unrequested,
+      onClick: () => dialogs.request([fee.value]),
+    },
+    {
+      label: t('finance.fee.request.remind'),
+      icon: 'notifications_active',
+      hidden: !requests || state.open === 0 || fee.value.status !== 'ACCEPTED',
+      onClick: () => dialogs.remind(fee.value),
+    },
+    {
+      label: t('finance.fee.request.dueDate'),
+      icon: 'event',
+      hidden: !requests || state.open === 0,
+      onClick: () => dialogs.dueDate(fee.value),
+    },
+    {
+      label: t('setAmountDue'),
+      icon: 'price_change',
+      hidden: !can('event.payments.adjust'),
+      onClick: () => dialogs.amountDue(fee.value),
+    },
+  ].filter((item) => !item.hidden);
+});
 
 function paymentMenu(payment: Payment): ResponsiveMenuItem[] {
   return [
@@ -409,6 +449,7 @@ async function copyReference() {
 </style>
 
 <i18n lang="yaml" locale="en">
+request: 'Payment request'
 changeFund: 'Change fund'
 actions: 'Actions'
 reference: 'Transfer reference'
@@ -443,6 +484,7 @@ deleteRefundMessage: 'Only for a refund recorded by mistake: {amount} counts as 
 </i18n>
 
 <i18n lang="yaml" locale="de">
+request: 'Zahlungsaufforderung'
 changeFund: 'Kasse ändern'
 actions: 'Aktionen'
 reference: 'Verwendungszweck'
@@ -477,6 +519,7 @@ deleteRefundMessage: 'Nur für eine versehentlich erfasste Erstattung: {amount} 
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+request: 'Demande de paiement'
 changeFund: 'Changer de caisse'
 actions: 'Actions'
 reference: 'Référence du virement'
@@ -511,6 +554,7 @@ deleteRefundMessage: 'Seulement pour un remboursement saisi par erreur : {amount
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+request: 'Prośba o płatność'
 changeFund: 'Zmień kasę'
 actions: 'Akcje'
 reference: 'Tytuł przelewu'
@@ -545,6 +589,7 @@ deleteRefundMessage: 'Tylko dla zwrotu zapisanego przez pomyłkę: {amount} znó
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+request: 'Výzva k platbě'
 changeFund: 'Změnit pokladnu'
 actions: 'Akce'
 reference: 'Reference platby'
