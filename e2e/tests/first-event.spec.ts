@@ -39,7 +39,10 @@ test.describe('first event', () => {
     await page.getByRole('option', { name: 'Germany', exact: true }).click();
     await dialog.getByRole('button', { name: 'Continue' }).click();
     for (const key of ['authority', 'terms', 'dpa']) {
-      await page.getByTestId(`organization-accept-${key}`).click();
+      // The box itself: the label's centre can be the document's link.
+      const checkbox = page.getByTestId(`organization-accept-${key}`);
+      await checkbox.locator('.q-checkbox__inner').click();
+      await expect(checkbox).toBeChecked();
     }
     await dialog.getByRole('button', { name: 'Create' }).click();
 
