@@ -7,6 +7,15 @@ export default {
       file: 'file updated',
       sensitive: 'changed',
     },
+    payment: {
+      bankTransfer: 'Bank transfer',
+      holder: 'Account holder',
+      iban: 'IBAN',
+      bic: 'BIC',
+      amount: 'Amount',
+      reference: 'Reference',
+      cash: 'Cash payment of {{amount}} at the event, reference {{reference}}.',
+    },
     managerNotification: {
       accepted: {
         subject: 'New registration | {{ event.name }}',

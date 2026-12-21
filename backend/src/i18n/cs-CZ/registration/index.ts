@@ -7,6 +7,15 @@ export default {
       file: 'soubor aktualizován',
       sensitive: 'změněno',
     },
+    payment: {
+      bankTransfer: 'Bankovní převod',
+      holder: 'Majitel účtu',
+      iban: 'IBAN',
+      bic: 'BIC',
+      amount: 'Částka',
+      reference: 'Variabilní údaj',
+      cash: 'Platba {{amount}} v hotovosti na místě, reference {{reference}}.',
+    },
     managerNotification: {
       accepted: {
         subject: 'Nová přihláška | {{ event.name }}',

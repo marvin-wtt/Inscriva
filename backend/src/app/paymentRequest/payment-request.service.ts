@@ -1,0 +1,694 @@
+import httpStatus from 'http-status';
+import { inject, injectable } from 'inversify';
+import type {
+  Event,
+  PaymentCollection as PaymentCollectionRow,
+  PaymentRequest,
+  Prisma,
+  Registration,
+} from '#generated/prisma/client';
+import { BaseService } from '#core/base/BaseService';
+import ApiError from '#core/router/ApiError';
+import logger from '#core/logger';
+import { AuditService } from '#app/audit/audit.service';
+import { paymentAuditEntry } from '#app/payment/payment.audit';
+import { PaymentOptionResolver } from '#app/paymentRequest/payment-options';
+import { PAYMENT_REQUEST_TRIGGERS } from '#app/paymentRequest/payment-request.triggers';
+import { loadMessageTemplate } from '#app/registration/messages/renderable-message';
+import { PaymentRequestedMessage } from '#app/registration/messages/payment-requested.mail';
+import { PaymentReminderMessage } from '#app/registration/messages/payment-reminder.mail';
+import type { PaymentDueMessageData } from '#app/registration/messages/template.mail';
+import {
+  depositAmount,
+  dueDateFor,
+  nextReminderOn,
+  paymentBalance,
+  requestedOpen,
+} from '@inscriva/common/domain/payment';
+import { eventGroup } from '@inscriva/common/domain/event';
+import {
+  currentDateInTimeZone,
+  dateInTimeZone,
+  zonedNaiveDateTime,
+} from '@inscriva/common/utils';
+import type {
+  PaymentBalance,
+  PaymentCollection,
+  PaymentCollectionSettings,
+  PaymentCollectionUpdateData,
+  PaymentDeposit,
+  PaymentOption,
+  PaymentRequestCreateData,
+  PaymentRequestResult,
+  PaymentRequestSkipReason,
+} from '@inscriva/common/entities';
+
+/** Local hours (from inclusive, until exclusive) automatic reminders go out in. */
+const REMINDER_HOURS = { from: 9, until: 20 };
+
+/** At most this many registrations per bulk request. */
+export const MAX_BULK_REQUESTS = 500;
+
+const DEFAULT_ROW = {
+  autoRequests: false,
+  dueRule: 'AFTER_REQUEST',
+  dueDays: 14,
+  dueDate: null,
+  minDueDays: 7,
+  autoRemindersSince: null,
+  reminderAfterDays: 3,
+  reminderIntervalDays: 7,
+  maxReminders: 2,
+} as const satisfies Omit<PaymentCollectionRow, 'eventId'>;
+
+type CollectionRow = Omit<PaymentCollectionRow, 'eventId'>;
+
+const requestOrder = [
+  { requestedAt: 'asc' },
+  { id: 'asc' },
+] as const satisfies Prisma.PaymentRequestOrderByWithRelationInput[];
+
+/** A registration with what asking it to pay needs. */
+const requestInclude = {
+  payments: { include: { refunds: true } },
+  paymentRequests: { orderBy: requestOrder },
+} as const satisfies Prisma.RegistrationInclude;
+
+type RequestRegistration = Prisma.RegistrationGetPayload<{
+  include: typeof requestInclude;
+}>;
+
+export function collectionSettings(
+  row: CollectionRow,
+): PaymentCollectionSettings {
+  return {
+    autoRequests: row.autoRequests,
+    dueRule: row.dueRule,
+    dueDays: row.dueDays,
+    dueDate: row.dueDate,
+    minDueDays: row.minDueDays,
+    autoReminders: row.autoRemindersSince !== null,
+    reminderAfterDays: row.reminderAfterDays,
+    reminderIntervalDays: row.reminderIntervalDays,
+    maxReminders: row.maxReminders,
+  };
+}
+
+/**
+ * Asking accepted registrations to pay, and reminding those who haven't
+ * (architecture/payment-requests.md). Nothing is sent unless a manager asks,
+ * or switched the event's automation on.
+ */
+@injectable()
+export class PaymentRequestService extends BaseService {
+  constructor(
+    @inject(AuditService) private readonly audit: AuditService,
+    @inject(PaymentOptionResolver)
+    private readonly options: PaymentOptionResolver,
+  ) {
+    super();
+  }
+
+  async getCollection(event: {
+    id: string;
+    countries: string[];
+  }): Promise<PaymentCollection> {
+    return {
+      settings: collectionSettings(await this.collectionRow(event.id)),
+      groups: await this.options.forEvent(event),
+    };
+  }
+
+  async updateSettings(eventId: string, data: PaymentCollectionUpdateData) {
+    const current = await this.collectionRow(eventId);
+    const { autoReminders, ...rest } = data;
+    const columns = {
+      ...rest,
+      // The switch keeps when it was turned on: a backlog of overdue
+      // requests is reminded from then, not all at once.
+      ...(autoReminders === undefined
+        ? {}
+        : {
+            autoRemindersSince: autoReminders
+              ? (current.autoRemindersSince ?? new Date())
+              : null,
+          }),
+    };
+
+    await this.prisma.paymentCollection.upsert({
+      where: { eventId },
+      create: { eventId, ...columns },
+      update: columns,
+    });
+  }
+
+  /**
+   * Asks each registration to pay what is open, or a deposit, and mails it
+   * the "payment requested" template. A registration that can't be asked is
+   * skipped with the reason, the rest are asked.
+   */
+  async requestPayment(
+    event: Event,
+    data: PaymentRequestCreateData,
+    createdByUserId: string | null,
+  ): Promise<PaymentRequestResult> {
+    const settings = await this.collectionRow(event.id);
+    const registrations = await this.prisma.registration.findMany({
+      where: { eventId: event.id, id: { in: data.registrationIds } },
+      include: requestInclude,
+    });
+    const optionsFor = this.options.forGroups(event.id);
+    const result: PaymentRequestResult = { requested: [], skipped: [] };
+
+    for (const registration of registrations) {
+      const reason = await this.requestOne(event, registration, {
+        settings,
+        optionsFor,
+        dueOn: data.dueOn,
+        deposit: data.deposit,
+        createdByUserId,
+      });
+      if (reason) {
+        result.skipped.push({ registrationId: registration.id, reason });
+      } else {
+        result.requested.push(registration.id);
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * After a registration was accepted: requests it, beside its confirmation,
+   * when the event asks on acceptance. A courtesy like the confirmation, so a
+   * failure is logged, never thrown.
+   */
+  async requestOnAcceptance(
+    event: Event,
+    registrationId: string,
+  ): Promise<boolean> {
+    try {
+      const settings = await this.collectionRow(event.id);
+      if (!settings.autoRequests || !(await this.mayMail(event))) {
+        return false;
+      }
+      const registration = await this.prisma.registration.findUnique({
+        where: { id: registrationId },
+        include: requestInclude,
+      });
+      if (!registration || registration.paymentRequests.length > 0) {
+        return false;
+      }
+
+      const reason = await this.requestOne(event, registration, {
+        settings,
+        optionsFor: this.options.forGroups(event.id),
+        createdByUserId: null,
+      });
+
+      return reason === null;
+    } catch (error) {
+      logger.error(
+        { err: error },
+        `Payment request on acceptance failed for registration ${registrationId}`,
+      );
+      return false;
+    }
+  }
+
+  /** Sends the current request's reminder now, by hand; it counts. */
+  async sendReminder(event: Event, registrationId: string) {
+    const registration = await this.registrationOrFail(
+      event.id,
+      registrationId,
+    );
+    const current = registration.paymentRequests.at(-1);
+    if (!current) {
+      throw new ApiError(
+        httpStatus.CONFLICT,
+        'The registration was not asked to pay yet.',
+      );
+    }
+    const balance = balanceOf(event, registration);
+    const open = requestedOpen(registration.paymentRequests, balance);
+    if (open === 0) {
+      throw new ApiError(
+        httpStatus.CONFLICT,
+        'Nothing the request asked for is open.',
+      );
+    }
+    const options = await this.options.forGroups(event.id)(
+      eventGroup(event, registration.group),
+    );
+    if (options.length === 0) {
+      throw new ApiError(
+        httpStatus.CONFLICT,
+        'The group’s fund has no payment details.',
+      );
+    }
+
+    const claimed = await this.claimReminder(current, new Date());
+    if (!claimed) {
+      throw new ApiError(httpStatus.CONFLICT, 'A reminder is being sent.');
+    }
+    try {
+      await this.mailReminder(event, registration, current, {
+        balance,
+        open,
+        options,
+        reminderNumber: claimed.reminderCount,
+      });
+    } catch (error) {
+      await this.releaseReminder(claimed, current);
+      throw error;
+    }
+  }
+
+  /**
+   * Moves the current request's due date: an agreed extension. The next
+   * reminder moves with it; the count stays, so no reminder is added.
+   */
+  async changeDueDate(event: Event, registrationId: string, dueOn: string) {
+    const registration = await this.registrationOrFail(
+      event.id,
+      registrationId,
+    );
+    const current = registration.paymentRequests.at(-1);
+    if (!current) {
+      throw new ApiError(
+        httpStatus.CONFLICT,
+        'The registration was not asked to pay yet.',
+      );
+    }
+
+    await this.transaction(async (tx) => {
+      await tx.paymentRequest.update({
+        where: { id: current.id },
+        data: { dueOn },
+      });
+      await this.audit.record(
+        paymentAuditEntry(
+          { registrationId, eventId: event.id },
+          'payment_due_changed',
+          { from: current.dueOn, to: dueOn },
+        ),
+      );
+    });
+  }
+
+  /**
+   * The payment block of the confirmations: what is open and how to pay.
+   * `undefined` when nothing is owed.
+   */
+  async paymentDueFor(
+    event: Event,
+    registration: Registration,
+  ): Promise<PaymentDueMessageData | undefined> {
+    const full = await this.prisma.registration.findUnique({
+      where: { id: registration.id },
+      include: requestInclude,
+    });
+    if (!full) {
+      return undefined;
+    }
+    const balance = balanceOf(event, full);
+    if (balance.outstanding === 0) {
+      return undefined;
+    }
+    const current = full.paymentRequests.at(-1);
+
+    return {
+      currency: balance.currency,
+      outstanding: balance.outstanding,
+      requested: current ? requestedOpen(full.paymentRequests, balance) : null,
+      dueOn: current?.dueOn ?? null,
+      reminderNumber: null,
+      options: await this.options.forGroups(event.id)(
+        eventGroup(event, full.group),
+      ),
+    };
+  }
+
+  /**
+   * The hourly job: reminds overdue requests of events that switched
+   * reminders on, within the local reminder hours. Each reminder is claimed
+   * before it is queued, so overlapping runs never send twice.
+   */
+  async sendDueReminders(now = new Date()): Promise<number> {
+    const collections = await this.prisma.paymentCollection.findMany({
+      where: {
+        autoRemindersSince: { not: null },
+        event: {
+          archivedAt: null,
+          registrationDataPurgedAt: null,
+          organization: { verificationStatus: 'VERIFIED' },
+        },
+      },
+      include: { event: true },
+    });
+
+    let sent = 0;
+    for (const collection of collections) {
+      try {
+        sent += await this.remindEvent(collection.event, collection, now);
+      } catch (error) {
+        logger.error(
+          { err: error },
+          `Payment reminders failed for event ${collection.eventId}`,
+        );
+      }
+    }
+
+    return sent;
+  }
+
+  private async remindEvent(
+    event: Event,
+    collection: PaymentCollectionRow,
+    now: Date,
+  ): Promise<number> {
+    const local = zonedNaiveDateTime(now, event.timezone);
+    const today = local.slice(0, 10);
+    const hour = Number(local.slice(11, 13));
+    const endsOn = event.endAt.toISOString().slice(0, 10);
+    if (
+      hour < REMINDER_HOURS.from ||
+      hour >= REMINDER_HOURS.until ||
+      today > endsOn ||
+      !collection.autoRemindersSince
+    ) {
+      return 0;
+    }
+    const since = dateInTimeZone(collection.autoRemindersSince, event.timezone);
+
+    const registrations = await this.prisma.registration.findMany({
+      where: {
+        eventId: event.id,
+        status: 'ACCEPTED',
+        paymentRequests: { some: {} },
+      },
+      include: requestInclude,
+    });
+    const optionsFor = this.options.forGroups(event.id);
+    const templates = new Map<string | null, Promise<boolean>>();
+    const hasTemplate = (group: string | null) => {
+      let found = templates.get(group);
+      if (!found) {
+        found = loadMessageTemplate(
+          event,
+          PaymentReminderMessage.trigger,
+          group,
+        ).then((template) => template !== null && !template.paused);
+        templates.set(group, found);
+      }
+      return found;
+    };
+
+    let sent = 0;
+    for (const registration of registrations) {
+      const current = registration.paymentRequests.at(-1);
+      if (!current || current.reminderCount >= collection.maxReminders) {
+        continue;
+      }
+      const balance = balanceOf(event, registration);
+      const open = requestedOpen(registration.paymentRequests, balance);
+      if (open === 0) {
+        continue;
+      }
+      const due = nextReminderOn(
+        {
+          dueOn: current.dueOn,
+          reminderCount: current.reminderCount,
+          remindedOn: current.remindedAt
+            ? dateInTimeZone(current.remindedAt, event.timezone)
+            : null,
+        },
+        collection,
+        since,
+      );
+      if (due > today) {
+        continue;
+      }
+      const group = eventGroup(event, registration.group);
+      const options = await optionsFor(group);
+      if (
+        options.length === 0 ||
+        !(await hasTemplate(group)) ||
+        (await this.lastMailBounced(registration.id, current))
+      ) {
+        continue;
+      }
+
+      const claimed = await this.claimReminder(current, now);
+      if (!claimed) {
+        continue;
+      }
+      try {
+        await this.mailReminder(event, registration, current, {
+          balance,
+          open,
+          options,
+          reminderNumber: claimed.reminderCount,
+        });
+        sent++;
+      } catch (error) {
+        await this.releaseReminder(claimed, current);
+        logger.error(
+          { err: error },
+          `Payment reminder failed for registration ${registration.id}`,
+        );
+      }
+    }
+
+    return sent;
+  }
+
+  /** Whether the latest mail about this request bounced: someone should call. */
+  private async lastMailBounced(
+    registrationId: string,
+    request: PaymentRequest,
+  ): Promise<boolean> {
+    const delivery = await this.prisma.messageDelivery.findFirst({
+      where: {
+        registrationId,
+        createdAt: { gte: request.requestedAt },
+        template: { trigger: { in: PAYMENT_REQUEST_TRIGGERS } },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { bouncedAt: true },
+    });
+
+    return delivery?.bouncedAt != null;
+  }
+
+  private async requestOne(
+    event: Event,
+    registration: RequestRegistration,
+    input: {
+      settings: CollectionRow;
+      optionsFor: (group: string | null) => Promise<PaymentOption[]>;
+      dueOn?: string | undefined;
+      deposit?: PaymentDeposit | undefined;
+      createdByUserId: string | null;
+    },
+  ): Promise<PaymentRequestSkipReason | null> {
+    if (registration.status !== 'ACCEPTED') {
+      return 'NOT_ACCEPTED';
+    }
+    const balance = balanceOf(event, registration);
+    if (balance.outstanding === 0) {
+      return 'NOTHING_OPEN';
+    }
+    const group = eventGroup(event, registration.group);
+    const options = await input.optionsFor(group);
+    if (options.length === 0) {
+      return 'NO_PAYMENT_OPTIONS';
+    }
+    if ((registration.emails ?? []).length === 0) {
+      return 'NO_EMAIL';
+    }
+    const template = await loadMessageTemplate(
+      event,
+      PaymentRequestedMessage.trigger,
+      group,
+    );
+    if (!template || template.paused) {
+      return 'NO_TEMPLATE';
+    }
+    const amount = input.deposit ? depositAmount(input.deposit, balance) : null;
+    if (amount === 0) {
+      return 'NOTHING_OPEN';
+    }
+
+    const today = currentDateInTimeZone(event.timezone);
+    const dueOn =
+      input.dueOn ??
+      dueDateFor(
+        input.settings,
+        today,
+        event.startAt.toISOString().slice(0, 10),
+      );
+    const current = registration.paymentRequests.at(-1);
+    // Asking for everything again re-sends the current full request.
+    const resend = amount === null && current?.amount === null;
+
+    const request = await this.transaction(async (tx) => {
+      const request = resend
+        ? await tx.paymentRequest.update({
+            where: { id: current.id },
+            data: { dueOn },
+          })
+        : await tx.paymentRequest.create({
+            data: {
+              registrationId: registration.id,
+              amount,
+              dueOn,
+              createdByUserId: input.createdByUserId,
+            },
+          });
+      await this.audit.record(
+        paymentAuditEntry(
+          { registrationId: registration.id, eventId: event.id },
+          'payment_requested',
+          {
+            amount: amount ?? balance.outstanding,
+            dueOn,
+            ...(amount === null ? {} : { deposit: true }),
+          },
+        ),
+      );
+
+      return request;
+    });
+
+    const requests = resend
+      ? registration.paymentRequests
+      : [...registration.paymentRequests, request];
+    try {
+      await PaymentRequestedMessage.enqueueFor(event, plain(registration), {
+        paymentDue: {
+          currency: balance.currency,
+          outstanding: balance.outstanding,
+          requested: requestedOpen(requests, balance),
+          dueOn,
+          reminderNumber: null,
+          options,
+        },
+      });
+    } catch (error) {
+      // No mail, no request: the manager tries again.
+      if (!resend) {
+        await this.prisma.paymentRequest.delete({ where: { id: request.id } });
+      }
+      throw error;
+    }
+
+    return null;
+  }
+
+  private async mailReminder(
+    event: Event,
+    registration: RequestRegistration,
+    current: PaymentRequest,
+    input: {
+      balance: PaymentBalance;
+      open: number;
+      options: PaymentOption[];
+      reminderNumber: number;
+    },
+  ) {
+    await PaymentReminderMessage.enqueueFor(event, plain(registration), {
+      paymentDue: {
+        currency: input.balance.currency,
+        outstanding: input.balance.outstanding,
+        requested: input.open,
+        dueOn: current.dueOn,
+        reminderNumber: input.reminderNumber,
+        options: input.options,
+      },
+    });
+    await this.audit.record(
+      paymentAuditEntry(
+        { registrationId: registration.id, eventId: event.id },
+        'payment_reminded',
+        { reminder: input.reminderNumber, outstanding: input.open },
+      ),
+    );
+  }
+
+  /** Counts the reminder unless another run did; the updated row or `null`. */
+  private async claimReminder(request: PaymentRequest, now: Date) {
+    const { count } = await this.prisma.paymentRequest.updateMany({
+      where: { id: request.id, reminderCount: request.reminderCount },
+      data: { reminderCount: { increment: 1 }, remindedAt: now },
+    });
+    if (count === 0) {
+      return null;
+    }
+
+    return this.prisma.paymentRequest.findUnique({ where: { id: request.id } });
+  }
+
+  /** Gives a claimed reminder back when its mail could not be queued. */
+  private async releaseReminder(
+    claimed: PaymentRequest,
+    before: PaymentRequest,
+  ) {
+    await this.prisma.paymentRequest.updateMany({
+      where: { id: claimed.id, reminderCount: claimed.reminderCount },
+      data: {
+        reminderCount: before.reminderCount,
+        remindedAt: before.remindedAt,
+      },
+    });
+  }
+
+  private async registrationOrFail(eventId: string, registrationId: string) {
+    const registration = await this.prisma.registration.findFirst({
+      where: { id: registrationId, eventId },
+      include: requestInclude,
+    });
+    if (!registration) {
+      throw new ApiError(httpStatus.NOT_FOUND, 'Registration not found');
+    }
+
+    return registration;
+  }
+
+  /** Outward-facing, so gated like registrations: not for hidden events. */
+  private async mayMail(event: Event): Promise<boolean> {
+    if (event.archivedAt || event.registrationDataPurgedAt) {
+      return false;
+    }
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: event.organizationId },
+      select: { verificationStatus: true },
+    });
+
+    return organization?.verificationStatus === 'VERIFIED';
+  }
+
+  private async collectionRow(eventId: string): Promise<CollectionRow> {
+    const row = await this.prisma.paymentCollection.findUnique({
+      where: { eventId },
+    });
+
+    return row ?? DEFAULT_ROW;
+  }
+}
+
+function balanceOf(event: Event, registration: RequestRegistration) {
+  return paymentBalance(
+    registration,
+    registration.currency ?? event.currency,
+    registration.payments,
+  );
+}
+
+/** The registration row alone: what a queued mail carries. */
+function plain(registration: RequestRegistration): Registration {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { payments, paymentRequests, ...row } = registration;
+
+  return row;
+}

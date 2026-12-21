@@ -8,6 +8,15 @@ export default {
       file: 'Datei aktualisiert',
       sensitive: 'geändert',
     },
+    payment: {
+      bankTransfer: 'Überweisung',
+      holder: 'Kontoinhaber',
+      iban: 'IBAN',
+      bic: 'BIC',
+      amount: 'Betrag',
+      reference: 'Verwendungszweck',
+      cash: 'Barzahlung von {{amount}} bei der Veranstaltung, Referenz {{reference}}.',
+    },
     managerNotification: {
       accepted: {
         subject: 'Neue Anmeldung | {{ event.name }}',

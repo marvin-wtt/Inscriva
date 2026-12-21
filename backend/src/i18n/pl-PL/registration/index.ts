@@ -7,6 +7,15 @@ export default {
       file: 'plik zaktualizowany',
       sensitive: 'zmieniono',
     },
+    payment: {
+      bankTransfer: 'Przelew bankowy',
+      holder: 'Właściciel rachunku',
+      iban: 'IBAN',
+      bic: 'BIC',
+      amount: 'Kwota',
+      reference: 'Tytuł przelewu',
+      cash: 'Płatność gotówką {{amount}} na miejscu, numer referencyjny {{reference}}.',
+    },
     managerNotification: {
       accepted: {
         subject: 'Nowe zgłoszenie | {{ event.name }}',

@@ -22,6 +22,7 @@ import { inject } from 'inversify';
 import { isDeepStrictEqual } from 'node:util';
 import * as contentDisposition from 'content-disposition';
 import { FileService } from '#app/file/file.service';
+import { PaymentRequestService } from '#app/paymentRequest/payment-request.service';
 import { RegistrationForm } from '#app/registration/registration.form';
 import {
   buildRegistrationExport,
@@ -38,6 +39,8 @@ export class RegistrationController extends BaseController {
     @inject(RealtimeService)
     private readonly realtimeService: RealtimeService,
     @inject(FileService) private readonly fileService: FileService,
+    @inject(PaymentRequestService)
+    private readonly paymentRequestService: PaymentRequestService,
   ) {
     super();
   }
@@ -130,7 +133,13 @@ export class RegistrationController extends BaseController {
 
     // Notify participant
     if (registration.status === 'ACCEPTED') {
-      await RegistrationConfirmedMessage.enqueueFor(event, registration);
+      await RegistrationConfirmedMessage.enqueueFor(event, registration, {
+        paymentDue: await this.paymentRequestService.paymentDueFor(
+          event,
+          registration,
+        ),
+      });
+      await this.requestOnAcceptance(event, registration.id);
     } else if (registration.status === 'WAITLISTED') {
       await RegistrationWaitlistedMessage.enqueueFor(event, registration);
     } else {
@@ -210,14 +219,26 @@ export class RegistrationController extends BaseController {
         previousRegistration.status === 'PENDING' &&
         registration.status === 'ACCEPTED'
       ) {
-        await RegistrationConfirmedMessage.enqueueFor(event, registration);
+        await RegistrationConfirmedMessage.enqueueFor(event, registration, {
+          paymentDue: await this.paymentRequestService.paymentDueFor(
+            event,
+            registration,
+          ),
+        });
+        await this.requestOnAcceptance(event, registration.id);
       }
 
       if (
         previousRegistration.status === 'WAITLISTED' &&
         registration.status === 'ACCEPTED'
       ) {
-        await RegistrationAcceptedMessage.enqueueFor(event, registration);
+        await RegistrationAcceptedMessage.enqueueFor(event, registration, {
+          paymentDue: await this.paymentRequestService.paymentDueFor(
+            event,
+            registration,
+          ),
+        });
+        await this.requestOnAcceptance(event, registration.id);
       }
 
       if (
@@ -298,5 +319,28 @@ export class RegistrationController extends BaseController {
     );
 
     res.status(httpStatus.NO_CONTENT).send();
+  }
+
+  /**
+   * Right after the confirmation: the payment request, where the event asks
+   * on acceptance. The fees view refreshes for it.
+   */
+  private async requestOnAcceptance(
+    event: Parameters<PaymentRequestService['requestOnAcceptance']>[0],
+    registrationId: string,
+  ) {
+    if (
+      await this.paymentRequestService.requestOnAcceptance(
+        event,
+        registrationId,
+      )
+    ) {
+      void this.realtimeService.emit(
+        event.id,
+        'registration_fee',
+        registrationId,
+        'updated',
+      );
+    }
   }
 }

@@ -1,0 +1,102 @@
+import type { Translatable } from './Translatable.js';
+
+/**
+ * How a request's due date is set (architecture/payment-requests.md, Timing):
+ * some days after the request, a fixed date, or some days before the event.
+ */
+export const PAYMENT_DUE_RULES = [
+  'AFTER_REQUEST',
+  'FIXED_DATE',
+  'BEFORE_START',
+] as const;
+export type PaymentDueRule = (typeof PAYMENT_DUE_RULES)[number];
+
+/**
+ * An event's settings for asking registrations to pay. Both automations are
+ * off unless a manager switches them on; the due-date settings also prefill
+ * manual requests.
+ */
+export interface PaymentCollectionSettings {
+  /** Requests a registration when it is accepted, beside its confirmation. */
+  autoRequests: boolean;
+  dueRule: PaymentDueRule;
+  /** Days after the request, or before the start, by `dueRule`. */
+  dueDays: number;
+  /** `YYYY-MM-DD`, for `FIXED_DATE`. */
+  dueDate: string | null;
+  /** A due date is never sooner than this many days after its request. */
+  minDueDays: number;
+  /** Reminds overdue requests on their own. */
+  autoReminders: boolean;
+  reminderAfterDays: number;
+  reminderIntervalDays: number;
+  maxReminders: number;
+}
+
+export type PaymentCollectionUpdateData = Partial<PaymentCollectionSettings>;
+
+/** One way to pay, worked out from a group's fee fund. */
+export type PaymentOption =
+  | {
+      kind: 'bank_transfer';
+      holder: string | null;
+      iban: string;
+      bic: string | null;
+    }
+  | { kind: 'cash' };
+
+/** A group's fee fund and what a request to it would offer. */
+export interface PaymentCollectionGroup {
+  /** The group's country code; `null` for an event without groups. */
+  group: string | null;
+  fundId: string;
+  fundName: Translatable;
+  /** Empty: the group can't be asked to pay. */
+  options: PaymentOption[];
+}
+
+export interface PaymentCollection {
+  settings: PaymentCollectionSettings;
+  groups: PaymentCollectionGroup[];
+}
+
+/** A registration was asked to pay (part of) its fee by a date. */
+export interface PaymentRequest {
+  id: string;
+  /** Minor units for a deposit; `null` for everything that is open. */
+  amount: number | null;
+  /** `YYYY-MM-DD` in the event's time zone. */
+  dueOn: string;
+  requestedAt: string;
+  remindedAt: string | null;
+  reminderCount: number;
+  /** Whether the latest request or reminder mail bounced. */
+  bounced: boolean;
+}
+
+/** A deposit: a fixed amount (minor units) or a percentage of the fee. */
+export type PaymentDeposit = { amount: number } | { percent: number };
+
+export interface PaymentRequestCreateData {
+  registrationIds: string[];
+  /** The settings' due date when left out. */
+  dueOn?: string | undefined;
+  deposit?: PaymentDeposit | undefined;
+}
+
+/** Why a registration of a bulk request was not asked. */
+export type PaymentRequestSkipReason =
+  | 'NOT_ACCEPTED'
+  | 'NOTHING_OPEN'
+  | 'NO_PAYMENT_OPTIONS'
+  | 'NO_TEMPLATE'
+  | 'NO_EMAIL';
+
+export interface PaymentRequestResult {
+  requested: string[];
+  skipped: { registrationId: string; reason: PaymentRequestSkipReason }[];
+}
+
+export interface PaymentDueDateUpdateData {
+  dueOn: string;
+}

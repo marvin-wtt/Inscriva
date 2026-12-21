@@ -70,6 +70,25 @@ export class RegistrationFeeResource extends JsonResource<
       },
       balance: paymentBalance(registration, currency, registration.payments),
       payments: PaymentResource.collection(registration.payments).transform(),
+      requests: registration.paymentRequests.map((request, index, all) => {
+        // A bounce counts against the current request, sent since.
+        const lastMail = registration.deliveries.at(0);
+        const bounced =
+          index === all.length - 1 &&
+          lastMail !== undefined &&
+          lastMail.bouncedAt !== null &&
+          lastMail.createdAt >= request.requestedAt;
+
+        return {
+          id: request.id,
+          amount: request.amount,
+          dueOn: request.dueOn,
+          requestedAt: request.requestedAt.toISOString(),
+          remindedAt: request.remindedAt?.toISOString() ?? null,
+          reminderCount: request.reminderCount,
+          bounced,
+        };
+      }),
     };
   }
 }

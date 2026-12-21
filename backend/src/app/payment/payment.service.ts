@@ -8,6 +8,7 @@ import { FinanceFundService } from '#app/financeFund/finance-fund.service';
 import { AuditService } from '#app/audit/audit.service';
 import { paymentAuditEntry } from '#app/payment/payment.audit';
 import { PaymentReceivedMessage } from '#app/registration/messages/payment-received.mail';
+import { PAYMENT_REQUEST_TRIGGERS } from '#app/paymentRequest/payment-request.triggers';
 import {
   paymentBalance,
   refundableAmount,
@@ -55,6 +56,14 @@ const feeSelect = {
   amountDueAdjustedAt: true,
   paymentReference: true,
   payments: { include: paymentInclude, orderBy: paymentOrder },
+  paymentRequests: { orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }] },
+  // The latest mail about a request, for whether it bounced.
+  deliveries: {
+    where: { template: { trigger: { in: PAYMENT_REQUEST_TRIGGERS } } },
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+    select: { createdAt: true, bouncedAt: true },
+  },
 } as const satisfies Prisma.RegistrationSelect;
 
 export type FeeRegistration = Prisma.RegistrationGetPayload<{

@@ -223,6 +223,78 @@ const campMessageTemplates: PresetMessageTemplates = {
            <p>S pozdravem,<br>Tým tábora</p>`,
     },
   },
+  payment_requested: {
+    subject: {
+      en: 'Payment for {{ event.name }}',
+      de: 'Zahlung für {{ event.name }}',
+      fr: 'Paiement pour {{ event.name }}',
+      pl: 'Płatność za {{ event.name }}',
+      cs: 'Platba za {{ event.name }}',
+    },
+    body: {
+      en: `<p>Hi {{ registration.computedData.firstName }},</p>
+           <p>Please pay <strong>{{ payment.requestedWithCurrency }}</strong> for the camp <strong>{{ event.name }}</strong> by <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} This is a deposit; we will ask you for the remaining amount later.{{/if}}</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Please always quote the reference so we can match your payment. If you have any questions, just reply to this email.</p>
+           <p>Best regards,<br>Your Camp Team</p>`,
+      de: `<p>Hallo {{ registration.computedData.firstName }},</p>
+           <p>bitte zahle <strong>{{ payment.requestedWithCurrency }}</strong> für das Camp <strong>{{ event.name }}</strong> bis zum <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} Das ist eine Anzahlung, um den Restbetrag bitten wir dich später.{{/if}}</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Bitte gib immer den Verwendungszweck an, damit wir deine Zahlung zuordnen können. Bei Fragen antworte einfach auf diese E-Mail.</p>
+           <p>Herzliche Grüße<br>Dein Camp-Team</p>`,
+      fr: `<p>Salut {{ registration.computedData.firstName }},</p>
+           <p>merci de régler <strong>{{ payment.requestedWithCurrency }}</strong> pour le camp <strong>{{ event.name }}</strong> avant le <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} Il s'agit d'un acompte ; nous te demanderons le solde plus tard.{{/if}}</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Merci d'indiquer toujours la référence afin que nous puissions identifier ton paiement. Si tu as des questions, réponds simplement à cet e-mail.</p>
+           <p>Bien à toi,<br>Ton équipe du camp</p>`,
+      pl: `<p>Cześć {{ registration.computedData.firstName }},</p>
+           <p>prosimy o wpłatę <strong>{{ payment.requestedWithCurrency }}</strong> za obóz <strong>{{ event.name }}</strong> do <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} To jest zaliczka – o pozostałą kwotę poprosimy później.{{/if}}</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Zawsze podawaj numer referencyjny, abyśmy mogli przypisać Twoją wpłatę. Jeśli masz pytania, po prostu odpowiedz na tego maila.</p>
+           <p>Serdecznie pozdrawiamy,<br>Zespół obozu</p>`,
+      cs: `<p>Ahoj {{ registration.computedData.firstName }},</p>
+           <p>prosíme o úhradu <strong>{{ payment.requestedWithCurrency }}</strong> za tábor <strong>{{ event.name }}</strong> do <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} Jde o zálohu, o doplatek tě požádáme později.{{/if}}</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Vždy prosím uveď referenci, abychom mohli tvou platbu přiřadit. Pokud máš dotazy, stačí odpovědět na tento e-mail.</p>
+           <p>S pozdravem,<br>Tým tábora</p>`,
+    },
+  },
+  payment_reminder: {
+    subject: {
+      en: 'Payment Reminder – {{ event.name }}',
+      de: 'Zahlungserinnerung – {{ event.name }}',
+      fr: 'Rappel de paiement – {{ event.name }}',
+      pl: 'Przypomnienie o płatności – {{ event.name }}',
+      cs: 'Upomínka platby – {{ event.name }}',
+    },
+    body: {
+      en: `<p>Hi {{ registration.computedData.firstName }},</p>
+           <p>We have not yet received your payment of <strong>{{ payment.requestedWithCurrency }}</strong> for the camp <strong>{{ event.name }}</strong>, which was due on <strong>{{ payment.dueOn }}</strong>. Please pay it as soon as possible:</p>
+           <p>{{ payment.instructions }}</p>
+           <p>If you have already paid, please ignore this email. If you have any questions, just reply to it.</p>
+           <p>Best regards,<br>Your Camp Team</p>`,
+      de: `<p>Hallo {{ registration.computedData.firstName }},</p>
+           <p>deine Zahlung über <strong>{{ payment.requestedWithCurrency }}</strong> für das Camp <strong>{{ event.name }}</strong>, fällig am <strong>{{ payment.dueOn }}</strong>, ist bei uns noch nicht eingegangen. Bitte zahle sie so bald wie möglich:</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Falls du bereits bezahlt hast, betrachte diese E-Mail bitte als gegenstandslos. Bei Fragen antworte einfach darauf.</p>
+           <p>Herzliche Grüße<br>Dein Camp-Team</p>`,
+      fr: `<p>Salut {{ registration.computedData.firstName }},</p>
+           <p>nous n'avons pas encore reçu ton paiement de <strong>{{ payment.requestedWithCurrency }}</strong> pour le camp <strong>{{ event.name }}</strong>, attendu le <strong>{{ payment.dueOn }}</strong>. Merci de le régler dès que possible :</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Si tu as déjà payé, ne tiens pas compte de cet e-mail. Pour toute question, réponds-y simplement.</p>
+           <p>Bien à toi,<br>Ton équipe du camp</p>`,
+      pl: `<p>Cześć {{ registration.computedData.firstName }},</p>
+           <p>nie otrzymaliśmy jeszcze Twojej wpłaty w wysokości <strong>{{ payment.requestedWithCurrency }}</strong> za obóz <strong>{{ event.name }}</strong>, której termin minął <strong>{{ payment.dueOn }}</strong>. Prosimy o wpłatę jak najszybciej:</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Jeśli już zapłaciłeś/aś, zignoruj tę wiadomość. W razie pytań po prostu na nią odpowiedz.</p>
+           <p>Serdecznie pozdrawiamy,<br>Zespół obozu</p>`,
+      cs: `<p>Ahoj {{ registration.computedData.firstName }},</p>
+           <p>zatím jsme neobdrželi tvou platbu ve výši <strong>{{ payment.requestedWithCurrency }}</strong> za tábor <strong>{{ event.name }}</strong>, splatnou <strong>{{ payment.dueOn }}</strong>. Prosíme o úhradu co nejdříve:</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Pokud jsi již zaplatil/a, tento e-mail prosím ignoruj. S dotazy stačí odpovědět.</p>
+           <p>S pozdravem,<br>Tým tábora</p>`,
+    },
+  },
 };
 
 export default campMessageTemplates;
