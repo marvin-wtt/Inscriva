@@ -355,6 +355,7 @@ import HardBreak from '@tiptap/extension-hard-break';
 import Variable, {
   unwrapTemplateVariables,
   wrapTemplateVariables,
+  type TemplateIssues,
   type VariableAttributes,
   type VariableDefinition,
   type VariableList,
@@ -378,12 +379,15 @@ const model = defineModel<string>({
 
 const {
   tokens = [],
+  issues = () => [],
   singleLine = false,
   plainText = false,
   placeholder,
   dense = true,
 } = defineProps<{
   tokens?: TokenItem[];
+  /** Finds what is broken in a variable or condition, to mark it. */
+  issues?: TemplateIssues | undefined;
   plainText?: boolean | undefined;
   singleLine?: boolean | undefined;
   placeholder?: string | undefined;
@@ -456,10 +460,12 @@ const editor = useEditor({
     ...(singleLine ? [] : [HardBreak]),
     Variable.configure({
       variables: variables.value,
+      issues: (source) => issues(source),
       edit: openFallbackDialog,
     }),
     Condition.configure({
       variables: variables.value,
+      issues: (source) => issues(source),
       labels: {
         if: t('condition.if'),
         unless: t('condition.unless'),
@@ -473,6 +479,7 @@ const editor = useEditor({
           EmailButton.configure({ edit: openButtonDialog }),
           ConditionBlock.configure({
             variables: variables.value,
+            issues: (source) => issues(source),
             pick: pickCondition,
           }),
         ]
@@ -805,6 +812,14 @@ async function onAddButton() {
     font-weight: bold;
     color: var(--md3-on-surface-variant);
   }
+}
+
+/* Refers to something the form doesn't have; the title says what. */
+.variable.template-issue,
+.condition.template-issue {
+  border-color: var(--md3-warning);
+  text-decoration: underline wavy var(--md3-warning);
+  text-underline-offset: 3px;
 }
 
 /* What a condition inside a sentence sends: underlined, not shaded. */

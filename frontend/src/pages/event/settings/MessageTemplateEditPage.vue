@@ -35,6 +35,17 @@
             class="group-flag q-mr-sm"
           />
           <span class="ellipsis">{{ countryName(group, locale) }}</span>
+          <q-badge
+            v-if="brokenCount(group) > 0"
+            color="warning"
+            rounded
+            floating
+            :label="brokenCount(group)"
+            :data-test="`template-issues-${group}`"
+          />
+          <q-tooltip v-if="brokenCount(group) > 0">
+            {{ t('brokenTemplates', brokenCount(group)) }}
+          </q-tooltip>
         </m-btn>
       </m-btn-group>
 
@@ -102,6 +113,29 @@
                   <span>{{ t('status.notSent') }}</span>
                 </span>
               </q-item-label>
+            </q-item-section>
+
+            <q-item-section
+              v-if="issuesOf(template).length > 0"
+              side
+            >
+              <q-icon
+                name="warning"
+                color="warning"
+                size="sm"
+                role="img"
+                :aria-label="issuesOf(template).join('. ')"
+                :data-test="`template-issues-${trigger}`"
+              >
+                <q-tooltip>
+                  <div
+                    v-for="issue in issuesOf(template)"
+                    :key="issue"
+                  >
+                    {{ issue }}
+                  </div>
+                </q-tooltip>
+              </q-icon>
             </q-item-section>
 
             <q-item-section side>
@@ -214,6 +248,8 @@ import { useQuasar } from 'quasar';
 import MessageEditDialog from '@/components/event/settings/emails/MessageEditDialog.vue';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import type { MessageTemplate } from '@inscriva/common/entities';
+import { MessageTemplateReferenceChecker } from '@inscriva/common/message-template';
+import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { useAPIService } from '@/services/APIService';
 import { useResource, useRouteKey } from '@/composables/resource';
 import { usePermissions } from '@/composables/permissions';
@@ -290,11 +326,41 @@ interface TemplateRow {
   template: MessageTemplate | undefined;
 }
 
-const rows = computed<TemplateRow[]>(() => {
+const rows = computed<TemplateRow[]>(() =>
+  activeGroup.value ? rowsOf(activeGroup.value) : [],
+);
+
+const issueMessage = useMessageTemplateIssueMessage();
+
+const issues = computed<Map<string, string[]>>(() => {
+  const form = event.value?.form;
+  if (!form || !data.value) {
+    return new Map();
+  }
+
+  const checker = new MessageTemplateReferenceChecker(form);
+  return new Map(
+    data.value.map((template) => [
+      template.id,
+      checker.check(template).map(issueMessage),
+    ]),
+  );
+});
+
+function issuesOf(template: MessageTemplate | undefined): string[] {
+  return (template && issues.value.get(template.id)) ?? [];
+}
+
+// Only the emails the page lists: the others are never sent.
+function brokenCount(group: string): number {
+  return rowsOf(group).filter(({ template }) => issuesOf(template).length > 0)
+    .length;
+}
+
+function rowsOf(group: string): TemplateRow[] {
   const values = data.value;
-  const group = activeGroup.value;
   const confirmationMode = event.value?.confirmationMode;
-  if (!values || !group || !confirmationMode) {
+  if (!values || !confirmationMode) {
     return [];
   }
 
@@ -307,7 +373,7 @@ const rows = computed<TemplateRow[]>(() => {
       (template) => template.trigger === trigger && template.group === group,
     ),
   }));
-});
+}
 
 function addTemplate(trigger: string, group: string) {
   const event = eventDetailsStore.data;
@@ -511,6 +577,8 @@ template:
     label: 'Payment received'
     description: 'Triggered when a payment for a registration is recorded.'
 
+brokenTemplates: 'One email has broken references | {n} emails have broken references'
+
 status:
   notSent: 'No email is sent'
   paused: 'Paused — no email is sent'
@@ -573,6 +641,8 @@ template:
   payment_received:
     label: 'Zahlung eingegangen'
     description: 'Wird ausgelöst, wenn eine Zahlung für eine Anmeldung erfasst wird.'
+
+brokenTemplates: 'Eine E-Mail hat fehlerhafte Verweise | {n} E-Mails haben fehlerhafte Verweise'
 
 status:
   notSent: 'Es wird keine E-Mail gesendet'
@@ -637,6 +707,8 @@ template:
     label: 'Paiement reçu'
     description: "Déclenché lorsqu'un paiement est enregistré pour une inscription."
 
+brokenTemplates: 'Un e-mail contient des références invalides | {n} e-mails contiennent des références invalides'
+
 status:
   notSent: "Aucun e-mail n'est envoyé"
   paused: "En pause — aucun e-mail n'est envoyé"
@@ -700,6 +772,8 @@ template:
     label: 'Płatność otrzymana'
     description: 'Wyzwalane, gdy zostanie zarejestrowana płatność za rejestrację.'
 
+brokenTemplates: 'Jeden e-mail ma błędne odwołania | E-maile z błędnymi odwołaniami: {n}'
+
 status:
   notSent: 'Żaden e-mail nie jest wysyłany'
   paused: 'Wstrzymano — żaden e-mail nie jest wysyłany'
@@ -762,6 +836,8 @@ template:
   payment_received:
     label: 'Platba přijata'
     description: 'Spouští se, když je zaznamenána platba za registraci.'
+
+brokenTemplates: 'Jeden e-mail má chybné odkazy | E-maily s chybnými odkazy: {n}'
 
 status:
   notSent: 'Žádný e-mail se neodesílá'

@@ -2,6 +2,7 @@
   <email-editor
     v-model="model"
     :tokens
+    :issues="issuesOf"
     :single-line
     :plain-text
     :placeholder
@@ -23,6 +24,8 @@ import {
 import { storeToRefs } from 'pinia';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
+import { MessageTemplateReferenceChecker } from '@inscriva/common/message-template';
+import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { countryName } from '@/utils/countries';
 import EmailEditor from '@/components/event/contact/EmailEditor.vue';
 import { useI18n } from 'vue-i18n';
@@ -47,6 +50,15 @@ const { form, trigger, singleLine, plainText, placeholder } = defineProps<{
   plainText?: boolean;
   placeholder?: string;
 }>();
+
+const issueMessage = useMessageTemplateIssueMessage();
+const checker = computed(() =>
+  form ? new MessageTemplateReferenceChecker(form) : undefined,
+);
+
+function issuesOf(source: string): string[] {
+  return checker.value?.checkSource(source).map(issueMessage) ?? [];
+}
 
 type Path = RegistrationMessagePath;
 

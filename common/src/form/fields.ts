@@ -219,6 +219,49 @@ export function questionAtPath(
     .find((question) => question !== undefined);
 }
 
+/** `paths` and their parents: `address` is known through `address.city`. */
+export function pathSet(paths: Iterable<string>): Set<string> {
+  const set = new Set<string>();
+  for (const path of paths) {
+    const keys = path.split(PATH_SEPARATOR);
+    for (let i = 1; i <= keys.length; i++) {
+      set.add(keys.slice(0, i).join(PATH_SEPARATOR));
+    }
+  }
+
+  return set;
+}
+
+function hasComment(question: Question): boolean {
+  return (
+    question.hasComment ||
+    (question instanceof QuestionSelectBase && question.hasOther)
+  );
+}
+
+/**
+ * Every path a response of the form can hold: `index` (`buildFieldIndex`)
+ * with its parents, comments and the calculated values kept in the result.
+ */
+export function storedPaths(
+  model: SurveyModel,
+  index: ReadonlyMap<string, Question>,
+): Set<string> {
+  const paths = [...index.keys()];
+  for (const [path, question] of index) {
+    if (hasComment(question)) {
+      paths.push(withoutWildcard(path) + model.commentSuffix);
+    }
+  }
+  for (const calculated of model.calculatedValues) {
+    if (calculated.includeIntoResult) {
+      paths.push(calculated.name);
+    }
+  }
+
+  return pathSet(paths);
+}
+
 export function extractEventDataTypes(form: object): string[] {
   const survey = new SurveyModel(form);
   const tags = new Set<string>();

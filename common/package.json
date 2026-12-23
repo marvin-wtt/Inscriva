@@ -50,6 +50,7 @@
     "./feature-pause": "./dist/feature-pause/index.js",
     "./domain/*": "./dist/domain/*/index.js",
     "./locales": "./dist/locales.js",
+    "./message-template": "./dist/message-template/index.js",
     "./permissions": "./dist/permissions/index.js",
     "./privacy": "./dist/privacy/index.js",
     "./realtime": "./dist/realtime/index.js",
@@ -80,6 +81,7 @@
     "node": ">=24"
   },
   "dependencies": {
+    "handlebars": "^4.7.10",
     "ibantools": "^4.5.4"
   }
 }

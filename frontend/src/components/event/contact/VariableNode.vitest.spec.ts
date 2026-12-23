@@ -90,3 +90,25 @@ describe('Variable node', () => {
     expect(unwrapTemplateVariables(editor.getHTML())).toBe(source);
   });
 });
+
+describe('issues', () => {
+  it('marks a variable whose source has issues, saying which', () => {
+    const editor = new Editor({
+      extensions: [
+        StarterKit,
+        Variable.configure({
+          issues: (source) => (source.includes('gone') ? ['No field'] : []),
+        }),
+      ],
+      content: wrapTemplateVariables(
+        '<p>{{ registration.data.gone }}{{ event.name }}</p>',
+      ),
+    });
+    const [gone, known] = editor.view.dom.querySelectorAll('.variable');
+
+    expect(gone?.classList.contains('template-issue')).toBe(true);
+    expect(gone?.getAttribute('title')).toBe('No field');
+    expect(known?.classList.contains('template-issue')).toBe(false);
+    editor.destroy();
+  });
+});

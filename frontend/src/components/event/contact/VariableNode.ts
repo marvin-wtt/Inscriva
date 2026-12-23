@@ -19,6 +19,19 @@ export interface ConditionTarget {
 
 export type VariableList = VariableDefinition[];
 
+/** What is wrong with a piece of template, in the reader's words. */
+export type TemplateIssues = (source: string) => string[];
+
+/** Marks a chip whose piece of template has issues, saying which. */
+export function markIssues(dom: HTMLElement, issues: string[]) {
+  dom.classList.toggle('template-issue', issues.length > 0);
+  if (issues.length > 0) {
+    dom.title = issues.join('\n');
+  } else {
+    dom.removeAttribute('title');
+  }
+}
+
 export interface VariableAttributes {
   value: string;
   // Printed instead when the value is empty.
@@ -29,6 +42,7 @@ interface VariableOptions {
   HTMLAttributes: Record<string, unknown>;
   // A list of allowed variables provided as an array of objects.
   variables: VariableList;
+  issues: TemplateIssues;
   // Resolves with the new fallback, or `undefined` to leave it as it is.
   edit: (attrs: VariableAttributes) => Promise<string | null | undefined>;
 }
@@ -134,6 +148,7 @@ const Variable = Node.create<VariableOptions>({
         class: 'variable',
       },
       variables: [] as VariableList,
+      issues: () => [],
       edit: () => Promise.resolve(undefined),
     };
   },
@@ -217,6 +232,13 @@ const Variable = Node.create<VariableOptions>({
           fallbackEl.classList.add('variable-fallback');
           dom.append(fallbackEl);
         }
+
+        markIssues(
+          dom,
+          this.options.issues(
+            variableSource(current.attrs as VariableAttributes),
+          ),
+        );
       };
       render();
 

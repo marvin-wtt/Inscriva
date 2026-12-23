@@ -1,0 +1,6 @@
+// Its own entry point: it brings the template parser, which the public form
+// must not load.
+export {
+  MessageTemplateReferenceChecker,
+  type MessageTemplateIssue,
+} from './messageTemplateReferences.js';

@@ -69,6 +69,23 @@
           :style="{ minHeight: '100px' }"
         />
 
+        <q-banner
+          v-if="issues.length > 0"
+          dense
+          class="rounded-lg bg-warning-container text-on-warning-container"
+          data-test="message-template-issues"
+        >
+          <template #avatar>
+            <q-icon name="warning" />
+          </template>
+          <div
+            v-for="issue in issues"
+            :key="issue"
+          >
+            {{ issue }}
+          </div>
+        </q-banner>
+
         <file-input
           v-model="files"
           :label="t('field.attachment.label')"
@@ -106,12 +123,14 @@
 import { useDialogPluginComponent } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import { countryName } from '@/utils/countries';
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import RegistrationEmailEditor from '@/components/event/contact/RegistrationEmailEditor.vue';
 import type { EventDetails, ServiceFile } from '@inscriva/common/entities';
+import { MessageTemplateReferenceChecker } from '@inscriva/common/message-template';
+import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { deepToRaw } from '@/utils/deepToRaw';
 import FileInput, {
   type FileInputModel,
@@ -160,6 +179,13 @@ const message = reactive({
   subject: structuredClone(deepToRaw(subject)),
   body: structuredClone(deepToRaw(body)),
 });
+
+// A hint, nothing is refused: the form may be the side still to be changed.
+const issueMessage = useMessageTemplateIssueMessage();
+const checker = computed(() => new MessageTemplateReferenceChecker(form));
+const issues = computed<string[]>(() =>
+  checker.value.check(message).map(issueMessage),
+);
 
 const saving = ref(false);
 
