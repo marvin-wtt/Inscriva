@@ -14,6 +14,7 @@ import {
   consentAnswers,
   displayValueOf,
   proofRecords,
+  proofShownTexts,
   withoutSensitiveProof,
   isSpecialCategory,
   unconsentedQuestions,
@@ -330,6 +331,11 @@ export class RegistrationForm {
    */
   proofRecords(): ProofRecords {
     return proofRecords(this.survey);
+  }
+
+  /** Every text those questions showed, also where nothing was answered. */
+  proofShownTexts(): string[] {
+    return proofShownTexts(this.survey);
   }
 
   /** `records` without answers this form now tags sensitive; null if unchanged. */

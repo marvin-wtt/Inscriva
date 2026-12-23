@@ -1,9 +1,10 @@
 import type { Event, File } from '#generated/prisma/client';
-import type { ProofFile, ProofRecords } from '@inscriva/common/entities';
+import type { ProofFile } from '@inscriva/common/entities';
 import { formFileSlots, linkedFileSlots } from '@inscriva/common/form';
-import { proofTexts } from '@inscriva/common/domain/registration';
 import { eventGroup } from '@inscriva/common/domain/event';
 import { pickSlotFile } from '#app/file/file.utils';
+import type { PrismaTransaction } from '#core/database/transaction';
+import { formChangedError } from './registration.displayed.js';
 
 /**
  * Field namespace on `File` rows for custom registration files
@@ -53,19 +54,16 @@ export function proofFileSlots(
 
 /**
  * The event files the proof texts link to, by slot: what each link served
- * when the form was submitted (`fileSlotPath`, `pickSlotFile`).
+ * when the form was submitted (`fileSlotPath`, `pickSlotFile`). Not a private
+ * file: the registrant's link was refused, so it was never shown.
  */
 export function linkedProofFiles<T extends File>(
   event: Pick<Event, 'id' | 'form' | 'countries'> & { slotFiles: T[] },
-  proof: ProofRecords,
+  texts: string[],
   locale: string,
   group: string | null,
 ): Map<string, T> {
-  const slots = linkedFileSlots(
-    proofTexts(proof),
-    event.id,
-    formFileSlots(event.form),
-  );
+  const slots = linkedFileSlots(texts, event.id, formFileSlots(event.form));
   const files = new Map<string, T>();
   for (const slot of slots) {
     // As the slot route resolves a link without a group.
@@ -75,10 +73,40 @@ export function linkedProofFiles<T extends File>(
       locale,
       eventGroup(event, group),
     );
-    if (file) {
+    if (file?.accessLevel === 'public') {
       files.set(slot, file);
     }
   }
 
   return files;
+}
+
+/**
+ * The proof files as they are now, to copy inside the Serializable create.
+ * Its reads lock the rows, so until the copies are committed a deletion can't
+ * drop the blob, nor a finishing upload miss them. One deleted since the event
+ * was loaded refuses the submission.
+ */
+export async function lockProofFiles(
+  tx: PrismaTransaction,
+  files: Map<string, Pick<File, 'id'>>,
+): Promise<Map<string, File>> {
+  if (files.size === 0) {
+    return new Map();
+  }
+
+  const rows = await tx.file.findMany({
+    where: { id: { in: [...files.values()].map((file) => file.id) } },
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+
+  return new Map(
+    [...files].map(([slot, { id }]) => {
+      const file = byId.get(id);
+      if (!file) {
+        throw formChangedError();
+      }
+      return [slot, file];
+    }),
+  );
 }

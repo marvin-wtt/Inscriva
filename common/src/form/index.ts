@@ -57,7 +57,11 @@ export {
 } from './privacyCompliance.js';
 export { specialCategoryFieldTest } from './purgedFields.js';
 export { displayValueOf } from './displayValue.js';
-export { proofRecords, withoutSensitiveProof } from './proofRecords.js';
+export {
+  proofRecords,
+  proofShownTexts,
+  withoutSensitiveProof,
+} from './proofRecords.js';
 export {
   reservedNameIssue,
   reservedNameUses,
@@ -96,6 +100,7 @@ export {
   FILE_VARIABLE,
 } from './files.js';
 export {
+  fileLinkLocale,
   fileSlotPath,
   formFileSlots,
   linkedFileSlots,

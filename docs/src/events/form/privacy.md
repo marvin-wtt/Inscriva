@@ -100,7 +100,8 @@ For every kept question the registrant could see, the registration stores:
   empty is stored as _Not answered_;
 - a copy of each file its texts link to, such as the terms in
   `[terms]({_file.toc})`, as it was when the person registered. Replacing or
-  deleting the file later doesn't change the kept copy.
+  deleting the file later doesn't change the kept copy. Private files aren't
+  kept, since registrants can't open them.
 
 While registration is open, uploading, replacing or deleting a file the form
 links to asks anyone filling in the form to start over, just like saving a

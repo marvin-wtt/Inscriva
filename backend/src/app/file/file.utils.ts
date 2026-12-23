@@ -23,10 +23,21 @@ export function extractKeyFromFieldName(fieldName: string): string {
   return match ? match[1] : fieldName;
 }
 
-type SlotFile = Pick<
+export type SlotFile = Pick<
   File,
-  'field' | 'group' | 'locale' | 'uploadStatus' | 'accessLevel' | 'createdAt'
+  | 'id'
+  | 'field'
+  | 'group'
+  | 'locale'
+  | 'uploadStatus'
+  | 'accessLevel'
+  | 'createdAt'
 >;
+
+/** Slot names ignore case, as the database's collation compares them. */
+export function isSameSlot(field: string | null, slot: string): boolean {
+  return field?.toLowerCase() === slot.toLowerCase();
+}
 
 /**
  * The best-matching file among a model's `files` for a form slot
@@ -46,7 +57,7 @@ export function pickSlotFile<T extends SlotFile>(
   group: string | null,
 ): T | null {
   const inSlot = files
-    .filter((file) => file.field === slot)
+    .filter((file) => isSameSlot(file.field, slot))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const pools = [
     ...(group ? [inSlot.filter((file) => file.group === group)] : []),

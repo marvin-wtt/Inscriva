@@ -2,7 +2,8 @@ import type { SurveyModel } from 'survey-core';
 import { FILE_VARIABLE } from './files.js';
 
 const FILE_PREFIX = `${FILE_VARIABLE}.`;
-const FILE_PLACEHOLDER = /\{_file\.([^{}\s"]+)\}/g;
+// SurveyJS trims a placeholder's name, so `{ _file.toc }` links too.
+const FILE_PLACEHOLDER = /\{\s*_file\.([^{}\s"]+)\s*\}/g;
 
 export interface FileSlotOptions {
   /** Without one, the server picks by the browser's Accept-Language. */
@@ -32,6 +33,14 @@ export function fileSlotPath(
   const query = params.toString();
 
   return `${slotBase(eventId, slot)}${query ? `?${query}` : ''}`;
+}
+
+/**
+ * The locale a form's file links name. SurveyJS keeps its default locale as an
+ * empty string, and a link without one is served by the browser's language.
+ */
+export function fileLinkLocale(surveyLocale: string): string {
+  return surveyLocale || 'en';
 }
 
 const slotBase = (eventId: string, slot: string) =>
@@ -77,7 +86,7 @@ export function addFileSlotResolver(
     const group: unknown = sender.getVariable('event.group');
     options.value = resolveUrl(
       options.name.slice(FILE_PREFIX.length),
-      sender.locale,
+      fileLinkLocale(sender.locale),
       typeof group === 'string' ? group : null,
     );
   });

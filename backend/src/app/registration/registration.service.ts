@@ -10,6 +10,7 @@ import type {
   EventForRegistration,
   EventWithFreePlaces,
 } from '#app/event/event.types';
+import { fileLinkLocale } from '@inscriva/common/form';
 import { computeAmountDue } from '@inscriva/common/domain/payment';
 import { eventGroupFields } from '@inscriva/common/domain/event';
 import { assertAmountWithinLimit } from './registration.price-check.js';
@@ -26,6 +27,7 @@ import {
   PROOF_FILE_FIELD_PREFIX,
   customFileSlots,
   linkedProofFiles,
+  lockProofFiles,
 } from '#app/registration/registration.helper';
 import { registrationColumns } from '#app/registration/registration.columns';
 import { initialStatus } from '#app/registration/registration.status';
@@ -204,10 +206,13 @@ export class RegistrationService extends BaseService {
           flagged: submission.displayedProof !== null,
         });
 
+        const proofFiles = await lockProofFiles(tx, submission.proofFiles);
+
         const registration = await tx.registration.create({
           data: this.toCreateInput(event, input, submission, {
             status,
             paymentReference,
+            proofFiles,
           }),
         });
 
@@ -273,8 +278,8 @@ export class RegistrationService extends BaseService {
       // is what the form linked to.
       proofFiles: linkedProofFiles(
         event,
-        proof,
-        form.locale || input.locale,
+        form.proofShownTexts(),
+        fileLinkLocale(form.locale),
         group,
       ),
     };
@@ -284,16 +289,15 @@ export class RegistrationService extends BaseService {
     event: EventWithFreePlaces,
     input: NewRegistration,
     submission: PreparedSubmission,
-    assigned: Pick<Registration, 'status' | 'paymentReference'>,
-  ): Prisma.RegistrationCreateInput {
-    const {
-      columns,
-      quotedAmount,
-      proof,
-      displayedProof,
-      privacyStamp,
+    {
       proofFiles,
-    } = submission;
+      ...assigned
+    }: Pick<Registration, 'status' | 'paymentReference'> & {
+      proofFiles: Map<string, File>;
+    },
+  ): Prisma.RegistrationCreateInput {
+    const { columns, quotedAmount, proof, displayedProof, privacyStamp } =
+      submission;
 
     return {
       ...columns,

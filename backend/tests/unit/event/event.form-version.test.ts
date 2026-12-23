@@ -22,8 +22,16 @@ const linkingForm = {
     },
   ],
 };
-const slotFile = (id: string, field: string) =>
-  ({ id, field }) as EventForRegistration['slotFiles'][number];
+const slotFile = (id: string, field: string, overrides: object = {}) =>
+  ({
+    id,
+    field,
+    group: null,
+    locale: null,
+    accessLevel: 'public',
+    uploadStatus: 'READY',
+    ...overrides,
+  }) as EventForRegistration['slotFiles'][number];
 
 describe('formVersionOf', () => {
   it('changes with the form and with what it shows', () => {
@@ -51,6 +59,39 @@ describe('formVersionOf', () => {
         event({ form: linkingForm, slotFiles: [slotFile('b', 'toc')] }),
       ),
     ).not.toBe(version);
+  });
+
+  it.each([
+    ['group', { group: 'de' }],
+    ['locale', { locale: 'de' }],
+    ['access level', { accessLevel: 'private' }],
+    ['upload status', { uploadStatus: 'PENDING' }],
+  ])('changes with the %s of a linked file', (_, overrides) => {
+    const versionWith = (file: object) =>
+      formVersionOf(
+        event({ form: linkingForm, slotFiles: [slotFile('a', 'toc', file)] }),
+      );
+
+    expect(versionWith(overrides)).not.toBe(versionWith({}));
+  });
+
+  it('finds the files of a slot in any letter case', () => {
+    const versionWith = (id: string) =>
+      formVersionOf(
+        event({ form: linkingForm, slotFiles: [slotFile(id, 'TOC')] }),
+      );
+
+    expect(versionWith('b')).not.toBe(versionWith('a'));
+  });
+
+  it('stays when the files are listed in another order', () => {
+    const files = [slotFile('a', 'toc'), slotFile('b', 'toc')];
+
+    expect(
+      formVersionOf(
+        event({ form: linkingForm, slotFiles: [...files].reverse() }),
+      ),
+    ).toBe(formVersionOf(event({ form: linkingForm, slotFiles: files })));
   });
 
   it('stays when a file the form does not link to changes', () => {

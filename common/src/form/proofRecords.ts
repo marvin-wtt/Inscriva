@@ -258,6 +258,54 @@ export function proofRecords(survey: SurveyModel): ProofRecords {
   return records;
 }
 
+/**
+ * Every text the questions kept as proof showed, those inside them included.
+ * Unlike the records, it has the rows and nested questions left unanswered.
+ */
+export function proofShownTexts(survey: SurveyModel): string[] {
+  return survey
+    .getAllQuestions(false, false, true)
+    .filter((question) => isKeptAsProof(question) && isShown(question))
+    .flatMap(shownTextsOf);
+}
+
+function shownTextsOf(question: Question): string[] {
+  return [
+    ...contextOf(question),
+    titleOf(question),
+    textOf(question.locDescription),
+    ...(choicesOf(question) ?? []),
+    ...innerTextsOf(question),
+  ];
+}
+
+function innerTextsOf(question: Question): string[] {
+  if (question instanceof QuestionPanelDynamicModel) {
+    return question.visiblePanels.flatMap((panel) =>
+      panel.questions.filter(isShown).flatMap(shownTextsOf),
+    );
+  }
+  if (question instanceof QuestionMatrixDropdownModelBase) {
+    return question.visibleRows.flatMap((row) => [
+      textOf((row as { locText?: LocalizableString }).locText),
+      ...row.cells
+        .filter((cell) => isShown(cell.question))
+        .flatMap((cell) => [
+          textOf(cell.column.locTitle),
+          ...shownTextsOf(cell.question),
+        ]),
+    ]);
+  }
+  if (question instanceof QuestionMatrixModel) {
+    return question.visibleRows.map((row) => textOf(row.locText));
+  }
+  if (question instanceof QuestionMultipleTextModel) {
+    return question.items.map((item) => textOf(item.locTitle));
+  }
+
+  return [];
+}
+
 /** A line names its question only where that is not the record's own. */
 function withOwnPathsOmitted(
   lines: ProofAnswer[],

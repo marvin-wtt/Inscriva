@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { mockDeep } from 'vitest-mock-extended';
+import type { PrismaTransaction } from '#core/database/transaction';
 import type { File } from '#generated/prisma/client';
 import { fileSlotPath } from '@inscriva/common/form';
 import {
   customFileSlots,
   linkedProofFiles,
+  lockProofFiles,
 } from '#app/registration/registration.helper';
 
 describe('customFileSlots', () => {
@@ -36,9 +39,7 @@ describe('linkedProofFiles', () => {
       accessLevel: 'public',
       createdAt: new Date('2026-01-01'),
     }) as File;
-  const proofLinking = (path: string) => ({
-    rules: { context: [], title: `[Rules](${path})` },
-  });
+  const proofLinking = (path: string) => [`[Rules](${path})`];
 
   it('keeps the file each proof link served, for the group', () => {
     const event = {
@@ -78,5 +79,61 @@ describe('linkedProofFiles', () => {
     expect(linkedProofFiles(event, proof, 'en', null).get('rules')?.id).toBe(
       'french',
     );
+  });
+
+  it('does not keep a private file, which the link refused', () => {
+    const event = {
+      id: 'event-1',
+      form,
+      countries: ['fr'],
+      slotFiles: [
+        { ...file('internal', 'rules', null), accessLevel: 'private' },
+      ],
+    };
+    const proof = proofLinking(fileSlotPath('event-1', 'rules'));
+
+    expect(linkedProofFiles(event, proof, 'en', null).size).toBe(0);
+  });
+
+  it('finds a file whose slot differs in letter case', () => {
+    const event = {
+      id: 'event-1',
+      form,
+      countries: ['fr'],
+      slotFiles: [file('rules-file', 'Rules', null)],
+    };
+    const proof = proofLinking(fileSlotPath('event-1', 'rules'));
+
+    expect(linkedProofFiles(event, proof, 'en', null).get('rules')?.id).toBe(
+      'rules-file',
+    );
+  });
+});
+
+describe('lockProofFiles', () => {
+  const linked = new Map([['toc', { id: 'f1' }]]);
+
+  it('takes the current row, such as an upload finished since', async () => {
+    const tx = mockDeep<PrismaTransaction>();
+    const current = { id: 'f1', uploadStatus: 'READY' } as File;
+    tx.file.findMany.mockResolvedValue([current]);
+
+    expect((await lockProofFiles(tx, linked)).get('toc')).toBe(current);
+  });
+
+  it('refuses the submission when a file was deleted since', async () => {
+    const tx = mockDeep<PrismaTransaction>();
+    tx.file.findMany.mockResolvedValue([]);
+
+    await expect(lockProofFiles(tx, linked)).rejects.toMatchObject({
+      statusCode: 409,
+    });
+  });
+
+  it('reads nothing when no file is linked', async () => {
+    const tx = mockDeep<PrismaTransaction>();
+
+    expect((await lockProofFiles(tx, new Map())).size).toBe(0);
+    expect(tx.file.findMany).not.toHaveBeenCalled();
   });
 });

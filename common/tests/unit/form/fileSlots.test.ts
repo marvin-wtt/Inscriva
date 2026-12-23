@@ -46,7 +46,29 @@ describe('prepareEventSurvey file links', () => {
   });
 });
 
+describe('file link locale', () => {
+  it('names English, which SurveyJS keeps as an empty locale', () => {
+    const model = new SurveyModel({
+      elements: [
+        { type: 'boolean', name: 'c', title: '{_file.toc}', keepAsProof: true },
+      ],
+    });
+    prepareEventSurvey(
+      model,
+      { ...fakeEventData(), id: 'event-1' },
+      { locale: 'en' },
+    );
+
+    expect(model.locale).toBe('');
+    expect(proofRecords(model).c.title).toContain('/slots/toc/?locale=en');
+  });
+});
+
 describe('formFileSlots', () => {
+  it('finds a placeholder with spaces, which SurveyJS resolves too', () => {
+    expect(formFileSlots({ title: '[terms]({ _file.toc })' })).toEqual(['toc']);
+  });
+
   it('finds each slot the form links to once, in any text', () => {
     const form = {
       title: { de: 'Siehe {_file.rules}', en: 'See {_file.rules}' },

@@ -640,7 +640,7 @@ sign-off. What that leaves open:
 - **[implemented]** A file a proof text links to (`{_file.toc}`) is kept as
   the registration's own File row (`field = 'proof:<slot>'`) that shares the
   event file's stored blob, so replacing or deleting the event file leaves it
-  (#736). It is deleted with the registration and is part of its export.
+  (#736). Private files are not kept: the link was refused. It is deleted with the registration and is part of its export.
 
 ### Planned: consent questions and special categories
 

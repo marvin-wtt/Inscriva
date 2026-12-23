@@ -39,8 +39,8 @@ untrusted and only ever compared:
 - **[implemented]** `formVersion` (`formVersionOf`, `event.form-version.ts`)
   hashes the form JSON and the event data it shows or computes with
   (`setVariables`, file links, `computeAmountDue`): name, dates, ages,
-  organizers, prices, currency, location, and the ids of the files in every
-  slot the form links to (`formFileSlots`). Not the waiting list, which
+  organizers, prices, currency, location, and the files in every slot the form
+  links to (`formFileSlots`), with all that decides which one is served. Not the waiting list, which
   changes as any group fills up and most forms never read.
   The registration page sends the version it was **opened** with: a
   refetched event updates the form's variables, never its questions.
