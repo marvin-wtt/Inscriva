@@ -41,6 +41,7 @@
           :placeholder="t('field.subject.placeholder')"
           :rules="[
             (val?: string) => !!val?.trim() || t('field.subject.rule.required'),
+            renderable,
           ]"
           hide-bottom-space
           :dense="false"
@@ -60,6 +61,7 @@
             (val?: string) => !!val || t('field.body.rule.required'),
             (val: string) =>
               val.trim() !== '<p></p>' || t('field.body.rule.required'),
+            renderable,
           ]"
           hide-bottom-space
           :dense="false"
@@ -129,7 +131,10 @@ import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import RegistrationEmailEditor from '@/components/event/contact/RegistrationEmailEditor.vue';
 import type { EventDetails, ServiceFile } from '@inscriva/common/entities';
-import { MessageTemplateReferenceChecker } from '@inscriva/common/message-template';
+import {
+  isRenderableTemplate,
+  MessageTemplateReferenceChecker,
+} from '@inscriva/common/message-template';
 import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { deepToRaw } from '@/utils/deepToRaw';
 import FileInput, {
@@ -180,7 +185,14 @@ const message = reactive({
   body: structuredClone(deepToRaw(body)),
 });
 
-// A hint, nothing is refused: the form may be the side still to be changed.
+// Refused, as it would never be sent.
+function renderable(value: string): true | string {
+  return (
+    isRenderableTemplate(value) || issueMessage({ code: 'syntax/invalid' })
+  );
+}
+
+// Hints: the form may be the side still to be changed.
 const issueMessage = useMessageTemplateIssueMessage();
 const checker = computed(() => new MessageTemplateReferenceChecker(form));
 const issues = computed<string[]>(() =>

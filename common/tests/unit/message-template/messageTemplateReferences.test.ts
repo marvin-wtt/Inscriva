@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { MessageTemplateReferenceChecker } from '../../../src/message-template/index.js';
+import {
+  isRenderableTemplate,
+  MessageTemplateReferenceChecker,
+} from '../../../src/message-template/index.js';
 import { SPECIAL_CATEGORY_DATA_KEYS } from '../../../src/privacy/index.js';
 
 const sensitive = [...SPECIAL_CATEGORY_DATA_KEYS][0];
@@ -140,6 +143,11 @@ describe('MessageTemplateReferenceChecker', () => {
     '{{> partial }}',
   ])('reports %s as invalid', (source) => {
     expect(check(source)).toEqual([{ code: 'syntax/invalid' }]);
+    expect(isRenderableTemplate(source)).toBe(false);
+  });
+
+  it('counts a template with unknown references as renderable', () => {
+    expect(isRenderableTemplate('{{ registration.data.gone }}')).toBe(true);
   });
 
   it('checks subject and body, each issue once', () => {

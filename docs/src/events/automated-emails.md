@@ -51,6 +51,9 @@ longer exists. It's still sent, with a gap or the wrong part of a condition. A
 warning marks such emails in the list, and opening one shows what is wrong.
 Check this page after renaming or removing questions.
 
+An email with a broken placeholder or an unclosed condition can't be saved, as
+it could never be sent.
+
 ## Which variables you get
 
 Every email can use the registrant's name, contact details, address, form

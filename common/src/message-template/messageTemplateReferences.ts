@@ -368,6 +368,15 @@ export class MessageTemplateReferenceChecker {
   }
 }
 
+const syntaxChecker = new MessageTemplateReferenceChecker({});
+
+/** Whether a template can be rendered at all, whatever it refers to. */
+export function isRenderableTemplate(source: string): boolean {
+  return !syntaxChecker
+    .checkSource(source)
+    .some(({ code }) => code === 'syntax/invalid');
+}
+
 function formField(path: string): string | undefined {
   const prefix = [DATA_PREFIX, STORED_DATA_PREFIX].find((p) =>
     path.startsWith(p),
