@@ -1,5 +1,6 @@
 import type { EventDetails, MessageTemplate } from '@inscriva/common/entities';
 import { MessageTemplateReferenceChecker } from '@inscriva/common/message-template';
+import { automatedEmailsOf } from '@/utils/messageTemplates';
 
 type EmailEvent = Pick<EventDetails, 'form' | 'countries' | 'confirmationMode'>;
 
@@ -8,9 +9,7 @@ function isSent(template: MessageTemplate, event: EmailEvent): boolean {
   return (
     !template.paused &&
     (template.group === null || event.countries.includes(template.group)) &&
-    // Without manual confirmation, the confirmation goes out right away.
-    (event.confirmationMode === 'MANUAL' ||
-      template.trigger !== 'registration_submitted')
+    automatedEmailsOf(event).some(({ trigger }) => trigger === template.trigger)
   );
 }
 
