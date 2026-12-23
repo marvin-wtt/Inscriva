@@ -170,6 +170,22 @@ export function extractFormFields(
 }
 
 /**
+ * The choice fields that store a list (`tags.*`). Shown to a reader, their
+ * answer is one text ("Apple, Pear"), so it has no entries to pick from.
+ */
+export function choiceListFields(form: object): string[] {
+  return new SurveyModel(form)
+    .getAllQuestions()
+    .flatMap((q) => collectFields(q, IGNORED_TYPES))
+    .filter(
+      ({ question, value }) =>
+        question instanceof QuestionSelectBase &&
+        withoutWildcard(value) !== value,
+    )
+    .map(({ value }) => value);
+}
+
+/**
  * Every field the form shows an answer of, with its question: parents (a
  * panel, a list) before their children, in form order. Calculated and
  * display-only elements are left out.
