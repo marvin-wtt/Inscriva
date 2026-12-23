@@ -56,18 +56,18 @@
       >
         <q-list class="template-list">
           <q-item
-            v-for="{ trigger, template } in rows"
+            v-for="{ trigger, icon, template } in rows"
             :key="trigger"
             :clickable="!!template"
             :aria-label="template ? t('action.edit') : undefined"
             class="template-row rounded-lg"
-            @click="editTemplate(template)"
+            @click="editTemplate(template, icon)"
           >
             <q-item-section avatar>
               <q-avatar
                 size="40px"
                 font-size="20px"
-                :icon="TEMPLATE_ICONS[trigger] ?? 'mail_outline'"
+                :icon
                 :color="
                   template && !template.paused
                     ? 'secondary-container'
@@ -160,7 +160,7 @@
                       v-if="can('event.message_templates.edit')"
                       clickable
                       v-close-popup
-                      @click="editTemplate(template)"
+                      @click="editTemplate(template, icon)"
                     >
                       <q-item-section avatar>
                         <q-icon
@@ -226,7 +226,7 @@
                 tonal
                 primary
                 no-caps
-                @click="addTemplate(trigger, activeGroup)"
+                @click="addTemplate(trigger, activeGroup, icon)"
               />
             </q-item-section>
           </q-item>
@@ -244,6 +244,7 @@ import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { countryName } from '@/utils/countries';
+import { automatedEmailsOf } from '@/utils/messageTemplates';
 import { useQuasar } from 'quasar';
 import MessageEditDialog from '@/components/event/settings/emails/MessageEditDialog.vue';
 import { useEventDetailsStore } from '@/stores/event-details-store';
@@ -272,26 +273,6 @@ const { can } = usePermissions();
 const { to } = useObjectTranslation();
 
 void Promise.allSettled([eventDetailsStore.fetchData(), load()]);
-
-const TEMPLATE_ICONS: Record<string, string> = {
-  registration_submitted: 'o_assignment_turned_in',
-  registration_confirmed: 'check_circle',
-  registration_waitlisted: 'hourglass_empty',
-  registration_waitlist_accepted: 'verified_user',
-  registration_updated: 'edit',
-  registration_canceled: 'cancel',
-  payment_received: 'o_payments',
-};
-
-const TEMPLATE_ORDER = [
-  'registration_submitted',
-  'registration_confirmed',
-  'registration_waitlisted',
-  'registration_waitlist_accepted',
-  'registration_updated',
-  'registration_canceled',
-  'payment_received',
-] as const;
 
 const loading = computed<boolean>(() => {
   return isLoading.value || eventDetailsStore.isLoading;
@@ -323,6 +304,7 @@ const activeGroup = computed<string | undefined>(() =>
 
 interface TemplateRow {
   trigger: string;
+  icon: string;
   template: MessageTemplate | undefined;
 }
 
@@ -359,23 +341,20 @@ function brokenCount(group: string): number {
 
 function rowsOf(group: string): TemplateRow[] {
   const values = data.value;
-  const confirmationMode = event.value?.confirmationMode;
-  if (!values || !confirmationMode) {
+  if (!values || !event.value) {
     return [];
   }
 
-  return TEMPLATE_ORDER.filter(
-    (trigger) =>
-      confirmationMode === 'MANUAL' || trigger !== 'registration_submitted',
-  ).map((trigger) => ({
+  return automatedEmailsOf(event.value).map(({ trigger, icon }) => ({
     trigger,
+    icon,
     template: values.find(
       (template) => template.trigger === trigger && template.group === group,
     ),
   }));
 }
 
-function addTemplate(trigger: string, group: string) {
+function addTemplate(trigger: string, group: string, icon: string) {
   const event = eventDetailsStore.data;
   if (!event) {
     throw new Error('No event details loaded!');
@@ -389,7 +368,7 @@ function addTemplate(trigger: string, group: string) {
     componentProps: {
       name: t(`template.${trigger}.label`),
       description: t(`template.${trigger}.description`),
-      icon: TEMPLATE_ICONS[trigger],
+      icon,
       trigger,
       group: groups.value.length > 1 ? group : undefined,
       form: event.form,
@@ -419,7 +398,7 @@ function addTemplate(trigger: string, group: string) {
   });
 }
 
-function editTemplate(template: MessageTemplate | undefined) {
+function editTemplate(template: MessageTemplate | undefined, icon: string) {
   if (!template) {
     return;
   }
@@ -434,7 +413,7 @@ function editTemplate(template: MessageTemplate | undefined) {
     componentProps: {
       name: t(`template.${template.trigger}.label`),
       description: t(`template.${template.trigger}.description`),
-      icon: TEMPLATE_ICONS[template.trigger],
+      icon,
       trigger: template.trigger,
       group:
         groups.value.length > 1 ? (template.group ?? undefined) : undefined,
