@@ -40,18 +40,8 @@
         :key="section.key"
         :icon="section.icon"
         :title="t('section.' + section.key)"
+        :count="section.managers.length"
       >
-        <template #aside>
-          <q-chip
-            dense
-            square
-            color="surface-container-highest"
-            text-color="on-surface-variant"
-            class="q-ma-none"
-            :label="section.managers.length"
-          />
-        </template>
-
         <q-list class="member-list">
           <member-row
             v-for="manager in section.managers"

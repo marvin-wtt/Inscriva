@@ -23,6 +23,15 @@
           {{ summary }}
         </div>
       </div>
+      <q-chip
+        v-if="count !== undefined"
+        dense
+        square
+        color="surface-container-highest"
+        text-color="on-surface-variant"
+        class="q-ma-none"
+        :label="count"
+      />
       <div
         v-if="$slots.aside"
         class="settings-section__aside"
@@ -75,6 +84,8 @@ defineProps<{
   icon: string;
   title: string;
   summary?: string | null;
+  /** Number of entries; stays beside the title, unlike the `aside` slot. */
+  count?: number;
   /** How many catalogue entries wait in the `more` slot; 0 hides it. */
   moreCount?: number;
   /** Irreversible actions: an error-tinted surface, outline and icon. */

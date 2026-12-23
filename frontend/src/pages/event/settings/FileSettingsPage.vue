@@ -31,18 +31,8 @@
         v-if="missingDocuments.length > 0"
         icon="upload_file"
         :title="t('section.missing')"
+        :count="missingDocuments.length"
       >
-        <template #aside>
-          <q-chip
-            dense
-            square
-            color="surface-container-highest"
-            text-color="on-surface-variant"
-            class="q-ma-none"
-            :label="missingDocuments.length"
-          />
-        </template>
-
         <q-list class="file-list">
           <q-item
             v-for="doc in missingDocuments"
@@ -193,18 +183,8 @@
         v-if="files.length > 0"
         icon="folder"
         :title="t('section.files')"
+        :count="files.length"
       >
-        <template #aside>
-          <q-chip
-            dense
-            square
-            color="surface-container-highest"
-            text-color="on-surface-variant"
-            class="q-ma-none"
-            :label="files.length"
-          />
-        </template>
-
         <q-list class="file-list">
           <q-item
             v-for="file in files"
