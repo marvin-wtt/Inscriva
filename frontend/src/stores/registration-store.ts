@@ -92,6 +92,18 @@ export const useRegistrationsStore = defineStore('registrations', () => {
     );
   }
 
+  /** Quietly: the value shows in place, and a check-in saves one per person. */
+  async function updateInternalValues(
+    registrationId: string,
+    values: Pick<RegistrationUpdateData, 'customData' | 'customFiles'>,
+  ): Promise<void> {
+    await registrations.mutate(
+      'update',
+      (eventId) => api.updateRegistration(eventId, registrationId, values),
+      { apply: replaceById },
+    );
+  }
+
   async function deleteData(
     registrationId: string,
     params?: RegistrationDeleteQuery,
@@ -133,6 +145,7 @@ export const useRegistrationsStore = defineStore('registrations', () => {
     fetchData,
     storeData,
     updateData,
+    updateInternalValues,
     deleteData,
     exportData,
   };

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { EventDetails, MessageTemplate } from '@inscriva/common/entities';
+import type {
+  EventDetails,
+  InternalField,
+  MessageTemplate,
+} from '@inscriva/common/entities';
 import { brokenEmails } from './brokenEmails';
 
 const event = {
@@ -25,7 +29,7 @@ describe('brokenEmails', () => {
     const broken = template();
     const fine = template({ id: '2', body: '{{ registration.data.stop }}' });
 
-    expect(brokenEmails([broken, fine], event)).toEqual([broken]);
+    expect(brokenEmails([broken, fine], event, [])).toEqual([broken]);
   });
 
   it('leaves out emails that are never sent', () => {
@@ -39,16 +43,26 @@ describe('brokenEmails', () => {
           template({ trigger: 'registration_submitted' }),
         ],
         event,
+        [],
       ),
     ).toEqual([]);
   });
 
   it('counts the submission email under manual confirmation', () => {
     expect(
-      brokenEmails([template({ trigger: 'registration_submitted' })], {
-        ...event,
-        confirmationMode: 'MANUAL',
-      }),
+      brokenEmails(
+        [template({ trigger: 'registration_submitted' })],
+        { ...event, confirmationMode: 'MANUAL' },
+        [],
+      ),
     ).toHaveLength(1);
+  });
+
+  it('follows the internal fields as they change', () => {
+    const mail = template({ body: '{{ registration.customData.bus }}' });
+    const bus = { key: 'bus', type: 'TEXT' } as InternalField;
+
+    expect(brokenEmails([mail], event, [])).toEqual([mail]);
+    expect(brokenEmails([mail], event, [bus])).toEqual([]);
   });
 });

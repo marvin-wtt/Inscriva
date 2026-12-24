@@ -8,7 +8,7 @@ describe('event preset message templates', () => {
     '%s templates only reference what a mail can print',
     (name) => {
       const { form, messageTemplates } = EVENT_PRESETS[name];
-      const checker = new MessageTemplateReferenceChecker(form);
+      const checker = new MessageTemplateReferenceChecker(form, []);
 
       const issues = Object.entries(messageTemplates).flatMap(
         ([trigger, { subject, body }]) =>

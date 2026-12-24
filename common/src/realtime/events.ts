@@ -23,6 +23,7 @@ export type RealtimeResource =
   | 'message'
   | 'file'
   | 'table_template'
+  | 'internal_field'
   | 'setting'
   | 'expense'
   | 'finance_category'
@@ -103,6 +104,8 @@ export const RESOURCE_VIEW_PERMISSION: Record<
   file: 'event.files.view',
   table_template: 'event.table_templates.view',
   setting: 'event.view',
+  // The definitions only; the values are the registrations'.
+  internal_field: 'event.view',
   // Counselors see only their own expenses and payouts: no events about others'.
   expense: 'event.expenses.view',
   payout: 'event.payouts.view',

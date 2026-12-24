@@ -98,6 +98,23 @@
                   </q-item-section>
                 </q-item>
                 <q-item
+                  v-if="can('event.edit')"
+                  v-close-popup
+                  clickable
+                  data-test="internal-fields-open"
+                  @click="openInternalFields"
+                >
+                  <q-item-section avatar>
+                    <q-icon
+                      name="fact_check"
+                      size="sm"
+                    />
+                  </q-item-section>
+                  <q-item-section>
+                    {{ gt('internalFields.title') }}
+                  </q-item-section>
+                </q-item>
+                <q-item
                   v-if="canEditTemplates"
                   v-close-popup
                   clickable
@@ -161,6 +178,23 @@
               </div>
             </q-tooltip>
           </q-btn>
+
+          <m-btn
+            v-if="can('event.edit')"
+            :label="
+              quasar.screen.lt.md ? undefined : gt('internalFields.title')
+            "
+            :aria-label="gt('internalFields.title')"
+            color="primary"
+            icon="fact_check"
+            text
+            data-test="internal-fields-open"
+            @click="openInternalFields"
+          >
+            <q-tooltip v-if="quasar.screen.lt.md">
+              {{ gt('internalFields.title') }}
+            </q-tooltip>
+          </m-btn>
 
           <m-btn
             :label="quasar.screen.lt.md ? undefined : t('action.export_csv')"
@@ -463,6 +497,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import type {
   EventDetails,
+  InternalField,
   TableTemplate,
   TableColumnTemplate,
   Registration,
@@ -471,6 +506,7 @@ import { useObjectTranslation } from '@/composables/objectTranslation';
 import { usePermissions } from '@/composables/permissions';
 import { TableTemplateReferenceChecker } from '@inscriva/common/form';
 import { useTemplateStore } from '@/stores/template-store';
+import InternalFieldsDialog from '@/components/event/internalFields/InternalFieldsDialog.vue';
 import TableTemplateIndexDialog from '@/components/event/table/dialogs/TableTemplateIndexDialog.vue';
 import type { TableTemplateIndexResult } from '@/components/event/table/TableTemplateIndexResult';
 import { useTableSettings } from '@/composables/tableSettings';
@@ -492,18 +528,21 @@ import { computed, nextTick, ref, toRef } from 'vue';
 // Only mounted by `ResultTableInteractive` once everything has loaded: the
 // table model resolves its initial state (selected template, sort) from these
 // props at setup, so they must be complete by then.
-const { questions, registrations, templates, event } = defineProps<{
-  questions: TableColumnTemplate[];
-  registrations: Registration[];
-  templates: TableTemplate[];
-  event: EventDetails;
-}>();
+const { questions, registrations, templates, internalFields, event } =
+  defineProps<{
+    questions: TableColumnTemplate[];
+    registrations: Registration[];
+    templates: TableTemplate[];
+    internalFields: InternalField[];
+    event: EventDetails;
+  }>();
 
 const emit = defineEmits<{
   (e: 'export', selection: PrintTablesSelection): void;
 }>();
 
 const { t, locale } = useI18n();
+const { t: gt } = useI18n({ useScope: 'global' });
 const quasar = useQuasar();
 const route = useRoute();
 const router = useRouter();
@@ -530,6 +569,7 @@ const {
     questions: toRef(() => questions),
     registrations: toRef(() => registrations),
     templates: toRef(() => templates),
+    internalFields: toRef(() => internalFields),
     event: toRef(() => event),
     phase: computed(() => eventPhaseOf(event)),
     showPlainTemplate: toRef(() => tableSettings.showPlainTemplate),
@@ -589,7 +629,7 @@ const canEditTemplates = computed<boolean>(() => {
 // Without registrations: the count only needs whether a template has issues,
 // and live registration updates shouldn't re-check every template.
 const referenceChecker = computed(
-  () => new TableTemplateReferenceChecker(event.form),
+  () => new TableTemplateReferenceChecker(event.form, internalFields),
 );
 
 // Templates with broken references (fields, values or the sort column).
@@ -688,6 +728,13 @@ function onExportCsv() {
     columns: template.value.columns,
     renderers: renderers.value,
     rows: rows.value,
+  });
+}
+
+function openInternalFields() {
+  quasar.dialog({
+    component: InternalFieldsDialog,
+    componentProps: { event, templateId: template.value.id },
   });
 }
 

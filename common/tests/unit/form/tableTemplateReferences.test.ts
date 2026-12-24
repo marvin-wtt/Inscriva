@@ -74,7 +74,10 @@ const form = {
   ],
 };
 
-const checker = new TableTemplateReferenceChecker(form);
+const checker = new TableTemplateReferenceChecker(form, [
+  { key: 'arrived', type: 'CHECKBOX' },
+  { key: 'passport', type: 'FILE' },
+]);
 
 function column(
   field: string,
@@ -123,7 +126,7 @@ describe('TableTemplateReferenceChecker', () => {
       'data.numbered.1',
       'data.empty.*.phone',
       'data.empty.0.phone',
-      'customData.anything',
+      'customData.arrived',
       'customFiles.passport',
       '',
     ])('accepts %s', (field) => {
@@ -144,6 +147,10 @@ describe('TableTemplateReferenceChecker', () => {
       'data.info',
       'data.internal',
       'data.numbered.3',
+      'customData.arived',
+      // A file is not a value.
+      'customData.passport',
+      'customFiles.arrived',
     ])('reports %s', (field) => {
       expect(checker.checkColumn(column(field))).toEqual([
         { code: 'field/unknown', column: 'col', field },
@@ -159,9 +166,12 @@ describe('TableTemplateReferenceChecker', () => {
         valueName: 'arrival',
         choices,
       });
-      const sharedChecker = new TableTemplateReferenceChecker({
-        elements: [shared('a', ['bus']), shared('b', ['train'])],
-      });
+      const sharedChecker = new TableTemplateReferenceChecker(
+        {
+          elements: [shared('a', ['bus']), shared('b', ['train'])],
+        },
+        [],
+      );
 
       expect(
         sharedChecker.checkColumn(
@@ -257,7 +267,7 @@ describe('TableTemplateReferenceChecker', () => {
       { data: { last_name: '', leave: 'alone' } },
       { data: { guardian: [{ old: 'x' }, { old: 'y' }] } },
     ];
-    const withData = new TableTemplateReferenceChecker(form, registrations);
+    const withData = new TableTemplateReferenceChecker(form, [], registrations);
 
     it('counts registrations with a value for an unknown field', () => {
       expect(withData.checkColumn(column('data.last_name'))).toEqual([

@@ -3,6 +3,7 @@ import DefaultTableCell from '@/components/event/table/tableCells/DefaultTableCe
 import components from '@/components/event/table/tableCells';
 import type { TableCellProps } from '@/components/event/table/tableCells/TableCellProps';
 import type { TableCellOptionsProps } from '@/components/event/table/tableCells/TableCellOptionsProps';
+import type { InternalField } from '@inscriva/common/entities';
 import type { CsvFormatContext } from '@/utils/csvValueFormatter';
 
 type Options = object | undefined;
@@ -21,7 +22,7 @@ interface ComponentOptions<T extends Options> {
   toCsv?: (
     value: unknown,
     ctx: CsvFormatContext,
-    column: { fieldName: string },
+    column: { fieldName: string; internalField?: InternalField },
   ) => string;
   /** Long values may break over several lines in print; others stay on one. */
   wrapInPrint?: boolean;

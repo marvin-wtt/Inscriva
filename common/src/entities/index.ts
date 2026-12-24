@@ -23,6 +23,7 @@ export * from './Income.js';
 export * from './Payout.js';
 export * from './Payment.js';
 export * from './FeaturePause.js';
+export * from './InternalField.js';
 export * from './LegalDocument.js';
 export * from './Profile.js';
 export * from './ProgramItem.js';

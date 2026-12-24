@@ -165,6 +165,8 @@ import {
   TableTemplateReferenceChecker,
   uncoveredQuestions,
 } from '@inscriva/common/form';
+import { storeToRefs } from 'pinia';
+import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { usePermissions } from '@/composables/permissions';
 import { deepToRaw } from '@/utils/deepToRaw';
 import type { TableTemplateIndexResult } from '@/components/event/table/TableTemplateIndexResult';
@@ -186,8 +188,16 @@ const { can } = usePermissions();
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
 
+// From the store: a column can bring a new field along while this is open.
+const { data: internalFields } = storeToRefs(useInternalFieldStore());
+
 const checker = computed(
-  () => new TableTemplateReferenceChecker(event.form, registrations),
+  () =>
+    new TableTemplateReferenceChecker(
+      event.form,
+      internalFields.value ?? [],
+      registrations,
+    ),
 );
 
 const modifiedTemplates = ref<TableTemplate[]>(propTemplates());

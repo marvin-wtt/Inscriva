@@ -59,8 +59,8 @@ export default {
       },
       fields: {
         data: 'Réponse du formulaire',
-        customData: 'Champ personnalisé',
-        customFiles: 'Fichier personnalisé',
+        customData: 'Champ interne',
+        customFiles: 'Fichier interne',
         status: 'Statut',
         country: 'Pays',
         group: 'Groupe',
@@ -154,6 +154,18 @@ export default {
           EXPENSE: 'Dépense',
           REFUND: 'Remboursement',
         },
+      },
+    },
+    internalField: {
+      label: 'Champ interne',
+      fields: {
+        key: 'Key',
+        label: 'Nom',
+        type: 'Type',
+        options: 'Options',
+        privacyCategory: 'Données sensibles',
+        archivedAt: 'Archivé',
+        count: 'Saisies supprimées',
       },
     },
     financeCategory: {

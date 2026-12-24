@@ -11,6 +11,7 @@ import type { CTableColumnTemplate } from '@/types/CTableTemplate';
 import type {
   EventDetails,
   EventPhase,
+  InternalField,
   Registration,
   TableColumnTemplate,
   TableTemplate,
@@ -146,6 +147,7 @@ describe('useResultTableModel template selection', () => {
     const input = {
       questions: ref<TableColumnTemplate[]>([]),
       registrations: ref<Registration[]>([]),
+      internalFields: ref<InternalField[]>([]),
       templates: ref<TableTemplate[]>(storedTemplates),
       event: ref({ countries: [] } as unknown as EventDetails),
     };
@@ -263,6 +265,7 @@ describe('useResultTableModel group column', () => {
     const model = useResultTableModel({
       questions: ref<TableColumnTemplate[]>([]),
       registrations: ref<Registration[]>([]),
+      internalFields: ref<InternalField[]>([]),
       templates: ref([
         { id: 'a', title: 'A', columns, order: 1, actions: false },
       ] as unknown as TableTemplate[]),
@@ -302,6 +305,7 @@ describe('useResultTableModel phases', () => {
     return useResultTableModel({
       questions: ref<TableColumnTemplate[]>([]),
       registrations: ref<Registration[]>([]),
+      internalFields: ref<InternalField[]>([]),
       templates: ref(stored),
       event: ref({ countries: [] } as unknown as EventDetails),
       phase: ref(phase),
@@ -344,6 +348,7 @@ describe('useResultTableModel phases', () => {
       {
         questions: ref<TableColumnTemplate[]>([]),
         registrations: ref<Registration[]>([]),
+        internalFields: ref<InternalField[]>([]),
         templates: ref(templates),
         event: ref({ countries: [] } as unknown as EventDetails),
         phase: ref<EventPhase>('running'),
@@ -369,6 +374,7 @@ describe('useResultTableModel plain template', () => {
       {
         questions: ref<TableColumnTemplate[]>([]),
         registrations: ref<Registration[]>([]),
+        internalFields: ref<InternalField[]>([]),
         templates: ref(templates),
         event: ref({ countries: [] } as unknown as EventDetails),
         showPlainTemplate: ref(showPlainTemplate),
@@ -438,6 +444,7 @@ describe('useResultTableModel purged columns', () => {
     const model = useResultTableModel({
       questions: ref<TableColumnTemplate[]>([]),
       registrations: ref(registrations),
+      internalFields: ref<InternalField[]>([]),
       templates: ref([
         {
           id: 'a',

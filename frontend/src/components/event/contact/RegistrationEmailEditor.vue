@@ -19,13 +19,15 @@ import {
   choiceListFields,
   extractFormFields,
   selectOptionsOf,
+  isSpecialCategory,
   taggedField,
   withoutWildcard,
 } from '@inscriva/common/form';
 import { storeToRefs } from 'pinia';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
-import { templateCheckerOf } from '@/utils/brokenEmails';
+import { useInternalFields } from '@/composables/internalFields';
+import { useMessageTemplateChecker } from '@/composables/messageTemplateChecker';
 import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { countryName } from '@/utils/countries';
 import EmailEditor from '@/components/event/contact/EmailEditor.vue';
@@ -37,6 +39,7 @@ import type {
 } from '@/components/event/contact/TokenRegistry';
 
 const { t, locale } = useI18n();
+const { t: gt } = useI18n({ useScope: 'global' });
 const { to } = useObjectTranslation();
 const { data: event } = storeToRefs(useEventDetailsStore());
 
@@ -53,11 +56,11 @@ const { form, trigger, singleLine, plainText, placeholder } = defineProps<{
 }>();
 
 const issueMessage = useMessageTemplateIssueMessage();
+const checker = useMessageTemplateChecker(() => form);
+const internalFields = useInternalFields();
 
 function issuesOf(source: string): string[] {
-  return form
-    ? templateCheckerOf(form).checkSource(source).map(issueMessage)
-    : [];
+  return checker.value?.checkSource(source).map(issueMessage) ?? [];
 }
 
 type Path = RegistrationMessagePath;
@@ -111,6 +114,42 @@ function printedPath(field: string): string {
     choiceLists.value.has(field) ? withoutWildcard(field) : field,
   );
 }
+
+// Sensitive ones never reach a mail and files can't be printed, so neither is
+// offered; nor are archived ones.
+const internalTokens = computed<Token<Path>[]>(() =>
+  (internalFields.value ?? [])
+    .filter(
+      ({ key, type, privacyCategory, archivedAt }) =>
+        type !== 'FILE' &&
+        !archivedAt &&
+        !isSpecialCategory(privacyCategory) &&
+        // No template can name such a taken-over key.
+        !key.includes(']'),
+    )
+    .map(({ key, label, type, options }) => {
+      const segment = /^\w+$/.test(key) ? key : `[${key}]`;
+      const path: Path = `registration.values.customData.${segment}`;
+
+      return {
+        label: to(label),
+        value: `registration.customData.${segment}`,
+        condition:
+          type === 'CHOICE'
+            ? {
+                path,
+                type: 'choice',
+                choices: (options ?? []).map(({ value, label }) => ({
+                  value,
+                  label: to(label),
+                })),
+              }
+            : type === 'NUMBER'
+              ? { path, type: 'number' }
+              : undefined,
+      };
+    }),
+);
 
 const roleField = computed(() =>
   form ? taggedField(form, 'role') : undefined,
@@ -174,6 +213,15 @@ const tokens = computed<TokenItem<Path>[]>(() => [
           }))
         : [],
     ),
+    ...(internalTokens.value.length > 0
+      ? [
+          {
+            label: gt('internalFields.title'),
+            caption: gt('internalFields.subtitle'),
+            items: internalTokens.value,
+          },
+        ]
+      : []),
     ...(trigger === 'registration_updated'
       ? [token('registration', 'changes', 'registration.changes')]
       : []),

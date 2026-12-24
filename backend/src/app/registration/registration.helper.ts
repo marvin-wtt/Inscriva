@@ -19,28 +19,21 @@ export function customFileSlots(
   );
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /**
- * Merges changed custom fields into the stored ones (JSON Merge Patch, RFC
- * 7386): fields left out keep their value, `null` removes one. Objects merge
- * by key, as a field name with a dot is stored nested.
+ * Merges changed internal fields into the stored ones (JSON Merge Patch, RFC
+ * 7386): fields left out keep their value, `null` removes one.
  */
 export function mergeCustomData(
-  stored: unknown,
+  stored: Record<string, unknown> | null,
   changes: Record<string, unknown>,
 ): Record<string, unknown> {
-  const merged = new Map(Object.entries(isRecord(stored) ? stored : {}));
+  const merged = new Map(Object.entries(stored ?? {}));
 
   for (const [key, value] of Object.entries(changes)) {
     if (value === null) {
       merged.delete(key);
     } else {
-      merged.set(
-        key,
-        isRecord(value) ? mergeCustomData(merged.get(key), value) : value,
-      );
+      merged.set(key, value);
     }
   }
 

@@ -56,6 +56,15 @@ export {
   type FormPrivacyIssues,
 } from './privacyCompliance.js';
 export { specialCategoryFieldTest } from './purgedFields.js';
+export {
+  hasInternalValue,
+  internalFieldAt,
+  internalFieldPath,
+  internalFieldsForm,
+  isInternalFieldPath,
+  sensitiveInternalFields,
+  type InternalFieldDefinition,
+} from './internalFields.js';
 export { displayValueOf } from './displayValue.js';
 export { proofRecords, withoutSensitiveProof } from './proofRecords.js';
 export {

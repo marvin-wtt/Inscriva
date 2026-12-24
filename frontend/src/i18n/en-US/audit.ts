@@ -59,8 +59,8 @@ export default {
       },
       fields: {
         data: 'Form answer',
-        customData: 'Custom field',
-        customFiles: 'Custom file',
+        customData: 'Internal field',
+        customFiles: 'Internal file',
         status: 'Status',
         country: 'Country',
         group: 'Group',
@@ -154,6 +154,18 @@ export default {
           EXPENSE: 'Expense',
           REFUND: 'Refund',
         },
+      },
+    },
+    internalField: {
+      label: 'Internal field',
+      fields: {
+        key: 'Key',
+        label: 'Name',
+        type: 'Type',
+        options: 'Options',
+        privacyCategory: 'Sensitive information',
+        archivedAt: 'Archived',
+        count: 'Entries deleted',
       },
     },
     financeCategory: {

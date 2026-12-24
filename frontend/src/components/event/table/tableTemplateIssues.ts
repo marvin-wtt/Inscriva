@@ -1,5 +1,8 @@
 import { useI18n } from 'vue-i18n';
-import type { TableTemplateIssue } from '@inscriva/common/form';
+import {
+  isInternalFieldPath,
+  type TableTemplateIssue,
+} from '@inscriva/common/form';
 
 export function useTableTemplateIssueMessage() {
   const { t } = useI18n({ useScope: 'global' });
@@ -8,6 +11,9 @@ export function useTableTemplateIssueMessage() {
     switch (issue.code) {
       case 'field/unknown': {
         const { field, registrations: count } = issue;
+        if (isInternalFieldPath(field)) {
+          return t('tableTemplates.issue.internalField', { field });
+        }
         return count
           ? t('tableTemplates.issue.fieldInUse', { field, count }, count)
           : t('tableTemplates.issue.field', { field });

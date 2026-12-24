@@ -44,6 +44,7 @@ import { NewsletterManagerModule } from '#app/newsletterManager/newsletter-manag
 import { NewsletterMessageModule } from '#app/newsletterMessage/newsletter-message.module';
 import { AuditModule } from '#app/audit/audit.module';
 import { FinanceModule } from '#app/finance/finance.module';
+import { InternalFieldModule } from '#app/internalField/internal-field.module';
 import { FinanceCategoryModule } from '#app/financeCategory/finance-category.module';
 import { ExpenseModule } from '#app/expense/expense.module';
 import { ReceiptScanModule } from '#app/receiptScan/receipt-scan.module';
@@ -110,6 +111,7 @@ export const createAppModules = (): AppModule[] => [
   new RetentionModule(),
   new RegistrationModule(),
   new TableTemplateModule(),
+  new InternalFieldModule(),
   new EventManagerModule(),
   new MessageDeliveryModule(),
   new MessageModule(),

@@ -59,8 +59,8 @@ export default {
       },
       fields: {
         data: 'Formularantwort',
-        customData: 'Benutzerdefiniertes Feld',
-        customFiles: 'Benutzerdefinierte Datei',
+        customData: 'Internes Feld',
+        customFiles: 'Interne Datei',
         status: 'Status',
         country: 'Land',
         group: 'Gruppe',
@@ -154,6 +154,18 @@ export default {
           EXPENSE: 'Ausgabe',
           REFUND: 'Erstattung',
         },
+      },
+    },
+    internalField: {
+      label: 'Internes Feld',
+      fields: {
+        key: 'Key',
+        label: 'Name',
+        type: 'Typ',
+        options: 'Optionen',
+        privacyCategory: 'Sensible Daten',
+        archivedAt: 'Archiviert',
+        count: 'Gelöschte Einträge',
       },
     },
     financeCategory: {

@@ -2,6 +2,7 @@ import { defineAsyncComponent } from 'vue';
 import TableComponentRegistry from '@/components/event/table/ComponentRegistry';
 import DefaultTableCell from '@/components/event/table/tableCells/DefaultTableCell.vue';
 import { PURGED_CELL } from '@/components/event/table/tableCells/purgedCell';
+import { internalValueText } from '@/utils/internalFieldValue';
 import { formatAddress } from '@/utils/formatAddress';
 import {
   formatFormSelectCsvValue,
@@ -122,6 +123,15 @@ const components = () => {
   TableComponentRegistry.register('editor', EditorTableCell, {
     internal: true,
     wrapInPrint: true,
+    toCsv: (value, ctx, { internalField }) =>
+      internalField
+        ? internalValueText(internalField, value, {
+            translate: ctx.translate,
+            yesLabel: ctx.yesLabel,
+            // As the other date columns: sortable and readable by a computer.
+            date: (date) => date,
+          })
+        : stringifyCsvValue(value),
   });
   TableComponentRegistry.register('email', EmailTableCell, {
     wrapInPrint: true,

@@ -13,6 +13,7 @@ import {
   useIncomeAuditView,
   usePayoutAuditView,
 } from '@/composables/audit/entities/finance';
+import { useInternalFieldAuditView } from '@/composables/audit/entities/internalField';
 import { useRetentionAuditView } from '@/composables/audit/entities/retention';
 import { useAdminAccessGrantAuditView } from '@/composables/audit/entities/adminAccessGrant';
 
@@ -32,6 +33,7 @@ export function useAuditEntities(): Record<AuditEntityType, AuditEntityView> {
     financeFund: useFinanceFundAuditView(),
     fundTransfer: useFundTransferAuditView(),
     retention: useRetentionAuditView(),
+    internalField: useInternalFieldAuditView(),
     adminAccessGrant: useAdminAccessGrantAuditView(),
   };
 }

@@ -24,25 +24,10 @@ describe('mergeCustomData', () => {
     ).toEqual({ arrived: 'yes', paid: 'cash' });
   });
 
-  it('keeps the siblings of a nested field', () => {
-    expect(
-      mergeCustomData(
-        { travel: { bus: '1', seat: '4' } },
-        { travel: { seat: '5' } },
-      ),
-    ).toEqual({ travel: { bus: '1', seat: '5' } });
-  });
-
   it('removes a field set to null and keeps an empty text', () => {
     expect(
       mergeCustomData({ a: '1', b: '2', c: '3' }, { a: null, b: '' }),
     ).toEqual({ b: '', c: '3' });
-  });
-
-  it('replaces lists and values of another type', () => {
-    expect(
-      mergeCustomData({ a: [1, 2], b: 'text' }, { a: [3], b: { c: 1 } }),
-    ).toEqual({ a: [3], b: { c: 1 } });
   });
 
   it('starts from nothing when no custom data is stored', () => {
@@ -50,8 +35,8 @@ describe('mergeCustomData', () => {
   });
 
   it('leaves the stored object unchanged', () => {
-    const stored = { travel: { bus: '1' } };
-    mergeCustomData(stored, { travel: { bus: '2' } });
-    expect(stored).toEqual({ travel: { bus: '1' } });
+    const stored = { bus: '1' };
+    mergeCustomData(stored, { bus: '2' });
+    expect(stored).toEqual({ bus: '1' });
   });
 });

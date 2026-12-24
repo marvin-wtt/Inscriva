@@ -2,6 +2,7 @@ import express from 'express';
 import type {
   User as UserModel,
   Registration,
+  InternalField,
   TableTemplate,
   Message,
   MessageDelivery,
@@ -49,6 +50,7 @@ declare global {
       event?: EventWithRelations;
       registration?: Registration;
       tableTemplate?: TableTemplate;
+      internalField?: InternalField;
       message?: Message & { attachments: File[] };
       messageDelivery?: MessageDelivery & { attachments: File[] };
       messageTemplate?: MessageTemplate & { attachments: File[] };

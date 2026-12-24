@@ -1,8 +1,10 @@
 import { computed, type MaybeRefOrGetter, toValue } from 'vue';
-import type { EventDetails } from '@inscriva/common/entities';
+import type { EventDetails, InternalField } from '@inscriva/common/entities';
 import {
+  internalFieldPath,
   isSpecialCategory,
   privacyCategoryOf,
+  sensitiveInternalFields,
   specialCategoryFieldTest,
 } from '@inscriva/common/form';
 import {
@@ -22,11 +24,12 @@ type PurgeState = Pick<
 const FORM_PREFIX = 'data.';
 
 /**
- * The fields whose answers "Delete sensitive data" cleared (architecture/privacy.md,
- * 8), read off the current form as the server does when checking edits.
+ * The fields whose data "Delete sensitive data" cleared (architecture/privacy.md,
+ * 8), read off the current form and internal fields as the server does.
  */
 export function usePurgedFields(
   event: MaybeRefOrGetter<PurgeState | null | undefined>,
+  internalFields: MaybeRefOrGetter<readonly InternalField[]> = [],
 ) {
   const test = computed<((path: string) => boolean) | null>(() => {
     const current = toValue(event);
@@ -36,14 +39,19 @@ export function usePurgedFields(
       return null;
     }
 
-    return specialCategoryFieldTest(current.form);
+    const asked = specialCategoryFieldTest(current.form);
+    const noted = new Set(
+      sensitiveInternalFields(toValue(internalFields)).map(internalFieldPath),
+    );
+
+    return (path) =>
+      noted.has(path) ||
+      (path.startsWith(FORM_PREFIX) && asked(path.slice(FORM_PREFIX.length)));
   });
 
   return {
-    /** Whether a column field (`data.kids.0.meds`) shows a cleared answer. */
-    isPurged: (path: string) =>
-      path.startsWith(FORM_PREFIX) &&
-      !!test.value?.(path.slice(FORM_PREFIX.length)),
+    /** Whether a column field (`data.kids.0.meds`) shows cleared data. */
+    isPurged: (path: string) => !!test.value?.(path),
   };
 }
 

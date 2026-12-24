@@ -59,8 +59,8 @@ export default {
       },
       fields: {
         data: 'Odpověď z formuláře',
-        customData: 'Vlastní pole',
-        customFiles: 'Vlastní soubor',
+        customData: 'Interní pole',
+        customFiles: 'Interní soubor',
         status: 'Stav',
         country: 'Země',
         group: 'Skupina',
@@ -154,6 +154,18 @@ export default {
           EXPENSE: 'Výdaj',
           REFUND: 'Vratka',
         },
+      },
+    },
+    internalField: {
+      label: 'Interní pole',
+      fields: {
+        key: 'Key',
+        label: 'Název',
+        type: 'Typ',
+        options: 'Možnosti',
+        privacyCategory: 'Citlivé údaje',
+        archivedAt: 'Archivováno',
+        count: 'Smazané záznamy',
       },
     },
     financeCategory: {

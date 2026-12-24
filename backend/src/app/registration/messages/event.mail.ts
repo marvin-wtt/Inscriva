@@ -1,5 +1,7 @@
 import type { Event, Registration } from '#generated/prisma/client.js';
 import logger from '#core/logger';
+import { resolve } from '#core/ioc/container';
+import { InternalFieldDefinitions } from '#app/internalField/internal-field.definitions';
 import {
   RegistrationTemplateMessage,
   type RegistrationMessageExtras,
@@ -70,6 +72,7 @@ export class RegistrationEventMessage extends RegistrationTemplateMessage {
         event,
         registration,
         templateToRenderable(messageTemplate),
+        await resolve(InternalFieldDefinitions).ofEvent(event.id),
         extras,
       ) ?? []
     );
