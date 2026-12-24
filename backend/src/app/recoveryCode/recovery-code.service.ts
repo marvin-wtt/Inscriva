@@ -21,9 +21,12 @@ export class RecoveryCodeService extends BaseService {
 
   /**
    * Replaces the user's codes. Only the hashes are stored; the codes are
-   * returned once and can't be shown again.
+   * returned once and can't be shown again. `replaced` tells whether there
+   * were codes before, used ones included.
    */
-  async generate(userId: string): Promise<string[]> {
+  async generate(
+    userId: string,
+  ): Promise<{ codes: string[]; replaced: boolean }> {
     if (!(await this.hasSecondFactor(userId))) {
       throw new ApiError(
         httpStatus.BAD_REQUEST,
@@ -33,14 +36,14 @@ export class RecoveryCodeService extends BaseService {
 
     const codes = Array.from({ length: RECOVERY_CODE_COUNT }, generateCode);
 
-    await this.prisma.$transaction([
+    const [previous] = await this.prisma.$transaction([
       this.prisma.twoFactorRecoveryCode.deleteMany({ where: { userId } }),
       this.prisma.twoFactorRecoveryCode.createMany({
         data: codes.map((code) => ({ userId, code: this.hash(code) })),
       }),
     ]);
 
-    return codes;
+    return { codes, replaced: previous.count > 0 };
   }
 
   /** Uses up the code; false when it is unknown or was used before. */

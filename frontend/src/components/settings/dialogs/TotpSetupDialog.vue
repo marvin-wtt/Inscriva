@@ -165,8 +165,8 @@ scan:
   title: 'Set up your authenticator app'
   subtitle: 'Scan the QR code with your app, then enter the 6-digit code it shows.'
 codes:
-  title: 'Save your recovery codes'
-  subtitle: 'If you lose your phone, each of these codes signs you in once.'
+  title: 'In case you lose your device'
+  subtitle: 'Your account is secured. If you can’t use your passkey or your phone one day, these recovery codes get you back in, together with your password.'
 action:
   cancel: 'Cancel'
   enable: 'Turn on'
@@ -178,8 +178,8 @@ scan:
   title: 'Authenticator-App einrichten'
   subtitle: 'Scanne den QR-Code mit deiner App und gib dann den 6-stelligen Code ein, den sie anzeigt.'
 codes:
-  title: 'Speichere deine Wiederherstellungscodes'
-  subtitle: 'Falls du dein Handy verlierst, meldet dich jeder dieser Codes einmal an.'
+  title: 'Falls du dein Gerät verlierst'
+  subtitle: 'Dein Konto ist gesichert. Kannst du deinen Passkey oder dein Handy einmal nicht verwenden, kommst du mit diesen Wiederherstellungscodes und deinem Passwort wieder hinein.'
 action:
   cancel: 'Abbrechen'
   enable: 'Einschalten'
@@ -191,8 +191,8 @@ scan:
   title: 'Configurer votre application d’authentification'
   subtitle: 'Scannez le code QR avec votre application, puis saisissez le code à 6 chiffres qu’elle affiche.'
 codes:
-  title: 'Enregistrez vos codes de récupération'
-  subtitle: 'Si vous perdez votre téléphone, chacun de ces codes vous connecte une fois.'
+  title: 'Si vous perdez votre appareil'
+  subtitle: 'Votre compte est sécurisé. Si un jour vous ne pouvez pas utiliser votre clé d’accès ou votre téléphone, ces codes de récupération et votre mot de passe vous permettront de vous reconnecter.'
 action:
   cancel: 'Annuler'
   enable: 'Activer'
@@ -204,8 +204,8 @@ scan:
   title: 'Skonfiguruj aplikację uwierzytelniającą'
   subtitle: 'Zeskanuj kod QR w aplikacji, a następnie wpisz wyświetlony 6-cyfrowy kod.'
 codes:
-  title: 'Zapisz kody odzyskiwania'
-  subtitle: 'Jeśli zgubisz telefon, każdy z tych kodów zaloguje cię jeden raz.'
+  title: 'Na wypadek utraty urządzenia'
+  subtitle: 'Twoje konto jest zabezpieczone. Jeśli kiedyś nie będziesz móc użyć klucza dostępu ani telefonu, zalogujesz się hasłem i jednym z tych kodów odzyskiwania.'
 action:
   cancel: 'Anuluj'
   enable: 'Włącz'
@@ -217,8 +217,8 @@ scan:
   title: 'Nastavte ověřovací aplikaci'
   subtitle: 'Naskenujte QR kód v aplikaci a zadejte 6místný kód, který zobrazí.'
 codes:
-  title: 'Uložte si kódy pro obnovení'
-  subtitle: 'Pokud ztratíte telefon, každý z těchto kódů vás jednou přihlásí.'
+  title: 'Pro případ ztráty zařízení'
+  subtitle: 'Váš účet je zabezpečený. Pokud někdy nebudete moci použít přístupový klíč ani telefon, dostanete se zpět pomocí hesla a jednoho z těchto kódů pro obnovení.'
 action:
   cancel: 'Zrušit'
   enable: 'Zapnout'
