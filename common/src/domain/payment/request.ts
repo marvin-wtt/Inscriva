@@ -12,7 +12,10 @@ import { currencyFractionDigits } from '../../utils/money.js';
 
 /** A request as far as its target needs it. */
 export interface RequestedAmount {
-  /** Minor units for a deposit; `null` for everything that is open. */
+  /**
+   * Minor units a deposit adds to the target (`depositRequestAmount`); `null`
+   * for everything that is open.
+   */
   amount: number | null;
 }
 
@@ -25,10 +28,10 @@ export function requestTarget(
   requests: readonly RequestedAmount[],
   amountDue: number | null,
 ): number | null {
-  const current = requests[requests.length - 1];
-  if (!current) {
+  if (requests.length === 0) {
     return null;
   }
+  const current = requests[requests.length - 1];
   const due = amountDue ?? 0;
   if (current.amount === null) {
     return due;
@@ -66,6 +69,24 @@ export function depositAmount(
   const share = ((balance.amountDue ?? 0) * deposit.percent) / 100;
 
   return Math.min(Math.round(share / unit) * unit, balance.outstanding);
+}
+
+/**
+ * What a request for `deposit` more stores as its amount, so that it asks for
+ * exactly that. A target counts everything ever paid, so money that came in
+ * beyond the deposits asked for so far is added.
+ */
+export function depositRequestAmount(
+  deposit: number,
+  requests: readonly RequestedAmount[],
+  amountPaid: number,
+): number {
+  const asked = requests.reduce(
+    (sum, request) => sum + (request.amount ?? 0),
+    0,
+  );
+
+  return deposit + Math.max(0, amountPaid - asked);
 }
 
 /**

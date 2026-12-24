@@ -77,6 +77,10 @@ switches, both off by default:
 The **Overdue** filter lists requests past their due date. From a registration
 you can also send a reminder by hand or change the due date.
 
+In a bulk request with several currencies, the deposit can only be a share of
+the fee. If an email bounces at every address of a registration, its automatic
+reminders stop.
+
 ## Who sees what
 
 | Role                | Registration fees                                   |

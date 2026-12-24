@@ -9,6 +9,7 @@ import {
   refundableAmount,
 } from '@inscriva/common/domain/payment';
 import type { PaymentRefund } from '#generated/prisma/client';
+import { latestMailBounced } from '#app/paymentRequest/payment-request.bounce';
 import { JsonResource } from '#core/resource/JsonResource';
 import type {
   PaymentWithRefunds,
@@ -72,12 +73,13 @@ export class RegistrationFeeResource extends JsonResource<
       payments: PaymentResource.collection(registration.payments).transform(),
       requests: registration.paymentRequests.map((request, index, all) => {
         // A bounce counts against the current request, sent since.
-        const lastMail = registration.deliveries.at(0);
         const bounced =
           index === all.length - 1 &&
-          lastMail !== undefined &&
-          lastMail.bouncedAt !== null &&
-          lastMail.createdAt >= request.requestedAt;
+          latestMailBounced(
+            registration.deliveries.filter(
+              ({ createdAt }) => createdAt >= request.requestedAt,
+            ),
+          );
 
         return {
           id: request.id,

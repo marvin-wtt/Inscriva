@@ -997,7 +997,8 @@ model PaymentCollection {
 model PaymentRequest {
   id              String    @id @unique(map: "payment_requests_id_unique") @default(ulid()) @db.Char(26)
   registrationId  String    @map("registration_id") @db.Char(26)
-  // Minor units for a deposit; null for everything that is open.
+  // Minor units a deposit adds to what was asked for before, including what was
+  // paid unasked; null for everything that is open.
   amount          Int?      @db.UnsignedInt
   // A calendar date in the event's time zone.
   dueOn           String    @map("due_on") @db.Char(10)

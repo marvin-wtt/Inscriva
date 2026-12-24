@@ -178,7 +178,7 @@
         <m-btn
           :label="t('finance.fee.request.save')"
           :loading="saving"
-          :disable="!form || !canEdit"
+          :disable="!valid || !canEdit"
           rounded
           color="primary"
           type="submit"
@@ -198,6 +198,7 @@ import {
   type MessageTemplate,
   type PaymentCollectionGroup,
   type PaymentCollectionSettings,
+  type PaymentCollectionUpdateData,
 } from '@inscriva/common/entities';
 import { formatIban } from '@inscriva/common/utils';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
@@ -232,13 +233,15 @@ const collection = computed(() => feeStore.collection);
 const canEdit = computed(() => can('event.payments.request'));
 const showGroups = computed(() => (eventStore.data?.countries.length ?? 0) > 1);
 
-// A copy to edit, taken once the settings are in.
+// A copy to edit, taken once the settings are in, and what it started from.
 const form = ref<PaymentCollectionSettings | null>(null);
+let initial: PaymentCollectionSettings | null = null;
 watch(
   () => collection.value?.settings,
   (settings) => {
     if (settings && !form.value) {
       form.value = { ...settings };
+      initial = { ...settings };
     }
   },
   { immediate: true },
@@ -281,15 +284,31 @@ function describeOptions(entry: PaymentCollectionGroup): string {
     .join(' · ');
 }
 
+const valid = computed(
+  () =>
+    form.value !== null &&
+    (form.value.dueRule !== 'FIXED_DATE' || !!form.value.dueDate),
+);
 const saving = ref(false);
 
+/** Only what was changed: another manager may have changed the rest. */
+function changes(): PaymentCollectionUpdateData {
+  const before = initial;
+  return Object.fromEntries(
+    Object.entries(form.value ?? {}).filter(
+      ([key, value]) =>
+        value !== before?.[key as keyof PaymentCollectionSettings],
+    ),
+  );
+}
+
 async function submit() {
-  if (!form.value) {
+  if (!valid.value) {
     return;
   }
   saving.value = true;
   try {
-    onDialogOK(await feeStore.updateCollection({ ...form.value }));
+    onDialogOK(await feeStore.updateCollection(changes()));
   } catch {
     // Reported by the store.
   } finally {

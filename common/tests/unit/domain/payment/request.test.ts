@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   depositAmount,
+  depositRequestAmount,
   dueDateFor,
   isRequestOverdue,
   nextReminderOn,
@@ -75,6 +76,42 @@ describe('depositAmount', () => {
     const partlyPaid = { ...balance, outstanding: 4000 };
     expect(depositAmount({ amount: 10000 }, partlyPaid)).toBe(4000);
     expect(depositAmount({ percent: 50 }, partlyPaid)).toBe(4000);
+  });
+});
+
+describe('depositRequestAmount', () => {
+  const open = (
+    asked: number,
+    before: { amount: number | null }[],
+    amountPaid: number,
+  ) => {
+    const amount = depositRequestAmount(asked, before, amountPaid);
+    return requestedOpen([...before, { amount }], {
+      amountDue: 20000,
+      amountPaid,
+    });
+  };
+
+  it('is the deposit when nothing was paid', () => {
+    expect(depositRequestAmount(5000, [], 0)).toBe(5000);
+  });
+
+  it('asks for the whole deposit beside what was paid unasked', () => {
+    expect(open(5000, [], 5000)).toBe(5000);
+    expect(open(10000, [], 3000)).toBe(10000);
+  });
+
+  it('asks for the whole next deposit once the last was paid', () => {
+    expect(open(3000, [deposit(5000)], 5000)).toBe(3000);
+    expect(open(3000, [deposit(5000)], 6000)).toBe(3000);
+  });
+
+  it('adds to a deposit that is still open', () => {
+    expect(open(3000, [deposit(5000)], 2000)).toBe(6000);
+  });
+
+  it('asks for a deposit after a full request', () => {
+    expect(open(5000, [full], 1000)).toBe(5000);
   });
 });
 

@@ -29,6 +29,7 @@
 
         <template v-if="asDeposit">
           <q-btn-toggle
+            v-if="depositKinds.length > 1"
             v-model="depositKind"
             :options="depositKinds"
             spread
@@ -166,8 +167,11 @@ watch(asDeposit, (on) => {
   }
 });
 
+// One amount means something else in each currency: then only a share.
 const depositKinds = computed(() => [
-  { value: 'amount', label: t('kind.amount') },
+  ...(fees.some((fee) => fee.balance.currency !== currency.value)
+    ? []
+    : [{ value: 'amount', label: t('kind.amount') }]),
   { value: 'percent', label: t('kind.percent') },
 ]);
 
@@ -248,6 +252,7 @@ result:
     NO_PAYMENT_OPTIONS: '{n} without payment details'
     NO_TEMPLATE: '{n} without an active email template'
     NO_EMAIL: '{n} without an email address'
+    FAILED: '{n} failed, please try again'
 </i18n>
 
 <i18n lang="yaml" locale="de">
@@ -272,6 +277,7 @@ result:
     NO_PAYMENT_OPTIONS: '{n} ohne Zahlungsangaben'
     NO_TEMPLATE: '{n} ohne aktive E-Mail-Vorlage'
     NO_EMAIL: '{n} ohne E-Mail-Adresse'
+    FAILED: '{n} fehlgeschlagen, bitte erneut versuchen'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
@@ -296,6 +302,7 @@ result:
     NO_PAYMENT_OPTIONS: '{n} sans coordonnées de paiement'
     NO_TEMPLATE: '{n} sans modèle d’e-mail actif'
     NO_EMAIL: '{n} sans adresse e-mail'
+    FAILED: '{n} en échec, veuillez réessayer'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
@@ -320,6 +327,7 @@ result:
     NO_PAYMENT_OPTIONS: 'bez danych do płatności: {n}'
     NO_TEMPLATE: 'bez aktywnego szablonu e-mail: {n}'
     NO_EMAIL: 'bez adresu e-mail: {n}'
+    FAILED: 'nieudane, spróbuj ponownie: {n}'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
@@ -344,4 +352,5 @@ result:
     NO_PAYMENT_OPTIONS: 'bez platebních údajů: {n}'
     NO_TEMPLATE: 'bez aktivní e-mailové šablony: {n}'
     NO_EMAIL: 'bez e-mailové adresy: {n}'
+    FAILED: 'nezdařilo se, zkuste to znovu: {n}'
 </i18n>

@@ -138,7 +138,9 @@ before the event, by giving the request an `amount`.
 
 - **Targets, not allocations.** Each request has a target: the sum of every
   fixed `amount` requested so far, or the full amount due when `amount` is null,
-  capped at the amount due either way. It is reached when the registration's
+  capped at the amount due either way. Money paid beyond the deposits asked for
+  so far is added to a new deposit's `amount`, so it always asks for the full
+  deposit. It is reached when the registration's
   total paid reaches it. No payment is assigned to a request, so recording
   payments stays exactly as it is, and overpaying the deposit simply counts
   towards the rest.
@@ -205,7 +207,7 @@ brackets:
   event has ended, when the event is archived or its registration data purged,
   and while the organization is unverified, following the rule that
   outward-facing actions are gated. It also stops after the latest request or
-  reminder **bounced** (`MessageDelivery.bouncedAt`); the fees view shows this
+  reminder **bounced** at every address (`MessageDelivery.bouncedAt`); the fees view shows this
   so someone can phone instead.
 - **Due dates follow the event.** With `FIXED_DATE` or `BEFORE_START`, people
   accepted months ahead all pay by the same date, and `minDueDays` keeps a late

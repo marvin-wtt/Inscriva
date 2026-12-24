@@ -63,7 +63,10 @@ export interface PaymentCollection {
 /** A registration was asked to pay (part of) its fee by a date. */
 export interface PaymentRequest {
   id: string;
-  /** Minor units for a deposit; `null` for everything that is open. */
+  /**
+   * Minor units a deposit adds to what was asked for before, including what
+   * was paid unasked (`depositRequestAmount`); `null` for everything open.
+   */
   amount: number | null;
   /** `YYYY-MM-DD` in the event's time zone. */
   dueOn: string;
@@ -76,6 +79,9 @@ export interface PaymentRequest {
 
 /** A deposit: a fixed amount (minor units) or a percentage of the fee. */
 export type PaymentDeposit = { amount: number } | { percent: number };
+
+/** At most this many registrations per bulk request. */
+export const MAX_BULK_PAYMENT_REQUESTS = 500;
 
 export interface PaymentRequestCreateData {
   registrationIds: string[];
@@ -90,7 +96,9 @@ export type PaymentRequestSkipReason =
   | 'NOTHING_OPEN'
   | 'NO_PAYMENT_OPTIONS'
   | 'NO_TEMPLATE'
-  | 'NO_EMAIL';
+  | 'NO_EMAIL'
+  /** Its email could not be queued; asking again is safe. */
+  | 'FAILED';
 
 export interface PaymentRequestResult {
   requested: string[];

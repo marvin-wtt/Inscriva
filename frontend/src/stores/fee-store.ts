@@ -7,6 +7,10 @@ import {
   useRouteKey,
 } from '@/composables/resource';
 import { replaceById } from '@/utils/collection';
+import {
+  MAX_BULK_PAYMENT_REQUESTS,
+  type PaymentRequestSkipReason,
+} from '@inscriva/common/entities';
 import type {
   AmountDueUpdateData,
   Payment,
@@ -160,7 +164,10 @@ export const useFeeStore = defineStore('fee', () => {
     );
   }
 
+  // Funds and other managers change it without a live update, so it is read
+  // again wherever it is shown.
   function fetchCollection() {
+    collection.invalidate();
     return collection.load();
   }
 
@@ -172,13 +179,55 @@ export const useFeeStore = defineStore('fee', () => {
     );
   }
 
+  /**
+   * Asks any number of registrations, in as many calls as the server's limit
+   * needs. Once some were mailed, a failing call only marks the rest as failed:
+   * the result must still say who was asked.
+   */
+  async function requestInBatches(
+    eventId: string,
+    { registrationIds, ...data }: PaymentRequestCreateData,
+  ): Promise<PaymentRequestResult> {
+    const result: PaymentRequestResult = { requested: [], skipped: [] };
+    for (
+      let start = 0;
+      start < registrationIds.length;
+      start += MAX_BULK_PAYMENT_REQUESTS
+    ) {
+      try {
+        const batch = await api.requestPayment(eventId, {
+          ...data,
+          registrationIds: registrationIds.slice(
+            start,
+            start + MAX_BULK_PAYMENT_REQUESTS,
+          ),
+        });
+        result.requested.push(...batch.requested);
+        result.skipped.push(...batch.skipped);
+      } catch (error) {
+        if (start === 0) {
+          throw error;
+        }
+        const reason: PaymentRequestSkipReason = 'FAILED';
+        result.skipped.push(
+          ...registrationIds
+            .slice(start)
+            .map((registrationId) => ({ registrationId, reason })),
+        );
+        break;
+      }
+    }
+
+    return result;
+  }
+
   /** Many registrations may change: the ledger is read again. */
   function requestPayment(
     data: PaymentRequestCreateData,
   ): Promise<PaymentRequestResult> {
     return registrations.mutate(
       'requestPayment',
-      (eventId) => api.requestPayment(eventId, data),
+      (eventId) => requestInBatches(eventId, data),
       { reload: true, multiWrite: true },
     );
   }

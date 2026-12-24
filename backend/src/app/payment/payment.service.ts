@@ -57,12 +57,11 @@ const feeSelect = {
   paymentReference: true,
   payments: { include: paymentInclude, orderBy: paymentOrder },
   paymentRequests: { orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }] },
-  // The latest mail about a request, for whether it bounced.
+  // The mails about requests, newest first, for whether the latest bounced.
   deliveries: {
     where: { template: { trigger: { in: PAYMENT_REQUEST_TRIGGERS } } },
     orderBy: { createdAt: 'desc' },
-    take: 1,
-    select: { createdAt: true, bouncedAt: true },
+    select: { batchId: true, createdAt: true, bouncedAt: true },
   },
 } as const satisfies Prisma.RegistrationSelect;
 

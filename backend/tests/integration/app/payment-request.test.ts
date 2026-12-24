@@ -13,6 +13,7 @@ import { expectEmailCount, mailer } from '../utils/mail.js';
 import { EVENT_PRESETS } from '#app/event/presets/index';
 import type { BuiltMail } from '#core/mail/mail.types';
 import { resolve } from '#core/ioc/container';
+import { MailService } from '#core/mail/mail.service';
 import { PaymentRequestService } from '#app/paymentRequest/payment-request.service';
 import type { Event, Registration } from '#generated/prisma/client.js';
 import type {
@@ -147,7 +148,62 @@ describe('payment requests', () => {
     });
   });
 
+  it('needs a date for a fixed due date', async () => {
+    const { event, token } = await setup();
+    const update = (data: Record<string, unknown>) =>
+      request()
+        .patch(`${url(event)}/collection`)
+        .send(data)
+        .auth(token, { type: 'bearer' });
+
+    await update({ dueRule: 'FIXED_DATE' }).expect(400);
+    await update({ dueRule: 'FIXED_DATE', dueDate: '2027-05-01' }).expect(200);
+    await update({ dueDate: null }).expect(400);
+  });
+
   describe('requesting by hand', () => {
+    it('asks for the whole deposit beside what was paid unasked', async () => {
+      const { event, token, registration } = await setup();
+      await request()
+        .post(
+          `/api/v1/events/${event.id}/payments/registrations/${registration.id}?suppressMessage=true`,
+        )
+        .send({ amount: 5000, method: 'BANK_TRANSFER', paidOn: '2027-01-20' })
+        .auth(token, { type: 'bearer' })
+        .expect(201);
+
+      await ask(event, token, [registration], {
+        deposit: { amount: 5000 },
+      }).expect(201);
+
+      expect(sentMail().html).toContain('<strong>€50.00</strong>');
+    });
+
+    it('records nothing for a mail that could not be queued', async () => {
+      const { event, token, registration } = await setup();
+      const other = await RegistrationFactory.create({
+        event: { connect: { id: event.id } },
+        group: 'de',
+        quotedAmount: 20000,
+        currency: 'EUR',
+      });
+      const dispatch = vi
+        .spyOn(resolve(MailService), 'dispatchMailBulk')
+        .mockRejectedValueOnce(new Error('queue down'));
+
+      const { body } = await ask(event, token, [registration, other]).expect(
+        201,
+      );
+      dispatch.mockRestore();
+
+      const result = body.data as PaymentRequestResult;
+      expect(result.requested).toHaveLength(1);
+      expect(result.skipped).toEqual([
+        expect.objectContaining({ reason: 'FAILED' }),
+      ]);
+      expect(await prisma.paymentRequest.count()).toBe(1);
+    });
+
     it('mails how to pay and records the request', async () => {
       const { event, token, registration } = await setup();
 
@@ -317,6 +373,25 @@ describe('payment requests', () => {
         where: { registrationId: registration.id },
       });
       expect(request.reminderCount).toBe(1);
+    });
+
+    it('refuses by hand without an active template, and counts nothing', async () => {
+      const { event, registration, token } = await overdue();
+      await prisma.messageTemplate.updateMany({
+        where: { eventId: event.id, trigger: 'payment_reminder' },
+        data: { paused: true },
+      });
+
+      await request()
+        .post(`${url(event)}/registrations/${registration.id}/reminders`)
+        .auth(token, { type: 'bearer' })
+        .expect(409);
+
+      const row = await prisma.paymentRequest.findFirstOrThrow({
+        where: { registrationId: registration.id },
+      });
+      expect(row.reminderCount).toBe(0);
+      expectEmailCount(0);
     });
 
     it('sends nothing at night', async () => {

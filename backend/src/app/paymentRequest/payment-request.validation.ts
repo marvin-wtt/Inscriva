@@ -1,8 +1,8 @@
 import { z, type ZodType } from 'zod';
 import { DateSchema } from '#core/validation/helper';
 import { FINANCE_AMOUNT } from '#app/expense/expense.validation';
-import { MAX_BULK_REQUESTS } from '#app/paymentRequest/payment-request.service';
 import {
+  MAX_BULK_PAYMENT_REQUESTS,
   PAYMENT_DUE_RULES,
   type PaymentCollectionUpdateData,
   type PaymentDueDateUpdateData,
@@ -39,7 +39,7 @@ const updateCollection = z.object({
 const store = z.object({
   params: eventParams,
   body: z.object({
-    registrationIds: z.array(z.ulid()).min(1).max(MAX_BULK_REQUESTS),
+    registrationIds: z.array(z.ulid()).min(1).max(MAX_BULK_PAYMENT_REQUESTS),
     dueOn: DateSchema.optional(),
     deposit: z
       .union([
