@@ -7,10 +7,10 @@ import {
   type TableTemplate,
 } from '../entities/index.js';
 import {
-  buildFieldIndex,
+  fieldQuestions,
   hasPath,
   pathSet,
-  questionAtPath,
+  questionsAtPath,
   storedPaths,
   storedValues,
 } from './fields.js';
@@ -73,7 +73,7 @@ function mappedValues(column: TableColumnTemplate): string[] {
  */
 export class TableTemplateReferenceChecker {
   private readonly formFields: Set<string>;
-  private readonly questions: Map<string, Question>;
+  private readonly questions: ReadonlyMap<string, readonly Question[]>;
   private readonly computedFields = pathSet(COMPUTED_FIELDS);
   private readonly rowFields = new Set<string>(ROW_FIELDS);
   private readonly usage = new Map<string, number>();
@@ -83,8 +83,8 @@ export class TableTemplateReferenceChecker {
     private readonly registrations: readonly object[] = [],
   ) {
     const model = new SurveyModel(form);
-    this.questions = buildFieldIndex(model);
-    this.formFields = storedPaths(model);
+    this.questions = fieldQuestions(model);
+    this.formFields = storedPaths(model, this.questions);
   }
 
   check(template: Pick<TableTemplate, 'columns' | 'sortBy'>) {
@@ -121,11 +121,9 @@ export class TableTemplateReferenceChecker {
       return [];
     }
 
-    const question = questionAtPath(
-      this.questions,
-      field.slice(FORM_PREFIX.length),
+    const allowed = storedValues(
+      questionsAtPath(this.questions, field.slice(FORM_PREFIX.length)),
     );
-    const allowed = question ? storedValues(question) : undefined;
     if (!allowed) {
       return [];
     }

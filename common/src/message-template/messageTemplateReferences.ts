@@ -168,7 +168,7 @@ export class MessageTemplateReferenceChecker {
     }
 
     return path.startsWith(STORED_DATA_PREFIX)
-      ? valuesOfAll(
+      ? storedValues(
           questionsAtPath(
             this.questions,
             path.slice(STORED_DATA_PREFIX.length),
@@ -194,23 +194,12 @@ function knows(paths: ReadonlySet<string>, path: string): boolean {
   );
 }
 
-/** What any of the questions can store, or undefined when one isn't limited. */
-function valuesOfAll(
-  questions: readonly Question[],
-): ReadonlySet<string> | undefined {
-  const values = questions.map(storedValues);
-
-  return values.length > 0 && values.every((set) => set !== undefined)
-    ? new Set(values.flatMap((set) => [...set]))
-    : undefined;
-}
-
 /** The roles the form can store, or undefined when it doesn't limit them. */
 function roleValues(
   model: SurveyModel,
   index: ReadonlyMap<string, readonly Question[]>,
 ): ReadonlySet<string> | undefined {
-  return valuesOfAll(
+  return storedValues(
     model
       .getAllQuestions(false, undefined, true)
       .filter((question) => eventDataTypeOf(question) === 'role')

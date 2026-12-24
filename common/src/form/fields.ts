@@ -239,19 +239,9 @@ export function buildFieldIndex(model: SurveyModel): Map<string, Question> {
 }
 
 /**
- * The question behind a stored field path, a concrete one (`kids.0.meds`)
- * included, read off `buildFieldIndex`.
+ * The questions behind a stored field path, a concrete one (`kids.0.meds`)
+ * included, read off `fieldQuestions`.
  */
-export function questionAtPath(
-  index: ReadonlyMap<string, Question>,
-  path: string,
-): Question | undefined {
-  return pathPatterns(path)
-    .map((pattern) => index.get(pattern))
-    .find((question) => question !== undefined);
-}
-
-/** As `questionAtPath`, for every question of `fieldQuestions`. */
 export function questionsAtPath(
   index: ReadonlyMap<string, readonly Question[]>,
   path: string,
@@ -303,7 +293,7 @@ function hasComment(question: Question): boolean {
  */
 export function storedPaths(
   model: SurveyModel,
-  index: ReadonlyMap<string, readonly Question[]> = fieldQuestions(model),
+  index: ReadonlyMap<string, readonly Question[]>,
 ): Set<string> {
   const paths = [...index.keys()];
   for (const [path, questions] of index) {
@@ -457,8 +447,21 @@ function acceptsAnyValue(question: QuestionSelectBase): boolean {
   );
 }
 
-/** The values a question can store, or undefined when any value is possible. */
-export function storedValues(question: Question): Set<string> | undefined {
+/**
+ * What any of the questions behind a path can store, or undefined when one of
+ * them takes any value.
+ */
+export function storedValues(
+  questions: readonly Question[],
+): ReadonlySet<string> | undefined {
+  const values = questions.map(valuesOfQuestion);
+
+  return values.length > 0 && values.every((set) => set !== undefined)
+    ? new Set(values.flatMap((set) => [...set]))
+    : undefined;
+}
+
+function valuesOfQuestion(question: Question): Set<string> | undefined {
   if (question instanceof QuestionSelectBase && acceptsAnyValue(question)) {
     return undefined;
   }
