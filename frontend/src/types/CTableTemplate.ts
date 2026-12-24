@@ -17,6 +17,8 @@ export interface CTableColumnTemplate extends Omit<
   purged?: boolean;
   /** The internal field it shows; none if it is missing or another column. */
   internalField?: InternalField;
+  /** Compares two of its values, if not by the values themselves. */
+  sort?: (a: unknown, b: unknown) => number;
 }
 export interface CTableTemplate extends Omit<TableTemplate, 'columns'> {
   columns: CTableColumnTemplate[];

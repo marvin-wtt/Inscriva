@@ -59,6 +59,15 @@ describe('printedInternalValues', () => {
     expect(String(printed.seat)).toBe('4');
   });
 
+  it('prints a choice in another language rather than its stored value', () => {
+    const { printed } = printedInternalValues(fields, customData, {
+      language: 'fr',
+      locale: 'fr-FR',
+    });
+
+    expect(printed.bus).toBe('North');
+  });
+
   it('keeps stored values for conditions, without sensitive ones', () => {
     const { stored } = printedInternalValues(fields, customData, {
       language: 'en',

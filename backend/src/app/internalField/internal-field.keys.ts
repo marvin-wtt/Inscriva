@@ -29,18 +29,22 @@ function slug(label: Translatable, fallback: string): string {
   return key || fallback;
 }
 
+// Taken-over keys were typed by hand, and the database, which also finds a
+// field's files by its key, tells neither case nor accents apart.
+const { compare } = new Intl.Collator('en', { sensitivity: 'base' });
+const sameKey = (a: string, b: string) => compare(a, b) === 0;
+
 /** A key from the label that isn't taken: `arrived`, then `arrived_2`. */
 export function uniqueKey(
   label: Translatable,
   taken: Iterable<string>,
   fallback: string,
 ): string {
-  // Case-insensitive: taken-over keys were typed by hand.
-  const used = new Set([...taken].map((key) => key.toLowerCase()));
+  const used = [...taken];
   const base = slug(label, fallback);
 
   let key = base;
-  for (let i = 2; used.has(key); i++) {
+  for (let i = 2; used.some((other) => sameKey(other, key)); i++) {
     key = `${base}_${i.toString()}`;
   }
 

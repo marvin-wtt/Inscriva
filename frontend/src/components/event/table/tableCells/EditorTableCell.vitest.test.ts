@@ -103,6 +103,19 @@ describe('EditorTableCell', () => {
     expect(updateInternalValues).not.toHaveBeenCalled();
   });
 
+  it("keeps a colleague's change when left without typing", async () => {
+    const wrapper = mountCell(field(), 'Bus 1');
+    await wrapper.find('[data-test="internal-value"]').trigger('click');
+    await wrapper.setProps({
+      props: { ...wrapper.props('props'), value: 'Bus 2' },
+    });
+    await wrapper.find('textarea').trigger('focusout');
+    await flushPromises();
+
+    expect(updateInternalValues).not.toHaveBeenCalled();
+    expect(wrapper.find('textarea').exists()).toBe(false);
+  });
+
   it('keeps the input open when saving failed', async () => {
     updateInternalValues.mockRejectedValue(new Error());
     const wrapper = mountCell(field());

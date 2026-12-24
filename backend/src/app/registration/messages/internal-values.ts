@@ -7,6 +7,7 @@ import {
   internalFieldsForm,
   isSpecialCategory,
 } from '@inscriva/common/form';
+import { translate } from '@inscriva/common/utils';
 
 export interface PrintedInternalValues {
   /** As a reader sees them: options by label, dates formatted. */
@@ -24,12 +25,22 @@ export function printedInternalValues(
   customData: Record<string, unknown> | null,
   { language, locale }: { language: string; locale: string },
 ): PrintedInternalValues {
-  const printable = fields.filter(
-    ({ key, type, privacyCategory }) =>
-      type !== 'FILE' &&
-      !isSpecialCategory(privacyCategory) &&
-      customData?.[key] != null,
-  );
+  const printable = fields
+    .filter(
+      ({ key, type, privacyCategory }) =>
+        type !== 'FILE' &&
+        !isSpecialCategory(privacyCategory) &&
+        customData?.[key] != null,
+    )
+    .map((field) => ({
+      ...field,
+      // SurveyJS prints the stored value where a label lacks the language.
+      options:
+        field.options?.map(({ value, label }) => ({
+          value,
+          label: { default: translate(label, language) ?? value },
+        })) ?? null,
+    }));
   const stored = Object.fromEntries(
     printable.map(({ key }) => [key, customData?.[key]]),
   );

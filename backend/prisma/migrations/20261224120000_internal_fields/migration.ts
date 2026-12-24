@@ -7,6 +7,8 @@ const ulid = monotonicFactory();
 /** Registrations read per round trip. */
 const BATCH_SIZE = 200;
 const MAX_KEY_LENGTH = 191;
+// Leaves room for a number, and for the prefix of a file's slot.
+const RENAMED_KEY_LENGTH = 100;
 const VALUE_PREFIX = 'customData.';
 const FILE_PREFIX = 'customFiles.';
 const FILE_SLOT_PREFIX = 'custom:';
@@ -14,18 +16,23 @@ const FILE_SLOT_PREFIX = 'custom:';
 type JsonRecord = Record<string, unknown>;
 
 export interface TakenOverField {
+  /** What it was called; differs from the key only if that couldn't be kept. */
+  name: string;
   key: string;
   label: Record<string, string>;
   type: 'TEXT' | 'FILE';
 }
 
-interface StoredKeys {
+interface StoredNames {
   values: ReadonlySet<string>;
   files: ReadonlySet<string>;
 }
 
 const isRecord = (value: unknown): value is JsonRecord =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const columnsOf = (table: JsonRecord): JsonRecord[] =>
+  Array.isArray(table.columns) ? table.columns.filter(isRecord) : [];
 
 function labelOf(value: unknown, key: string): Record<string, string> {
   const entries = isRecord(value)
@@ -38,13 +45,46 @@ function labelOf(value: unknown, key: string): Record<string, string> {
   return entries.length > 0 ? Object.fromEntries(entries) : { default: key };
 }
 
-/** The value without its empty fields: empty is stored as no key. */
-export function withoutEmptyValues(customData: JsonRecord): JsonRecord {
+/**
+ * The entered values by the name the field had. One with a dot was stored
+ * nested (`bus.seat` as `{ bus: { seat } }`); empty is stored as no key.
+ */
+export function storedValues(customData: unknown, path = ''): JsonRecord {
+  if (!isRecord(customData)) {
+    return {};
+  }
+
   return Object.fromEntries(
-    Object.entries(customData).filter(
-      ([, value]) => value !== null && value !== '',
-    ),
+    Object.entries(customData).flatMap(([key, value]) => {
+      const name = path + key;
+      if (isRecord(value)) {
+        return Object.entries(storedValues(value, `${name}.`));
+      }
+      return value === null || value === '' ? [] : [[name, value]];
+    }),
   );
+}
+
+// The database, which also finds a field's files by its key, tells neither
+// case, accents nor trailing spaces apart.
+const { compare } = new Intl.Collator('en', { sensitivity: 'base' });
+const sameKey = (a: string, b: string) =>
+  compare(a.trimEnd(), b.trimEnd()) === 0;
+
+const isUsableKey = (name: string) =>
+  !name.includes('.') && name === name.trim() && name.length <= MAX_KEY_LENGTH;
+
+function freeKey(name: string, taken: readonly string[]): string {
+  const base =
+    name.replaceAll('.', '_').trim().slice(0, RENAMED_KEY_LENGTH).trimEnd() ||
+    'field';
+
+  let key = base;
+  for (let i = 2; taken.some((other) => sameKey(other, key)); i++) {
+    key = `${base}_${i.toString()}`;
+  }
+
+  return key;
 }
 
 /**
@@ -52,37 +92,26 @@ export function withoutEmptyValues(customData: JsonRecord): JsonRecord {
  * a field's only definition, so its label is taken from the first table, in
  * their order; a key only registrations hold is its own label. All stay text:
  * guessing "yes" into a checkbox would change what people typed.
+ *
+ * A name becomes the key, unless it has a dot or another field's key is too
+ * close to it: then it gets a new one.
  */
 export function fieldsOf(
   tables: readonly JsonRecord[],
-  stored: StoredKeys,
+  stored: StoredNames,
 ): TakenOverField[] {
-  const fields = new Map<string, TakenOverField>();
-  const add = (type: TakenOverField['type'], key: string, label?: unknown) => {
-    if (key.includes('.')) {
-      throw new Error(
-        `The custom field "${key}" has a dot in its name. Rename it first.`,
-      );
-    }
-    if (key.length > MAX_KEY_LENGTH) {
-      throw new Error(`The custom field "${key}" has too long a name.`);
-    }
-    const known = fields.get(key);
-    if (known && known.type !== type) {
-      throw new Error(
-        `The custom field "${key}" is used for a text and for a file. Rename one of them first.`,
-      );
-    }
-    if (!known) {
-      fields.set(key, { key, type, label: labelOf(label, key) });
+  const fields = new Map<string, Omit<TakenOverField, 'key'>>();
+  const add = (type: TakenOverField['type'], name: string, label?: unknown) => {
+    const id = `${type}:${name}`;
+    if (!fields.has(id)) {
+      fields.set(id, { name, type, label: labelOf(label, name) });
     }
   };
 
   const order = (table: JsonRecord) =>
     typeof table.order === 'number' ? table.order : Number.MAX_SAFE_INTEGER;
   for (const table of [...tables].sort((a, b) => order(a) - order(b))) {
-    const columns = Array.isArray(table.columns) ? table.columns : [];
-    for (const column of columns.filter(isRecord)) {
+    for (const column of columnsOf(table)) {
       const path = typeof column.field === 'string' ? column.field : '';
       if (path.length > VALUE_PREFIX.length && path.startsWith(VALUE_PREFIX)) {
         add('TEXT', path.slice(VALUE_PREFIX.length), column.label);
@@ -94,25 +123,97 @@ export function fieldsOf(
       }
     }
   }
-  for (const key of stored.values) {
-    add('TEXT', key);
+  for (const name of stored.values) {
+    add('TEXT', name);
   }
-  for (const key of stored.files) {
-    add('FILE', key);
+  for (const name of stored.files) {
+    add('FILE', name);
   }
 
-  return [...fields.values()];
+  // Usable names first, so none of them has to give way to a new key.
+  const keys = new Map<string, string>();
+  for (const [id, { name }] of fields) {
+    if (
+      isUsableKey(name) &&
+      ![...keys.values()].some((key) => sameKey(key, name))
+    ) {
+      keys.set(id, name);
+    }
+  }
+
+  return [...fields].map(([id, field]) => {
+    const key = keys.get(id) ?? freeKey(field.name, [...keys.values()]);
+    keys.set(id, key);
+
+    return { ...field, key };
+  });
 }
 
-/**
- * Clears the empty values of the event's registrations and returns the keys
- * of the others.
- */
-async function storedValues(
+/** The table with its columns and conditions reading the fields' new keys. */
+export function renameInTable(
+  table: JsonRecord,
+  renamed: readonly TakenOverField[],
+): JsonRecord {
+  const paths = new Map(
+    renamed.map(({ type, name, key }) => {
+      const prefix = type === 'FILE' ? FILE_PREFIX : VALUE_PREFIX;
+      return [prefix + name, prefix + key];
+    }),
+  );
+  const expression = (value: unknown) =>
+    typeof value === 'string'
+      ? value.replace(/\{([^{}]+)\}/g, (match, path: string) => {
+          const to = paths.get(path.trim());
+          return to === undefined ? match : `{${to}}`;
+        })
+      : value;
+  const withExpressions = (record: JsonRecord, names: string[]) => ({
+    ...record,
+    ...Object.fromEntries(
+      names
+        .filter((name) => name in record)
+        .map((name) => [name, expression(record[name])]),
+    ),
+  });
+
+  return {
+    ...withExpressions(table, ['filter']),
+    columns: columnsOf(table).map((column) => ({
+      ...withExpressions(column, ['showIf', 'hideIf']),
+      field:
+        (typeof column.field === 'string' && paths.get(column.field)) ||
+        column.field,
+    })),
+  };
+}
+
+/** The email text with its placeholders reading the fields' new keys. */
+export function renameInEmail(
+  text: string,
+  renamed: readonly TakenOverField[],
+): string {
+  const paths = new Map(
+    renamed
+      .filter(({ type }) => type === 'TEXT')
+      .map(({ name, key }) => [name, /^\w+$/.test(key) ? key : `[${key}]`]),
+  );
+
+  return text.replace(
+    /(registration\.customData\.)((?:\[[^\]]*\]|[^\s.[\]{}()|"'~=]+)(?:\.(?:\[[^\]]*\]|[^\s.[\]{}()|"'~=]+))*)/g,
+    (match, prefix: string, path: string) => {
+      const name = path.replace(/\[([^\]]*)\]/g, '$1');
+      const to = paths.get(name);
+      return to === undefined ? match : prefix + to;
+    },
+  );
+}
+
+/** Runs over the event's registrations, a batch at a time. */
+async function eachRegistration(
   tx: Prisma.TransactionClient,
   eventId: string,
-): Promise<Set<string>> {
-  const keys = new Set<string>();
+  run: (registration: { id: string; customData: unknown }) => unknown,
+): Promise<void> {
   let after = '';
 
   for (;;) {
@@ -122,53 +223,31 @@ async function storedValues(
       orderBy: { id: 'asc' },
       take: BATCH_SIZE,
     });
+    for (const registration of batch) {
+      await run(registration);
+    }
     const last = batch.at(-1);
     if (!last) {
-      return keys;
+      return;
     }
     after = last.id;
-
-    for (const { id, customData } of batch) {
-      if (!isRecord(customData)) {
-        continue;
-      }
-      const values = withoutEmptyValues(customData);
-      for (const [key, value] of Object.entries(values)) {
-        // A name with a dot was stored nested.
-        if (isRecord(value)) {
-          throw new Error(
-            `The custom field "${key}" of registration ${id} holds several values, from a name with a dot. Rename it first.`,
-          );
-        }
-        keys.add(key);
-      }
-      if (Object.keys(values).length < Object.keys(customData).length) {
-        await tx.registration.update({
-          where: { id },
-          data: { customData: values as Prisma.InputJsonObject },
-        });
-      }
-    }
   }
 }
 
-async function storedFiles(
-  tx: Prisma.TransactionClient,
-  eventId: string,
-): Promise<Set<string>> {
+/** The event's custom files, each with the name its field had. */
+async function storedFiles(tx: Prisma.TransactionClient, eventId: string) {
   const files = await tx.file.findMany({
     where: {
       registration: { eventId },
       field: { startsWith: FILE_SLOT_PREFIX },
     },
-    select: { field: true },
+    select: { id: true, field: true },
   });
 
-  return new Set(
-    files.flatMap(({ field }) =>
-      field ? [field.slice(FILE_SLOT_PREFIX.length)] : [],
-    ),
-  );
+  return files.map(({ id, field }) => ({
+    id,
+    name: (field ?? '').slice(FILE_SLOT_PREFIX.length),
+  }));
 }
 
 /**
@@ -182,31 +261,84 @@ export async function up(tx: Prisma.TransactionClient): Promise<void> {
   for (const { id: eventId } of events) {
     const templates = await tx.tableTemplate.findMany({
       where: { eventId },
-      select: { data: true },
+      select: { id: true, data: true },
       orderBy: { id: 'asc' },
     });
-    const stored = {
-      values: await storedValues(tx, eventId),
-      files: await storedFiles(tx, eventId),
-    };
+    const names = new Set<string>();
+    await eachRegistration(tx, eventId, ({ customData }) => {
+      Object.keys(storedValues(customData)).forEach((name) => names.add(name));
+    });
+    const files = await storedFiles(tx, eventId);
 
-    let fields: TakenOverField[];
-    try {
-      fields = fieldsOf(
-        templates.map(({ data }) => data),
-        stored,
+    const fields = fieldsOf(
+      templates.map(({ data }) => data),
+      { values: names, files: new Set(files.map(({ name }) => name)) },
+    );
+
+    const keyOf = (type: TakenOverField['type'], name: string) =>
+      fields.find((field) => field.type === type && field.name === name)?.key ??
+      name;
+    await eachRegistration(tx, eventId, async ({ id, customData }) => {
+      const values = Object.fromEntries(
+        Object.entries(storedValues(customData)).map(([name, value]) => [
+          keyOf('TEXT', name),
+          value,
+        ]),
       );
-    } catch (error) {
-      throw new Error(`Event ${eventId}: ${(error as Error).message}`, {
-        cause: error,
-      });
-    }
+      if (
+        isRecord(customData) &&
+        JSON.stringify(values) !== JSON.stringify(customData)
+      ) {
+        await tx.registration.update({
+          where: { id },
+          data: { customData: values as Prisma.InputJsonObject },
+        });
+      }
+    });
+
     if (fields.length === 0) {
       continue;
     }
 
+    const renamed = fields.filter(({ name, key }) => name !== key);
+    if (renamed.length > 0) {
+      for (const { id, name } of files) {
+        await tx.file.update({
+          where: { id },
+          data: { field: FILE_SLOT_PREFIX + keyOf('FILE', name) },
+        });
+      }
+      for (const { id, data } of templates) {
+        await tx.tableTemplate.update({
+          where: { id },
+          data: {
+            data: renameInTable(data, renamed) as Prisma.InputJsonObject,
+          },
+        });
+      }
+      const emails = await tx.messageTemplate.findMany({
+        where: { eventId },
+        select: { id: true, subject: true, body: true },
+      });
+      for (const { id, subject, body } of emails) {
+        await tx.messageTemplate.update({
+          where: { id },
+          data: {
+            subject: renameInEmail(subject, renamed),
+            body: renameInEmail(body, renamed),
+          },
+        });
+      }
+    }
+
     await tx.internalField.createMany({
-      data: fields.map((field) => ({ id: ulid(), ...field, eventId })),
+      data: fields.map(({ key, type, label }) => ({
+        id: ulid(),
+        key,
+        type,
+        label,
+        eventId,
+      })),
     });
     await tx.eventSetting.create({
       data: {

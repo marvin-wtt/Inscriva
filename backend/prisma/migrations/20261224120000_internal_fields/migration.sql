@@ -2,8 +2,7 @@
 CREATE TABLE `internal_fields` (
     `id` CHAR(26) NOT NULL,
     `event_id` CHAR(26) NOT NULL,
-    -- Binary: keys are property names, so `Bus` and `bus` are two fields.
-    `key` VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    `key` VARCHAR(191) NOT NULL,
     `label` JSON NOT NULL,
     `type` ENUM('CHECKBOX', 'TEXT', 'CHOICE', 'NUMBER', 'DATE', 'FILE') NOT NULL,
     `options` JSON NULL,

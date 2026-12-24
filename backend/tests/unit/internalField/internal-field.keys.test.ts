@@ -21,8 +21,8 @@ describe('uniqueKey', () => {
     expect(key({ de: 'Angekommen', en: 'Arrived' })).toBe('arrived');
   });
 
-  it('counts up past taken keys, whatever their case', () => {
-    expect(key({ default: 'Bus' }, ['Bus', 'bus_2'])).toBe('bus_3');
+  it('counts up past taken keys, whatever their case or accents', () => {
+    expect(key({ default: 'Bus' }, ['Büs', 'BUS_2'])).toBe('bus_3');
   });
 
   it('stays short', () => {

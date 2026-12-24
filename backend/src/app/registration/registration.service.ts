@@ -306,15 +306,18 @@ export class RegistrationService extends BaseService {
     sessionId: string,
   ) {
     return this.transaction(async (tx) => {
-      const internal =
-        update.customData || update.customFiles
-          ? validateInternalValues(
-              await this.internalFields.lockShared(tx, event.id),
-              update,
-            )
-          : undefined;
+      const editsInternal = !!update.customData || !!update.customFiles;
+      if (editsInternal) {
+        await this.internalFields.lockShared(tx, event.id);
+      }
       // Two edits of different internal fields must both survive the merge.
       await this.lockRegistration(tx, registrationId);
+      const internal = editsInternal
+        ? validateInternalValues(
+            await this.internalFields.ofEvent(event.id),
+            update,
+          )
+        : undefined;
       const before = await tx.registration.findUniqueOrThrow({
         where: { id: registrationId },
       });

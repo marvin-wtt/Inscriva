@@ -158,10 +158,9 @@ import type { TableCellProps } from '@/components/event/table/tableCells/TableCe
 import DefaultTableCell from '@/components/event/table/tableCells/DefaultTableCell.vue';
 import { INTERNAL_FIELD_TYPE_INFO } from '@/components/event/internalFields/internalFieldTypes';
 import { useInternalFieldValue } from '@/composables/internalFieldValue';
+import { useInternalValueText } from '@/composables/internalValueText';
 import { useObjectTranslation } from '@/composables/objectTranslation';
-import { parseLocalDate } from '@/utils/date';
 import { formatPersonName } from '@/utils/formatters';
-import { internalValueText } from '@/utils/internalFieldValue';
 
 const {
   props: cellProps,
@@ -171,8 +170,9 @@ const {
 } = defineProps<TableCellProps>();
 
 const quasar = useQuasar();
-const { t, d } = useI18n({ useScope: 'global' });
+const { t } = useI18n({ useScope: 'global' });
 const { to } = useObjectTranslation();
+const valueText = useInternalValueText();
 
 // Attached by the template list; none when the column's field is gone.
 const field = computed<InternalField | undefined>(
@@ -196,11 +196,7 @@ const editable = computed<boolean>(() => !printing && writable.value);
 const textProps = computed(() => ({
   ...cellProps,
   value: field.value
-    ? internalValueText(field.value, cellProps.value, {
-        translate: to,
-        yesLabel: t('internalFields.yes'),
-        date: (date) => d(parseLocalDate(date), { dateStyle: 'medium' }),
-      })
+    ? valueText(field.value, cellProps.value)
     : cellProps.value,
 }));
 
@@ -220,6 +216,9 @@ const inputLabel = computed<string>(() =>
 const largeScreen = computed<boolean>(() => quasar.screen.gt.sm);
 const editing = ref<boolean>(false);
 const draft = ref<unknown>(null);
+// The value when editing started: a colleague may change it meanwhile, and
+// leaving without typing must not undo that.
+let opened: unknown = null;
 const inline = computed<boolean>(
   () => editing.value && largeScreen.value && editor.value?.saves === 'leaving',
 );
@@ -238,7 +237,8 @@ function open() {
   if (editing.value || saving.value) {
     return;
   }
-  draft.value = cellProps.value ?? null;
+  opened = cellProps.value ?? null;
+  draft.value = opened;
   editing.value = true;
 }
 
@@ -252,7 +252,7 @@ async function commit() {
   if (!editing.value || saving.value) {
     return;
   }
-  if (draft.value === (cellProps.value ?? null) || (await save(draft.value))) {
+  if (draft.value === opened || (await save(draft.value))) {
     close();
   }
 }

@@ -273,9 +273,14 @@ A co-located `migration.ts` (skill `prisma-migration`) creates the fields per ev
 All are untagged and stay text. Guessing "yes" into a checkbox would change data people typed. Empty strings are
 removed.
 
-**Check production first** for two cases today's format allows: keys containing a dot (stored nested) and one key used
-for both a value and a file. If there are any, rename them in the migration together with columns, expressions and email
-templates; if not, the migration stops with a clear error on them instead of carrying code nobody needs.
+The old name becomes the key, with two exceptions, which get a new one together with their values, files, columns,
+expressions and email templates (the old name stays as label):
+
+- names with a dot, whose values were stored nested;
+- names the database takes for the same: differing only in case, accents or trailing spaces, or one used for both a value
+  and a file. Files are found by key, so two such fields would share them.
+
+Nothing stops the migration: a self-hosted instance would have no app left to rename a field in.
 
 **After the update** migrated fields are unprotected until someone looks. The _Internal fields_ list shows a one-time note:
 _Do any of these hold health details or other sensitive information? Edit them and tick "Contains sensitive
