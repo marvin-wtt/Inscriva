@@ -69,8 +69,8 @@ Each gets the _Payment requested_ [email](./automated-emails) with how to pay.
 The email also links to a **payment page** with the amount still open, the due
 date and the ways to pay, including a QR code for banking apps when the amount
 is in euros and the account has a holder. It always shows the current state, so
-once a payment is recorded it asks for nothing more. Anyone with the link can
-open it.
+once a payment is recorded it asks for nothing more. It keeps working when you
+archive the event. Anyone with the link can open it.
 
 In _Settings → Payments_ you choose the **ways to pay**: bank transfer, cash at
 the event, or both. A transfer goes to the account of the group's
@@ -86,11 +86,13 @@ The same page has two switches, both off by default:
 - **Remind overdue payments**: reminders after the due date, at most as many as
   you set, between 9:00 and 20:00, until paid.
 
-The **Overdue** filter lists requests past their due date. From a registration
-you can also send a reminder by hand or change the due date.
+The **Overdue** filter lists requests past their due date. From a
+registration you can also change the due date and, once it is overdue, send a
+reminder by hand. If you raise the amount due after everything was paid, the
+difference shows up under **Not requested**.
 
-If an email bounces at every address of a registration, its automatic
-reminders stop.
+If an email bounces at every address of a registration, its fees show it.
+Automatic reminders continue, since the cause may pass, such as a full mailbox.
 
 ### Deposits
 

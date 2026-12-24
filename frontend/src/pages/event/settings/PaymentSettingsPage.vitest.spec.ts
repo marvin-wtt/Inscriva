@@ -183,12 +183,13 @@ describe('PaymentSettingsPage', () => {
     const has = (test: string) =>
       wrapper.find(`[data-test="${test}"]`).exists();
 
-    expect(has('payment-due-days')).toBe(false);
+    // Requests made by hand use the due date too.
+    expect(has('payment-due-days')).toBe(true);
     expect(has('payment-max-reminders')).toBe(false);
 
-    wrapper.findAllComponents(QToggle)[0]?.vm.$emit('update:modelValue', true);
+    wrapper.findAllComponents(QToggle)[1]?.vm.$emit('update:modelValue', true);
     await flushPromises();
-    expect(has('payment-due-days')).toBe(true);
+    expect(has('payment-max-reminders')).toBe(true);
   });
 
   it('needs a way to pay', async () => {

@@ -14,8 +14,8 @@ export default {
       iban: 'IBAN',
       bic: 'BIC',
       amount: 'Částka',
-      reference: 'Variabilní údaj',
-      cash: 'Platba {{amount}} v hotovosti na místě, reference {{reference}}.',
+      reference: 'Zpráva pro příjemce',
+      cash: 'Platba {{amount}} v hotovosti na místě, kód {{reference}}.',
     },
     managerNotification: {
       accepted: {

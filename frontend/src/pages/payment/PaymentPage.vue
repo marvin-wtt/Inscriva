@@ -80,7 +80,7 @@
                   :key="row.label"
                   clickable
                   class="q-px-sm rounded-md"
-                  :aria-label="t('copy', { field: row.label })"
+                  :aria-label="`${row.label}: ${row.value}. ${t('copy', { field: row.label })}`"
                   @click="copy(row.copy)"
                 >
                   <q-item-section>

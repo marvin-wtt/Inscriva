@@ -16,6 +16,7 @@ export const FEE_FILTERS = [
   'owing',
   'notRequested',
   'overdue',
+  'bounced',
   'overpaid',
   'paid',
   'all',
@@ -52,7 +53,7 @@ export interface FeeRequestState {
   /** What the current request still asks for. */
   open: number;
   overdue: boolean;
-  /** Owes more than was asked for: nothing yet, or only a deposit. */
+  /** Owes more than was asked for: nothing yet, a deposit, or less than now. */
   unrequested: boolean;
   /** The current request asked for a deposit. */
   deposit: boolean;
@@ -64,7 +65,7 @@ export function feeRequestState(
 ): FeeRequestState {
   const current = fee.requests.at(-1) ?? null;
   const open = requestedOpen(fee.requests, fee.balance);
-  const target = requestTarget(fee.requests, fee.balance.amountDue);
+  const target = requestTarget(fee.requests, fee.balance);
 
   return {
     current,
@@ -96,6 +97,10 @@ export function matchesFeeFilter(
       return feeRequestState(fee, today).unrequested;
     case 'overdue':
       return feeRequestState(fee, today).overdue;
+    case 'bounced': {
+      const { open, current } = feeRequestState(fee, today);
+      return fee.status === 'ACCEPTED' && open > 0 && !!current?.bounced;
+    }
     case 'overpaid':
       return fee.balance.overpaid > 0;
     case 'paid':

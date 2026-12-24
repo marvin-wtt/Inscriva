@@ -17,24 +17,28 @@ export interface RequestedAmount {
    * for everything that is open.
    */
   amount: number | null;
+  /** For a full request: the amount due when its mail last went out. */
+  askedTotal?: number | null;
 }
 
 /**
  * What the latest of `requests` asks to have been paid in total: the sum of
  * every deposit so far, or the whole amount due once one asks for the rest;
- * capped at the amount due either way. `null` without requests.
+ * capped at the amount due either way. Once a full request is met it stays met:
+ * an amount due raised later was never asked for. `null` without requests.
  */
 export function requestTarget(
   requests: readonly RequestedAmount[],
-  amountDue: number | null,
+  balance: Pick<PaymentBalance, 'amountDue' | 'amountPaid'>,
 ): number | null {
   if (requests.length === 0) {
     return null;
   }
   const current = requests[requests.length - 1];
-  const due = amountDue ?? 0;
+  const due = balance.amountDue ?? 0;
   if (current.amount === null) {
-    return due;
+    const asked = current.askedTotal ?? due;
+    return asked < due && balance.amountPaid >= asked ? asked : due;
   }
   const deposits = requests.reduce(
     (sum, request) => sum + (request.amount ?? 0),
@@ -49,7 +53,7 @@ export function requestedOpen(
   requests: readonly RequestedAmount[],
   balance: Pick<PaymentBalance, 'amountDue' | 'amountPaid'>,
 ): number {
-  const target = requestTarget(requests, balance.amountDue);
+  const target = requestTarget(requests, balance);
 
   return target === null ? 0 : Math.max(0, target - balance.amountPaid);
 }

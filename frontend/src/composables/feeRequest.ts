@@ -72,7 +72,11 @@ export function useFeeRequest() {
           : t('finance.fee.request.requested', { due }),
       );
     } else if (current.unrequested) {
-      parts.push(t('finance.fee.request.rest'));
+      parts.push(
+        current.deposit
+          ? t('finance.fee.request.rest')
+          : t('finance.fee.request.raised'),
+      );
     } else {
       return null;
     }
@@ -92,7 +96,17 @@ export function useFeeRequest() {
     return parts.join(' · ');
   }
 
-  const canRequest = computed(() => can('event.payments.request'));
+  const canRequest = computed(
+    () =>
+      can('event.payments.request') &&
+      !eventStore.data?.registrationDataPurgedAt,
+  );
+  /** Nothing is mailed for an organization still to be verified. */
+  const unverified = computed(
+    () =>
+      !!eventStore.data &&
+      eventStore.data.organizationVerificationStatus !== 'VERIFIED',
+  );
 
-  return { today, state, describe, lacksOptions, canRequest };
+  return { today, state, describe, lacksOptions, canRequest, unverified };
 }

@@ -18,6 +18,14 @@
         :subtitle="t('subtitle')"
       />
 
+      <div
+        v-if="unverified"
+        class="text-body2 text-warning q-px-sm"
+        data-test="payment-unverified"
+      >
+        {{ t('finance.fee.request.unverified') }}
+      </div>
+
       <!-- What each group's mail would say: no details, no mail. -->
       <settings-section
         icon="account_balance"
@@ -136,6 +144,7 @@
                       :text="!entry.problem"
                       primary
                       no-caps
+                      :disable="financeStore.locked"
                       class="group-fund"
                       data-test="payment-change-fund"
                       @click="chooseFund(entry.group)"
@@ -148,6 +157,7 @@
                       text
                       primary
                       no-caps
+                      :disable="financeStore.locked"
                       class="group-details"
                       data-test="payment-add-details"
                       @click="editFund(entry)"
@@ -157,6 +167,13 @@
               </q-item-section>
             </q-item>
           </q-list>
+          <div
+            v-if="financeStore.locked"
+            class="text-caption text-on-surface-variant q-px-sm"
+            data-test="payment-locked"
+          >
+            {{ t('locked') }}
+          </div>
         </div>
       </settings-section>
 
@@ -186,10 +203,8 @@
               }}
             </div>
           </div>
-          <div
-            v-if="form.autoRequests"
-            class="field-grid"
-          >
+          <!-- Requests made by hand start from these too. -->
+          <div class="field-grid">
             <q-select
               v-model="form.dueRule"
               :options="dueRules"
@@ -394,6 +409,7 @@ import { useFundStore } from '@/stores/fund-store';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useMessageTemplateService } from '@/services/MessageTemplateService';
 import { useEventRouteAccess, usePermissions } from '@/composables/permissions';
+import { useFeeRequest } from '@/composables/feeRequest';
 import { useGroupLabel } from '@/composables/groupLabel';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { useRouteKey } from '@/composables/routeKey';
@@ -417,6 +433,7 @@ const { can } = usePermissions();
 const { canAccessRoute } = useEventRouteAccess();
 const { to } = useObjectTranslation();
 const groupLabel = useGroupLabel();
+const { unverified } = useFeeRequest();
 const feeStore = useFeeStore();
 const financeStore = useFinanceStore();
 const fundStore = useFundStore();
@@ -426,6 +443,16 @@ const eventKey = useRouteKey('eventId');
 
 void eventStore.fetchData();
 void feeStore.fetchCollection();
+// Whether the finances are locked, for those who could change a fund.
+watch(
+  () => can('event.finances.configure'),
+  (allowed) => {
+    if (allowed) {
+      void financeStore.fetchData();
+    }
+  },
+  { immediate: true },
+);
 
 const loading = computed(
   () => feeStore.collectionLoading || eventStore.isLoading,
@@ -452,12 +479,9 @@ function isHidden(
     case 'referenceText':
       return !settings.methods.includes('bank_transfer');
     case 'dueDate':
-      return !settings.autoRequests || settings.dueRule !== 'FIXED_DATE';
+      return settings.dueRule !== 'FIXED_DATE';
     case 'dueDays':
-      return !settings.autoRequests || settings.dueRule === 'FIXED_DATE';
-    case 'dueRule':
-    case 'minDueDays':
-      return !settings.autoRequests;
+      return settings.dueRule === 'FIXED_DATE';
     case 'reminderAfterDays':
     case 'reminderIntervalDays':
     case 'maxReminders':
@@ -489,9 +513,7 @@ const modified = computed(() => Object.keys(changes.value).length > 0);
 const incomplete = computed(
   () =>
     form.value?.methods.length === 0 ||
-    (!!form.value?.autoRequests &&
-      form.value.dueRule === 'FIXED_DATE' &&
-      !form.value.dueDate),
+    (form.value?.dueRule === 'FIXED_DATE' && !form.value.dueDate),
 );
 
 // Follows a reload, but never drops edits.
@@ -767,6 +789,7 @@ subtitle: 'When and how registrations are asked to pay.'
 howToPayHint: 'Each group pays into the fund its fees go to.'
 addDetails: 'Add bank details'
 editFund: 'Edit fund'
+locked: 'The finances are locked, so funds can’t be changed.'
 changeFund: 'Change fund'
 intoFund: 'Received in “{fund}”'
 requests: 'Payment requests'
@@ -820,6 +843,7 @@ subtitle: 'Wann und wie Anmeldungen zur Zahlung aufgefordert werden.'
 howToPayHint: 'Jede Gruppe zahlt in die Kasse, an die ihre Beiträge gehen.'
 addDetails: 'Bankverbindung eintragen'
 editFund: 'Kasse bearbeiten'
+locked: 'Die Finanzen sind gesperrt, deshalb lassen sich Kassen nicht ändern.'
 changeFund: 'Kasse ändern'
 intoFund: 'Geht in „{fund}“'
 requests: 'Zahlungsaufforderungen'
@@ -840,7 +864,7 @@ notAsked: 'Diese Gruppe wird nicht zur Zahlung aufgefordert.'
 method:
   bank_transfer: 'Überweisung'
   cash: 'Barzahlung'
-referenceText: 'Text nach der Zahlungsreferenz'
+referenceText: 'Zusatz im Verwendungszweck'
 referenceHint: 'Wenn leer: der Name der Veranstaltung. Beispiel: {example}'
 methodHint:
   bank_transfer: 'Auf das Konto der Kasse der Gruppe'
@@ -873,6 +897,7 @@ subtitle: 'Quand et comment le paiement est demandé aux inscriptions.'
 howToPayHint: 'Chaque groupe paie à la caisse qui reçoit ses frais.'
 addDetails: 'Ajouter les coordonnées bancaires'
 editFund: 'Modifier la caisse'
+locked: 'Les finances sont verrouillées : les caisses ne peuvent pas être modifiées.'
 changeFund: 'Changer de caisse'
 intoFund: 'Versé dans « {fund} »'
 requests: 'Demandes de paiement'
@@ -926,6 +951,7 @@ subtitle: 'Kiedy i jak zgłoszenia są proszone o płatność.'
 howToPayHint: 'Każda grupa płaci do kasy, do której trafiają jej opłaty.'
 addDetails: 'Dodaj dane bankowe'
 editFund: 'Edytuj kasę'
+locked: 'Finanse są zablokowane, więc kas nie można zmienić.'
 changeFund: 'Zmień kasę'
 intoFund: 'Trafia do „{fund}”'
 requests: 'Prośby o płatność'
@@ -946,7 +972,7 @@ notAsked: 'Ta grupa nie otrzyma prośby o płatność.'
 method:
   bank_transfer: 'Przelew'
   cash: 'Gotówka'
-referenceText: 'Tekst po numerze referencyjnym płatności'
+referenceText: 'Dopisek w tytule przelewu'
 referenceHint: 'Jeśli puste: nazwa wydarzenia. Przykład: {example}'
 methodHint:
   bank_transfer: 'Na konto kasy grupy'
@@ -979,6 +1005,7 @@ subtitle: 'Kdy a jak jsou registrace vyzývány k platbě.'
 howToPayHint: 'Každá skupina platí do pokladny, kam jdou její poplatky.'
 addDetails: 'Doplnit bankovní spojení'
 editFund: 'Upravit pokladnu'
+locked: 'Finance jsou uzamčené, pokladny proto nelze změnit.'
 changeFund: 'Změnit pokladnu'
 intoFund: 'Jde do „{fund}“'
 requests: 'Výzvy k platbě'
@@ -999,7 +1026,7 @@ notAsked: 'Tato skupina výzvu k platbě nedostane.'
 method:
   bank_transfer: 'Převod'
   cash: 'Hotovost'
-referenceText: 'Text za platební referencí'
+referenceText: 'Doplněk ve zprávě pro příjemce'
 referenceHint: 'Pokud je prázdné, název akce. Příklad: {example}'
 methodHint:
   bank_transfer: 'Na účet pokladny skupiny'

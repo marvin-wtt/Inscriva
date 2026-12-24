@@ -79,6 +79,8 @@ export interface PaymentRequest {
    * was paid unasked (`depositRequestAmount`); `null` for everything open.
    */
   amount: number | null;
+  /** For a full request: the amount due when its mail last went out. */
+  askedTotal: number | null;
   /** `YYYY-MM-DD` in the event's time zone. */
   dueOn: string;
   requestedAt: string;

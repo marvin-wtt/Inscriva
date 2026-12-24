@@ -376,6 +376,9 @@ export default {
       requested: 'Demandé, échéance le {due}',
       deposit: 'Acompte de {amount} demandé, échéance le {due}',
       rest: 'Acompte payé, solde non demandé',
+      raised: 'Montant augmenté, solde non demandé',
+      unverified:
+        'Votre organisation n’est pas encore vérifiée : aucun e-mail de paiement n’est envoyé.',
       overdue: 'En retard depuis le {due}',
       reminded: '{n} rappel(s)',
       bounced: 'e-mail non distribué',

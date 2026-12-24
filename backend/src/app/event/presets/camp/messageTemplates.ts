@@ -219,7 +219,7 @@ const campMessageTemplates: PresetMessageTemplates = {
            <p>Serdecznie pozdrawiamy,<br>Zespół obozu</p>`,
       cs: `<p>Ahoj {{ registration.computedData.firstName }},</p>
            <p>obdrželi jsme tvou platbu ve výši <strong>{{ payment.amountWithCurrency }}</strong> ze dne {{ payment.paidOn }} za tábor <strong>{{ event.name }}</strong>. Děkujeme!</p>
-           <p>{{#if payment.outstanding}}Zbývá ještě zaplatit <strong>{{ payment.outstandingWithCurrency }}</strong>. Při převodu prosím uveď referenci <strong>{{ registration.reference }}</strong>.{{else}}Tvoje registrace je nyní plně zaplacena.{{/if}}</p>
+           <p>{{#if payment.outstanding}}Zbývá ještě zaplatit <strong>{{ payment.outstandingWithCurrency }}</strong>. Při převodu prosím uveď do zprávy pro příjemce <strong>{{ registration.reference }}</strong>.{{else}}Tvoje registrace je nyní plně zaplacena.{{/if}}</p>
            <p>S pozdravem,<br>Tým tábora</p>`,
     },
   },
@@ -250,12 +250,12 @@ const campMessageTemplates: PresetMessageTemplates = {
       pl: `<p>Cześć {{ registration.computedData.firstName }},</p>
            <p>prosimy o wpłatę <strong>{{ payment.requestedWithCurrency }}</strong> za obóz <strong>{{ event.name }}</strong> do <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} To jest zaliczka – o pozostałą kwotę poprosimy później.{{/if}}</p>
            <p>{{ payment.instructions }}</p>
-           <p>Zawsze podawaj numer referencyjny, abyśmy mogli przypisać Twoją wpłatę. Jeśli masz pytania, po prostu odpowiedz na tego maila.</p>
+           <p>Zawsze podawaj tytuł przelewu, abyśmy mogli przypisać Twoją wpłatę. Jeśli masz pytania, po prostu odpowiedz na tego maila.</p>
            <p>Serdecznie pozdrawiamy,<br>Zespół obozu</p>`,
       cs: `<p>Ahoj {{ registration.computedData.firstName }},</p>
            <p>prosíme o úhradu <strong>{{ payment.requestedWithCurrency }}</strong> za tábor <strong>{{ event.name }}</strong> do <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} Jde o zálohu, o doplatek tě požádáme později.{{/if}}</p>
            <p>{{ payment.instructions }}</p>
-           <p>Vždy prosím uveď referenci, abychom mohli tvou platbu přiřadit. Pokud máš dotazy, stačí odpovědět na tento e-mail.</p>
+           <p>Vždy prosím vyplň zprávu pro příjemce, abychom mohli tvou platbu přiřadit. Pokud máš dotazy, stačí odpovědět na tento e-mail.</p>
            <p>S pozdravem,<br>Tým tábora</p>`,
     },
   },

@@ -826,12 +826,12 @@ token:
     caption: 'Odpověď na libovolné pole registračního formuláře'
   payment:
     label: 'Platba'
-    caption: 'Cena a reference platby'
+    caption: 'Cena a zpráva pro příjemce'
     price:
       label: 'Cena'
       caption: 'Cena této registrace, s měnou'
     reference:
-      label: 'Reference platby'
+      label: 'Zpráva pro příjemce'
       caption: 'Do zprávy pro příjemce u převodu, např. K7MX-0042'
     received:
       label: 'Přijatá částka'
@@ -862,7 +862,7 @@ token:
       caption: 'Komu účet patří'
     instructions:
       label: 'Platební údaje'
-      caption: 'Každý způsob platby s částkou a variabilním symbolem; prázdné, pokud žádný není'
+      caption: 'Každý způsob platby s částkou a zprávou pro příjemce; prázdné, pokud žádný není'
   event:
     label: 'Akce'
     caption: 'Obecné informace o akci'

@@ -146,6 +146,9 @@ before the event, by giving the request an `amount`.
   total paid reaches it. No payment is assigned to a request, so recording
   payments stays exactly as it is, and overpaying the deposit simply counts
   towards the rest.
+- **A met full request stays met.** `askedTotal` keeps the amount due its mail
+  last named, so an amount due raised after it was paid is _not requested_, never
+  overdue. While the request is open, it follows the amount due.
 - **A fixed amount or a percentage, stored as an amount.** The manager enters
   either, e.g. €100 or 20% of the fee. A percentage is worked out per
   registration when the request is made, rounded to whole currency units, and
@@ -211,9 +214,10 @@ brackets:
 - **Stops by itself** when the registration is no longer accepted, once the
   event has ended, when the event is archived or its registration data purged,
   and while the organization is unverified, following the rule that
-  outward-facing actions are gated. It also stops after the latest request or
-  reminder **bounced** at every address (`MessageDelivery.bouncedAt`); the fees view shows this
-  so someone can phone instead.
+  outward-facing actions are gated.
+- **A bounce doesn't stop it.** A full mailbox bounces too and may take the next
+  mail, and `maxReminders` caps the attempts. The fees view shows the bounce, so
+  someone can phone instead.
 - **Due dates follow the event.** With `FIXED_DATE` or `BEFORE_START`, people
   accepted months ahead all pay by the same date, and `minDueDays` keeps a late
   acceptance from getting a date already past or only days away: the due date is
@@ -235,7 +239,8 @@ In the fees view, for one registration or a selection:
   bulk requests, where fees differ between groups and discounts; either way the
   amount is capped at what each registration still owes. Sending again with
   nothing changed re-sends the current request without making a new row.
-- **Send reminder** sends `payment_reminder` now and counts it.
+- **Send reminder** sends `payment_reminder` now and counts it. Only once
+  overdue, as the mail says.
 - **Change due date**.
 
 All three need the new permission `event.payments.request` (`DIRECTOR`,
@@ -252,8 +257,8 @@ outstanding one. `registration_fee` realtime updates carry the request state.
 
 - **Payment settings page** (_Settings → Payments_, for those holding
   `event.payments.request`, also linked beside _Fee funds_ in the income tab):
-  the timing table above, in a section for requests and one for reminders, whose
-  settings show once it is on. A **preview per group** shows its fund and what the
+  the timing table above. The due date settings always show, since manual
+  requests start from them; the reminder settings once reminders are on. A **preview per group** shows its fund and what the
   mail will say, e.g. "Bank transfer to DE89 … 3000 (Verein e.V.)", "Cash at the
   event", or a warning that the group's fund has no bank details. Beside it,
   _Change fund_ opens the _Fee funds_ dialog (another fund, or a new one), and
@@ -290,6 +295,8 @@ gets an **EPC QR code (GiroCode)**, which most European banking apps can scan.
 - A transfer quotes `transferReference`: the reference, then the event's
   `referenceText` or else its name, at most 40 characters and only those every
   SEPA bank takes. Lists, exports and matching use the reference alone.
+- It outlives archiving, which only tidies an event away, but not the purge of
+  the registration data or an organization losing its verification.
 - The page shows where the registration's payment stands **now**, whichever
   request its link came with: open, settled or closed (no longer accepted).
 - `{{ payment.instructions }}` ends with the link once there is a request.

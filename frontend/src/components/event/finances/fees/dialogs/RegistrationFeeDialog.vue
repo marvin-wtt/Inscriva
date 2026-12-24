@@ -77,6 +77,7 @@
             :label="t('request')"
             :value="requestText"
             :warn="requestState.overdue || !!requestState.current?.bounced"
+            wrap
             data-test="fee-request-state"
           />
           <!-- Asked more than once, such as a deposit and then the rest. -->
@@ -364,12 +365,15 @@ const menu = computed<ResponsiveMenuItem[]>(() => {
       label: t('finance.fee.request.request'),
       icon: 'request_quote',
       hidden: !requests || !state.unrequested,
+      disable: feeRequest.unverified.value,
       onClick: () => dialogs.request([fee.value]),
     },
     {
       label: t('finance.fee.request.remind'),
       icon: 'notifications_active',
-      hidden: !requests || state.open === 0 || fee.value.status !== 'ACCEPTED',
+      // Its mail says the payment is late.
+      hidden: !requests || !state.overdue,
+      disable: feeRequest.unverified.value,
       onClick: () => dialogs.remind(fee.value),
     },
     {
@@ -642,8 +646,8 @@ askedAll: 'Vyžádána celá částka'
 askedOn: '{date}, splatné {due}'
 changeFund: 'Změnit pokladnu'
 actions: 'Akce'
-reference: 'Reference platby'
-copied: 'Reference zkopírována'
+reference: 'Zpráva pro příjemce'
+copied: 'Zpráva pro příjemce zkopírována'
 amountDue: 'Dlužná částka'
 noAmountDue: 'Nestanovena'
 adjusted: 'Stanoveno ručně'

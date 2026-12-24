@@ -54,6 +54,7 @@ const request = (dueOn: string, amount: number | null = null) => ({
   requestedAt: '2027-01-01T00:00:00.000Z',
   remindedAt: null,
   reminderCount: 0,
+  askedTotal: null,
   bounced: false,
 });
 

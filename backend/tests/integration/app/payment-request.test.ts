@@ -305,6 +305,29 @@ describe('payment requests', () => {
     });
   });
 
+  it('asks anew for what was added after everything was paid', async () => {
+    const { event, token, registration } = await setup();
+    await ask(event, token, [registration]).expect(201);
+    await request()
+      .post(
+        `/api/v1/events/${event.id}/payments/registrations/${registration.id}?suppressMessage=true`,
+      )
+      .send({ amount: 20000, method: 'BANK_TRANSFER', paidOn: '2026-12-01' })
+      .auth(token, { type: 'bearer' })
+      .expect(201);
+    await prisma.registration.update({
+      where: { id: registration.id },
+      data: { amountDueOverride: 23000 },
+    });
+
+    await ask(event, token, [registration]).expect(201);
+
+    const { requests } = await fee(event, registration, token);
+    expect(requests.map(({ askedTotal }) => askedTotal)).toEqual([
+      20000, 23000,
+    ]);
+  });
+
   it('asks only those never asked for a deposit in bulk', async () => {
     const { event, token, registration } = await setup();
     const other = await RegistrationFactory.create({
@@ -412,7 +435,7 @@ describe('payment requests', () => {
       await page(link).expect(404);
     });
 
-    it('is not found with a made-up token, or for an archived event', async () => {
+    it('outlives archiving, not the purge of the registration data', async () => {
       const { event, token, registration } = await setup();
       await ask(event, token, [registration]).expect(201);
       const link = linkIn(sentMail());
@@ -423,7 +446,14 @@ describe('payment requests', () => {
         where: { id: event.id },
         data: { archivedAt: new Date() },
       });
+      await page(link).expect(200);
+
+      await prisma.event.update({
+        where: { id: event.id },
+        data: { registrationDataPurgedAt: new Date() },
+      });
       await page(link).expect(404);
+      await ask(event, token, [registration]).expect(409);
     });
   });
 
@@ -533,6 +563,27 @@ describe('payment requests', () => {
       });
       expect(row.reminderCount).toBe(0);
       expectEmailCount(0);
+    });
+
+    it('goes out by hand only once the payment is overdue', async () => {
+      const { event, registration, token } = await overdue();
+      const remind = () =>
+        request()
+          .post(`${url(event)}/registrations/${registration.id}/reminders`)
+          .auth(token, { type: 'bearer' });
+      const dueOn = (value: string) =>
+        prisma.paymentRequest.updateMany({
+          where: { registrationId: registration.id },
+          data: { dueOn: value },
+        });
+
+      await dueOn('2099-01-01');
+      await remind().expect(409);
+      expectEmailCount(0);
+
+      await dueOn('2020-01-01');
+      await remind().expect(204);
+      expectEmailCount(1);
     });
 
     it('sends nothing at night', async () => {

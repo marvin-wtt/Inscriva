@@ -75,7 +75,7 @@
           #filters
         >
           <filter-chip
-            v-for="value in FEE_FILTERS"
+            v-for="value in filters"
             :key="value"
             :active="filter === value"
             clickable
@@ -97,7 +97,7 @@
           </div>
           <div class="row fee-chips">
             <filter-chip
-              v-for="value in FEE_FILTERS"
+              v-for="value in filters"
               :key="value"
               :active="filter === value"
               clickable
@@ -116,7 +116,11 @@
         data-test="fee-request-bulk"
       >
         <span class="col text-body2 text-on-surface-variant">
-          {{ t('bulkHint') }}
+          {{
+            feeRequest.unverified.value
+              ? t('finance.fee.request.unverified')
+              : t('bulkHint')
+          }}
         </span>
         <m-btn
           :label="t('finance.fee.request.requestAll', { n: toRequest.length })"
@@ -124,6 +128,7 @@
           rounded
           unelevated
           color="primary"
+          :disable="feeRequest.unverified.value"
           data-test="fee-request-all"
           @click="dialogs.request(toRequest, true)"
         />
@@ -165,7 +170,6 @@
             <q-item-label
               v-if="requestLine(fee)"
               caption
-              class="ellipsis"
               :class="
                 feeRequest.state(fee).overdue ||
                 feeRequest.state(fee).current?.bounced ||
@@ -379,6 +383,16 @@ const counts = computed(
     ) as Record<FeeFilter, number>,
 );
 
+// Rare, and only then worth a chip.
+const filters = computed(() =>
+  FEE_FILTERS.filter(
+    (value) =>
+      value !== 'bounced' ||
+      counts.value.bounced > 0 ||
+      filter.value === 'bounced',
+  ),
+);
+
 const shown = computed(() =>
   sortFees(
     inGroup.value.filter(
@@ -477,6 +491,7 @@ filter:
   owing: 'Owing ({count})'
   notRequested: 'Not requested ({count})'
   overdue: 'Overdue ({count})'
+  bounced: 'Email bounced ({count})'
   overpaid: 'Overpaid ({count})'
   paid: 'Paid ({count})'
   all: 'All ({count})'
@@ -505,6 +520,7 @@ filter:
   owing: 'Offen ({count})'
   notRequested: 'Nicht angefordert ({count})'
   overdue: 'Überfällig ({count})'
+  bounced: 'E-Mail unzustellbar ({count})'
   overpaid: 'Überzahlt ({count})'
   paid: 'Bezahlt ({count})'
   all: 'Alle ({count})'
@@ -533,6 +549,7 @@ filter:
   owing: 'À payer ({count})'
   notRequested: 'Non demandé ({count})'
   overdue: 'En retard ({count})'
+  bounced: 'E-mail non distribué ({count})'
   overpaid: 'Trop payé ({count})'
   paid: 'Payé ({count})'
   all: 'Tous ({count})'
@@ -561,6 +578,7 @@ filter:
   owing: 'Do zapłaty ({count})'
   notRequested: 'Bez prośby ({count})'
   overdue: 'Zaległe ({count})'
+  bounced: 'E-mail niedostarczony ({count})'
   overpaid: 'Nadpłacone ({count})'
   paid: 'Zapłacone ({count})'
   all: 'Wszystkie ({count})'
@@ -580,15 +598,16 @@ headline:
 filters: 'Filtry'
 sort:
   name: 'Jméno'
-  reference: 'Variabilní symbol'
+  reference: 'Zpráva pro příjemce'
   created: 'Datum přihlášení'
   outstanding: 'Dluh'
 otherCurrency: 'navíc {received} přijato, {outstanding} neuhrazeno'
-search: 'Jméno nebo reference platby'
+search: 'Jméno nebo zpráva pro příjemce'
 filter:
   owing: 'Dluží ({count})'
   notRequested: 'Nevyžádáno ({count})'
   overdue: 'Po splatnosti ({count})'
+  bounced: 'E-mail nedoručen ({count})'
   overpaid: 'Přeplaceno ({count})'
   paid: 'Zaplaceno ({count})'
   all: 'Vše ({count})'

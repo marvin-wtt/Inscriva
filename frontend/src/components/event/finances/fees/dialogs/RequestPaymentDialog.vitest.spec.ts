@@ -18,6 +18,11 @@ vi.mock('@/stores/fee-store', () => ({
     },
   }),
 }));
+vi.mock('@/composables/feeRequest', () => ({
+  useFeeRequest: () => ({
+    lacksOptions: ({ id }: RegistrationFee) => id === 'no-options',
+  }),
+}));
 vi.mock('@/stores/event-details-store', () => ({
   useEventDetailsStore: () => ({
     data: { timezone: 'UTC', startAt: '2099-07-01T00:00:00.000Z' },
@@ -78,6 +83,12 @@ describe('RequestPaymentDialog', () => {
 
     await deposit();
     expect(await ids()).toEqual(['new']);
+  });
+
+  it('leaves out who has no way to pay', async () => {
+    const list = [fee('new', false), fee('no-options', false)];
+    expect(await open(list, true).ids()).toEqual(['new']);
+    expect(await open([fee('no-options', false)], false).ids()).toBeUndefined();
   });
 
   it('sends nothing when the whole list was asked before', async () => {

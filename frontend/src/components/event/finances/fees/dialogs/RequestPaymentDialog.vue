@@ -11,6 +11,23 @@
       @cancel="onDialogCancel"
     >
       <div class="column no-wrap q-gutter-y-md">
+        <div
+          v-if="payable.length < fees.length"
+          class="text-body2 text-warning"
+          data-test="request-no-options"
+        >
+          {{ t('noOptions', { n: fees.length - payable.length }) }}
+          <m-btn
+            :label="t('openSettings')"
+            :to="{ name: 'management.event.settings.payments' }"
+            icon="settings"
+            text
+            primary
+            no-caps
+            @click="onDialogCancel"
+          />
+        </div>
+
         <event-date-input
           v-model="dueOn"
           :label="t('dueOn')"
@@ -65,11 +82,11 @@
             {{ t('depositHint') }}
           </div>
           <div
-            v-if="asked.length < fees.length"
+            v-if="asked.length < payable.length"
             class="text-caption text-on-surface-variant q-px-sm"
             data-test="request-left-out"
           >
-            {{ t('leftOut', { n: fees.length - asked.length }) }}
+            {{ t('leftOut', { n: payable.length - asked.length }) }}
           </div>
         </template>
 
@@ -115,6 +132,7 @@ import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import AmountInput from '@/components/event/finances/AmountInput.vue';
 import EventDateInput from '@/components/event/EventDateInput.vue';
+import { useFeeRequest } from '@/composables/feeRequest';
 import { useFeeStore } from '@/stores/fee-store';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { feeName } from '@/utils/registrationFee';
@@ -134,15 +152,20 @@ const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
 const { t } = useI18n();
 const quasar = useQuasar();
 const feeStore = useFeeStore();
+const feeRequest = useFeeRequest();
 const eventStore = useEventDetailsStore();
 void feeStore.fetchCollection();
 
 const asDeposit = ref(false);
+// Without a way to pay no mail goes out.
+const payable = computed(() =>
+  fees.filter((fee) => !feeRequest.lacksOptions(fee)),
+);
 // Deposits add up: in bulk only for those never asked, as the server does it.
 const asked = computed(() =>
   bulk && asDeposit.value
-    ? fees.filter(({ requests }) => requests.length === 0)
-    : fees,
+    ? payable.value.filter(({ requests }) => requests.length === 0)
+    : payable.value,
 );
 
 const today = computed(() =>
@@ -252,7 +275,9 @@ function report(
 title: 'Request payment'
 count: '{n} registration | {n} registrations'
 dueOn: 'Due on'
-dueOnHint: 'Filled in from the payment request settings.'
+dueOnHint: 'Filled in from Settings → Payments.'
+noOptions: 'Left out, because their group has no payment details: {n}.'
+openSettings: 'Payment settings'
 deposit: 'Ask for a deposit'
 kind:
   amount: 'Fixed amount'
@@ -279,7 +304,9 @@ result:
 title: 'Zahlung anfordern'
 count: '{n} Anmeldung | {n} Anmeldungen'
 dueOn: 'Fällig am'
-dueOnHint: 'Aus den Einstellungen zu Zahlungsaufforderungen vorausgefüllt.'
+dueOnHint: 'Aus Einstellungen → Zahlungen vorausgefüllt.'
+noOptions: 'Nicht dabei, da für die Gruppe keine Zahlungsangaben hinterlegt sind: {n}.'
+openSettings: 'Zahlungseinstellungen'
 deposit: 'Anzahlung anfordern'
 kind:
   amount: 'Fester Betrag'
@@ -306,7 +333,9 @@ result:
 title: 'Demander le paiement'
 count: '{n} inscription | {n} inscriptions'
 dueOn: 'Échéance'
-dueOnHint: 'Prérempli d’après les paramètres des demandes de paiement.'
+dueOnHint: 'Prérempli d’après Paramètres → Paiements.'
+noOptions: 'Non inclus, car leur groupe n’a pas de coordonnées de paiement : {n}.'
+openSettings: 'Paramètres de paiement'
 deposit: 'Demander un acompte'
 kind:
   amount: 'Montant fixe'
@@ -333,7 +362,9 @@ result:
 title: 'Poproś o płatność'
 count: 'Zgłoszenia: {n}'
 dueOn: 'Termin płatności'
-dueOnHint: 'Uzupełnione na podstawie ustawień próśb o płatność.'
+dueOnHint: 'Uzupełnione na podstawie Ustawienia → Płatności.'
+noOptions: 'Pominięte, bo ich grupa nie ma danych do płatności: {n}.'
+openSettings: 'Ustawienia płatności'
 deposit: 'Poproś o zaliczkę'
 kind:
   amount: 'Stała kwota'
@@ -360,7 +391,9 @@ result:
 title: 'Vyžádat platbu'
 count: 'Registrace: {n}'
 dueOn: 'Splatnost'
-dueOnHint: 'Předvyplněno podle nastavení výzev k platbě.'
+dueOnHint: 'Předvyplněno podle Nastavení → Platby.'
+noOptions: 'Vynechané, protože jejich skupina nemá platební údaje: {n}.'
+openSettings: 'Nastavení plateb'
 deposit: 'Vyžádat zálohu'
 kind:
   amount: 'Pevná částka'

@@ -373,6 +373,9 @@ export default {
       requested: 'Requested, due {due}',
       deposit: 'Deposit of {amount} requested, due {due}',
       rest: 'Deposit paid, rest not requested',
+      raised: 'Amount raised, rest not requested',
+      unverified:
+        'Your organization is not verified yet, so no payment emails are sent.',
       overdue: 'Overdue since {due}',
       reminded: 'reminded {n}×',
       bounced: 'email bounced',

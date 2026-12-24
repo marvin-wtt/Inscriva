@@ -223,7 +223,7 @@ const seminarMessageTemplates: PresetMessageTemplates = {
            <p>Z poważaniem,<br>Zespół seminarium</p>`,
       cs: `<p>Dobrý den,</p>
            <p>obdrželi jsme Vaši platbu ve výši <strong>{{ payment.amountWithCurrency }}</strong> ze dne {{ payment.paidOn }} za seminář <strong>{{ event.name }}</strong>. Děkujeme.</p>
-           <p>{{#if payment.outstanding}}Zbývá ještě zaplatit <strong>{{ payment.outstandingWithCurrency }}</strong>. Při převodu prosím uveďte referenci <strong>{{ registration.reference }}</strong>.{{else}}Vaše registrace je nyní plně zaplacena.{{/if}}</p>
+           <p>{{#if payment.outstanding}}Zbývá ještě zaplatit <strong>{{ payment.outstandingWithCurrency }}</strong>. Při převodu prosím uveďte do zprávy pro příjemce <strong>{{ registration.reference }}</strong>.{{else}}Vaše registrace je nyní plně zaplacena.{{/if}}</p>
            <p>S pozdravem,<br>Tým semináře</p>`,
     },
   },
@@ -259,7 +259,7 @@ const seminarMessageTemplates: PresetMessageTemplates = {
       cs: `<p>Dobrý den,</p>
            <p>prosíme o úhradu <strong>{{ payment.requestedWithCurrency }}</strong> za seminář <strong>{{ event.name }}</strong> do <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} Jde o zálohu, o doplatek vás požádáme později.{{/if}}</p>
            <p>{{ payment.instructions }}</p>
-           <p>Vždy prosím uveďte referenci, abychom mohli vaši platbu přiřadit. Pokud máte dotazy, stačí odpovědět na tento e-mail.</p>
+           <p>Vždy prosím vyplňte zprávu pro příjemce, abychom mohli vaši platbu přiřadit. Pokud máte dotazy, stačí odpovědět na tento e-mail.</p>
            <p>S pozdravem,<br>Tým semináře</p>`,
     },
   },

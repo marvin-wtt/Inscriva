@@ -297,7 +297,7 @@ const items = computed<AttentionItem[]>(() => {
       shown: feesShown && phase !== 'setup',
     },
     {
-      // The address is wrong: a reminder won't arrive either.
+      // Nobody was reached: the address may be wrong, or the mailbox full.
       key: 'feesBounced',
       label: t('item.feesBounced'),
       count: requestStates.filter(
@@ -305,7 +305,7 @@ const items = computed<AttentionItem[]>(() => {
       ).length,
       icon: 'unsubscribe',
       route: 'management.event.finances',
-      query: { tab: 'income', view: 'fees', fees: 'owing' },
+      query: { tab: 'income', view: 'fees', fees: 'bounced' },
       shown: feesShown && phase !== 'setup',
     },
     {

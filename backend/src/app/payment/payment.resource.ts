@@ -84,6 +84,7 @@ export class RegistrationFeeResource extends JsonResource<
         return {
           id: request.id,
           amount: request.amount,
+          askedTotal: request.askedTotal,
           dueOn: request.dueOn,
           requestedAt: request.requestedAt.toISOString(),
           remindedAt: request.remindedAt?.toISOString() ?? null,

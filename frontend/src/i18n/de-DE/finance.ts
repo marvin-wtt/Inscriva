@@ -375,6 +375,9 @@ export default {
       requested: 'Angefordert, fällig am {due}',
       deposit: 'Anzahlung von {amount} angefordert, fällig am {due}',
       rest: 'Anzahlung bezahlt, Rest nicht angefordert',
+      raised: 'Betrag erhöht, Rest nicht angefordert',
+      unverified:
+        'Deine Organisation ist noch nicht verifiziert. Bis dahin werden keine Zahlungs-E-Mails versendet.',
       overdue: 'Überfällig seit {due}',
       reminded: '{n}× erinnert',
       bounced: 'E-Mail unzustellbar',

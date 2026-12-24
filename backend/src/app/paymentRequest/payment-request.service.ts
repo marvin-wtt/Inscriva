@@ -20,8 +20,6 @@ import {
   paymentLinkToken,
   readPaymentLinkToken,
 } from '#app/paymentRequest/payment-link';
-import { latestMailBounced } from '#app/paymentRequest/payment-request.bounce';
-import { PAYMENT_REQUEST_TRIGGERS } from '#app/paymentRequest/payment-request.triggers';
 import { loadMessageTemplate } from '#app/registration/messages/renderable-message';
 import { PaymentRequestedMessage } from '#app/registration/messages/payment-requested.mail';
 import { PaymentReminderMessage } from '#app/registration/messages/payment-reminder.mail';
@@ -30,6 +28,7 @@ import {
   depositAmount,
   depositRequestAmount,
   dueDateFor,
+  isRequestOverdue,
   nextReminderOn,
   paymentBalance,
   requestedOpen,
@@ -190,6 +189,7 @@ export class PaymentRequestService extends BaseService {
     data: PaymentRequestCreateData,
     createdByUserId: string | null,
   ): Promise<PaymentRequestResult> {
+    assertNotPurged(event);
     const settings = await this.collectionRow(event.id);
     const registrations = await this.prisma.registration.findMany({
       where: { eventId: event.id, id: { in: data.registrationIds } },
@@ -271,8 +271,9 @@ export class PaymentRequestService extends BaseService {
     }
   }
 
-  /** Sends the current request's reminder now, by hand; it counts. */
+  /** Sends an overdue request's reminder now, by hand; it counts. */
   async sendReminder(event: Event, registrationId: string) {
+    assertNotPurged(event);
     const registration = await this.registrationOrFail(
       event.id,
       registrationId,
@@ -293,6 +294,12 @@ export class PaymentRequestService extends BaseService {
     });
     if ('block' in mail) {
       throw new ApiError(httpStatus.CONFLICT, REMINDER_BLOCKED[mail.block]);
+    }
+    // The mail says the payment is late.
+    if (
+      !isRequestOverdue(current, open, currentDateInTimeZone(event.timezone))
+    ) {
+      throw new ApiError(httpStatus.CONFLICT, 'The payment is not overdue.');
     }
 
     const sent = await this.remind(event, registration, current, {
@@ -362,7 +369,7 @@ export class PaymentRequestService extends BaseService {
     if (
       !registration ||
       !current ||
-      !(await this.mayMail(registration.event))
+      !(await this.mayCollect(registration.event))
     ) {
       return null;
     }
@@ -571,8 +578,7 @@ export class PaymentRequestService extends BaseService {
       if (
         options.length === 0 ||
         (registration.emails ?? []).length === 0 ||
-        !(await hasTemplate(group)) ||
-        (await this.lastMailBounced(registration.id, current))
+        !(await hasTemplate(group))
       ) {
         continue;
       }
@@ -597,24 +603,6 @@ export class PaymentRequestService extends BaseService {
     }
 
     return sent;
-  }
-
-  /** Whether the latest mail about this request bounced: someone should call. */
-  private async lastMailBounced(
-    registrationId: string,
-    request: PaymentRequest,
-  ): Promise<boolean> {
-    const deliveries = await this.prisma.messageDelivery.findMany({
-      where: {
-        registrationId,
-        createdAt: { gte: request.requestedAt },
-        template: { trigger: { in: PAYMENT_REQUEST_TRIGGERS } },
-      },
-      orderBy: { createdAt: 'desc' },
-      select: { batchId: true, createdAt: true, bouncedAt: true },
-    });
-
-    return latestMailBounced(deliveries);
   }
 
   /** The ways to pay a payment mail would offer, or what keeps it from going. */
@@ -690,18 +678,24 @@ export class PaymentRequestService extends BaseService {
         event.startAt.toISOString().slice(0, 10),
       );
     const current = registration.paymentRequests.at(-1);
-    // Asking for everything again re-sends the current full request.
-    const resend = amount === null && current?.amount === null;
+    // Asking for everything again re-sends the current full request, unless
+    // it was met: then more is due than it asked for.
+    const resend =
+      amount === null &&
+      current?.amount === null &&
+      requestedOpen(registration.paymentRequests, balance) > 0;
+    const askedTotal = amount === null ? balance.amountDue : null;
 
     const request = resend
       ? await this.prisma.paymentRequest.update({
           where: { id: current.id },
-          data: { dueOn },
+          data: { dueOn, askedTotal },
         })
       : await this.prisma.paymentRequest.create({
           data: {
             registrationId: registration.id,
             amount,
+            askedTotal,
             dueOn,
             createdByUserId: input.createdByUserId,
           },
@@ -732,7 +726,7 @@ export class PaymentRequestService extends BaseService {
       if (resend) {
         await this.prisma.paymentRequest.update({
           where: { id: current.id },
-          data: { dueOn: current.dueOn },
+          data: { dueOn: current.dueOn, askedTotal: current.askedTotal },
         });
       } else {
         await this.prisma.paymentRequest.delete({ where: { id: request.id } });
@@ -770,7 +764,11 @@ export class PaymentRequestService extends BaseService {
       now: Date;
     },
   ): Promise<boolean> {
-    const claimed = await this.claimReminder(current, input.now);
+    const claimed = await this.claimReminder(
+      current,
+      input.balance.amountDue,
+      input.now,
+    );
     if (!claimed) {
       return false;
     }
@@ -819,10 +817,19 @@ export class PaymentRequestService extends BaseService {
   }
 
   /** Counts the reminder unless another run did; the updated row or `null`. */
-  private async claimReminder(request: PaymentRequest, now: Date) {
+  private async claimReminder(
+    request: PaymentRequest,
+    amountDue: number | null,
+    now: Date,
+  ) {
     const { count } = await this.prisma.paymentRequest.updateMany({
       where: { id: request.id, reminderCount: request.reminderCount },
-      data: { reminderCount: { increment: 1 }, remindedAt: now },
+      data: {
+        reminderCount: { increment: 1 },
+        remindedAt: now,
+        // The mail names what is due by now.
+        ...(request.amount === null ? { askedTotal: amountDue } : {}),
+      },
     });
     if (count === 0) {
       return null;
@@ -841,6 +848,7 @@ export class PaymentRequestService extends BaseService {
       data: {
         reminderCount: before.reminderCount,
         remindedAt: before.remindedAt,
+        askedTotal: before.askedTotal,
       },
     });
   }
@@ -857,9 +865,17 @@ export class PaymentRequestService extends BaseService {
     return registration;
   }
 
-  /** Outward-facing, so gated like registrations: not for hidden events. */
+  /** Whether anything is mailed unasked: not once the event is archived. */
   private async mayMail(event: Event): Promise<boolean> {
-    if (event.archivedAt || event.registrationDataPurgedAt) {
+    return !event.archivedAt && (await this.mayCollect(event));
+  }
+
+  /**
+   * Outward-facing, so gated like registrations. An archived event still
+   * collects: archiving only tidies it away.
+   */
+  private async mayCollect(event: Event): Promise<boolean> {
+    if (event.registrationDataPurgedAt) {
       return false;
     }
     const organization = await this.prisma.organization.findUnique({
@@ -876,6 +892,15 @@ export class PaymentRequestService extends BaseService {
     });
 
     return row ?? DEFAULT_ROW;
+  }
+}
+
+function assertNotPurged(event: Event) {
+  if (event.registrationDataPurgedAt) {
+    throw new ApiError(
+      httpStatus.CONFLICT,
+      'The registration data of this event was deleted.',
+    );
   }
 }
 

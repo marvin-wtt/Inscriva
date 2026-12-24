@@ -374,6 +374,9 @@ export default {
       requested: 'Poproszono, termin {due}',
       deposit: 'Poproszono o zaliczkę {amount}, termin {due}',
       rest: 'Zaliczka zapłacona, reszty nie poproszono',
+      raised: 'Kwota zwiększona, reszty nie poproszono',
+      unverified:
+        'Twoja organizacja nie jest jeszcze zweryfikowana, więc e-maile o płatności nie są wysyłane.',
       overdue: 'Zaległe od {due}',
       reminded: 'przypomniano: {n}',
       bounced: 'e-mail niedostarczony',

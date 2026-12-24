@@ -1006,6 +1006,9 @@ model PaymentRequest {
   // Minor units a deposit adds to what was asked for before, including what was
   // paid unasked; null for everything that is open.
   amount          Int?      @db.UnsignedInt
+  // For a full request: the amount due when its mail last went out. One that
+  // was met stays met when the amount due is raised later.
+  askedTotal      Int?      @map("asked_total") @db.UnsignedInt
   // A calendar date in the event's time zone.
   dueOn           String    @map("due_on") @db.Char(10)
   requestedAt     DateTime  @default(now()) @map("requested_at")

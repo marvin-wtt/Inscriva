@@ -15,7 +15,7 @@ export default {
       bic: 'BIC',
       amount: 'Kwota',
       reference: 'Tytuł przelewu',
-      cash: 'Płatność gotówką {{amount}} na miejscu, numer referencyjny {{reference}}.',
+      cash: 'Płatność gotówką {{amount}} na miejscu, kod {{reference}}.',
     },
     managerNotification: {
       accepted: {

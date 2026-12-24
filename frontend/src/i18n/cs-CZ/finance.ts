@@ -373,6 +373,9 @@ export default {
       requested: 'Vyžádáno, splatné {due}',
       deposit: 'Vyžádána záloha {amount}, splatná {due}',
       rest: 'Záloha zaplacena, doplatek nevyžádán',
+      raised: 'Částka zvýšena, doplatek nevyžádán',
+      unverified:
+        'Tvoje organizace ještě není ověřená, proto se platební e-maily neodesílají.',
       overdue: 'Po splatnosti od {due}',
       reminded: 'upomenuto: {n}',
       bounced: 'e-mail nedoručen',

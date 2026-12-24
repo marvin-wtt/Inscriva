@@ -21,6 +21,7 @@ CREATE TABLE `payment_requests` (
     `id` CHAR(26) NOT NULL,
     `registration_id` CHAR(26) NOT NULL,
     `amount` INTEGER UNSIGNED NULL,
+    `asked_total` INTEGER UNSIGNED NULL,
     `due_on` CHAR(10) NOT NULL,
     `requested_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `reminded_at` DATETIME(3) NULL,

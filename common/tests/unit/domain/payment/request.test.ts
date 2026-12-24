@@ -11,28 +11,31 @@ import {
 
 const full = { amount: null };
 const deposit = (amount: number) => ({ amount });
+const unpaid = (amountDue: number | null) => ({ amountDue, amountPaid: 0 });
 
 describe('requestTarget', () => {
   it('is null without a request', () => {
-    expect(requestTarget([], 20000)).toBeNull();
+    expect(requestTarget([], unpaid(20000))).toBeNull();
   });
 
   it('is the amount due for a full request', () => {
-    expect(requestTarget([full], 20000)).toBe(20000);
+    expect(requestTarget([full], unpaid(20000))).toBe(20000);
   });
 
   it('adds up the deposits so far', () => {
-    expect(requestTarget([deposit(5000)], 20000)).toBe(5000);
-    expect(requestTarget([deposit(5000), deposit(3000)], 20000)).toBe(8000);
+    expect(requestTarget([deposit(5000)], unpaid(20000))).toBe(5000);
+    expect(requestTarget([deposit(5000), deposit(3000)], unpaid(20000))).toBe(
+      8000,
+    );
   });
 
   it('asks for everything once the rest is requested', () => {
-    expect(requestTarget([deposit(5000), full], 20000)).toBe(20000);
+    expect(requestTarget([deposit(5000), full], unpaid(20000))).toBe(20000);
   });
 
   it('never exceeds the amount due', () => {
-    expect(requestTarget([deposit(5000)], 3000)).toBe(3000);
-    expect(requestTarget([full], null)).toBe(0);
+    expect(requestTarget([deposit(5000)], unpaid(3000))).toBe(3000);
+    expect(requestTarget([full], unpaid(null))).toBe(0);
   });
 });
 
@@ -57,6 +60,25 @@ describe('requestedOpen', () => {
       requestedOpen([deposit(5000)], { amountDue: 20000, amountPaid: 6000 }),
     ).toBe(0);
     expect(requestedOpen([], { amountDue: 20000, amountPaid: 0 })).toBe(0);
+  });
+});
+
+describe('an amount due raised after a full request', () => {
+  const asked = [{ amount: null, askedTotal: 10000 }];
+
+  it('is not asked for once the request was met', () => {
+    const paid = { amountDue: 12000, amountPaid: 10000 };
+    expect(requestTarget(asked, paid)).toBe(10000);
+    expect(requestedOpen(asked, paid)).toBe(0);
+  });
+
+  it('is part of a request that is still open', () => {
+    const open = { amountDue: 12000, amountPaid: 4000 };
+    expect(requestedOpen(asked, open)).toBe(8000);
+  });
+
+  it('follows a lowered amount', () => {
+    expect(requestedOpen(asked, { amountDue: 8000, amountPaid: 0 })).toBe(8000);
   });
 });
 
