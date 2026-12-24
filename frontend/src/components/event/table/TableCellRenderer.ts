@@ -8,6 +8,7 @@ import type { CsvFormatContext } from '@/utils/csvValueFormatter';
 export class TableCellRenderer {
   private readonly _component: Component<TableCellProps>;
   private readonly _toCsv: ComponentRegistryEntry['options']['toCsv'];
+  private readonly _wrapInPrint: boolean;
   private readonly _column: CTableColumnTemplate;
   private _hideEvaluator?: ExpressionEvaluator;
   private _showEvaluator?: ExpressionEvaluator;
@@ -15,6 +16,7 @@ export class TableCellRenderer {
   constructor(entry: ComponentRegistryEntry, column: CTableColumnTemplate) {
     this._component = entry.component;
     this._toCsv = entry.options.toCsv;
+    this._wrapInPrint = entry.options.wrapInPrint ?? false;
     this._column = column;
 
     this.parse();
@@ -44,6 +46,15 @@ export class TableCellRenderer {
 
   isArray(): boolean {
     return this._column.isArray ?? false;
+  }
+
+  /**
+   * Whether the column's cells may break lines in print. Never for a list:
+   * neighbouring lists (a contact's name and number) only line up while every
+   * entry takes exactly one line.
+   */
+  wrapsInPrint(): boolean {
+    return this._wrapInPrint && !this.isArray();
   }
 
   isVisible(data: object): boolean {

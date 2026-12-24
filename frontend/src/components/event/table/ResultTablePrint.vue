@@ -21,6 +21,7 @@
       <q-th
         :auto-width="column.shrink"
         :props="columnProps"
+        :class="wrapClass(column.name)"
         style="vertical-align: bottom"
       >
         <a
@@ -47,6 +48,7 @@
       <q-td
         :props="rendererProps"
         :key
+        :class="wrapClass(key)"
       >
         <table-cell-wrapper
           :renderer
@@ -80,6 +82,7 @@ import PurgedColumnIcon from '@/components/event/table/PurgedColumnIcon.vue';
 import type { QTableBodyCellProps } from '@/types/quasar/QTableBodyCellProps';
 import { useResultTableModel } from './useResultTableModel';
 import { toRef } from 'vue';
+import { WRAP_CELL_CLASS_NAME } from '@/pages/print/pageOrientation';
 import { useI18n } from 'vue-i18n';
 
 const { questions, registrations, template, event, title, groups } =
@@ -107,10 +110,17 @@ const { pagination, rows, columns, renderers, groupFilter } =
   );
 
 groupFilter.value = groups ?? [];
+
+function wrapClass(columnName: string): string | undefined {
+  return renderers.value.get(columnName)?.wrapsInPrint()
+    ? WRAP_CELL_CLASS_NAME
+    : undefined;
+}
 </script>
 
 <style lang="scss">
 .text-vertical {
+  white-space: nowrap;
   vertical-align: bottom;
   writing-mode: vertical-rl;
   transform: rotate(-180deg);
@@ -125,8 +135,34 @@ groupFilter.value = groups ?? [];
     display: none;
   }
 
+  // Quasar makes this a scroll container. Paper can't scroll: it would print
+  // the scrollbar and cut the columns behind it.
+  .q-table__middle {
+    overflow: visible;
+  }
+
   table {
     width: 100%;
+  }
+
+  // Headings are often whole questions, far wider than their answers.
+  thead tr th {
+    white-space: normal;
+  }
+
+  // Invisible, but it would wrap onto a line of its own.
+  th:not(.sorted) .q-table__sort-icon {
+    display: none;
+  }
+
+  // Set by `pageOrientation` once it knows how wide the cells are unwrapped.
+  .print-table--wrapped .print-cell--wrap {
+    white-space: normal;
+
+    .cell-value {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
   }
 
   thead tr th {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import TableComponentRegistry from '@/components/event/table/ComponentRegistry';
+import { TableCellRenderer } from '@/components/event/table/TableCellRenderer';
 import registerTableCells from '@/components/event/table/tableCells';
 import type { CsvFormatContext } from '@/utils/csvValueFormatter';
 
@@ -19,6 +20,32 @@ function makeContext(
     ...overrides,
   };
 }
+
+describe('tableCells print wrapping', () => {
+  const wraps = (renderAs: string, isArray = false) =>
+    new TableCellRenderer(TableComponentRegistry.load(renderAs), {
+      name: 'x',
+      field: 'x',
+      fieldName: 'x',
+      label: {},
+      renderAs,
+      isArray,
+    }).wrapsInPrint();
+
+  it.each(['default', 'editor', 'text', 'address', 'email', 'unknown'])(
+    'wraps %s',
+    (name) => expect(wraps(name)).toBe(true),
+  );
+
+  it.each(['name', 'date', 'phone_number', 'status', 'index'])(
+    'keeps %s on one line',
+    (name) => expect(wraps(name)).toBe(false),
+  );
+
+  it('keeps lists on one line per entry, so neighbours line up', () => {
+    expect(wraps('default', true)).toBe(false);
+  });
+});
 
 describe('tableCells CSV export wiring', () => {
   it.each([

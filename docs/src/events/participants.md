@@ -73,6 +73,8 @@ file, such as a signed consent form scanned on arrival.
 
 - **Print** picks one or more templates and the groups to include, and prints
   them one after the other. Each template's print orientation applies.
+  Long text wraps, and a table too wide for the page is shrunk to fit. If the
+  text gets too small to read, use a template with fewer columns.
 - **Export CSV** saves what's on screen, with the current template, search and
   filters, as a spreadsheet file.
 

@@ -105,6 +105,7 @@ const components = () => {
     internal: true,
   });
   TableComponentRegistry.register('address', AddressTableCell, {
+    wrapInPrint: true,
     toCsv: (value, ctx) => formatAddress(value, ctx.translateCountry),
   });
   TableComponentRegistry.register('age', AgeTableCell, {
@@ -115,16 +116,22 @@ const components = () => {
   TableComponentRegistry.register('date', DateTableCell, {
     toCsv: formatIsoDateCsvValue,
   });
-  TableComponentRegistry.register('default', DefaultTableCell);
+  TableComponentRegistry.register('default', DefaultTableCell, {
+    wrapInPrint: true,
+  });
   TableComponentRegistry.register('editor', EditorTableCell, {
     internal: true,
+    wrapInPrint: true,
   });
-  TableComponentRegistry.register('email', EmailTableCell);
+  TableComponentRegistry.register('email', EmailTableCell, {
+    wrapInPrint: true,
+  });
   TableComponentRegistry.register('file', FileTableCell);
   TableComponentRegistry.register('file_editor', FileEditorTableCell, {
     internal: true,
   });
   TableComponentRegistry.register('form_select', FormSelectTableCell, {
+    wrapInPrint: true,
     toCsv: (value, ctx, column) =>
       formatFormSelectCsvValue(column.fieldName, value, ctx),
   });
@@ -151,6 +158,7 @@ const components = () => {
   TableComponentRegistry.register('status', StatusTableCell);
   TableComponentRegistry.register('text', TextTableCell, {
     optionsComponent: TextOptionsEditor,
+    wrapInPrint: true,
   });
   TableComponentRegistry.register('time_ago', TimeAgoTableCell, {
     toCsv: formatIsoDateCsvValue,
@@ -159,6 +167,7 @@ const components = () => {
     'translated_value',
     TranslatedValueTableCell,
     {
+      wrapInPrint: true,
       toCsv: (value, ctx) =>
         isTranslatableCsvValue(value)
           ? ctx.translate(value)
