@@ -26,6 +26,10 @@ religion**. Answers to questions in a special category:
 Inscriva doesn't detect sensitive answers by itself. A free-text field such as
 "Anything else we should know?" can collect health details without being
 treated as sensitive. Tag it, or word it so it doesn't invite them.
+
+What your team notes itself belongs in an
+[internal field](../internal-fields#sensitive-information), ticked as sensitive
+if it is.
 :::
 
 ## When nobody can register

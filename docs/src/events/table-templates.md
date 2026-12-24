@@ -32,12 +32,12 @@ order in the picker; open one to change it, or add a new one.
 Each column shows one value of a registration. Its **source** says where the
 value comes from:
 
-| Source                | Holds                                                                                              | Example fields                                                           |
-| --------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| **Registration Form** | An answer, by the question's name                                                                  | `allergies`, `t_shirt_size`                                              |
-| **Extracted Data**    | What Inscriva read from the [data tags](./form/data-tags)                                          | First name, Last name, Email, Date of Birth, Address, City, Role, Gender |
-| **Registration Info** | The registration itself                                                                            | Status, Group, Room, Creation date                                       |
-| **Custom Field**      | A value staff fill in [directly in the table](./participants#custom-fields); the column defines it | `arrived`, `notes`                                                       |
+| Source                | Holds                                                                                 | Example fields                                                           |
+| --------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **Registration Form** | An answer, by the question's name                                                     | `allergies`, `t_shirt_size`                                              |
+| **Extracted Data**    | What Inscriva read from the [data tags](./form/data-tags)                             | First name, Last name, Email, Date of Birth, Address, City, Role, Gender |
+| **Registration Info** | The registration itself                                                               | Status, Group, Room, Creation date                                       |
+| **Internal fields**   | An [internal field](./internal-fields), which the team fills in directly in the table | Arrived, Paid in cash                                                    |
 
 Prefer **Extracted Data** for names, emails and addresses: it keeps working when
 the form changes, while a _Registration Form_ column depends on the question's
@@ -83,12 +83,15 @@ Further settings of a column:
 _Filter row by_, _Show if_ and _Hide if_ take expressions in the same syntax as
 the form's conditions, written against the registration:
 
-| Write                  | For                                   |
-| ---------------------- | ------------------------------------- |
-| `{data.<question>}`    | An answer, by the question's name     |
-| `{status}`             | `PENDING`, `WAITLISTED` or `ACCEPTED` |
-| `{group}`              | The group's country code              |
-| `{customData.<field>}` | A custom field                        |
+| Write                  | For                                            |
+| ---------------------- | ---------------------------------------------- |
+| `{data.<question>}`    | An answer, by the question's name              |
+| `{status}`             | `PENDING`, `WAITLISTED` or `ACCEPTED`          |
+| `{group}`              | The group's country code                       |
+| `{customData.<field>}` | An internal field, by its name for expressions |
+
+The name of an internal field is under _Internal fields_ → _Edit_ →
+_Advanced options_, ready to copy.
 
 Examples:
 

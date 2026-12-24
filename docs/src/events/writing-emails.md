@@ -16,6 +16,7 @@ date. Search the list or browse it by category:
 | **Participant**       | First name, Last name, Email, Phone number, Date of birth, Role                                                                    |
 | **Address**           | Street, Postal code, City, Country                                                                                                 |
 | **Registration form** | The answer to any question of the form                                                                                             |
+| **Internal fields**   | What your team noted in an [internal field](./internal-fields), except files                                                       |
 | **Payment**           | Price, Transfer reference; in _Payment received_ also Amount received, Paid on, Still open                                         |
 | **Registration**      | Group, Registered on; in _Registration updated_ also Changes                                                                       |
 | **Event**             | Name, Organizer, Contact email, Start time, End time, Location, Countries, Minimum and Maximum age, Maximum number of participants |
@@ -64,8 +65,8 @@ information sheet. For messages, the total is limited to 20 MB.
 
 ## Good to know
 
-- **Sensitive answers aren't offered as variables** and never appear in an
-  email, so a form answer about health can't end up in someone's inbox.
+- **Sensitive answers and internal fields aren't offered as variables** and
+  never appear in an email, so a form answer about health can't end up in someone's inbox.
 - **Only first values**: _Email_ and _Phone number_ show the first address or
   number of the registration, even though the email goes to all its
   addresses.
