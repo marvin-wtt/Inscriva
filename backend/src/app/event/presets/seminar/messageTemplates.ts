@@ -273,7 +273,7 @@ const seminarMessageTemplates: PresetMessageTemplates = {
     },
     body: {
       en: `<p>Dear {{ registration.computedData.firstName }} {{ registration.computedData.lastName }},</p>
-           <p>We have not yet received your payment of <strong>{{ payment.requestedWithCurrency }}</strong> for the seminar <strong>{{ event.name }}</strong>, which was due on <strong>{{ payment.dueOn }}</strong>. Please pay it as soon as possible:</p>
+           <p>We have not yet received your payment of <strong>{{ payment.requestedWithCurrency }}</strong> for the seminar <strong>{{ event.name }}</strong> (due date: <strong>{{ payment.dueOn }}</strong>). Please pay it as soon as possible:</p>
            <p>{{ payment.instructions }}</p>
            <p>If you have already paid, please ignore this email. If you have any questions, just reply to it.</p>
            <p>Kind regards,<br>The Seminar Team</p>`,
@@ -288,7 +288,7 @@ const seminarMessageTemplates: PresetMessageTemplates = {
            <p>Si vous avez déjà payé, veuillez ne pas tenir compte de cet e-mail. Pour toute question, répondez-y simplement.</p>
            <p>Cordialement,<br>L'équipe du séminaire</p>`,
       pl: `<p>Dzień dobry,</p>
-           <p>nie otrzymaliśmy jeszcze wpłaty w wysokości <strong>{{ payment.requestedWithCurrency }}</strong> za seminarium <strong>{{ event.name }}</strong>, której termin minął <strong>{{ payment.dueOn }}</strong>. Prosimy o wpłatę jak najszybciej:</p>
+           <p>nie otrzymaliśmy jeszcze wpłaty w wysokości <strong>{{ payment.requestedWithCurrency }}</strong> za seminarium <strong>{{ event.name }}</strong> (termin płatności: <strong>{{ payment.dueOn }}</strong>). Prosimy o wpłatę jak najszybciej:</p>
            <p>{{ payment.instructions }}</p>
            <p>Jeśli wpłata została już dokonana, prosimy zignorować tę wiadomość. W razie pytań prosimy na nią odpowiedzieć.</p>
            <p>Z poważaniem,<br>Zespół seminarium</p>`,

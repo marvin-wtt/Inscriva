@@ -163,7 +163,9 @@ const items = computed<AttentionItem[]>(() => {
   const fees = feeStore.registrations ?? [];
   const today = currentDateInTimeZone(event?.timezone ?? 'UTC');
   const requestStates = feesShown
-    ? fees.map((fee) => feeRequestState(fee, today))
+    ? fees
+        .filter((fee) => fee.status === 'ACCEPTED')
+        .map((fee) => feeRequestState(fee, today))
     : [];
 
   const missingInfo = participants.filter(
