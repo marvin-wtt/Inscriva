@@ -8,6 +8,7 @@ export default {
       sensitive: 'zmieniono',
     },
     payment: {
+      payPage: 'Otwórz stronę płatności',
       bankTransfer: 'Przelew bankowy',
       holder: 'Właściciel rachunku',
       iban: 'IBAN',

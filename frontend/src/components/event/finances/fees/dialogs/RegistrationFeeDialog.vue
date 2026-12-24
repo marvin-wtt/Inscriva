@@ -79,6 +79,16 @@
             :warn="requestState.overdue || !!requestState.current?.bounced"
             data-test="fee-request-state"
           />
+          <!-- Asked more than once, such as a deposit and then the rest. -->
+          <detail-row
+            v-for="request in requestHistory"
+            :key="request.id"
+            icon="history"
+            :label="request.label"
+            :value="request.text"
+            wrap
+            data-test="fee-request-history"
+          />
           <detail-row
             v-if="fee.status !== 'ACCEPTED'"
             icon="info"
@@ -271,6 +281,9 @@ const feeRequest = useFeeRequest();
 const fundStore = useFundStore();
 // Opened from a registration too, where the funds aren't loaded yet.
 void fundStore.fetchData({ transfers: false });
+if (!feeStore.collection) {
+  void feeStore.fetchCollection();
+}
 
 const current = computed(() => feeStore.byId.get(opened.id) ?? null);
 const fee = computed(() => current.value ?? opened);
@@ -319,6 +332,28 @@ const requestText = computed(() => {
   return requestState.value.unrequested && !requestState.value.current
     ? t('finance.fee.request.none')
     : null;
+});
+
+/** Every request, the latest first, once there is more than the current one. */
+const requestHistory = computed(() => {
+  const { requests } = fee.value;
+  return requests.length < 2
+    ? []
+    : requests.toReversed().map((request) => ({
+        id: request.id,
+        label: t(request.amount === null ? 'askedAll' : 'askedDeposit'),
+        text: [
+          t('askedOn', {
+            date: d(new Date(request.requestedAt), 'date'),
+            due: d(parseLocalDate(request.dueOn), 'date'),
+          }),
+          request.reminderCount > 0
+            ? t('finance.fee.request.reminded', { n: request.reminderCount })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      }));
 });
 
 const menu = computed<ResponsiveMenuItem[]>(() => {
@@ -450,6 +485,9 @@ async function copyReference() {
 
 <i18n lang="yaml" locale="en">
 request: 'Payment request'
+askedDeposit: 'Deposit requested'
+askedAll: 'Full amount requested'
+askedOn: '{date}, due {due}'
 changeFund: 'Change fund'
 actions: 'Actions'
 reference: 'Transfer reference'
@@ -485,6 +523,9 @@ deleteRefundMessage: 'Only for a refund recorded by mistake: {amount} counts as 
 
 <i18n lang="yaml" locale="de">
 request: 'Zahlungsaufforderung'
+askedDeposit: 'Anzahlung angefordert'
+askedAll: 'Gesamter Betrag angefordert'
+askedOn: '{date}, fällig am {due}'
 changeFund: 'Kasse ändern'
 actions: 'Aktionen'
 reference: 'Verwendungszweck'
@@ -520,6 +561,9 @@ deleteRefundMessage: 'Nur für eine versehentlich erfasste Erstattung: {amount} 
 
 <i18n lang="yaml" locale="fr">
 request: 'Demande de paiement'
+askedDeposit: 'Acompte demandé'
+askedAll: 'Montant total demandé'
+askedOn: '{date}, échéance le {due}'
 changeFund: 'Changer de caisse'
 actions: 'Actions'
 reference: 'Référence du virement'
@@ -555,6 +599,9 @@ deleteRefundMessage: 'Seulement pour un remboursement saisi par erreur : {amount
 
 <i18n lang="yaml" locale="pl">
 request: 'Prośba o płatność'
+askedDeposit: 'Poproszono o zaliczkę'
+askedAll: 'Poproszono o całą kwotę'
+askedOn: '{date}, termin {due}'
 changeFund: 'Zmień kasę'
 actions: 'Akcje'
 reference: 'Tytuł przelewu'
@@ -590,6 +637,9 @@ deleteRefundMessage: 'Tylko dla zwrotu zapisanego przez pomyłkę: {amount} znó
 
 <i18n lang="yaml" locale="cs">
 request: 'Výzva k platbě'
+askedDeposit: 'Vyžádána záloha'
+askedAll: 'Vyžádána celá částka'
+askedOn: '{date}, splatné {due}'
 changeFund: 'Změnit pokladnu'
 actions: 'Akce'
 reference: 'Reference platby'

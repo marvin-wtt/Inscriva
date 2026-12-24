@@ -260,7 +260,9 @@ export const useFeeStore = defineStore('fee', () => {
   return {
     collection: collection.data,
     collectionLoading: collection.isLoading,
+    collectionError: collection.error,
     fetchCollection,
+    reloadCollection: collection.reload,
     updateCollection,
     requestPayment,
     sendReminder,

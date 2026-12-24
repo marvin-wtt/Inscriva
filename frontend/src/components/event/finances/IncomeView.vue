@@ -99,7 +99,7 @@
             no-caps
             dense
             data-test="income-payment-requests"
-            @click="feeDialogs.collection()"
+            :to="{ name: 'management.event.settings.payments' }"
           />
         </div>
         <q-list class="income-list rounded-xl">

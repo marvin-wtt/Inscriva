@@ -120,13 +120,13 @@ describe('payment requests', () => {
       expect(collection.settings).toMatchObject({
         autoRequests: false,
         autoReminders: false,
+        methods: ['bank_transfer'],
       });
       expect(collection.groups).toEqual([
         expect.objectContaining({
           group: 'de',
-          options: [
-            expect.objectContaining({ kind: 'bank_transfer', iban: IBAN }),
-          ],
+          cashBox: false,
+          bankAccount: expect.objectContaining({ iban: IBAN }) as unknown,
         }),
       ]);
     });
@@ -243,6 +243,25 @@ describe('payment requests', () => {
       expect(requests.map(({ amount }) => amount)).toEqual([4000, null]);
     });
 
+    it('offers the ways to pay the event chose', async () => {
+      const { event, token, registration } = await setup();
+      const choose = (methods: string[]) =>
+        request()
+          .patch(`${url(event)}/collection`)
+          .send({ methods })
+          .auth(token, { type: 'bearer' });
+
+      await choose([]).expect(400);
+      await choose(['cash']).expect(200);
+      await ask(event, token, [registration]).expect(201);
+      expect(sentMail().html).toContain('ash');
+      expect(sentMail().html).not.toContain('DE89 3704');
+
+      await choose(['bank_transfer', 'cash']).expect(200);
+      await ask(event, token, [registration]).expect(201);
+      expect(sentMail(1).html).toContain('DE89 3704');
+    });
+
     it('sends nothing without payment details', async () => {
       const { event, token, registration } = await setup({ iban: null });
 
@@ -283,6 +302,89 @@ describe('payment requests', () => {
       const token = await addManager(event, role);
 
       await ask(event, token, [registration]).expect(status);
+    });
+  });
+
+  describe('payment page', () => {
+    const page = (token: string) =>
+      request().get(`/api/v1/payment-pages/${token}`);
+    const linkIn = (mail: BuiltMail) =>
+      /\/pay\/([\w-]+)"/.exec(mail.html ?? '')?.[1] ?? '';
+
+    it('shows the holder of the mailed link what to pay', async () => {
+      const { event, token, registration } = await setup();
+      await ask(event, token, [registration], {
+        deposit: { percent: 25 },
+      }).expect(201);
+
+      const { body, headers } = await page(linkIn(sentMail())).expect(200);
+
+      expect(headers['cache-control']).toBe('no-store');
+      expect(body.data).toMatchObject({
+        status: 'OPEN',
+        reference: registration.paymentReference,
+        currency: 'EUR',
+        amount: 5000,
+        outstanding: 20000,
+        options: [{ kind: 'bank_transfer', iban: IBAN }],
+      });
+      expect(Object.keys(body.data as object).sort()).toEqual([
+        'amount',
+        'contactEmails',
+        'currency',
+        'dueOn',
+        'eventName',
+        'name',
+        'options',
+        'outstanding',
+        'reference',
+        'status',
+      ]);
+    });
+
+    it('follows the payment, then the registration', async () => {
+      const { event, token, registration } = await setup();
+      await ask(event, token, [registration]).expect(201);
+      const link = linkIn(sentMail());
+
+      await request()
+        .post(
+          `/api/v1/events/${event.id}/payments/registrations/${registration.id}`,
+        )
+        .send({ amount: 20000, method: 'BANK_TRANSFER', paidOn: '2026-12-01' })
+        .auth(token, { type: 'bearer' })
+        .expect(201);
+      const paid = await page(link).expect(200);
+      expect(paid.body.data).toMatchObject({
+        status: 'SETTLED',
+        amount: 0,
+        options: [],
+      });
+
+      await prisma.registration.update({
+        where: { id: registration.id },
+        data: { status: 'PENDING' },
+      });
+      const closed = await page(link).expect(200);
+      expect(closed.body.data).toMatchObject({ status: 'CLOSED', options: [] });
+
+      await prisma.payment.deleteMany({ where: { eventId: event.id } });
+      await prisma.registration.delete({ where: { id: registration.id } });
+      await page(link).expect(404);
+    });
+
+    it('is not found with a made-up token, or for an archived event', async () => {
+      const { event, token, registration } = await setup();
+      await ask(event, token, [registration]).expect(201);
+      const link = linkIn(sentMail());
+
+      await page(`${link.slice(0, 26)}AAAAAAAAAAAAAAAAAAAAAA`).expect(404);
+
+      await prisma.event.update({
+        where: { id: event.id },
+        data: { archivedAt: new Date() },
+      });
+      await page(link).expect(404);
     });
   });
 

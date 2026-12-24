@@ -9,6 +9,7 @@ export default {
       sensitive: 'modifié',
     },
     payment: {
+      payPage: 'Ouvrir la page de paiement',
       bankTransfer: 'Virement bancaire',
       holder: 'Titulaire du compte',
       iban: 'IBAN',

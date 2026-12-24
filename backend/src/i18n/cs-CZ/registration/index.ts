@@ -8,6 +8,7 @@ export default {
       sensitive: 'změněno',
     },
     payment: {
+      payPage: 'Otevřít platební stránku',
       bankTransfer: 'Bankovní převod',
       holder: 'Majitel účtu',
       iban: 'IBAN',

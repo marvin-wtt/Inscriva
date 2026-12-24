@@ -1,6 +1,7 @@
 # Payment requests and reminders
 
-> Status: proposed, not implemented. Phase 3 of [payments](payments.md#phases).
+> Status: requests, reminders and the pay page are implemented; providers
+> (phase 4) are not. Phase 3 of [payments](payments.md#phases).
 
 Asking accepted registrations to pay, and reminding those who haven't. Each
 group's fees already land in a [fund](finances.md#funds), and an account fund
@@ -40,9 +41,10 @@ type PaymentOption =
   the group's `FinanceFeeFund`. A registration without a group, or a group
   without a fee fund, falls back to the first active fund. Archiving a fund
   hands its groups on, so the resolved fund is always active.
-  - An **account with an IBAN** gives `bank_transfer`.
-  - A **cash box** gives `cash`: pay at check-in.
-  - An **account without an IBAN** gives nothing.
+  - The event chooses its **methods** (`PaymentCollection.methods`), for every
+    group; until then they follow the kinds of its fee funds.
+  - `bank_transfer` needs an **account with an IBAN** as the group's fund.
+  - `cash` (pay at check-in) is offered whatever the fund.
 - **No options, no payment mail.** A request that can't say how to pay helps
   nobody, so neither the job nor a manager sends `payment_requested` or
   `payment_reminder` to a registration whose list is empty:
@@ -172,6 +174,7 @@ brackets:
 
 | Setting                | Meaning                                                    |
 | ---------------------- | ---------------------------------------------------------- |
+| `methods`              | the ways to pay offered [what the fee funds can take]      |
 | `autoRequests`         | request payment at acceptance [off]                        |
 | `dueRule`              | `AFTER_REQUEST`, `FIXED_DATE` or `BEFORE_START` [first]    |
 | `dueDays`              | days after the request, or before the start [14]           |
@@ -245,13 +248,14 @@ outstanding one. `registration_fee` realtime updates carry the request state.
 
 ## UI
 
-- **Payment requests dialog** (a button beside _Fee funds_ in the income tab,
-  since finances have no settings page): the timing table above, with the two
-  switches (automatic requests, automatic reminders) on top and their settings
-  shown once each is on. A **preview per group** shows its fund and what the
+- **Payment settings page** (_Settings → Payments_, for those holding
+  `event.payments.request`, also linked beside _Fee funds_ in the income tab):
+  the timing table above, in a section for requests and one for reminders, whose
+  settings show once it is on. A **preview per group** shows its fund and what the
   mail will say, e.g. "Bank transfer to DE89 … 3000 (Verein e.V.)", "Cash at the
-  event", or a warning "No bank details: this group can't be asked to pay until
-  you add them to _Shared funds_", linked to the fund. It also links to the two
+  event", or a warning that the group's fund has no bank details. Beside it,
+  _Change fund_ opens the _Fee funds_ dialog (another fund, or a new one), and
+  _Add bank details_ the current fund. It also links to the two
   templates and says whether each is active, and warns when a switch is on but
   its template is missing or paused, since nothing would be sent.
 - **Fees view**: the row shows "requested 3 Jan, due 17 Jan", "deposit €100
@@ -271,15 +275,19 @@ outstanding one. `registration_fee` realtime updates carry the request state.
   requested" item: with manual as the default it would fire for every paid
   event, including those that collect another way.
 
-## Pay page (phase 3b, optional before providers)
+## Pay page (phase 3b)
 
-`/pay/:token`: a public page per request, linked as `a pay link`. It shows the
+`/pay/:token`: a public page per request, linked from its mails. It shows the
 event, the name, what is open, the due date, and the options. A transfer also
 gets an **EPC QR code (GiroCode)**, which most European banking apps can scan.
 
-- The token is random (≥ 128 bits) and only its hash is stored. It shows nothing
-  beyond the fees projection's name and amounts and authorizes nothing else. It
-  dies with the request.
+- The token is the request's id with a 128-bit signature of it
+  (`payment-link.ts`), so nothing is stored and every reminder carries the same
+  link. It shows nothing beyond the fees projection's name and amounts and
+  authorizes nothing else. It dies with the request.
+- The page shows where the registration's payment stands **now**, whichever
+  request its link came with: open, settled or closed (no longer accepted).
+- `{{ payment.instructions }}` ends with the link once there is a request.
 - **This is where providers attach.** In phase 4, "Pay online" creates the
   checkout when clicked and redirects to it. Mails link to the pay page, never
   to a checkout URL, because a checkout expires in hours while a reminder goes

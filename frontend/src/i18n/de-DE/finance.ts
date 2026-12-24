@@ -371,6 +371,7 @@ export default {
     },
     request: {
       none: 'Noch nicht angefordert',
+      noOptions: 'keine Zahlungsangaben',
       requested: 'Angefordert, fällig am {due}',
       deposit: 'Anzahlung von {amount} angefordert, fällig am {due}',
       rest: 'Anzahlung bezahlt, Rest nicht angefordert',

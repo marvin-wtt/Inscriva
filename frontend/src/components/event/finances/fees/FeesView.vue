@@ -163,18 +163,19 @@
               <payment-status-chip :status="fee.balance.status" />
             </q-item-label>
             <q-item-label
-              v-if="feeRequest.describe(fee)"
+              v-if="requestLine(fee)"
               caption
               class="ellipsis"
               :class="
                 feeRequest.state(fee).overdue ||
-                feeRequest.state(fee).current?.bounced
+                feeRequest.state(fee).current?.bounced ||
+                feeRequest.lacksOptions(fee)
                   ? 'text-warning'
                   : undefined
               "
               data-test="fee-request-state"
             >
-              {{ feeRequest.describe(fee) }}
+              {{ requestLine(fee) }}
             </q-item-label>
           </q-item-section>
           <q-item-section side>
@@ -288,6 +289,7 @@ const canRequest = feeRequest.canRequest;
 
 // Started here, not awaited: the store flags itself loading first.
 void feeStore.fetchData();
+void feeStore.fetchCollection();
 
 const loading = computed(() => feeStore.isLoading);
 const wide = computed(() => quasar.screen.gt.xs);
@@ -388,6 +390,17 @@ const shown = computed(() =>
     descending.value,
   ),
 );
+
+// Missing payment details matter once someone means to ask: never a nag for
+// events that collect another way.
+function requestLine(fee: RegistrationFee): string | null {
+  return (
+    feeRequest.describe(fee) ??
+    (filter.value === 'notRequested' && feeRequest.lacksOptions(fee)
+      ? t('finance.fee.request.noOptions')
+      : null)
+  );
+}
 
 // What still needs doing for this registration, if anything.
 function sideAmount(fee: RegistrationFee): string {

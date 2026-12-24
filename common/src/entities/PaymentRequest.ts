@@ -17,6 +17,8 @@ export type PaymentDueRule = (typeof PAYMENT_DUE_RULES)[number];
  * manual requests.
  */
 export interface PaymentCollectionSettings {
+  /** The ways to pay a request offers, for every group; at least one. */
+  methods: PaymentOptionKind[];
   /** Requests a registration when it is accepted, beside its confirmation. */
   autoRequests: boolean;
   dueRule: PaymentDueRule;
@@ -35,24 +37,31 @@ export interface PaymentCollectionSettings {
 
 export type PaymentCollectionUpdateData = Partial<PaymentCollectionSettings>;
 
-/** One way to pay, worked out from a group's fee fund. */
-export type PaymentOption =
-  | {
-      kind: 'bank_transfer';
-      holder: string | null;
-      iban: string;
-      bic: string | null;
-    }
-  | { kind: 'cash' };
+/** The ways to pay an event can offer, in the order they are printed. */
+export const PAYMENT_OPTION_KINDS = ['bank_transfer', 'cash'] as const;
+export type PaymentOptionKind = (typeof PAYMENT_OPTION_KINDS)[number];
 
-/** A group's fee fund and what a request to it would offer. */
+/** Where a transfer goes. */
+export interface PaymentBankAccount {
+  holder: string | null;
+  iban: string;
+  bic: string | null;
+}
+
+/** One way to pay, worked out from the event's methods and a group's fund. */
+export type PaymentOption =
+  ({ kind: 'bank_transfer' } & PaymentBankAccount) | { kind: 'cash' };
+
+/** A group's fee fund and the account it can be paid into. */
 export interface PaymentCollectionGroup {
   /** The group's country code; `null` for an event without groups. */
   group: string | null;
   fundId: string;
   fundName: Translatable;
-  /** Empty: the group can't be asked to pay. */
-  options: PaymentOption[];
+  /** A cash box takes no transfers. */
+  cashBox: boolean;
+  /** `null` for a cash box, or an account without its IBAN. */
+  bankAccount: PaymentBankAccount | null;
 }
 
 export interface PaymentCollection {
@@ -107,4 +116,30 @@ export interface PaymentRequestResult {
 
 export interface PaymentDueDateUpdateData {
   dueOn: string;
+}
+
+/**
+ * Where a payment link leads. `SETTLED`: nothing asked for is open, though a
+ * rest may follow a deposit. `CLOSED`: the registration no longer pays.
+ */
+export type PaymentPageStatus = 'OPEN' | 'SETTLED' | 'CLOSED';
+
+/** What a payment link shows, to whoever holds it: no more than its mail said. */
+export interface PaymentPage {
+  status: PaymentPageStatus;
+  eventName: Translatable;
+  /** Answers questions about the payment. */
+  contactEmails: string[];
+  /** Whose registration it is. */
+  name: string;
+  reference: string;
+  currency: string;
+  /** Minor units still open of what was asked for. */
+  amount: number;
+  /** Minor units open in total. */
+  outstanding: number;
+  /** `YYYY-MM-DD`. */
+  dueOn: string;
+  /** Worked out when the page is opened; empty unless `OPEN`. */
+  options: PaymentOption[];
 }

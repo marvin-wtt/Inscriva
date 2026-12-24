@@ -975,6 +975,10 @@ model PaymentCollection {
   eventId              String         @id @map("event_id") @db.Char(26)
   // Requests a registration when it is accepted, beside its confirmation.
   autoRequests         Boolean        @default(false) @map("auto_requests")
+  // The ways to pay a request offers; null until chosen, then what the fee
+  // funds can take.
+  /// ![PaymentOptionKind[]]
+  methods              Json?          @db.Json
   dueRule              PaymentDueRule @default(AFTER_REQUEST) @map("due_rule")
   dueDays              Int            @default(14) @map("due_days") @db.UnsignedSmallInt
   dueDate              String?        @map("due_date") @db.Char(10)

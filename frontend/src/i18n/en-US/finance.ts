@@ -369,6 +369,7 @@ export default {
     },
     request: {
       none: 'Not requested yet',
+      noOptions: 'no payment details',
       requested: 'Requested, due {due}',
       deposit: 'Deposit of {amount} requested, due {due}',
       rest: 'Deposit paid, rest not requested',

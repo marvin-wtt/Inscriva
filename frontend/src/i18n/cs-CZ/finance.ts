@@ -369,6 +369,7 @@ export default {
     },
     request: {
       none: 'Zatím nevyžádáno',
+      noOptions: 'chybí platební údaje',
       requested: 'Vyžádáno, splatné {due}',
       deposit: 'Vyžádána záloha {amount}, splatná {due}',
       rest: 'Záloha zaplacena, doplatek nevyžádán',

@@ -2,6 +2,7 @@ import httpStatus from 'http-status';
 import type { Request, Response } from 'express';
 import { inject, injectable } from 'inversify';
 import { BaseController } from '#core/base/BaseController';
+import ApiError from '#core/router/ApiError';
 import { RealtimeService } from '#core/realtime/RealtimeService';
 import { PaymentRequestService } from '#app/paymentRequest/payment-request.service';
 import validator from '#app/paymentRequest/payment-request.validation';
@@ -35,6 +36,19 @@ export class PaymentRequestController extends BaseController {
     res.json({
       data: await this.paymentRequestService.getCollection(event),
     });
+  }
+
+  /** Public: the link's token is all it takes, and it shows only its payment. */
+  async showPaymentPage(req: Request, res: Response) {
+    const {
+      params: { token },
+    } = await req.validate(validator.showPaymentPage);
+    const page = await this.paymentRequestService.getPaymentPage(token);
+    if (!page) {
+      throw new ApiError(httpStatus.NOT_FOUND, 'Payment link not found');
+    }
+
+    res.set('Cache-Control', 'no-store').json({ data: page });
   }
 
   async store(req: Request, res: Response) {

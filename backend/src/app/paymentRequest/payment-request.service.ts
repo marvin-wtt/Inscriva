@@ -7,12 +7,19 @@ import type {
   Prisma,
   Registration,
 } from '#generated/prisma/client';
+import type { AppConfig } from '#config';
 import { BaseService } from '#core/base/BaseService';
+import { Config } from '#core/ioc/decorators';
 import ApiError from '#core/router/ApiError';
 import logger from '#core/logger';
+import { eventContactFor } from '#app/event/event.util';
 import { AuditService } from '#app/audit/audit.service';
 import { paymentAuditEntry } from '#app/payment/payment.audit';
 import { PaymentOptionResolver } from '#app/paymentRequest/payment-options';
+import {
+  paymentLinkToken,
+  readPaymentLinkToken,
+} from '#app/paymentRequest/payment-link';
 import { latestMailBounced } from '#app/paymentRequest/payment-request.bounce';
 import { PAYMENT_REQUEST_TRIGGERS } from '#app/paymentRequest/payment-request.triggers';
 import { loadMessageTemplate } from '#app/registration/messages/renderable-message';
@@ -27,6 +34,7 @@ import {
   paymentBalance,
   requestedOpen,
 } from '@inscriva/common/domain/payment';
+import { generateWebUrl } from '#utils/url';
 import { eventGroup } from '@inscriva/common/domain/event';
 import {
   currentDateInTimeZone,
@@ -40,6 +48,8 @@ import type {
   PaymentCollectionUpdateData,
   PaymentDeposit,
   PaymentOption,
+  PaymentOptionKind,
+  PaymentPage,
   PaymentRequestCreateData,
   PaymentRequestResult,
   PaymentRequestSkipReason,
@@ -50,6 +60,7 @@ const REMINDER_HOURS = { from: 9, until: 20 };
 
 const DEFAULT_ROW = {
   autoRequests: false,
+  methods: null,
   dueRule: 'AFTER_REQUEST',
   dueDays: 14,
   dueDate: null,
@@ -83,15 +94,17 @@ type MailBlock = Exclude<PaymentRequestSkipReason, 'FAILED'>;
 const REMINDER_BLOCKED: Record<MailBlock, string> = {
   NOT_ACCEPTED: 'The registration is not accepted.',
   NOTHING_OPEN: 'Nothing the request asked for is open.',
-  NO_PAYMENT_OPTIONS: 'The group’s fund has no payment details.',
+  NO_PAYMENT_OPTIONS: 'The group has no way to pay.',
   NO_EMAIL: 'The registration has no email address.',
   NO_TEMPLATE: 'The reminder’s email template is missing or paused.',
 };
 
 export function collectionSettings(
   row: CollectionRow,
+  methods: PaymentOptionKind[],
 ): PaymentCollectionSettings {
   return {
+    methods,
     autoRequests: row.autoRequests,
     dueRule: row.dueRule,
     dueDays: row.dueDays,
@@ -112,6 +125,7 @@ export function collectionSettings(
 @injectable()
 export class PaymentRequestService extends BaseService {
   constructor(
+    @Config() private readonly config: AppConfig,
     @inject(AuditService) private readonly audit: AuditService,
     @inject(PaymentOptionResolver)
     private readonly options: PaymentOptionResolver,
@@ -123,9 +137,11 @@ export class PaymentRequestService extends BaseService {
     id: string;
     countries: string[];
   }): Promise<PaymentCollection> {
+    const { groups, methods } = await this.options.forEvent(event);
+
     return {
-      settings: collectionSettings(await this.collectionRow(event.id)),
-      groups: await this.options.forEvent(event),
+      settings: collectionSettings(await this.collectionRow(event.id), methods),
+      groups,
     };
   }
 
@@ -175,7 +191,7 @@ export class PaymentRequestService extends BaseService {
       where: { eventId: event.id, id: { in: data.registrationIds } },
       include: requestInclude,
     });
-    const optionsFor = this.options.forGroups(event.id);
+    const optionsFor = this.options.forGroups(event);
     const result: PaymentRequestResult = { requested: [], skipped: [] };
 
     for (const registration of registrations) {
@@ -226,7 +242,7 @@ export class PaymentRequestService extends BaseService {
 
       const reason = await this.requestOne(event, registration, {
         settings,
-        optionsFor: this.options.forGroups(event.id),
+        optionsFor: this.options.forGroups(event),
         createdByUserId: null,
       });
 
@@ -258,7 +274,7 @@ export class PaymentRequestService extends BaseService {
     const mail = await this.paymentMail(event, registration, {
       trigger: PaymentReminderMessage.trigger,
       open,
-      optionsFor: this.options.forGroups(event.id),
+      optionsFor: this.options.forGroups(event),
     });
     if ('block' in mail) {
       throw new ApiError(httpStatus.CONFLICT, REMINDER_BLOCKED[mail.block]);
@@ -308,6 +324,71 @@ export class PaymentRequestService extends BaseService {
   }
 
   /**
+   * What a payment link shows: where the registration's payment stands now,
+   * whichever request the link was sent with. `null` for a link that leads
+   * nowhere, or no longer does.
+   */
+  async getPaymentPage(token: string): Promise<PaymentPage | null> {
+    const requestId = readPaymentLinkToken(
+      token,
+      this.config.totp.recoveryCodeSecret,
+    );
+    const linked = requestId
+      ? await this.prisma.paymentRequest.findUnique({
+          where: { id: requestId },
+          select: {
+            registration: { include: { ...requestInclude, event: true } },
+          },
+        })
+      : null;
+    const registration = linked?.registration;
+    const current = registration?.paymentRequests.at(-1);
+    if (
+      !registration ||
+      !current ||
+      !(await this.mayMail(registration.event))
+    ) {
+      return null;
+    }
+
+    const { event } = registration;
+    const contact = eventContactFor(event, registration);
+    const balance = balanceOf(event, registration);
+    const open = requestedOpen(registration.paymentRequests, balance);
+    const status =
+      registration.status !== 'ACCEPTED'
+        ? 'CLOSED'
+        : open > 0
+          ? 'OPEN'
+          : 'SETTLED';
+
+    return {
+      status,
+      eventName: event.name,
+      contactEmails: [contact.to].flat(),
+      name: [registration.firstName, registration.lastName]
+        .filter(Boolean)
+        .join(' '),
+      reference: registration.paymentReference,
+      currency: balance.currency,
+      amount: status === 'OPEN' ? open : 0,
+      outstanding: status === 'CLOSED' ? 0 : balance.outstanding,
+      dueOn: current.dueOn,
+      options:
+        status === 'OPEN'
+          ? await this.options.forGroups(event)(contact.group)
+          : [],
+    };
+  }
+
+  /** The page a mail about this request links to. */
+  private payUrl(request: Pick<PaymentRequest, 'id'>): string {
+    return generateWebUrl('payment', {
+      token: paymentLinkToken(request.id, this.config.totp.recoveryCodeSecret),
+    });
+  }
+
+  /**
    * The payment block of the confirmations: what is open and how to pay.
    * `undefined` when nothing is owed.
    */
@@ -337,9 +418,10 @@ export class PaymentRequestService extends BaseService {
       requested: current ? open : null,
       dueOn: current?.dueOn ?? null,
       reminderNumber: null,
-      options: await this.options.forGroups(event.id)(
+      options: await this.options.forGroups(event)(
         eventGroup(event, full.group),
       ),
+      payUrl: current ? this.payUrl(current) : null,
     };
   }
 
@@ -403,7 +485,7 @@ export class PaymentRequestService extends BaseService {
       },
       include: requestInclude,
     });
-    const optionsFor = this.options.forGroups(event.id);
+    const optionsFor = this.options.forGroups(event);
     const templates = new Map<string | null, Promise<boolean>>();
     const hasTemplate = (group: string | null) => {
       let found = templates.get(group);
@@ -598,6 +680,7 @@ export class PaymentRequestService extends BaseService {
             dueOn,
             reminderNumber: null,
             options: mail.options,
+            payUrl: this.payUrl(request),
           },
         },
       );
@@ -659,6 +742,7 @@ export class PaymentRequestService extends BaseService {
             dueOn: current.dueOn,
             reminderNumber: claimed.reminderCount,
             options: input.options,
+            payUrl: this.payUrl(current),
           },
         },
       );

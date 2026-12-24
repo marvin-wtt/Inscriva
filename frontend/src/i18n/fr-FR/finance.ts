@@ -372,6 +372,7 @@ export default {
     },
     request: {
       none: 'Pas encore demandé',
+      noOptions: 'aucune coordonnée de paiement',
       requested: 'Demandé, échéance le {due}',
       deposit: 'Acompte de {amount} demandé, échéance le {due}',
       rest: 'Acompte payé, solde non demandé',

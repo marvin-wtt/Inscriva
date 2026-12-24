@@ -2,6 +2,7 @@ import type { AppModule, AppRouter, BindOptions } from '#core/base/AppModule';
 import type { JobScheduler } from '#core/scheduler/JobScheduler';
 import type { ScopedPermissions } from '@inscriva/common/permissions';
 import { resolve } from '#core/ioc/container';
+import { PaymentPageRouter } from '#app/paymentRequest/payment-page.routes';
 import { PaymentOptionResolver } from '#app/paymentRequest/payment-options';
 import { PaymentRequestService } from '#app/paymentRequest/payment-request.service';
 import { PaymentRequestController } from '#app/paymentRequest/payment-request.controller';
@@ -18,6 +19,7 @@ export class PaymentRequestModule implements AppModule {
     options.bind(PaymentRequestService).toSelf().inSingletonScope();
     options.bind(PaymentRequestController).toSelf().inSingletonScope();
     options.bind(PaymentRequestRouter).toSelf().inSingletonScope();
+    options.bind(PaymentPageRouter).toSelf().inSingletonScope();
   }
 
   registerApiRoutes(router: AppRouter): void {
@@ -25,6 +27,7 @@ export class PaymentRequestModule implements AppModule {
       '/events/:eventId/payment-requests',
       resolve(PaymentRequestRouter),
     );
+    router.useRouter('/payment-pages', resolve(PaymentPageRouter));
   }
 
   registerJobs(scheduler: JobScheduler): void {

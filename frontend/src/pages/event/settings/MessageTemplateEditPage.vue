@@ -559,7 +559,7 @@ template:
     description: 'Triggered when a registration is canceled.'
   payment_requested:
     label: 'Payment requested'
-    description: 'Sent when payment is requested, by hand or on acceptance if turned on in the payment request settings. Only goes out with payment details.'
+    description: 'Sent when payment is requested, by hand or on acceptance if turned on under Settings → Payments. Only goes out with payment details.'
   payment_reminder:
     label: 'Payment reminder'
     description: 'Sent when a requested payment is overdue, by hand or automatically if turned on.'
@@ -630,7 +630,7 @@ template:
     description: 'Wird ausgelöst, wenn eine Anmeldung storniert wird.'
   payment_requested:
     label: 'Zahlung angefordert'
-    description: 'Wird gesendet, wenn eine Zahlung angefordert wird, von Hand oder bei Annahme, wenn das in den Einstellungen zu Zahlungsaufforderungen eingeschaltet ist. Geht nur mit Zahlungsangaben raus.'
+    description: 'Wird gesendet, wenn eine Zahlung angefordert wird, von Hand oder bei Annahme, wenn das unter Einstellungen → Zahlungen eingeschaltet ist. Geht nur mit Zahlungsangaben raus.'
   payment_reminder:
     label: 'Zahlungserinnerung'
     description: 'Wird gesendet, wenn eine angeforderte Zahlung überfällig ist, von Hand oder automatisch, wenn eingeschaltet.'
@@ -701,7 +701,7 @@ template:
     description: "Déclenché lorsque l'inscription est annulée."
   payment_requested:
     label: 'Paiement demandé'
-    description: 'Envoyé lorsque le paiement est demandé, à la main ou à l’acceptation si activé dans les paramètres des demandes de paiement. Seulement avec des coordonnées de paiement.'
+    description: 'Envoyé lorsque le paiement est demandé, à la main ou à l’acceptation si activé sous Paramètres → Paiements. Seulement avec des coordonnées de paiement.'
   payment_reminder:
     label: 'Rappel de paiement'
     description: 'Envoyé lorsqu’un paiement demandé est en retard, à la main ou automatiquement si activé.'
@@ -772,7 +772,7 @@ template:
     description: 'Wyzwalane, gdy rejestracja zostaje anulowana.'
   payment_requested:
     label: 'Prośba o płatność'
-    description: 'Wysyłane przy prośbie o płatność, ręcznie lub po akceptacji, jeśli włączono to w ustawieniach próśb o płatność. Tylko z danymi do płatności.'
+    description: 'Wysyłane przy prośbie o płatność, ręcznie lub po akceptacji, jeśli włączono to w Ustawienia → Płatności. Tylko z danymi do płatności.'
   payment_reminder:
     label: 'Przypomnienie o płatności'
     description: 'Wysyłane, gdy płatność, o którą poproszono, jest zaległa, ręcznie lub automatycznie, jeśli włączono.'
@@ -843,7 +843,7 @@ template:
     description: 'Spouští se, když je registrace zrušena.'
   payment_requested:
     label: 'Platba vyžádána'
-    description: 'Odesílá se při vyžádání platby, ručně nebo při přijetí, pokud je to zapnuto v nastavení výzev k platbě. Jen s platebními údaji.'
+    description: 'Odesílá se při vyžádání platby, ručně nebo při přijetí, pokud je to zapnuto v Nastavení → Platby. Jen s platebními údaji.'
   payment_reminder:
     label: 'Upomínka platby'
     description: 'Odesílá se, když je vyžádaná platba po splatnosti, ručně nebo automaticky, pokud je zapnuto.'

@@ -4,6 +4,7 @@ import { FINANCE_AMOUNT } from '#app/expense/expense.validation';
 import {
   MAX_BULK_PAYMENT_REQUESTS,
   PAYMENT_DUE_RULES,
+  PAYMENT_OPTION_KINDS,
   type PaymentCollectionUpdateData,
   type PaymentDueDateUpdateData,
   type PaymentRequestCreateData,
@@ -23,6 +24,10 @@ const updateCollection = z.object({
   params: eventParams,
   body: z
     .object({
+      methods: z
+        .array(z.enum(PAYMENT_OPTION_KINDS))
+        .min(1)
+        .refine((methods) => new Set(methods).size === methods.length),
       autoRequests: z.boolean(),
       dueRule: z.enum(PAYMENT_DUE_RULES),
       dueDays: DAYS,
@@ -59,7 +64,12 @@ const updateDueDate = z.object({
   }) satisfies ZodType<PaymentDueDateUpdateData>,
 });
 
+const showPaymentPage = z.object({
+  params: z.object({ token: z.string().max(100) }),
+});
+
 export default {
+  showPaymentPage,
   showCollection,
   updateCollection,
   store,

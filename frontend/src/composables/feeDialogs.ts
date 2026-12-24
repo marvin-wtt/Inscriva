@@ -8,7 +8,6 @@ import PaymentFundDialog from '@/components/event/finances/fees/dialogs/PaymentF
 import FeeFundsDialog from '@/components/event/finances/fees/dialogs/FeeFundsDialog.vue';
 import RequestPaymentDialog from '@/components/event/finances/fees/dialogs/RequestPaymentDialog.vue';
 import PaymentDueDateDialog from '@/components/event/finances/fees/dialogs/PaymentDueDateDialog.vue';
-import PaymentCollectionDialog from '@/components/event/finances/fees/dialogs/PaymentCollectionDialog.vue';
 import { useI18n } from 'vue-i18n';
 import { requestedOpen } from '@inscriva/common/domain/payment';
 import { useFeeStore } from '@/stores/fee-store';
@@ -106,11 +105,6 @@ export function useFeeDialogs() {
     quasar.dialog({ component: PaymentDueDateDialog, componentProps: { fee } });
   }
 
-  /** How the event asks for payment: automation, due dates, reminders. */
-  function collection() {
-    quasar.dialog({ component: PaymentCollectionDialog });
-  }
-
   function remind(fee: RegistrationFee) {
     const open = requestedOpen(fee.requests, fee.balance);
     quasar
@@ -139,7 +133,6 @@ export function useFeeDialogs() {
   return {
     request,
     dueDate,
-    collection,
     remind,
     details,
     record,

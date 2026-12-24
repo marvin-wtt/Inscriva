@@ -2,6 +2,7 @@
 CREATE TABLE `payment_collections` (
     `event_id` CHAR(26) NOT NULL,
     `auto_requests` BOOLEAN NOT NULL DEFAULT false,
+    `methods` JSON NULL,
     `due_rule` ENUM('AFTER_REQUEST', 'FIXED_DATE', 'BEFORE_START') NOT NULL DEFAULT 'AFTER_REQUEST',
     `due_days` SMALLINT UNSIGNED NOT NULL DEFAULT 14,
     `due_date` CHAR(10) NULL,

@@ -370,6 +370,7 @@ export default {
     },
     request: {
       none: 'Jeszcze nie poproszono',
+      noOptions: 'brak danych do płatności',
       requested: 'Poproszono, termin {due}',
       deposit: 'Poproszono o zaliczkę {amount}, termin {due}',
       rest: 'Zaliczka zapłacona, reszty nie poproszono',

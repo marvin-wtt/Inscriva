@@ -62,15 +62,23 @@ once. You set the due date and can ask for a **deposit**, a fixed amount or a
 share of the fee, and request the rest later. Each gets the _Payment requested_
 [email](./automated-emails) with how to pay.
 
-How to pay comes from the group's [fee fund](./finances#funds): a bank transfer
-to its account, or cash at the event for a cash box. **Without bank details no
-payment email is sent**, since it couldn't say how to pay.
+The email also links to a **payment page** with the amount still open, the due
+date and the ways to pay, including a QR code for banking apps when the amount
+is in euros and the account has a holder. It always shows the current state, so
+once a payment is recorded it asks for nothing more. Anyone with the link can
+open it.
 
-**Payment requests** in the income tab sets the default due date and two
-switches, both off by default:
+In _Settings → Payments_ you choose the **ways to pay**: bank transfer, cash at
+the event, or both. A transfer goes to the account of the group's
+[fee fund](./finances#funds). **A group without a way to pay gets no payment
+email**, for example when its account has no bank details. The page warns you, and
+shows which fund each group's fees go to: you can choose another there, or create
+one.
+
+The same page has two switches, both off by default:
 
 - **Request payment on acceptance**: the request goes out right after the
-  confirmation.
+  confirmation, with the due date you set there.
 - **Remind overdue payments**: reminders after the due date, at most as many as
   you set, between 9:00 and 20:00, until paid.
 

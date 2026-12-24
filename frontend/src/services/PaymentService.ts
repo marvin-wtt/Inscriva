@@ -8,6 +8,7 @@ import type {
   PaymentUpdateData,
   PaymentCollection,
   PaymentCollectionUpdateData,
+  PaymentPage,
   PaymentRequestCreateData,
   PaymentRequestResult,
   RegistrationFee,
@@ -174,7 +175,17 @@ export function usePaymentService() {
     );
   }
 
+  /** What a payment link shows; needs no account. */
+  async function fetchPaymentPage(token: string): Promise<PaymentPage> {
+    const response = await api.get(
+      `payment-pages/${encodeURIComponent(token)}/`,
+    );
+
+    return response?.data?.data;
+  }
+
   return {
+    fetchPaymentPage,
     fetchPaymentCollection,
     updatePaymentCollection,
     requestPayment,

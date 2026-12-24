@@ -138,7 +138,9 @@ the "missing receipt file" filter.
 
 Spring Camp and Summer Camp also carry registration fees, rotating over the accepted registrations: paid by transfer,
 a deposit only, unpaid, cash, a transfer paid twice (overpaid), a sibling discount set by hand, and a cancellation
-refunded with a fee kept. Log in as Maria on Spring Camp for the treasurer's view without registration access.
+refunded with a fee kept. Their shared funds have bank details, so payments can be requested: by transfer or cash on
+Spring Camp, by transfer only on Summer Camp. The other events have none, which is what the payment settings warn about.
+Log in as Maria on Spring Camp for the treasurer's view without registration access.
 
 ## Newsletters
 

@@ -16,6 +16,8 @@ export interface InstructionLabels {
   reference: string;
   /** The cash line, with amount and reference already filled in. */
   cash: string;
+  /** Links to the payment page. */
+  payPage: string;
 }
 
 export interface InstructionValues {
@@ -23,6 +25,8 @@ export interface InstructionValues {
   /** Formatted, with its currency. */
   amount: string;
   reference: string;
+  /** The payment page, where there is one. */
+  payUrl: string | null;
 }
 
 const TABLE_STYLE = 'border-collapse:collapse;margin:0 0 1em 0;';
@@ -42,7 +46,10 @@ export function renderInstructionsHtml(
   values: InstructionValues,
   labels: InstructionLabels,
 ): string {
-  return values.options
+  if (values.options.length === 0) {
+    return '';
+  }
+  const options = values.options
     .map((option) => {
       if (option.kind === 'cash') {
         return `<p style="${PARAGRAPH_STYLE}">${escapeHtml(labels.cash)}</p>`;
@@ -59,6 +66,11 @@ export function renderInstructionsHtml(
       return `<p style="${PARAGRAPH_STYLE}"><strong>${escapeHtml(labels.bankTransfer)}</strong></p><table class="payment-instructions" role="presentation" style="${TABLE_STYLE}">${rows}</table>`;
     })
     .join('');
+  const link = values.payUrl
+    ? `<p style="${PARAGRAPH_STYLE}"><a href="${escapeHtml(values.payUrl)}">${escapeHtml(labels.payPage)}</a></p>`
+    : '';
+
+  return options + link;
 }
 
 /** The same block as one plain line, for contexts that cannot carry markup. */
@@ -66,24 +78,30 @@ export function renderInstructionsText(
   values: InstructionValues,
   labels: InstructionLabels,
 ): string {
-  return values.options
-    .map((option) => {
-      if (option.kind === 'cash') {
-        return labels.cash;
-      }
+  if (values.options.length === 0) {
+    return '';
+  }
+  const options = values.options.map((option) => {
+    if (option.kind === 'cash') {
+      return labels.cash;
+    }
 
-      return [
-        labels.bankTransfer,
-        option.holder ? `${labels.holder}: ${option.holder}` : null,
-        `${labels.iban}: ${formatIban(option.iban)}`,
-        option.bic ? `${labels.bic}: ${option.bic}` : null,
-        `${labels.amount}: ${values.amount}`,
-        `${labels.reference}: ${values.reference}`,
-      ]
-        .filter(Boolean)
-        .join(', ');
-    })
-    .join(' / ');
+    return [
+      labels.bankTransfer,
+      option.holder ? `${labels.holder}: ${option.holder}` : null,
+      `${labels.iban}: ${formatIban(option.iban)}`,
+      option.bic ? `${labels.bic}: ${option.bic}` : null,
+      `${labels.amount}: ${values.amount}`,
+      `${labels.reference}: ${values.reference}`,
+    ]
+      .filter(Boolean)
+      .join(', ');
+  });
+
+  return [
+    ...options,
+    ...(values.payUrl ? [`${labels.payPage}: ${values.payUrl}`] : []),
+  ].join(' / ');
 }
 
 /** Puts the block where the template's placeholder landed, like the change list. */

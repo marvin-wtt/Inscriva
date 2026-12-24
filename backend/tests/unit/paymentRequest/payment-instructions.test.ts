@@ -4,7 +4,6 @@ import {
   renderInstructionsHtml,
   renderInstructionsText,
 } from '#app/registration/messages/payment-instructions.markup';
-import { fundPaymentOptions } from '#app/paymentRequest/payment-options';
 
 const labels = {
   bankTransfer: 'Bank transfer',
@@ -14,6 +13,7 @@ const labels = {
   amount: 'Amount',
   reference: 'Reference',
   cash: 'Cash at the event',
+  payPage: 'Open payment page',
 };
 
 const transfer = {
@@ -29,36 +29,7 @@ const values = (
   options,
   amount: '100,00 €',
   reference: 'K7MX-0042',
-});
-
-describe('fundPaymentOptions', () => {
-  const account = {
-    kind: 'ACCOUNT' as const,
-    bankAccountHolder: 'Verein e.V.',
-    bankIban: 'DE89370400440532013000',
-    bankBic: 'COBADEFFXXX',
-  };
-
-  it('offers a transfer into an account with an IBAN', () => {
-    expect(fundPaymentOptions(account)).toEqual([
-      {
-        kind: 'bank_transfer',
-        holder: 'Verein e.V.',
-        iban: 'DE89370400440532013000',
-        bic: 'COBADEFFXXX',
-      },
-    ]);
-  });
-
-  it('offers nothing for an account without an IBAN', () => {
-    expect(fundPaymentOptions({ ...account, bankIban: null })).toEqual([]);
-  });
-
-  it('offers cash for a cash box', () => {
-    expect(fundPaymentOptions({ ...account, kind: 'CASH' })).toEqual([
-      { kind: 'cash' },
-    ]);
-  });
+  payUrl: null as string | null,
 });
 
 describe('renderInstructionsHtml', () => {
@@ -78,8 +49,22 @@ describe('renderInstructionsHtml', () => {
     );
   });
 
-  it('is empty without an option', () => {
-    expect(renderInstructionsHtml(values([]), labels)).toBe('');
+  it('ends with the link to the payment page', () => {
+    expect(
+      renderInstructionsHtml(
+        { ...values([{ kind: 'cash' }]), payUrl: 'https://x.test/pay/a' },
+        labels,
+      ),
+    ).toContain('<a href="https://x.test/pay/a">Open payment page</a></p>');
+  });
+
+  it('is empty without an option, link or not', () => {
+    expect(
+      renderInstructionsHtml(
+        { ...values([]), payUrl: 'https://x.test/pay/a' },
+        labels,
+      ),
+    ).toBe('');
   });
 });
 

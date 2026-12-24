@@ -103,6 +103,11 @@ export interface PaymentDueMessageData {
   reminderNumber: number | null;
   /** Empty when the group's fund offers no way to pay. */
   options: PaymentOption[];
+  /**
+   * The request's payment page; `null` without a request, absent on jobs
+   * queued before it.
+   */
+  payUrl?: string | null;
 }
 
 /** What only some triggers render: the "updated" and "payment" tokens. */
@@ -296,7 +301,12 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
       this.locale(),
     );
     const reference = registration.paymentReference;
-    const values = { options: paymentDue.options, amount, reference };
+    const values = {
+      options: paymentDue.options,
+      amount,
+      reference,
+      payUrl: paymentDue.payUrl ?? null,
+    };
     const labels = {
       bankTransfer: t('registration:email.payment.bankTransfer'),
       holder: t('registration:email.payment.holder'),
@@ -305,6 +315,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
       amount: t('registration:email.payment.amount'),
       reference: t('registration:email.payment.reference'),
       cash: t('registration:email.payment.cash', { amount, reference }),
+      payPage: t('registration:email.payment.payPage'),
     };
 
     return format === 'text'
