@@ -41,18 +41,8 @@
         :key="section.key"
         :icon="section.icon"
         :title="t(`section.${section.key}`)"
+        :count="section.members.length"
       >
-        <template #aside>
-          <q-chip
-            dense
-            square
-            color="surface-container-highest"
-            text-color="on-surface-variant"
-            class="q-ma-none"
-            :label="section.members.length"
-          />
-        </template>
-
         <q-list class="member-list">
           <member-row
             v-for="member in section.members"

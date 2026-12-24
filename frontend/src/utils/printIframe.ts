@@ -7,7 +7,8 @@ export interface PrintIframeOptions<T> {
   widthPx?: number;
   heightPx?: number;
   onError?: (error: string) => void;
-  onAfterPrint?: () => void;
+  /** Receives the print page's `afterPrintDetails`, if it has any. */
+  onAfterPrint?: (details: unknown) => void;
 }
 
 export function openPrintIframe<T>(
@@ -122,7 +123,7 @@ function listenToPrintPage<T>(
         cleanup();
         return;
       case `${messagePrefix}:AFTERPRINT`:
-        onAfterPrint?.();
+        onAfterPrint?.((ev.data as { details?: unknown }).details);
         cleanup();
     }
   };

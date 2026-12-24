@@ -111,3 +111,10 @@ export type TemplatePath<
     : P;
 
 export type RegistrationMessagePath = TemplatePath<RegistrationMessageContext>;
+
+/** The block helpers a template may use. */
+export const TEMPLATE_BLOCK_HELPERS = ['if', 'unless', 'each', 'with'] as const;
+
+/** The comparisons a template may use, as `{{#if (eq role "counselor")}}`. */
+export const TEMPLATE_COMPARISONS = ['eq', 'ne', 'gt', 'lt'] as const;
+export type TemplateComparison = (typeof TEMPLATE_COMPARISONS)[number];

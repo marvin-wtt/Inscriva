@@ -41,6 +41,7 @@
           :placeholder="t('field.subject.placeholder')"
           :rules="[
             (val?: string) => !!val?.trim() || t('field.subject.rule.required'),
+            renderable,
           ]"
           hide-bottom-space
           :dense="false"
@@ -60,6 +61,7 @@
             (val?: string) => !!val || t('field.body.rule.required'),
             (val: string) =>
               val.trim() !== '<p></p>' || t('field.body.rule.required'),
+            renderable,
           ]"
           hide-bottom-space
           :dense="false"
@@ -68,6 +70,23 @@
           rounded
           :style="{ minHeight: '100px' }"
         />
+
+        <q-banner
+          v-if="issues.length > 0"
+          dense
+          class="rounded-lg bg-warning-container text-on-warning-container"
+          data-test="message-template-issues"
+        >
+          <template #avatar>
+            <q-icon name="warning" />
+          </template>
+          <div
+            v-for="issue in issues"
+            :key="issue"
+          >
+            {{ issue }}
+          </div>
+        </q-banner>
 
         <file-input
           v-model="files"
@@ -106,12 +125,15 @@
 import { useDialogPluginComponent } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import { countryName } from '@/utils/countries';
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import RegistrationEmailEditor from '@/components/event/contact/RegistrationEmailEditor.vue';
 import type { EventDetails, ServiceFile } from '@inscriva/common/entities';
+import { isRenderableTemplate } from '@inscriva/common/message-template';
+import { templateCheckerOf } from '@/utils/brokenEmails';
+import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { deepToRaw } from '@/utils/deepToRaw';
 import FileInput, {
   type FileInputModel,
@@ -160,6 +182,19 @@ const message = reactive({
   subject: structuredClone(deepToRaw(subject)),
   body: structuredClone(deepToRaw(body)),
 });
+
+// Refused, as it would never be sent.
+function renderable(value: string): true | string {
+  return (
+    isRenderableTemplate(value) || issueMessage({ code: 'syntax/invalid' })
+  );
+}
+
+// Hints: the form may be the side still to be changed.
+const issueMessage = useMessageTemplateIssueMessage();
+const issues = computed<string[]>(() =>
+  templateCheckerOf(form).check(message).map(issueMessage),
+);
 
 const saving = ref(false);
 

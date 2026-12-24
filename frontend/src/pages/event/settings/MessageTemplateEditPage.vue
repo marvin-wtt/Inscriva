@@ -35,6 +35,17 @@
             class="group-flag q-mr-sm"
           />
           <span class="ellipsis">{{ countryName(group, locale) }}</span>
+          <q-badge
+            v-if="brokenCount(group) > 0"
+            color="warning"
+            rounded
+            floating
+            :label="brokenCount(group)"
+            :data-test="`template-issues-${group}`"
+          />
+          <q-tooltip v-if="brokenCount(group) > 0">
+            {{ t('brokenTemplates', brokenCount(group)) }}
+          </q-tooltip>
         </m-btn>
       </m-btn-group>
 
@@ -45,18 +56,18 @@
       >
         <q-list class="template-list">
           <q-item
-            v-for="{ trigger, template } in rows"
+            v-for="{ trigger, icon, template } in rows"
             :key="trigger"
             :clickable="!!template"
             :aria-label="template ? t('action.edit') : undefined"
             class="template-row rounded-lg"
-            @click="editTemplate(template)"
+            @click="editTemplate(template, icon)"
           >
             <q-item-section avatar>
               <q-avatar
                 size="40px"
                 font-size="20px"
-                :icon="TEMPLATE_ICONS[trigger] ?? 'mail_outline'"
+                :icon
                 :color="
                   template && !template.paused
                     ? 'secondary-container'
@@ -104,6 +115,29 @@
               </q-item-label>
             </q-item-section>
 
+            <q-item-section
+              v-if="issuesOf(template).length > 0"
+              side
+            >
+              <q-icon
+                name="warning"
+                color="warning"
+                size="sm"
+                role="img"
+                :aria-label="issuesOf(template).join('. ')"
+                :data-test="`template-issues-${trigger}`"
+              >
+                <q-tooltip>
+                  <div
+                    v-for="issue in issuesOf(template)"
+                    :key="issue"
+                  >
+                    {{ issue }}
+                  </div>
+                </q-tooltip>
+              </q-icon>
+            </q-item-section>
+
             <q-item-section side>
               <m-btn
                 v-if="
@@ -126,7 +160,7 @@
                       v-if="can('event.message_templates.edit')"
                       clickable
                       v-close-popup
-                      @click="editTemplate(template)"
+                      @click="editTemplate(template, icon)"
                     >
                       <q-item-section avatar>
                         <q-icon
@@ -192,7 +226,7 @@
                 tonal
                 primary
                 no-caps
-                @click="addTemplate(trigger, activeGroup)"
+                @click="addTemplate(trigger, activeGroup, icon)"
               />
             </q-item-section>
           </q-item>
@@ -210,10 +244,13 @@ import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { countryName } from '@/utils/countries';
+import { automatedEmailsOf } from '@/utils/messageTemplates';
 import { useQuasar } from 'quasar';
 import MessageEditDialog from '@/components/event/settings/emails/MessageEditDialog.vue';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import type { MessageTemplate } from '@inscriva/common/entities';
+import { isSent, templateCheckerOf } from '@/utils/brokenEmails';
+import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { useAPIService } from '@/services/APIService';
 import { useResource, useRouteKey } from '@/composables/resource';
 import { usePermissions } from '@/composables/permissions';
@@ -236,30 +273,6 @@ const { can } = usePermissions();
 const { to } = useObjectTranslation();
 
 void Promise.allSettled([eventDetailsStore.fetchData(), load()]);
-
-const TEMPLATE_ICONS: Record<string, string> = {
-  registration_submitted: 'o_assignment_turned_in',
-  registration_confirmed: 'check_circle',
-  registration_waitlisted: 'hourglass_empty',
-  registration_waitlist_accepted: 'verified_user',
-  registration_updated: 'edit',
-  registration_canceled: 'cancel',
-  payment_received: 'o_payments',
-  payment_requested: 'request_quote',
-  payment_reminder: 'notifications_active',
-};
-
-const TEMPLATE_ORDER = [
-  'registration_submitted',
-  'registration_confirmed',
-  'registration_waitlisted',
-  'registration_waitlist_accepted',
-  'registration_updated',
-  'registration_canceled',
-  'payment_requested',
-  'payment_reminder',
-  'payment_received',
-] as const;
 
 const loading = computed<boolean>(() => {
   return isLoading.value || eventDetailsStore.isLoading;
@@ -291,29 +304,62 @@ const activeGroup = computed<string | undefined>(() =>
 
 interface TemplateRow {
   trigger: string;
+  icon: string;
   template: MessageTemplate | undefined;
 }
 
-const rows = computed<TemplateRow[]>(() => {
+const rows = computed<TemplateRow[]>(() =>
+  activeGroup.value ? rowsOf(activeGroup.value) : [],
+);
+
+const issueMessage = useMessageTemplateIssueMessage();
+
+const issues = computed<Map<string, string[]>>(() => {
+  const form = event.value?.form;
+  if (!form || !data.value) {
+    return new Map();
+  }
+
+  const checker = templateCheckerOf(form);
+  return new Map(
+    data.value.map((template) => [
+      template.id,
+      checker.check(template).map(issueMessage),
+    ]),
+  );
+});
+
+function issuesOf(template: MessageTemplate | undefined): string[] {
+  return (template && issues.value.get(template.id)) ?? [];
+}
+
+// Only emails that are sent, as the dashboard counts them.
+function brokenCount(group: string): number {
+  return rowsOf(group).filter(
+    ({ template }) =>
+      template &&
+      event.value &&
+      isSent(template, event.value) &&
+      issuesOf(template).length > 0,
+  ).length;
+}
+
+function rowsOf(group: string): TemplateRow[] {
   const values = data.value;
-  const group = activeGroup.value;
-  const confirmationMode = event.value?.confirmationMode;
-  if (!values || !group || !confirmationMode) {
+  if (!values || !event.value) {
     return [];
   }
 
-  return TEMPLATE_ORDER.filter(
-    (trigger) =>
-      confirmationMode === 'MANUAL' || trigger !== 'registration_submitted',
-  ).map((trigger) => ({
+  return automatedEmailsOf(event.value).map(({ trigger, icon }) => ({
     trigger,
+    icon,
     template: values.find(
       (template) => template.trigger === trigger && template.group === group,
     ),
   }));
-});
+}
 
-function addTemplate(trigger: string, group: string) {
+function addTemplate(trigger: string, group: string, icon: string) {
   const event = eventDetailsStore.data;
   if (!event) {
     throw new Error('No event details loaded!');
@@ -327,7 +373,7 @@ function addTemplate(trigger: string, group: string) {
     componentProps: {
       name: t(`template.${trigger}.label`),
       description: t(`template.${trigger}.description`),
-      icon: TEMPLATE_ICONS[trigger],
+      icon,
       trigger,
       group: groups.value.length > 1 ? group : undefined,
       form: event.form,
@@ -357,7 +403,7 @@ function addTemplate(trigger: string, group: string) {
   });
 }
 
-function editTemplate(template: MessageTemplate | undefined) {
+function editTemplate(template: MessageTemplate | undefined, icon: string) {
   if (!template) {
     return;
   }
@@ -372,7 +418,7 @@ function editTemplate(template: MessageTemplate | undefined) {
     componentProps: {
       name: t(`template.${template.trigger}.label`),
       description: t(`template.${template.trigger}.description`),
-      icon: TEMPLATE_ICONS[template.trigger],
+      icon,
       trigger: template.trigger,
       group:
         groups.value.length > 1 ? (template.group ?? undefined) : undefined,
@@ -521,6 +567,8 @@ template:
     label: 'Payment received'
     description: 'Triggered when a payment for a registration is recorded.'
 
+brokenTemplates: 'One email has broken references | {n} emails have broken references'
+
 status:
   notSent: 'No email is sent'
   paused: 'Paused — no email is sent'
@@ -589,6 +637,8 @@ template:
   payment_received:
     label: 'Zahlung eingegangen'
     description: 'Wird ausgelöst, wenn eine Zahlung für eine Anmeldung erfasst wird.'
+
+brokenTemplates: 'Eine E-Mail hat fehlerhafte Verweise | {n} E-Mails haben fehlerhafte Verweise'
 
 status:
   notSent: 'Es wird keine E-Mail gesendet'
@@ -659,6 +709,8 @@ template:
     label: 'Paiement reçu'
     description: "Déclenché lorsqu'un paiement est enregistré pour une inscription."
 
+brokenTemplates: 'Un e-mail contient des références invalides | {n} e-mails contiennent des références invalides'
+
 status:
   notSent: "Aucun e-mail n'est envoyé"
   paused: "En pause — aucun e-mail n'est envoyé"
@@ -728,6 +780,8 @@ template:
     label: 'Płatność otrzymana'
     description: 'Wyzwalane, gdy zostanie zarejestrowana płatność za rejestrację.'
 
+brokenTemplates: 'Jeden e-mail ma błędne odwołania | E-maile z błędnymi odwołaniami: {n}'
+
 status:
   notSent: 'Żaden e-mail nie jest wysyłany'
   paused: 'Wstrzymano — żaden e-mail nie jest wysyłany'
@@ -796,6 +850,8 @@ template:
   payment_received:
     label: 'Platba přijata'
     description: 'Spouští se, když je zaznamenána platba za registraci.'
+
+brokenTemplates: 'Jeden e-mail má chybné odkazy | E-maily s chybnými odkazy: {n}'
 
 status:
   notSent: 'Žádný e-mail se neodesílá'

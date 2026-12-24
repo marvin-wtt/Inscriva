@@ -11,10 +11,12 @@ import {
   type ConditionHelper,
   type ConditionOperator,
 } from './ConditionNode';
+import type { TemplateIssues } from './messageTemplateIssues';
 import type { VariableList } from './VariableNode';
 
 export interface ConditionBlockOptions {
   variables: VariableList;
+  issues: TemplateIssues;
   // Resolves with the path to test, or `undefined` when cancelled.
   pick: () => Promise<string | undefined>;
 }
@@ -349,6 +351,7 @@ export const ConditionElse = Node.create({
     return (props) =>
       conditionView(props, {
         variables: [],
+        issues: () => [],
         pick: () => Promise.resolve(undefined),
       });
   },
@@ -365,6 +368,7 @@ const ConditionBlock = Node.create<ConditionBlockOptions>({
   addOptions() {
     return {
       variables: [] as VariableList,
+      issues: () => [],
       pick: () => Promise.resolve(undefined),
     };
   },

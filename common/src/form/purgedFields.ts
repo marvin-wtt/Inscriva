@@ -1,5 +1,5 @@
 import { SurveyModel, type Question } from 'survey-core';
-import { buildFieldIndex, questionAtPath } from './fields.js';
+import { fieldQuestions, questionsAtPath } from './fields.js';
 import { isSpecialCategory } from './privacyTags.js';
 import { privacyCategoryOf } from './properties/accessors.js';
 import { joinPath, PATH_SEPARATOR } from './answerPaths.js';
@@ -14,11 +14,11 @@ export function specialCategoryFieldTest(
   form: object,
 ): (path: string) => boolean {
   const model = new SurveyModel(form);
-  const index = buildFieldIndex(model);
+  const index = fieldQuestions(model);
   const suffix = model.commentSuffix;
 
-  const isSensitive = (question: Question | undefined) =>
-    !!question && isSpecialCategory(privacyCategoryOf(question));
+  const isSensitive = (question: Question) =>
+    isSpecialCategory(privacyCategoryOf(question));
 
   return (path) => {
     const keys = path.split(PATH_SEPARATOR);
@@ -28,7 +28,7 @@ export function specialCategoryFieldTest(
       const own = key.endsWith(suffix) ? key.slice(0, -suffix.length) : key;
       const prefix = joinPath(...keys.slice(0, i), own);
 
-      return isSensitive(questionAtPath(index, prefix));
+      return questionsAtPath(index, prefix).some(isSensitive);
     });
   };
 }
