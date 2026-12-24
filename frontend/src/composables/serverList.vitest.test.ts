@@ -170,6 +170,46 @@ describe('useServerList', () => {
     expect(api.error.value).toBe('boom');
   });
 
+  it('reports a page error only while no chunk has ever loaded', async () => {
+    const filter = ref<string | undefined>(undefined);
+    const fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('first'))
+      .mockResolvedValueOnce(page(['a'], null))
+      .mockRejectedValueOnce(new Error('filtered'));
+    const { api } = setup(fetch, filter);
+    await settle();
+
+    expect(api.pageError.value).toBe('first');
+
+    api.retry();
+    await settle();
+    expect(api.pageError.value).toBeNull();
+
+    filter.value = 'x';
+    await settle();
+
+    expect(api.error.value).toBe('filtered');
+    expect(api.pageError.value).toBeNull();
+  });
+
+  it('retries a failed chunk and clears the error once it arrives', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(page(['a'], 'a', 2))
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce(page(['b'], null));
+    const { api } = setup(fetch);
+    await settle();
+    await api.loadMore();
+
+    api.retry();
+    await settle();
+
+    expect(api.rows.value).toEqual([{ id: 'a' }, { id: 'b' }]);
+    expect(api.error.value).toBeNull();
+  });
+
   it('runs onReset after a reset load, but not after an append', async () => {
     const onReset = vi.fn();
     const fetch = vi

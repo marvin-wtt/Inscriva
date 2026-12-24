@@ -65,6 +65,8 @@ export function useServerList<TRow, TQuery>(
   const search = ref<string | null>(options.search ?? '');
   const loading = ref<boolean>(false);
   const error = ref<string | null>(null);
+  // Whether a first chunk ever arrived; until then a failure is the page's.
+  const loaded = ref<boolean>(false);
   const total = ref<number>(0);
   const nextCursor = ref<string | null>(null);
 
@@ -83,6 +85,10 @@ export function useServerList<TRow, TQuery>(
   /** Appending onto an already-rendered list. */
   const loadingMore = computed<boolean>(
     () => loading.value && rows.value.length > 0,
+  );
+  /** A failed first load; later failures leave the list on screen. */
+  const pageError = computed<string | null>(() =>
+    loaded.value ? null : error.value,
   );
 
   async function load(cursor: string | undefined): Promise<void> {
@@ -109,6 +115,8 @@ export function useServerList<TRow, TQuery>(
         return;
       }
 
+      error.value = null;
+      loaded.value = true;
       nextCursor.value = meta.nextCursor;
       if (meta.total !== undefined) {
         total.value = meta.total;
@@ -144,6 +152,15 @@ export function useServerList<TRow, TQuery>(
     return load(nextCursor.value);
   }
 
+  /** Repeats what failed: the next chunk if rows are shown, else the list. */
+  function retry(): void {
+    if (rows.value.length > 0) {
+      void loadMore();
+    } else {
+      reload();
+    }
+  }
+
   // Started during setup rather than on mount so `loading` is already set for
   // the first render — otherwise the empty state shows for a frame.
   reload();
@@ -165,10 +182,12 @@ export function useServerList<TRow, TQuery>(
     initialLoading,
     loadingMore,
     error,
+    pageError,
     total,
     hasMore,
     reload,
     loadMore,
+    retry,
     run,
   };
 }

@@ -30,19 +30,6 @@
           round
           text
         />
-        <!-- Placeholder so the switcher keeps the same position whether or not
-             this route has a drawer to open. Same button, so same geometry. -->
-        <m-btn
-          v-else
-          class="invisible"
-          icon="menu"
-          aria-hidden="true"
-          tabindex="-1"
-          disable
-          square
-          round
-          text
-        />
 
         <div class="col app-top-bar__lead">
           <slot

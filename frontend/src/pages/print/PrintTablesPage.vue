@@ -89,14 +89,16 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ResultTablePrint from '@/components/event/table/ResultTablePrint.vue';
-import type { PrintTablesPayload } from '@/components/event/table/PrintTablesPayload';
+import type {
+  PrintTablesPayload,
+  PrintTablesResult,
+} from '@/components/event/table/PrintTablesPayload';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { usePrintPage, waitForStableLayout } from '@/composables/printPage';
 import {
-  assignPageOrientation,
-  LANDSCAPE_CLASS_NAME,
+  fitSheetsToPage,
   printOrientationClass,
-  type PrintOrientation,
+  type SheetFit,
 } from '@/pages/print/pageOrientation';
 import {
   cssString,
@@ -121,22 +123,27 @@ const documentRendered = new Promise<void>((resolve) => {
 });
 
 // Known only once the tables are measured, right before printing.
-const sheetOrientations = ref<PrintOrientation[]>([]);
+const sheetFits = ref<SheetFit[]>([]);
+
+// Below this, the table's text prints smaller than about 6pt.
+const MIN_READABLE_SCALE = 0.6;
 
 const { payload, error } = usePrintPage<PrintTablesPayload>({
   messagePrefix: 'PRINT_TABLES',
   prepare: async () => {
     await documentRendered;
     await waitForStableLayout();
-    assignPageOrientation();
-    sheetOrientations.value = Array.from(
-      document.querySelectorAll('.print-sheet'),
-      (sheet) =>
-        sheet.classList.contains(LANDSCAPE_CLASS_NAME)
-          ? 'landscape'
-          : 'portrait',
-    );
+    sheetFits.value = fitSheetsToPage();
   },
+  afterPrintDetails: (): PrintTablesResult => ({
+    smallTables: (payload.value?.templates ?? []).flatMap((template, i) => {
+      const scale = sheetFits.value[i]?.scale ?? 1;
+
+      return scale < MIN_READABLE_SCALE
+        ? [{ templateId: template.id, scale }]
+        : [];
+    }),
+  }),
 });
 
 const groupLabel = computed<string>(() =>
@@ -172,7 +179,7 @@ usePageStyle(
           { 'bottom-left': cssString(to(template.title)) },
           {
             name: sheetPageName(i),
-            size: `A4 ${sheetOrientations.value[i] ?? 'portrait'}`,
+            size: `A4 ${sheetFits.value[i]?.orientation ?? 'portrait'}`,
           },
         ),
       ),

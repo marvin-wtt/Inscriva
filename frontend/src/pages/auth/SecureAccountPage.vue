@@ -317,8 +317,8 @@ app:
   title: 'Set up your authenticator app'
   description: 'Scan the QR code with your app, then enter the 6-digit code it shows.'
 recovery:
-  title: 'Save your recovery codes'
-  description: 'If you can’t use your passkey or your phone, each of these codes signs you in once.'
+  title: 'In case you lose your device'
+  description: 'Your account is secured. If you can’t use your passkey or your phone one day, these recovery codes get you back in, together with your password.'
 action:
   enable: 'Turn on'
   other: 'Choose another method'
@@ -343,8 +343,8 @@ app:
   title: 'Authenticator-App einrichten'
   description: 'Scanne den QR-Code mit deiner App und gib dann den 6-stelligen Code ein, den sie anzeigt.'
 recovery:
-  title: 'Speichere deine Wiederherstellungscodes'
-  description: 'Kannst du deinen Passkey oder dein Handy nicht verwenden, meldet dich jeder dieser Codes einmal an.'
+  title: 'Falls du dein Gerät verlierst'
+  description: 'Dein Konto ist gesichert. Kannst du deinen Passkey oder dein Handy einmal nicht verwenden, kommst du mit diesen Wiederherstellungscodes und deinem Passwort wieder hinein.'
 action:
   enable: 'Aktivieren'
   other: 'Andere Methode wählen'
@@ -369,8 +369,8 @@ app:
   title: 'Configurer votre application d’authentification'
   description: 'Scannez le code QR avec votre application, puis saisissez le code à 6 chiffres qu’elle affiche.'
 recovery:
-  title: 'Enregistrez vos codes de récupération'
-  description: 'Si vous ne pouvez pas utiliser votre clé d’accès ou votre téléphone, chacun de ces codes vous connecte une fois.'
+  title: 'Si vous perdez votre appareil'
+  description: 'Votre compte est sécurisé. Si un jour vous ne pouvez pas utiliser votre clé d’accès ou votre téléphone, ces codes de récupération et votre mot de passe vous permettront de vous reconnecter.'
 action:
   enable: 'Activer'
   other: 'Choisir une autre méthode'
@@ -395,8 +395,8 @@ app:
   title: 'Skonfiguruj aplikację uwierzytelniającą'
   description: 'Zeskanuj kod QR w aplikacji, a następnie wpisz wyświetlony 6-cyfrowy kod.'
 recovery:
-  title: 'Zapisz kody odzyskiwania'
-  description: 'Jeśli nie możesz użyć klucza dostępu ani telefonu, każdy z tych kodów zaloguje cię jeden raz.'
+  title: 'Na wypadek utraty urządzenia'
+  description: 'Twoje konto jest zabezpieczone. Jeśli kiedyś nie będziesz móc użyć klucza dostępu ani telefonu, zalogujesz się hasłem i jednym z tych kodów odzyskiwania.'
 action:
   enable: 'Włącz'
   other: 'Wybierz inną metodę'
@@ -421,8 +421,8 @@ app:
   title: 'Nastavte ověřovací aplikaci'
   description: 'Naskenujte QR kód v aplikaci a zadejte 6místný kód, který zobrazí.'
 recovery:
-  title: 'Uložte si kódy pro obnovení'
-  description: 'Pokud nemůžete použít přístupový klíč ani telefon, každý z těchto kódů vás jednou přihlásí.'
+  title: 'Pro případ ztráty zařízení'
+  description: 'Váš účet je zabezpečený. Pokud někdy nebudete moci použít přístupový klíč ani telefon, dostanete se zpět pomocí hesla a jednoho z těchto kódů pro obnovení.'
 action:
   enable: 'Zapnout'
   other: 'Zvolit jinou metodu'

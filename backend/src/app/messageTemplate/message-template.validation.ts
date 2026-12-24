@@ -4,6 +4,12 @@ import type {
   MessageTemplateUpdateData,
   MessageTemplateQuery,
 } from '@inscriva/common/entities';
+import { isRenderableTemplate } from '@inscriva/common/message-template';
+
+// One that can't be rendered would fail in the queue: no email, no trace of it.
+const templateText = z
+  .string()
+  .refine(isRenderableTemplate, 'Invalid placeholder or condition');
 
 const show = z.object({
   params: z.object({
@@ -26,8 +32,8 @@ const store = z.object({
   body: z.object({
     group: z.string().length(2),
     trigger: z.string(),
-    subject: z.string(),
-    body: z.string(),
+    subject: templateText,
+    body: templateText,
     priority: z.enum(['low', 'normal', 'high']).optional(),
     attachmentIds: z.array(z.ulid()).optional(),
   }) satisfies ZodType<MessageTemplateCreateData>,
@@ -40,8 +46,8 @@ const update = z.object({
   }),
   body: z
     .object({
-      subject: z.string(),
-      body: z.string(),
+      subject: templateText,
+      body: templateText,
       priority: z.enum(['low', 'normal', 'high']),
       attachmentIds: z.array(z.ulid()),
       paused: z.boolean(),

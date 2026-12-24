@@ -79,6 +79,7 @@ export {
 } from './answerPaths.js';
 export {
   buildFieldIndex,
+  choiceListFields,
   extractFormFields,
   taggedField,
   extractEventDataTypes,

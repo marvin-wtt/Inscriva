@@ -25,18 +25,19 @@
 
     <div class="row items-center q-gutter-x-sm">
       <m-btn
+        :label="t('action.download')"
+        icon="download"
+        color="primary"
+        data-test="recovery-codes-download"
+        tonal
+        @click="onDownload"
+      />
+      <m-btn
         :label="t('action.copy')"
         icon="content_copy"
         color="primary"
         flat
         @click="onCopy"
-      />
-      <m-btn
-        :label="t('action.download')"
-        icon="download"
-        color="primary"
-        flat
-        @click="onDownload"
       />
     </div>
   </div>
@@ -45,6 +46,7 @@
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n';
 import { copyToClipboard, exportFile, useQuasar } from 'quasar';
+import { appName } from '@/utils/appName';
 
 const { codes } = defineProps<{
   codes: string[];
@@ -67,8 +69,21 @@ function onCopy() {
   });
 }
 
+// Found again years later, the file has to explain itself
 function onDownload() {
-  exportFile('recovery-codes.txt', codesAsText(), 'text/plain');
+  const app = appName();
+  const slug = app.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
+  const content = [
+    t('file.title', { app }),
+    window.location.origin,
+    '',
+    t('file.usage'),
+    '',
+    codesAsText(),
+    '',
+  ].join('\n');
+
+  exportFile(`${slug}-recovery-codes.txt`, content, 'text/plain');
 }
 </script>
 
@@ -97,8 +112,10 @@ function onDownload() {
 </style>
 
 <i18n lang="yaml" locale="en">
-warning: "These codes are shown only once. Save them now — you won't be able to
-  see them again. Any previously generated codes are no longer valid."
+warning: 'These codes are shown only once. Download or print them now.'
+file:
+  title: 'Recovery codes for {app}'
+  usage: 'If you can’t use your passkey or your phone: sign in with your email address and password, choose “Use a recovery code instead” and enter one of these codes. Each code works once.'
 action:
   copy: 'Copy'
   download: 'Download'
@@ -107,9 +124,10 @@ notify:
 </i18n>
 
 <i18n lang="yaml" locale="de">
-warning: 'Diese Codes werden nur einmal angezeigt. Speichere sie jetzt – du
-  kannst sie später nicht mehr einsehen. Zuvor generierte Codes sind nicht mehr
-  gültig.'
+warning: 'Diese Codes werden nur einmal angezeigt. Lade sie jetzt herunter oder drucke sie aus.'
+file:
+  title: 'Wiederherstellungscodes für {app}'
+  usage: 'Falls du deinen Passkey oder dein Handy nicht verwenden kannst: Melde dich mit E-Mail-Adresse und Passwort an, wähle „Stattdessen einen Wiederherstellungscode verwenden“ und gib einen dieser Codes ein. Jeder Code funktioniert einmal.'
 action:
   copy: 'Kopieren'
   download: 'Herunterladen'
@@ -118,9 +136,10 @@ notify:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-warning: "Ces codes ne sont affichés qu'une seule fois. Enregistrez-les
-  maintenant : vous ne pourrez plus les voir. Les codes générés précédemment ne
-  sont plus valides."
+warning: 'Ces codes ne sont affichés qu’une seule fois. Téléchargez-les ou imprimez-les maintenant.'
+file:
+  title: 'Codes de récupération pour {app}'
+  usage: 'Si vous ne pouvez pas utiliser votre clé d’accès ou votre téléphone : connectez-vous avec votre adresse e-mail et votre mot de passe, choisissez « Utiliser plutôt un code de récupération » et saisissez l’un de ces codes. Chaque code fonctionne une seule fois.'
 action:
   copy: 'Copier'
   download: 'Télécharger'
@@ -129,8 +148,10 @@ notify:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-warning: 'Te kody są wyświetlane tylko raz. Zapisz je teraz — nie będziesz mógł
-  ich ponownie zobaczyć. Wcześniej wygenerowane kody nie są już ważne.'
+warning: 'Te kody są wyświetlane tylko raz. Pobierz je lub wydrukuj teraz.'
+file:
+  title: 'Kody odzyskiwania do {app}'
+  usage: 'Jeśli nie możesz użyć klucza dostępu ani telefonu: zaloguj się adresem e-mail i hasłem, wybierz „Użyj zamiast tego kodu odzyskiwania” i wpisz jeden z tych kodów. Każdy kod działa jeden raz.'
 action:
   copy: 'Kopiuj'
   download: 'Pobierz'
@@ -139,8 +160,10 @@ notify:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-warning: 'Tyto kódy se zobrazí pouze jednou. Uložte si je nyní — později je již
-  neuvidíte. Dříve vygenerované kódy již nejsou platné.'
+warning: 'Tyto kódy se zobrazí pouze jednou. Stáhněte si je nebo vytiskněte nyní.'
+file:
+  title: 'Kódy pro obnovení pro {app}'
+  usage: 'Pokud nemůžete použít přístupový klíč ani telefon: přihlaste se e-mailovou adresou a heslem, zvolte „Použít místo toho kód pro obnovení“ a zadejte jeden z těchto kódů. Každý kód funguje jednou.'
 action:
   copy: 'Kopírovat'
   download: 'Stáhnout'

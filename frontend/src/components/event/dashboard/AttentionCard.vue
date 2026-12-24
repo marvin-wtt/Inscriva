@@ -83,6 +83,7 @@ import { isOwing } from '@/utils/registrationFee';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import type { EventPhase } from '@/composables/eventPhase';
 import { usePermissions } from '@/composables/permissions';
+import { useBrokenEmails } from '@/composables/brokenEmails';
 import { SurveyModel } from 'survey-core';
 import { formDataCoverage } from '@inscriva/common/form';
 import {
@@ -96,7 +97,7 @@ import {
 // The flags say which features the manager can see.
 const {
   phase,
-  loading = false,
+  loading: pageLoading = false,
   registrations = false,
   files = false,
   rooms = false,
@@ -133,6 +134,11 @@ const uncollectedContacts = computed<number>(() => {
   }
   return formDataCoverage(new SurveyModel(event.form)).missing.length;
 });
+
+// Optional here: if they can't be loaded, the item is left out.
+const { emails: brokenEmails, isLoading: emailsLoading } = useBrokenEmails();
+
+const loading = computed<boolean>(() => pageLoading || emailsLoading.value);
 
 interface AttentionItem {
   key: string;
@@ -218,6 +224,14 @@ const items = computed<AttentionItem[]>(() => {
       icon: 'fact_check',
       route: 'management.event.settings.form',
       shown: can('event.edit'),
+    },
+    {
+      key: 'emails',
+      label: t('item.emails'),
+      count: brokenEmails.value?.length ?? 0,
+      icon: 'mark_email_unread',
+      route: 'management.event.settings.emails',
+      shown: can('event.message_templates.view'),
     },
     {
       key: 'age',
@@ -388,7 +402,8 @@ item:
   waitlist: 'Free places for the waiting list'
   rooms: 'Without a room'
   missing: 'Missing contact details'
-  form: 'Contact details the form does not ask for'
+  form: 'Contact details not in the form'
+  emails: 'Broken automated emails'
   age: 'Age outside event range'
   files: 'Missing files'
   receipts: 'Missing receipts'
@@ -406,7 +421,8 @@ item:
   waitlist: 'Freie Plätze für die Warteliste'
   rooms: 'Ohne Zimmer'
   missing: 'Fehlende Kontaktdaten'
-  form: 'Kontaktdaten, nach denen das Formular nicht fragt'
+  form: 'Kontaktdaten nicht im Formular'
+  emails: 'Fehlerhafte automatische E-Mails'
   age: 'Alter außerhalb des Bereichs'
   files: 'Fehlende Dateien'
   receipts: 'Fehlende Belege'
@@ -424,7 +440,8 @@ item:
   waitlist: 'Places libres pour la liste d’attente'
   rooms: 'Sans chambre'
   missing: 'Coordonnées manquantes'
-  form: 'Coordonnées que le formulaire ne demande pas'
+  form: 'Coordonnées absentes du formulaire'
+  emails: 'E-mails automatiques à corriger'
   age: 'Âge hors de la plage'
   files: 'Fichiers manquants'
   receipts: 'Justificatifs manquants'
@@ -442,7 +459,8 @@ item:
   waitlist: 'Wolne miejsca dla listy oczekujących'
   rooms: 'Bez pokoju'
   missing: 'Brakujące dane kontaktowe'
-  form: 'Dane kontaktowe, o które formularz nie pyta'
+  form: 'Dane kontaktowe spoza formularza'
+  emails: 'Błędne automatyczne e-maile'
   age: 'Wiek poza zakresem'
   files: 'Brakujące pliki'
   receipts: 'Brakujące paragony'
@@ -460,7 +478,8 @@ item:
   waitlist: 'Volná místa pro čekací listinu'
   rooms: 'Bez pokoje'
   missing: 'Chybějící kontaktní údaje'
-  form: 'Kontaktní údaje, na které se formulář neptá'
+  form: 'Kontaktní údaje mimo formulář'
+  emails: 'Chybné automatické e-maily'
   age: 'Věk mimo rozsah'
   files: 'Chybějící soubory'
   receipts: 'Chybějící doklady'

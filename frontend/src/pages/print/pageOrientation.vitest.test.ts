@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  assignPageOrientation,
+  fitSheetsToPage,
   LANDSCAPE_CLASS_NAME,
-  orientationClassForWidth,
+  orientationForWidth,
   PORTRAIT_CLASS_NAME,
   printOrientationClass,
+  scaleForWidth,
+  WRAP_CELL_CLASS_NAME,
 } from '@/pages/print/pageOrientation';
 
 // A4 portrait minus the 12mm @page margins is 186mm ≈ 703px.
@@ -38,27 +40,36 @@ describe('pageOrientation', () => {
     });
   });
 
-  describe('orientationClassForWidth', () => {
+  describe('orientationForWidth', () => {
     it('keeps a table that fits the printable width portrait', () => {
-      expect(orientationClassForWidth(FITS_PORTRAIT_PX)).toBe(
-        PORTRAIT_CLASS_NAME,
-      );
+      expect(orientationForWidth(FITS_PORTRAIT_PX)).toBe('portrait');
     });
 
     it('turns a wider table landscape', () => {
-      expect(orientationClassForWidth(TOO_WIDE_FOR_PORTRAIT_PX)).toBe(
-        LANDSCAPE_CLASS_NAME,
-      );
+      expect(orientationForWidth(TOO_WIDE_FOR_PORTRAIT_PX)).toBe('landscape');
     });
   });
 
-  describe('assignPageOrientation', () => {
+  describe('scaleForWidth', () => {
+    it('never enlarges a table that fits', () => {
+      expect(scaleForWidth(100, 'portrait')).toBe(1);
+      expect(scaleForWidth(TOO_WIDE_FOR_PORTRAIT_PX, 'landscape')).toBe(1);
+    });
+
+    it('shrinks a table to the width of its page', () => {
+      // A4 landscape minus margins is 273mm ≈ 1032px.
+      expect(scaleForWidth(2064, 'landscape')).toBeCloseTo(0.5, 2);
+      expect(scaleForWidth(1406, 'portrait')).toBeCloseTo(0.5, 2);
+    });
+  });
+
+  describe('fitSheetsToPage', () => {
     it.each([PORTRAIT_CLASS_NAME, LANDSCAPE_CLASS_NAME])(
       'does not touch a sheet already set to %s',
       (className) => {
         const sheet = createSheet(className);
 
-        assignPageOrientation();
+        fitSheetsToPage();
 
         expect(sheet.className.split(' ')).toEqual(['print-sheet', className]);
       },
@@ -67,7 +78,7 @@ describe('pageOrientation', () => {
     it('assigns an orientation to a sheet that has none', () => {
       const sheet = createSheet();
 
-      assignPageOrientation();
+      fitSheetsToPage();
 
       expect(
         sheet.classList.contains(PORTRAIT_CLASS_NAME) ||
@@ -79,9 +90,52 @@ describe('pageOrientation', () => {
       const sheet = createSheet();
       sheet.querySelector('table')?.remove();
 
-      assignPageOrientation();
+      fitSheetsToPage();
 
       expect(sheet.classList.contains(PORTRAIT_CLASS_NAME)).toBe(true);
+    });
+
+    // happy-dom has no layout, so the measured widths are stubbed.
+    function stubTableWidth(sheet: HTMLElement, width: number) {
+      const table = sheet.querySelector('table')!;
+      Object.defineProperty(table, 'scrollWidth', { value: width });
+      return table;
+    }
+
+    it('shrinks a table too wide for the orientation it was given', () => {
+      const table = stubTableWidth(createSheet(PORTRAIT_CLASS_NAME), 1406);
+
+      const [fit] = fitSheetsToPage();
+
+      expect(fit?.orientation).toBe('portrait');
+      expect(fit?.scale).toBeCloseTo(0.5, 2);
+      expect(Number(table.style.zoom)).toBeCloseTo(0.5, 2);
+    });
+
+    it('prefers landscape over shrinking when free to choose', () => {
+      const table = stubTableWidth(createSheet(), TOO_WIDE_FOR_PORTRAIT_PX);
+
+      expect(fitSheetsToPage()).toEqual([
+        { orientation: 'landscape', scale: 1 },
+      ]);
+      expect(table.style.zoom).toBeFalsy();
+    });
+
+    it('keeps short wrapping columns at their width and caps long ones', () => {
+      const table = createSheet().querySelector('table')!;
+      const headers = [80, 900].map((width) => {
+        const th = document.createElement('th');
+        th.className = WRAP_CELL_CLASS_NAME;
+        th.getBoundingClientRect = () => ({ width }) as DOMRect;
+        return th;
+      });
+      const thead = document.createElement('thead');
+      thead.append(...headers);
+      table.append(thead);
+
+      fitSheetsToPage();
+
+      expect(headers.map((th) => th.style.minWidth)).toEqual(['80px', '200px']);
     });
   });
 

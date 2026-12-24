@@ -26,8 +26,14 @@
           class="q-py-md"
         >
           <q-item-section avatar>
+            <!-- Unknown until loaded: an active icon would claim it isn't paused. -->
+            <q-skeleton
+              v-if="loading"
+              type="QAvatar"
+              size="40px"
+            />
             <q-avatar
-              v-if="pauseOf(feature)"
+              v-else-if="pauseOf(feature)"
               icon="pause"
               size="40px"
               font-size="22px"

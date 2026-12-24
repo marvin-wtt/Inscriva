@@ -18,11 +18,17 @@ export class RecoveryCodeController extends BaseController {
 
   async generate(req: Request, res: Response) {
     const user = await this.userService.getUserByIdOrFail(req.authUserId());
-    const codes = await this.recoveryCodeService.generate(user.id);
-    await SecurityNoticeMessage.enqueue({
-      user,
-      notice: 'recoveryCodesRegenerated',
-    });
+    const { codes, replaced } = await this.recoveryCodeService.generate(
+      user.id,
+    );
+    // The first codes come with the first second factor, which has its own
+    // notice
+    if (replaced) {
+      await SecurityNoticeMessage.enqueue({
+        user,
+        notice: 'recoveryCodesRegenerated',
+      });
+    }
 
     res.resource(new RecoveryCodesResource(codes));
   }

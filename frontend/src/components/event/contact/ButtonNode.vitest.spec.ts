@@ -65,6 +65,22 @@ describe('EmailButton', () => {
     expect(createEditor(html).getHTML()).toBe(html);
   });
 
+  it('marks a broken variable in its link', () => {
+    editor = new Editor({
+      extensions: [
+        StarterKit,
+        EmailButton.configure({
+          issues: (source) => (source.includes('gone') ? ['No field'] : []),
+        }),
+      ],
+      content: '<a data-button href="https://a.b/{{gone}}">Go</a>',
+    });
+
+    const button = editor.view.dom.querySelector('.email-button');
+    expect(button?.classList.contains('template-issue')).toBe(true);
+    expect(button?.getAttribute('title')).toBe('No field');
+  });
+
   it('inserts a button', () => {
     const instance = createEditor('<p>Hi</p>');
     instance.commands.focus('end');

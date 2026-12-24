@@ -75,7 +75,7 @@
 
 <script lang="ts" setup>
 import { APP_LOCALES } from '@/i18n/locales';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import LocaleTabs from '@/components/common/localization/LocaleTabs.vue';
 import RichTextEditor from '@/components/common/inputs/RichTextEditor.vue';
@@ -148,10 +148,8 @@ const sharedMode = ref<boolean>(isShared(initialContent));
 const shared = ref<string>(initialContent?.[DEFAULT_LOCALE_KEY] ?? '');
 const translations = reactive<Record<string, string>>(toRecord(initialContent));
 
-// The revert target for Reset and the baseline for `isModified`. Distinct from
-// `initialContent` (the prop): the parent fetches documents once and never
-// refreshes them after a save, so the prop would keep pointing at the pre-save
-// content forever — this tracks the actual last-saved state instead.
+// The revert target for Reset and the baseline for `isModified`: the prop is
+// only read at setup, so this tracks the last-saved state instead.
 const baseline = ref<Translatable | null>(initialContent);
 
 // Reset all editor state (mode, shared value, per-locale record) from a stored
@@ -162,15 +160,6 @@ function applyContent(value: Translatable | null): void {
   Object.assign(translations, toRecord(value));
   baseline.value = value;
 }
-
-// The parent fetches both documents together and passes the result down, so
-// re-sync whenever it resolves or reloads (the prop is `null` until then).
-watch(
-  () => initialContent,
-  (value) => {
-    applyContent(value);
-  },
-);
 
 // Carry the current text across a mode switch so toggling never silently drops
 // what was typed. Entering shared mode adopts the active (or first non-empty)

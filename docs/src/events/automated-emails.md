@@ -44,6 +44,18 @@ text editor is the same as for messages; see
 - **Delete** removes it; the step then sends nothing (_No email is sent_), and
   you can add a new one with _Add template_.
 
+## Broken references
+
+When the form changes, an email can refer to a question or choice that no
+longer exists, or to an answer now marked as sensitive, which emails leave
+out. It's still sent, with a gap or the wrong part of a condition. A
+warning marks such emails in the list, and opening one shows what is wrong.
+The dashboard's _Needs attention_ card counts the affected emails until they
+are fixed.
+
+An email with a broken placeholder or an unclosed condition can't be saved, as
+it could never be sent.
+
 ## Which variables you get
 
 Every email can use the registrant's name, contact details, address, form
