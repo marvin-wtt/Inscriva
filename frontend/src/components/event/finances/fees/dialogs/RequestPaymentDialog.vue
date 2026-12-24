@@ -64,6 +64,13 @@
           <div class="text-caption text-on-surface-variant q-px-sm">
             {{ t('depositHint') }}
           </div>
+          <div
+            v-if="asked.length < fees.length"
+            class="text-caption text-on-surface-variant q-px-sm"
+            data-test="request-left-out"
+          >
+            {{ t('leftOut', { n: fees.length - asked.length }) }}
+          </div>
         </template>
 
         <div class="text-caption text-on-surface-variant q-px-sm">
@@ -80,7 +87,7 @@
           @click="onDialogCancel"
         />
         <m-btn
-          :label="t('submit', fees.length)"
+          :label="t('submit', asked.length)"
           :loading="saving"
           :disable="!valid"
           rounded
@@ -112,9 +119,11 @@ import { useFeeStore } from '@/stores/fee-store';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { feeName } from '@/utils/registrationFee';
 
-const { fees } = defineProps<{
+const { fees, bulk = false } = defineProps<{
   /** One registration, or every one a bulk request asks. */
   fees: RegistrationFee[];
+  /** Whether they were picked as a list, not one by one. */
+  bulk?: boolean;
 }>();
 
 defineEmits([...useDialogPluginComponent.emits]);
@@ -128,15 +137,23 @@ const feeStore = useFeeStore();
 const eventStore = useEventDetailsStore();
 void feeStore.fetchCollection();
 
+const asDeposit = ref(false);
+// Deposits add up: in bulk only for those never asked, as the server does it.
+const asked = computed(() =>
+  bulk && asDeposit.value
+    ? fees.filter(({ requests }) => requests.length === 0)
+    : fees,
+);
+
 const today = computed(() =>
   currentDateInTimeZone(eventStore.data?.timezone ?? 'UTC'),
 );
-const currency = computed(() => fees[0]?.balance.currency ?? 'EUR');
+const currency = computed(() => asked.value[0]?.balance.currency ?? 'EUR');
 const subtitle = computed(() => {
-  const [first] = fees;
-  return fees.length === 1 && first
+  const [first] = asked.value;
+  return asked.value.length === 1 && first
     ? `${feeName(first)} · ${first.reference}`
-    : t('count', fees.length);
+    : t('count', asked.value.length);
 });
 
 // Prefilled from the event's settings once they are in; a date picked stays.
@@ -155,7 +172,6 @@ const dueOn = computed<string | null | undefined>({
   },
 });
 
-const asDeposit = ref(false);
 const depositKind = ref<'amount' | 'percent'>(
   fees.length > 1 ? 'percent' : 'amount',
 );
@@ -169,7 +185,7 @@ watch(asDeposit, (on) => {
 
 // One amount means something else in each currency: then only a share.
 const depositKinds = computed(() => [
-  ...(fees.some((fee) => fee.balance.currency !== currency.value)
+  ...(asked.value.some((fee) => fee.balance.currency !== currency.value)
     ? []
     : [{ value: 'amount', label: t('kind.amount') }]),
   { value: 'percent', label: t('kind.percent') },
@@ -188,7 +204,9 @@ const deposit = computed<PaymentDeposit | undefined | null>(() => {
     : null;
 });
 
-const valid = computed(() => !!dueOn.value && deposit.value !== null);
+const valid = computed(
+  () => !!dueOn.value && deposit.value !== null && asked.value.length > 0,
+);
 const saving = ref(false);
 
 async function submit() {
@@ -198,7 +216,7 @@ async function submit() {
   saving.value = true;
   try {
     const result = await feeStore.requestPayment({
-      registrationIds: fees.map(({ id }) => id),
+      registrationIds: asked.value.map(({ id }) => id),
       dueOn: dueOn.value,
       ...(deposit.value ? { deposit: deposit.value } : {}),
     });
@@ -242,6 +260,7 @@ kind:
 depositAmount: 'Deposit'
 depositPercent: 'Share of the fee'
 depositHint: 'Never more than is still open. Ask for the rest later with another request.'
+leftOut: 'Left out, because they were asked to pay before: {n}. Ask them one by one.'
 mailHint: 'Each registration gets the “Payment requested” email with how to pay.'
 submit: 'Send request | Send {n} requests'
 result:
@@ -252,7 +271,7 @@ result:
     NO_PAYMENT_OPTIONS: '{n} without payment details'
     NO_TEMPLATE: '{n} without an active email template'
     NO_EMAIL: '{n} without an email address'
-    DEPOSIT_OPEN: '{n} with an unpaid deposit'
+    ALREADY_ASKED: '{n} already asked'
     FAILED: '{n} failed, please try again'
 </i18n>
 
@@ -268,6 +287,7 @@ kind:
 depositAmount: 'Anzahlung'
 depositPercent: 'Anteil am Beitrag'
 depositHint: 'Nie mehr als noch offen ist. Den Rest forderst du später mit einer weiteren Aufforderung an.'
+leftOut: 'Nicht dabei, da schon einmal angefordert: {n}. Fordere hier einzeln an.'
 mailHint: 'Jede Anmeldung erhält die E-Mail „Zahlung angefordert“ mit den Zahlungsangaben.'
 submit: 'Aufforderung senden | {n} Aufforderungen senden'
 result:
@@ -278,7 +298,7 @@ result:
     NO_PAYMENT_OPTIONS: '{n} ohne Zahlungsangaben'
     NO_TEMPLATE: '{n} ohne aktive E-Mail-Vorlage'
     NO_EMAIL: '{n} ohne E-Mail-Adresse'
-    DEPOSIT_OPEN: '{n} mit offener Anzahlung'
+    ALREADY_ASKED: '{n} bereits angefordert'
     FAILED: '{n} fehlgeschlagen, bitte erneut versuchen'
 </i18n>
 
@@ -294,6 +314,7 @@ kind:
 depositAmount: 'Acompte'
 depositPercent: 'Part des frais'
 depositHint: 'Jamais plus que ce qui reste dû. Demandez le solde plus tard avec une autre demande.'
+leftOut: 'Non inclus, car déjà sollicités : {n}. Faites la demande un par un.'
 mailHint: 'Chaque inscription reçoit l’e-mail « Paiement demandé » avec les modalités de paiement.'
 submit: 'Envoyer la demande | Envoyer {n} demandes'
 result:
@@ -304,7 +325,7 @@ result:
     NO_PAYMENT_OPTIONS: '{n} sans coordonnées de paiement'
     NO_TEMPLATE: '{n} sans modèle d’e-mail actif'
     NO_EMAIL: '{n} sans adresse e-mail'
-    DEPOSIT_OPEN: '{n} avec un acompte non payé'
+    ALREADY_ASKED: '{n} déjà sollicitée(s)'
     FAILED: '{n} en échec, veuillez réessayer'
 </i18n>
 
@@ -320,6 +341,7 @@ kind:
 depositAmount: 'Zaliczka'
 depositPercent: 'Część opłaty'
 depositHint: 'Nigdy więcej niż pozostało do zapłaty. O resztę poproś później kolejną prośbą.'
+leftOut: 'Pominięte, bo już poproszono o płatność: {n}. Poproś je pojedynczo.'
 mailHint: 'Każde zgłoszenie otrzyma e-mail „Prośba o płatność” z danymi do płatności.'
 submit: 'Wyślij prośbę | Wyślij prośby ({n})'
 result:
@@ -330,7 +352,7 @@ result:
     NO_PAYMENT_OPTIONS: 'bez danych do płatności: {n}'
     NO_TEMPLATE: 'bez aktywnego szablonu e-mail: {n}'
     NO_EMAIL: 'bez adresu e-mail: {n}'
-    DEPOSIT_OPEN: 'z nieopłaconą zaliczką: {n}'
+    ALREADY_ASKED: 'już poproszone: {n}'
     FAILED: 'nieudane, spróbuj ponownie: {n}'
 </i18n>
 
@@ -346,6 +368,7 @@ kind:
 depositAmount: 'Záloha'
 depositPercent: 'Podíl z poplatku'
 depositHint: 'Nikdy víc, než zbývá zaplatit. O doplatek požádejte později další výzvou.'
+leftOut: 'Vynechané, protože už byly vyzvány k platbě: {n}. Vyzvi je jednotlivě.'
 mailHint: 'Každá registrace dostane e-mail „Platba vyžádána“ s platebními údaji.'
 submit: 'Odeslat výzvu | Odeslat výzvy ({n})'
 result:
@@ -356,6 +379,6 @@ result:
     NO_PAYMENT_OPTIONS: 'bez platebních údajů: {n}'
     NO_TEMPLATE: 'bez aktivní e-mailové šablony: {n}'
     NO_EMAIL: 'bez e-mailové adresy: {n}'
-    DEPOSIT_OPEN: 's nezaplacenou zálohou: {n}'
+    ALREADY_ASKED: 'už vyzvané: {n}'
     FAILED: 'nezdařilo se, zkuste to znovu: {n}'
 </i18n>

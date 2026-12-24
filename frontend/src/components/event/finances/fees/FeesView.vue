@@ -109,9 +109,9 @@
         </div>
       </bottom-sheet>
 
-      <!-- The filter leads to the step: ask them all at once. -->
+      <!-- Whatever the filter: everyone not asked yet, narrowed by the search. -->
       <div
-        v-if="filter === 'notRequested' && canRequest && shown.length > 0"
+        v-if="canRequest && toRequest.length > 0"
         class="row items-center no-wrap fee-bulk rounded-lg q-pa-sm q-pl-md"
         data-test="fee-request-bulk"
       >
@@ -119,13 +119,13 @@
           {{ t('bulkHint') }}
         </span>
         <m-btn
-          :label="t('finance.fee.request.requestAll', { n: shown.length })"
+          :label="t('finance.fee.request.requestAll', { n: toRequest.length })"
           icon="request_quote"
           rounded
           unelevated
           color="primary"
           data-test="fee-request-all"
-          @click="dialogs.request(shown)"
+          @click="dialogs.request(toRequest, true)"
         />
       </div>
 
@@ -391,6 +391,14 @@ const shown = computed(() =>
   ),
 );
 
+const toRequest = computed(() =>
+  inGroup.value.filter(
+    (fee) =>
+      matchesFeeFilter(fee, 'notRequested', feeRequest.today.value) &&
+      matchesFeeSearch(fee, search.value ?? ''),
+  ),
+);
+
 // Missing payment details matter once someone means to ask: never a nag for
 // events that collect another way.
 function requestLine(fee: RegistrationFee): string | null {
@@ -453,7 +461,7 @@ function refunded(payment: Payment): number {
 </style>
 
 <i18n lang="yaml" locale="en">
-bulkHint: 'Owe more than they were asked for so far.'
+bulkHint: 'Registrations that owe more than they were asked for so far.'
 headline:
   received: 'Fees received'
   ofExpected: 'of {amount} expected'
@@ -481,7 +489,7 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="de">
-bulkHint: 'Schulden mehr, als bisher angefordert wurde.'
+bulkHint: 'Anmeldungen, bei denen mehr offen ist, als bisher angefordert wurde.'
 headline:
   received: 'Beiträge eingegangen'
   ofExpected: 'von {amount} erwartet'
@@ -509,7 +517,7 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
-bulkHint: 'Doivent plus que ce qui leur a été demandé jusqu’ici.'
+bulkHint: 'Inscriptions qui doivent plus que ce qui leur a été demandé jusqu’ici.'
 headline:
   received: 'Frais reçus'
   ofExpected: 'sur {amount} attendus'
@@ -537,7 +545,7 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
-bulkHint: 'Zalegają więcej, niż dotąd poproszono.'
+bulkHint: 'Zgłoszenia, które zalegają więcej, niż dotąd poproszono.'
 headline:
   received: 'Wpłacone opłaty'
   ofExpected: 'z oczekiwanych {amount}'
@@ -565,7 +573,7 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
-bulkHint: 'Dluží víc, než bylo dosud vyžádáno.'
+bulkHint: 'Registrace, které dluží víc, než bylo dosud vyžádáno.'
 headline:
   received: 'Přijaté poplatky'
   ofExpected: 'z očekávaných {amount}'

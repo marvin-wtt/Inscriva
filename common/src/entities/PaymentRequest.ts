@@ -108,8 +108,8 @@ export type PaymentRequestSkipReason =
   | 'NO_PAYMENT_OPTIONS'
   | 'NO_TEMPLATE'
   | 'NO_EMAIL'
-  /** A bulk deposit leaves out who still has one to pay: it would add up. */
-  | 'DEPOSIT_OPEN'
+  /** A bulk deposit is only for those never asked: deposits add up. */
+  | 'ALREADY_ASKED'
   /** Its email could not be queued; asking again is safe. */
   | 'FAILED';
 

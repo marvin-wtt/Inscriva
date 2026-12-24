@@ -92,7 +92,7 @@ type RequestRegistration = Prisma.RegistrationGetPayload<{
 }>;
 
 /** What keeps a payment mail from being sent. */
-type MailBlock = Exclude<PaymentRequestSkipReason, 'FAILED' | 'DEPOSIT_OPEN'>;
+type MailBlock = Exclude<PaymentRequestSkipReason, 'FAILED' | 'ALREADY_ASKED'>;
 
 const REMINDER_BLOCKED: Record<MailBlock, string> = {
   NOT_ACCEPTED: 'The registration is not accepted.',
@@ -198,15 +198,15 @@ export class PaymentRequestService extends BaseService {
     const optionsFor = this.options.forGroups(event);
     const result: PaymentRequestResult = { requested: [], skipped: [] };
     // One more deposit for a single registration is meant; in bulk it is a
-    // list that still holds those asked before.
+    // list that also holds those asked before.
     const bulkDeposit =
       data.deposit !== undefined && data.registrationIds.length > 1;
 
     for (const registration of registrations) {
-      if (bulkDeposit && hasOpenDeposit(event, registration)) {
+      if (bulkDeposit && registration.paymentRequests.length > 0) {
         result.skipped.push({
           registrationId: registration.id,
-          reason: 'DEPOSIT_OPEN',
+          reason: 'ALREADY_ASKED',
         });
         continue;
       }
@@ -884,16 +884,6 @@ function balanceOf(event: Event, registration: RequestRegistration) {
     registration,
     registration.currency ?? event.currency,
     registration.payments,
-  );
-}
-
-/** Whether a deposit asked for is still to be paid. */
-function hasOpenDeposit(event: Event, registration: RequestRegistration) {
-  const { paymentRequests } = registration;
-
-  return (
-    paymentRequests.at(-1)?.amount != null &&
-    requestedOpen(paymentRequests, balanceOf(event, registration)) > 0
   );
 }
 

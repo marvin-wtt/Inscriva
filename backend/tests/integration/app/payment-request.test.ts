@@ -305,7 +305,7 @@ describe('payment requests', () => {
     });
   });
 
-  it('leaves an unpaid deposit out of a bulk one', async () => {
+  it('asks only those never asked for a deposit in bulk', async () => {
     const { event, token, registration } = await setup();
     const other = await RegistrationFactory.create({
       event: { connect: { id: event.id } },
@@ -322,7 +322,7 @@ describe('payment requests', () => {
 
     expect(body.data).toEqual({
       requested: [other.id],
-      skipped: [{ registrationId: registration.id, reason: 'DEPOSIT_OPEN' }],
+      skipped: [{ registrationId: registration.id, reason: 'ALREADY_ASKED' }],
     });
   });
 

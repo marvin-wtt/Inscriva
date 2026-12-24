@@ -60,11 +60,11 @@ step is recorded in the audit log.
 
 ## Asking for payment
 
-Nothing asks anyone for money unless you do. Open a registration and choose
-**Request payment**, or filter by **Not requested** and request them all at
-once. You set the due date and can ask for a **deposit**, a fixed amount or a
-share of the fee, and request the rest later. Each gets the _Payment requested_
-[email](./automated-emails) with how to pay.
+Nothing asks anyone for money unless you do. In the registration fees, open a
+registration and choose **Request payment**, or use the button above the list to
+ask everyone who owes more than they were asked for. Pick a group first to ask
+only that group. You set the due date and can ask for a [deposit](#deposits).
+Each gets the _Payment requested_ [email](./automated-emails) with how to pay.
 
 The email also links to a **payment page** with the amount still open, the due
 date and the ways to pay, including a QR code for banking apps when the amount
@@ -89,10 +89,23 @@ The same page has two switches, both off by default:
 The **Overdue** filter lists requests past their due date. From a registration
 you can also send a reminder by hand or change the due date.
 
-In a bulk request with several currencies, the deposit can only be a share of
-the fee. If an email bounces at every address of a registration, its automatic
+If an email bounces at every address of a registration, its automatic
 reminders stop.
-A bulk deposit leaves out registrations that still have a deposit to pay.
+
+### Deposits
+
+A deposit is a fixed amount or a share of the fee, never more than is still open.
+
+- **The rest is not requested automatically.** Send another request without a
+  deposit when it is time; until then the registration stays under **Not
+  requested**.
+- **Deposits add up.** From the button above the list, a deposit therefore only
+  goes to registrations never asked to pay before, so you can repeat it for those
+  accepted later. Ask for a second deposit from the registration itself.
+- **Request payment on acceptance** always asks for the full amount. Leave it off
+  to start with a deposit.
+- With several currencies in one request, the deposit can only be a share of the
+  fee.
 
 ## Who sees what
 

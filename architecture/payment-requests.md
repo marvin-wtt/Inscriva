@@ -162,8 +162,8 @@ before the event, by giving the request an `amount`.
   deposit request is not requested again by the job; the manager asks for the
   rest. Reminders do follow the current request, deposit or not, and start
   counting again on each new request.
-- A bulk deposit skips registrations with an unpaid one (`DEPOSIT_OPEN`), so
-  repeating a list doesn't add up.
+- A bulk deposit only asks registrations never asked before (`ALREADY_ASKED`
+  otherwise), so repeating it for newcomers doesn't add up.
 - Not included: deposit settings that the job applies automatically, and
   instalment plans with several dates set up in advance. Both build on the same
   targets if they are ever wanted.
@@ -264,8 +264,8 @@ outstanding one. `registration_fee` realtime updates carry the request state.
   paid, rest not requested" or "overdue, reminded 2×", or "no payment details"
   when its fund offers no option. New filters **Not requested** (accepted and
   owing more than has been requested, so a paid deposit with the rest not yet
-  asked for is included) and **Overdue**, each with a count; selecting the first
-  leads to the bulk request. The details dialog shows the request history from
+  asked for is included) and **Overdue**, each with a count. A bar above
+  the list requests everyone not requested yet, whatever the filter. The details dialog shows the request history from
   `MessageDelivery`.
 - **Dashboard, preparation phase**: the readiness card (beside rooms and
   program) gains a **Fees paid** row, settled / owing accepted registrations,

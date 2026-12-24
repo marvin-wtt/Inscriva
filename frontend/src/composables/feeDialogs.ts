@@ -93,11 +93,11 @@ export function useFeeDialogs() {
     );
   }
 
-  /** Asks one registration, or every one given, to pay. */
-  function request(fees: RegistrationFee[]) {
+  /** Asks one registration to pay, or every one of a list (`bulk`). */
+  function request(fees: RegistrationFee[], bulk = false) {
     quasar.dialog({
       component: RequestPaymentDialog,
-      componentProps: { fees },
+      componentProps: { fees, bulk },
     });
   }
 
