@@ -70,6 +70,20 @@
             </div>
           </div>
 
+          <q-input
+            v-if="form.methods.includes('bank_transfer')"
+            :model-value="form.referenceText ?? ''"
+            :label="t('referenceText')"
+            :placeholder="eventName"
+            stack-label
+            :hint="t('referenceHint', { example: referenceExample })"
+            :maxlength="MAX_REFERENCE_TEXT"
+            outlined
+            rounded
+            data-test="payment-reference-text"
+            @update:model-value="form.referenceText = String($event) || null"
+          />
+
           <!-- What each group's mail would say, as chosen above. -->
           <q-list>
             <q-item
@@ -362,7 +376,11 @@ import {
   type PaymentOption,
   type PaymentOptionKind,
 } from '@inscriva/common/entities';
-import { paymentOptions } from '@inscriva/common/domain/payment';
+import {
+  MAX_REFERENCE_TEXT,
+  paymentOptions,
+  transferReference,
+} from '@inscriva/common/domain/payment';
 import { formatIban } from '@inscriva/common/utils';
 import PageHeader from '@/components/common/PageHeader.vue';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
@@ -431,6 +449,8 @@ function isHidden(
   settings: PaymentCollectionSettings,
 ): boolean {
   switch (key) {
+    case 'referenceText':
+      return !settings.methods.includes('bank_transfer');
     case 'dueDate':
       return !settings.autoRequests || settings.dueRule !== 'FIXED_DATE';
     case 'dueDays':
@@ -568,6 +588,11 @@ const methods = computed<PaymentOptionKind[]>({
     }
   },
 });
+
+const eventName = computed(() => to(eventStore.data?.name));
+const referenceExample = computed(() =>
+  transferReference('K7MX-0042', form.value?.referenceText ?? eventName.value),
+);
 
 /** Each group's ways to pay as chosen now, and what is missing for them. */
 const groups = computed(() =>
@@ -762,6 +787,8 @@ notAsked: 'This group is not asked to pay.'
 method:
   bank_transfer: 'Bank transfer'
   cash: 'Cash'
+referenceText: 'Text after the payment reference'
+referenceHint: 'If empty, the event’s name. Example: {example}'
 methodHint:
   bank_transfer: 'To the account of the group’s fund'
   cash: 'Paid at the event'
@@ -813,6 +840,8 @@ notAsked: 'Diese Gruppe wird nicht zur Zahlung aufgefordert.'
 method:
   bank_transfer: 'Überweisung'
   cash: 'Barzahlung'
+referenceText: 'Text nach der Zahlungsreferenz'
+referenceHint: 'Wenn leer: der Name der Veranstaltung. Beispiel: {example}'
 methodHint:
   bank_transfer: 'Auf das Konto der Kasse der Gruppe'
   cash: 'Wird vor Ort bezahlt'
@@ -864,6 +893,8 @@ notAsked: 'Ce groupe ne reçoit aucune demande de paiement.'
 method:
   bank_transfer: 'Virement'
   cash: 'Espèces'
+referenceText: 'Texte après la référence de paiement'
+referenceHint: 'Si vide, le nom de l’événement. Exemple : {example}'
 methodHint:
   bank_transfer: 'Sur le compte de la caisse du groupe'
   cash: 'Payé sur place'
@@ -915,6 +946,8 @@ notAsked: 'Ta grupa nie otrzyma prośby o płatność.'
 method:
   bank_transfer: 'Przelew'
   cash: 'Gotówka'
+referenceText: 'Tekst po numerze referencyjnym płatności'
+referenceHint: 'Jeśli puste: nazwa wydarzenia. Przykład: {example}'
 methodHint:
   bank_transfer: 'Na konto kasy grupy'
   cash: 'Płatne na miejscu'
@@ -966,6 +999,8 @@ notAsked: 'Tato skupina výzvu k platbě nedostane.'
 method:
   bank_transfer: 'Převod'
   cash: 'Hotovost'
+referenceText: 'Text za platební referencí'
+referenceHint: 'Pokud je prázdné, název akce. Příklad: {example}'
 methodHint:
   bank_transfer: 'Na účet pokladny skupiny'
   cash: 'Platí se na místě'

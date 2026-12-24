@@ -162,6 +162,8 @@ before the event, by giving the request an `amount`.
   deposit request is not requested again by the job; the manager asks for the
   rest. Reminders do follow the current request, deposit or not, and start
   counting again on each new request.
+- A bulk deposit skips registrations with an unpaid one (`DEPOSIT_OPEN`), so
+  repeating a list doesn't add up.
 - Not included: deposit settings that the job applies automatically, and
   instalment plans with several dates set up in advance. Both build on the same
   targets if they are ever wanted.
@@ -285,6 +287,9 @@ gets an **EPC QR code (GiroCode)**, which most European banking apps can scan.
   (`payment-link.ts`), so nothing is stored and every reminder carries the same
   link. It shows nothing beyond the fees projection's name and amounts and
   authorizes nothing else. It dies with the request.
+- A transfer quotes `transferReference`: the reference, then the event's
+  `referenceText` or else its name, at most 40 characters and only those every
+  SEPA bank takes. Lists, exports and matching use the reference alone.
 - The page shows where the registration's payment stands **now**, whichever
   request its link came with: open, settled or closed (no longer accepted).
 - `{{ payment.instructions }}` ends with the link once there is a request.

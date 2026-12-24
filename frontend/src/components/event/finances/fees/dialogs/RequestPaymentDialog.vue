@@ -252,6 +252,7 @@ result:
     NO_PAYMENT_OPTIONS: '{n} without payment details'
     NO_TEMPLATE: '{n} without an active email template'
     NO_EMAIL: '{n} without an email address'
+    DEPOSIT_OPEN: '{n} with an unpaid deposit'
     FAILED: '{n} failed, please try again'
 </i18n>
 
@@ -277,6 +278,7 @@ result:
     NO_PAYMENT_OPTIONS: '{n} ohne Zahlungsangaben'
     NO_TEMPLATE: '{n} ohne aktive E-Mail-Vorlage'
     NO_EMAIL: '{n} ohne E-Mail-Adresse'
+    DEPOSIT_OPEN: '{n} mit offener Anzahlung'
     FAILED: '{n} fehlgeschlagen, bitte erneut versuchen'
 </i18n>
 
@@ -302,6 +304,7 @@ result:
     NO_PAYMENT_OPTIONS: '{n} sans coordonnées de paiement'
     NO_TEMPLATE: '{n} sans modèle d’e-mail actif'
     NO_EMAIL: '{n} sans adresse e-mail'
+    DEPOSIT_OPEN: '{n} avec un acompte non payé'
     FAILED: '{n} en échec, veuillez réessayer'
 </i18n>
 
@@ -327,6 +330,7 @@ result:
     NO_PAYMENT_OPTIONS: 'bez danych do płatności: {n}'
     NO_TEMPLATE: 'bez aktywnego szablonu e-mail: {n}'
     NO_EMAIL: 'bez adresu e-mail: {n}'
+    DEPOSIT_OPEN: 'z nieopłaconą zaliczką: {n}'
     FAILED: 'nieudane, spróbuj ponownie: {n}'
 </i18n>
 
@@ -352,5 +356,6 @@ result:
     NO_PAYMENT_OPTIONS: 'bez platebních údajů: {n}'
     NO_TEMPLATE: 'bez aktivní e-mailové šablony: {n}'
     NO_EMAIL: 'bez e-mailové adresy: {n}'
+    DEPOSIT_OPEN: 's nezaplacenou zálohou: {n}'
     FAILED: 'nezdařilo se, zkuste to znovu: {n}'
 </i18n>

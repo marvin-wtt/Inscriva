@@ -59,6 +59,7 @@ const collection = (): PaymentCollection => ({
     reminderAfterDays: 3,
     reminderIntervalDays: 7,
     maxReminders: 2,
+    referenceText: null,
   },
   groups: [
     {

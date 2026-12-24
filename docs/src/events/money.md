@@ -28,6 +28,10 @@ to use it as the transfer's description. Matching the bank statement to
 registrations then doesn't depend on who paid, which is often a parent with
 another name, sometimes for several children at once.
 
+[Payment requests](#asking-for-payment) add the event's name after it, such as
+`K7MX-0042 Summer Camp 2027`, or a text of your own from _Settings → Payments_.
+Only the reference matters for matching.
+
 ## Recording payments
 
 _Finances → Income → Registration fees_ lists every registration with what it
@@ -88,6 +92,7 @@ you can also send a reminder by hand or change the due date.
 In a bulk request with several currencies, the deposit can only be a share of
 the fee. If an email bounces at every address of a registration, its automatic
 reminders stop.
+A bulk deposit leaves out registrations that still have a deposit to pay.
 
 ## Who sees what
 

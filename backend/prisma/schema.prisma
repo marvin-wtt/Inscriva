@@ -979,6 +979,8 @@ model PaymentCollection {
   // funds can take.
   /// ![PaymentOptionKind[]]
   methods              Json?          @db.Json
+  // What a transfer says after its reference; null for the event's name.
+  referenceText        String?        @map("reference_text") @db.VarChar(40)
   dueRule              PaymentDueRule @default(AFTER_REQUEST) @map("due_rule")
   dueDays              Int            @default(14) @map("due_days") @db.UnsignedSmallInt
   dueDate              String?        @map("due_date") @db.Char(10)

@@ -9,6 +9,7 @@ import {
   type PaymentDueDateUpdateData,
   type PaymentRequestCreateData,
 } from '@inscriva/common/entities';
+import { MAX_REFERENCE_TEXT } from '@inscriva/common/domain/payment';
 
 const eventParams = z.object({ eventId: z.ulid() });
 const registrationParams = z.object({
@@ -28,6 +29,12 @@ const updateCollection = z.object({
         .array(z.enum(PAYMENT_OPTION_KINDS))
         .min(1)
         .refine((methods) => new Set(methods).size === methods.length),
+      referenceText: z
+        .string()
+        .trim()
+        .max(MAX_REFERENCE_TEXT)
+        .nullable()
+        .transform((text) => (text === '' ? null : text)),
       autoRequests: z.boolean(),
       dueRule: z.enum(PAYMENT_DUE_RULES),
       dueDays: DAYS,

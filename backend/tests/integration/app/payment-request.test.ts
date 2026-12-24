@@ -305,6 +305,27 @@ describe('payment requests', () => {
     });
   });
 
+  it('leaves an unpaid deposit out of a bulk one', async () => {
+    const { event, token, registration } = await setup();
+    const other = await RegistrationFactory.create({
+      event: { connect: { id: event.id } },
+      group: 'de',
+      quotedAmount: 20000,
+      currency: 'EUR',
+    });
+    const deposit = { percent: 25 };
+    await ask(event, token, [registration], { deposit }).expect(201);
+
+    const { body } = await ask(event, token, [registration, other], {
+      deposit,
+    }).expect(201);
+
+    expect(body.data).toEqual({
+      requested: [other.id],
+      skipped: [{ registrationId: registration.id, reason: 'DEPOSIT_OPEN' }],
+    });
+  });
+
   describe('payment page', () => {
     const page = (token: string) =>
       request().get(`/api/v1/payment-pages/${token}`);
@@ -322,7 +343,9 @@ describe('payment requests', () => {
       expect(headers['cache-control']).toBe('no-store');
       expect(body.data).toMatchObject({
         status: 'OPEN',
-        reference: registration.paymentReference,
+        reference: expect.stringMatching(
+          new RegExp(`^${registration.paymentReference} \\S`),
+        ),
         currency: 'EUR',
         amount: 5000,
         outstanding: 20000,
@@ -340,6 +363,22 @@ describe('payment requests', () => {
         'reference',
         'status',
       ]);
+    });
+
+    it('quotes the event’s own text after the reference', async () => {
+      const { event, token, registration } = await setup();
+      await request()
+        .patch(`${url(event)}/collection`)
+        .send({ referenceText: ' Camp 27 ' })
+        .auth(token, { type: 'bearer' })
+        .expect(200);
+      await ask(event, token, [registration]).expect(201);
+
+      const reference = `${registration.paymentReference} Camp 27`;
+      const mail = sentMail();
+      expect(mail.html).toContain(reference);
+      const { body } = await page(linkIn(mail)).expect(200);
+      expect(body.data.reference).toBe(reference);
     });
 
     it('follows the payment, then the registration', async () => {

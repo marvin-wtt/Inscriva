@@ -33,12 +33,14 @@ import {
   nextReminderOn,
   paymentBalance,
   requestedOpen,
+  transferReference,
 } from '@inscriva/common/domain/payment';
 import { generateWebUrl } from '#utils/url';
 import { eventGroup } from '@inscriva/common/domain/event';
 import {
   currentDateInTimeZone,
   dateInTimeZone,
+  translate,
   zonedNaiveDateTime,
 } from '@inscriva/common/utils';
 import type {
@@ -61,6 +63,7 @@ const REMINDER_HOURS = { from: 9, until: 20 };
 const DEFAULT_ROW = {
   autoRequests: false,
   methods: null,
+  referenceText: null,
   dueRule: 'AFTER_REQUEST',
   dueDays: 14,
   dueDate: null,
@@ -89,7 +92,7 @@ type RequestRegistration = Prisma.RegistrationGetPayload<{
 }>;
 
 /** What keeps a payment mail from being sent. */
-type MailBlock = Exclude<PaymentRequestSkipReason, 'FAILED'>;
+type MailBlock = Exclude<PaymentRequestSkipReason, 'FAILED' | 'DEPOSIT_OPEN'>;
 
 const REMINDER_BLOCKED: Record<MailBlock, string> = {
   NOT_ACCEPTED: 'The registration is not accepted.',
@@ -105,6 +108,7 @@ export function collectionSettings(
 ): PaymentCollectionSettings {
   return {
     methods,
+    referenceText: row.referenceText,
     autoRequests: row.autoRequests,
     dueRule: row.dueRule,
     dueDays: row.dueDays,
@@ -193,8 +197,19 @@ export class PaymentRequestService extends BaseService {
     });
     const optionsFor = this.options.forGroups(event);
     const result: PaymentRequestResult = { requested: [], skipped: [] };
+    // One more deposit for a single registration is meant; in bulk it is a
+    // list that still holds those asked before.
+    const bulkDeposit =
+      data.deposit !== undefined && data.registrationIds.length > 1;
 
     for (const registration of registrations) {
+      if (bulkDeposit && hasOpenDeposit(event, registration)) {
+        result.skipped.push({
+          registrationId: registration.id,
+          reason: 'DEPOSIT_OPEN',
+        });
+        continue;
+      }
       const reason = await this.requestOne(event, registration, {
         settings,
         optionsFor,
@@ -284,6 +299,7 @@ export class PaymentRequestService extends BaseService {
       balance,
       open,
       options: mail.options,
+      settings: await this.collectionRow(event.id),
       now: new Date(),
     });
     if (!sent) {
@@ -369,7 +385,11 @@ export class PaymentRequestService extends BaseService {
       name: [registration.firstName, registration.lastName]
         .filter(Boolean)
         .join(' '),
-      reference: registration.paymentReference,
+      reference: transferReferenceOf(
+        event,
+        registration,
+        await this.collectionRow(event.id),
+      ),
       currency: balance.currency,
       amount: status === 'OPEN' ? open : 0,
       outstanding: status === 'CLOSED' ? 0 : balance.outstanding,
@@ -390,9 +410,25 @@ export class PaymentRequestService extends BaseService {
 
   /**
    * The payment block of the confirmations: what is open and how to pay.
-   * `undefined` when nothing is owed.
+   * `undefined` when nothing is owed, or it can't be told: the registration is
+   * saved by then and its confirmation has to go out.
    */
   async paymentDueFor(
+    event: Event,
+    registration: Registration,
+  ): Promise<PaymentDueMessageData | undefined> {
+    try {
+      return await this.readPaymentDue(event, registration);
+    } catch (error) {
+      logger.error(
+        { err: error },
+        `Payment details are missing in the confirmation of registration ${registration.id}`,
+      );
+      return undefined;
+    }
+  }
+
+  private async readPaymentDue(
     event: Event,
     registration: Registration,
   ): Promise<PaymentDueMessageData | undefined> {
@@ -422,6 +458,11 @@ export class PaymentRequestService extends BaseService {
         eventGroup(event, full.group),
       ),
       payUrl: current ? this.payUrl(current) : null,
+      reference: transferReferenceOf(
+        event,
+        full,
+        await this.collectionRow(event.id),
+      ),
     };
   }
 
@@ -541,6 +582,7 @@ export class PaymentRequestService extends BaseService {
           balance,
           open,
           options,
+          settings: collection,
           now,
         });
         if (reminded) {
@@ -681,6 +723,7 @@ export class PaymentRequestService extends BaseService {
             reminderNumber: null,
             options: mail.options,
             payUrl: this.payUrl(request),
+            reference: transferReferenceOf(event, registration, input.settings),
           },
         },
       );
@@ -696,7 +739,7 @@ export class PaymentRequestService extends BaseService {
       }
       throw error;
     }
-    await this.audit.record(
+    await this.recordMailed(
       paymentAuditEntry(
         { registrationId: registration.id, eventId: event.id },
         'payment_requested',
@@ -723,6 +766,7 @@ export class PaymentRequestService extends BaseService {
       balance: PaymentBalance;
       open: number;
       options: PaymentOption[];
+      settings: CollectionRow;
       now: Date;
     },
   ): Promise<boolean> {
@@ -743,6 +787,7 @@ export class PaymentRequestService extends BaseService {
             reminderNumber: claimed.reminderCount,
             options: input.options,
             payUrl: this.payUrl(current),
+            reference: transferReferenceOf(event, registration, input.settings),
           },
         },
       );
@@ -750,7 +795,7 @@ export class PaymentRequestService extends BaseService {
       await this.releaseReminder(claimed, current);
       throw error;
     }
-    await this.audit.record(
+    await this.recordMailed(
       paymentAuditEntry(
         { registrationId: registration.id, eventId: event.id },
         'payment_reminded',
@@ -759,6 +804,18 @@ export class PaymentRequestService extends BaseService {
     );
 
     return true;
+  }
+
+  /**
+   * Audits a mail that is on its way. Failing would call it unsent and have it
+   * sent again, so an error is only logged.
+   */
+  private async recordMailed(entry: Parameters<AuditService['record']>[0]) {
+    try {
+      await this.audit.record(entry);
+    } catch (error) {
+      logger.error({ err: error }, 'Auditing a payment mail failed');
+    }
   }
 
   /** Counts the reminder unless another run did; the updated row or `null`. */
@@ -827,6 +884,28 @@ function balanceOf(event: Event, registration: RequestRegistration) {
     registration,
     registration.currency ?? event.currency,
     registration.payments,
+  );
+}
+
+/** Whether a deposit asked for is still to be paid. */
+function hasOpenDeposit(event: Event, registration: RequestRegistration) {
+  const { paymentRequests } = registration;
+
+  return (
+    paymentRequests.at(-1)?.amount != null &&
+    requestedOpen(paymentRequests, balanceOf(event, registration)) > 0
+  );
+}
+
+/** What the registration's transfer quotes, in its language. */
+function transferReferenceOf(
+  event: Event,
+  registration: Pick<Registration, 'paymentReference' | 'locale'>,
+  { referenceText }: Pick<CollectionRow, 'referenceText'>,
+): string {
+  return transferReference(
+    registration.paymentReference,
+    referenceText ?? translate(event.name, registration.locale),
   );
 }
 

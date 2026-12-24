@@ -19,6 +19,8 @@ export type PaymentDueRule = (typeof PAYMENT_DUE_RULES)[number];
 export interface PaymentCollectionSettings {
   /** The ways to pay a request offers, for every group; at least one. */
   methods: PaymentOptionKind[];
+  /** What a transfer says after its reference; `null`: the event's name. */
+  referenceText: string | null;
   /** Requests a registration when it is accepted, beside its confirmation. */
   autoRequests: boolean;
   dueRule: PaymentDueRule;
@@ -106,6 +108,8 @@ export type PaymentRequestSkipReason =
   | 'NO_PAYMENT_OPTIONS'
   | 'NO_TEMPLATE'
   | 'NO_EMAIL'
+  /** A bulk deposit leaves out who still has one to pay: it would add up. */
+  | 'DEPOSIT_OPEN'
   /** Its email could not be queued; asking again is safe. */
   | 'FAILED';
 
@@ -132,6 +136,7 @@ export interface PaymentPage {
   contactEmails: string[];
   /** Whose registration it is. */
   name: string;
+  /** As a transfer quotes it (`transferReference`). */
   reference: string;
   currency: string;
   /** Minor units still open of what was asked for. */

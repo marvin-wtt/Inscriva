@@ -5,15 +5,7 @@
       bordered
       class="col-12 payment-card"
     >
-      <q-card-section
-        v-if="loading"
-        class="text-center q-pa-xl"
-      >
-        <q-spinner
-          color="primary"
-          size="3em"
-        />
-      </q-card-section>
+      <payment-page-skeleton v-if="loading" />
 
       <template v-else-if="page">
         <q-card-section class="q-pb-none">
@@ -213,6 +205,7 @@ import {
   formatMoney,
   fromMinorUnits,
 } from '@inscriva/common/utils';
+import PaymentPageSkeleton from '@/components/payment/PaymentPageSkeleton.vue';
 import QrCode from '@/components/common/QrCode.vue';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { isNotFoundError, useAPIService } from '@/services/APIService';

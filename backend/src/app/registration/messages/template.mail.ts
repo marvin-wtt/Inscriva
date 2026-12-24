@@ -108,6 +108,8 @@ export interface PaymentDueMessageData {
    * queued before it.
    */
   payUrl?: string | null;
+  /** What a transfer quotes; absent on jobs queued before it. */
+  reference?: string;
 }
 
 /** What only some triggers render: the "updated" and "payment" tokens. */
@@ -304,7 +306,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
     const values = {
       options: paymentDue.options,
       amount,
-      reference,
+      reference: paymentDue.reference ?? reference,
       payUrl: paymentDue.payUrl ?? null,
     };
     const labels = {
