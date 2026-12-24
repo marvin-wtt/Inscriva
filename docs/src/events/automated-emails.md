@@ -50,8 +50,8 @@ When the form changes, an email can refer to a question or choice that no
 longer exists, or to an answer now marked as sensitive, which emails leave
 out. It's still sent, with a gap or the wrong part of a condition. A
 warning marks such emails in the list, and opening one shows what is wrong.
-The form editor tells you when a change breaks an email, and the dashboard's
-_Needs attention_ card counts the affected emails until they are fixed.
+The dashboard's _Needs attention_ card counts the affected emails until they
+are fixed.
 
 An email with a broken placeholder or an unclosed condition can't be saved, as
 it could never be sent.

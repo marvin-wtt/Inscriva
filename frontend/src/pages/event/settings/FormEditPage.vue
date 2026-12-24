@@ -18,8 +18,6 @@
 <script lang="ts" setup>
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import { computed, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useEventFilesStore } from '@/stores/event-files-store';
 import { storeToRefs } from 'pinia';
@@ -30,11 +28,8 @@ import type { FormJson } from '@inscriva/common/entities';
 import type { ITheme } from 'survey-core';
 import EditorRestrictedAccessDialog from '@/components/event/settings/form/EditorRestrictedAccessDialog.vue';
 import { createUuid } from '@/utils/uuid';
-import { useBrokenEmails } from '@/composables/brokenEmails';
 
 const quasar = useQuasar();
-const router = useRouter();
-const { t } = useI18n();
 const eventDetailsStore = useEventDetailsStore();
 const eventFileStore = useEventFilesStore();
 const registrationStore = useRegistrationsStore();
@@ -54,9 +49,6 @@ const loading = computed<boolean>(() => {
 const error = computed(() => {
   return eventDetailsStore.error || registrationStore.error;
 });
-
-// Only to say when an edit breaks one, so the editor doesn't wait for them.
-const { emails: brokenEmails } = useBrokenEmails();
 
 void loadPage();
 
@@ -94,46 +86,8 @@ async function saveForm(form: FormJson): Promise<void> {
   const data = {
     form,
   };
-  knownBroken ??= brokenEmailIds();
 
   await eventDetailsStore.updateData(data, 'error');
-
-  notifyBrokenEmails();
-}
-
-// Kept between saves: the editor saves every change, a next one while the
-// last is still running, and each email is only worth a word once.
-let knownBroken: ReadonlySet<string> | undefined;
-
-function brokenEmailIds(): Set<string> | undefined {
-  return brokenEmails.value && new Set(brokenEmails.value.map(({ id }) => id));
-}
-
-function notifyBrokenEmails() {
-  const before = knownBroken;
-  knownBroken = brokenEmailIds();
-  const count = before
-    ? [...(knownBroken ?? [])].filter((id) => !before.has(id)).length
-    : 0;
-  if (count === 0) {
-    return;
-  }
-
-  quasar.notify({
-    type: 'warning',
-    position: 'top',
-    timeout: 10000,
-    message: t('brokenEmails.message', count),
-    actions: [
-      {
-        label: t('brokenEmails.show'),
-        color: 'on-warning',
-        handler: () => {
-          void router.push({ name: 'management.event.settings.emails' });
-        },
-      },
-    ],
-  });
 }
 
 async function saveTheme(theme: ITheme): Promise<void> {
@@ -185,33 +139,3 @@ async function saveFile(file: File): Promise<string> {
   z-index: 5000;
 }
 </style>
-
-<i18n lang="yaml" locale="en">
-brokenEmails:
-  message: 'One automated email no longer matches the form | {n} automated emails no longer match the form'
-  show: 'Show emails'
-</i18n>
-
-<i18n lang="yaml" locale="de">
-brokenEmails:
-  message: 'Eine automatische E-Mail passt nicht mehr zum Formular | {n} automatische E-Mails passen nicht mehr zum Formular'
-  show: 'E-Mails anzeigen'
-</i18n>
-
-<i18n lang="yaml" locale="fr">
-brokenEmails:
-  message: 'Un e-mail automatique ne correspond plus au formulaire | {n} e-mails automatiques ne correspondent plus au formulaire'
-  show: 'Afficher les e-mails'
-</i18n>
-
-<i18n lang="yaml" locale="pl">
-brokenEmails:
-  message: 'Jeden automatyczny e-mail nie pasuje już do formularza | Automatyczne e-maile niepasujące już do formularza: {n}'
-  show: 'Pokaż e-maile'
-</i18n>
-
-<i18n lang="yaml" locale="cs">
-brokenEmails:
-  message: 'Jeden automatický e-mail už neodpovídá formuláři | Automatické e-maily, které už neodpovídají formuláři: {n}'
-  show: 'Zobrazit e-maily'
-</i18n>
