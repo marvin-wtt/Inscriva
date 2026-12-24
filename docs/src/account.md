@@ -59,7 +59,7 @@ recovery code when you have a second factor. You're not
 asked again for the next ten minutes.
 
 You get an email whenever your password changes, two-factor authentication is
-turned on or off, new recovery codes are created, or a passkey is added or
+turned on or off, your recovery codes are replaced, or a passkey is added or
 removed. If it wasn't you, reset your password right away. When your email
 address changes, the notice goes to the old address; if it wasn't you, contact
 a system administrator: a password reset would go to the new address.

@@ -209,7 +209,8 @@ account needs a strong second factor.
   address then gets a notice
 - **Security notification emails** through the mail queue, always on: password
   changed, email changed, TOTP enabled/disabled, recovery codes
-  regenerated, passkey added or removed
+  replaced (not the first ones: they come with the first factor, which has its
+  own notice), passkey added or removed
 
 > Implemented. The new address travels signed inside the `CHANGE_EMAIL`
 > token, so nothing is stored until it is confirmed. Notices:

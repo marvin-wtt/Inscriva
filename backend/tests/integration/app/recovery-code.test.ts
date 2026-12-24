@@ -6,6 +6,7 @@ import {
   generateStaleAccessToken,
 } from './utils/token.js';
 import prisma from '../utils/prisma.js';
+import { expectEmailCount, expectEmailTo } from '../utils/mail.js';
 
 const createTwoFactorUser = () =>
   UserFactory.create({
@@ -81,6 +82,29 @@ describe('/api/v1/recovery-codes', () => {
         where: { userId: user.id },
       });
       expect(stored).toHaveLength(10);
+    });
+
+    it('should send a notice only when codes are replaced', async () => {
+      const user = await createTwoFactorUser();
+      const accessToken = await generateAccessToken(user);
+
+      await request()
+        .post('/api/v1/recovery-codes')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+      expectEmailCount(0);
+
+      // Used codes count as codes the user had
+      await prisma.twoFactorRecoveryCode.updateMany({
+        where: { userId: user.id },
+        data: { usedAt: new Date() },
+      });
+
+      await request()
+        .post('/api/v1/recovery-codes')
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+      expectEmailTo(user.email);
     });
 
     it('should require a recent sign-in or confirmation', async () => {
