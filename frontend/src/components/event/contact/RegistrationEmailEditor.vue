@@ -16,6 +16,7 @@ import type {
 } from '@inscriva/common/entities';
 import { computed } from 'vue';
 import {
+  choiceListFields,
   extractFormFields,
   selectOptionsOf,
   taggedField,
@@ -102,6 +103,15 @@ function formFieldCondition(field: string): TokenCondition<Path> | undefined {
     : undefined;
 }
 
+const choiceLists = computed(() => new Set(form ? choiceListFields(form) : []));
+
+// Several choices print as one text, whose first entry would be a letter.
+function printedPath(field: string): string {
+  return replaceWildcard(
+    choiceLists.value.has(field) ? withoutWildcard(field) : field,
+  );
+}
+
 const roleField = computed(() =>
   form ? taggedField(form, 'role') : undefined,
 );
@@ -159,7 +169,7 @@ const tokens = computed<TokenItem<Path>[]>(() => [
           }).map(({ label, value }) => ({
             label,
             caption: value,
-            value: `registration.data.${replaceWildcard(value)}`,
+            value: `registration.data.${printedPath(value)}`,
             condition: formFieldCondition(value),
           }))
         : [],
