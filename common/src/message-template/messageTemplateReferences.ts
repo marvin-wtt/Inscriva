@@ -1,27 +1,22 @@
-import Handlebars from 'handlebars';
-import { type Question, SurveyModel } from 'survey-core';
-import {
-  TEMPLATE_BLOCK_HELPERS,
-  TEMPLATE_COMPARISONS,
-  type MessageTemplate,
-  type RegistrationMessagePath,
+import { SurveyModel, type Question } from 'survey-core';
+import type {
+  MessageTemplate,
+  RegistrationMessagePath,
 } from '../entities/index.js';
 // Registers the platform's questions and properties; without them a form
 // reads without its privacy and role tags.
 import '../form/index.js';
-import { joinPath, pathPatterns } from '../form/answerPaths.js';
 import {
-  buildFieldIndex,
+  fieldQuestions,
+  hasPath,
   pathSet,
-  questionAtPath,
+  questionsAtPath,
   storedPaths,
   storedValues,
 } from '../form/fields.js';
-import { isSpecialCategory } from '../form/privacyTags.js';
-import {
-  eventDataTypeOf,
-  privacyCategoryOf,
-} from '../form/properties/accessors.js';
+import { eventDataTypeOf } from '../form/properties/accessors.js';
+import { specialCategoryFieldTest } from '../form/purgedFields.js';
+import { readTemplate, type TemplateReference } from './templateReader.js';
 
 export type MessageTemplateIssue =
   /** Can't be rendered, so no email is sent. */
@@ -100,78 +95,25 @@ const KNOWN_PATHS = pathSet([
   'registration.customData',
 ]);
 
-const BLOCK_HELPERS = new Set<string>(TEMPLATE_BLOCK_HELPERS);
-const COMPARISONS = new Set<string>(TEMPLATE_COMPARISONS);
-// `gt` and `lt` compare sizes, not one of the choices.
-const EQUALITY = new Set(['eq', 'ne']);
-
 const LENGTH_SUFFIX = '.length';
-
-class InvalidTemplateError extends Error {}
-
-type Call = Pick<hbs.AST.MustacheStatement, 'path' | 'params'> & {
-  // Typed as always set, but left out when a call has none.
-  hash?: hbs.AST.Hash;
-};
-
-function isPath(node: hbs.AST.Node): node is hbs.AST.PathExpression {
-  return node.type === 'PathExpression';
-}
-
-function isCall(node: Call): boolean {
-  return node.params.length > 0 || (node.hash?.pairs.length ?? 0) > 0;
-}
-
-function nameOf({ path }: Call): string {
-  return isPath(path) ? path.original : '';
-}
-
-/** The path a node reads from the context's root, if it reads from there. */
-function rootPath(
-  node: hbs.AST.PathExpression,
-  atRoot: boolean,
-): string | undefined {
-  const parts = node.parts;
-  if (node.data) {
-    // `@root.event.name`; the others (`@index`) belong to their block.
-    return parts[0] === 'root' ? joinPath(...parts.slice(1)) : undefined;
-  }
-
-  return atRoot && node.depth === 0 ? joinPath(...parts) : undefined;
-}
-
-function literalOf(node: hbs.AST.Node): string | undefined {
-  switch (node.type) {
-    case 'StringLiteral':
-    case 'NumberLiteral':
-    case 'BooleanLiteral':
-      return String(
-        (node as hbs.AST.StringLiteral | hbs.AST.NumberLiteral).value,
-      );
-    default:
-      return undefined;
-  }
-}
 
 /**
  * Finds what a message template refers to that the event's form can't
  * satisfy: the email then goes out with a gap, or with the wrong branch of a
- * condition. Read with the parser that renders the mails, so both agree on
- * what a template says. Paths inside `each` and `with`, which are relative to
- * their block, aren't checked.
+ * condition.
  */
 export class MessageTemplateReferenceChecker {
-  private readonly questions: Map<string, Question>;
-  private readonly formFields: Set<string>;
-  private readonly commentSuffix: string;
-  private readonly roles: Set<string> | undefined;
+  private readonly questions: ReadonlyMap<string, readonly Question[]>;
+  private readonly formFields: ReadonlySet<string>;
+  private readonly roles: ReadonlySet<string> | undefined;
+  private readonly isSensitive: (field: string) => boolean;
 
   constructor(form: object) {
     const model = new SurveyModel(form);
-    this.questions = buildFieldIndex(model);
+    this.questions = fieldQuestions(model);
     this.formFields = storedPaths(model, this.questions);
-    this.commentSuffix = model.commentSuffix;
     this.roles = roleValues(model, this.questions);
+    this.isSensitive = specialCategoryFieldTest(form);
   }
 
   check({
@@ -183,198 +125,57 @@ export class MessageTemplateReferenceChecker {
 
   /** The issues of one text, or of a part that can be rendered on its own. */
   checkSource(source: string): MessageTemplateIssue[] {
-    const issues: MessageTemplateIssue[] = [];
-    try {
-      this.visitProgram(this.parse(source), true, issues);
-    } catch (error) {
-      if (error instanceof InvalidTemplateError) {
-        return [{ code: 'syntax/invalid' }];
-      }
-      throw error;
-    }
+    const references = readTemplate(source);
 
-    return unique(issues);
+    return references
+      ? unique(
+          references
+            .map((reference) => this.checkReference(reference))
+            .filter((issue) => issue !== undefined),
+        )
+      : [{ code: 'syntax/invalid' }];
   }
 
-  private parse(source: string): hbs.AST.Program {
-    try {
-      return Handlebars.parse(source);
-    } catch {
-      // The parser throws plain `Error`s.
-      throw new InvalidTemplateError();
-    }
-  }
-
-  private visitProgram(
-    program: hbs.AST.Program | undefined,
-    atRoot: boolean,
-    issues: MessageTemplateIssue[],
-  ) {
-    for (const statement of program?.body ?? []) {
-      switch (statement.type) {
-        case 'MustacheStatement':
-          this.visitCall(
-            statement as hbs.AST.MustacheStatement,
-            atRoot,
-            issues,
-          );
-          break;
-        case 'BlockStatement':
-          this.visitBlock(statement as hbs.AST.BlockStatement, atRoot, issues);
-          break;
-        case 'ContentStatement':
-        case 'CommentStatement':
-          break;
-        default:
-          // Partials and decorators.
-          throw new InvalidTemplateError();
-      }
-    }
-  }
-
-  private visitBlock(
-    block: hbs.AST.BlockStatement,
-    atRoot: boolean,
-    issues: MessageTemplateIssue[],
-  ) {
-    const name = nameOf(block);
-    if (BLOCK_HELPERS.has(name)) {
-      const [param, ...others] = block.params as (
-        hbs.AST.Expression | undefined
-      )[];
-      if (!param || others.length > 0) {
-        throw new InvalidTemplateError();
-      }
-      this.visitExpression(param, atRoot, issues);
-    } else {
-      // Without parameters a section (`{{#kids}}`), which reads its path.
-      this.visitCall(block, atRoot, issues);
-    }
-
-    const keepsContext = name === 'if' || name === 'unless';
-    this.visitProgram(block.program, atRoot && keepsContext, issues);
-    this.visitProgram(block.inverse, atRoot, issues);
-  }
-
-  private visitCall(
-    call: Call,
-    atRoot: boolean,
-    issues: MessageTemplateIssue[],
-  ) {
-    if (!isCall(call)) {
-      this.visitExpression(call.path, atRoot, issues);
-      return;
-    }
-
-    const name = nameOf(call);
-    if (!COMPARISONS.has(name)) {
-      throw new InvalidTemplateError();
-    }
-    for (const param of call.params) {
-      this.visitExpression(param, atRoot, issues);
-    }
-    if (EQUALITY.has(name)) {
-      this.checkComparison(call.params, atRoot, issues);
-    }
-  }
-
-  private visitExpression(
-    node: hbs.AST.Node,
-    atRoot: boolean,
-    issues: MessageTemplateIssue[],
-  ) {
-    if (node.type === 'SubExpression') {
-      this.visitCall(node as hbs.AST.SubExpression, atRoot, issues);
-    } else if (isPath(node)) {
-      const path = rootPath(node, atRoot);
-      const issue = path ? this.checkPath(path) : undefined;
-      if (issue) {
-        issues.push(issue);
-      }
-    }
-  }
-
-  private checkPath(path: string): MessageTemplateIssue | undefined {
+  private checkReference({
+    path,
+    comparedWith,
+  }: TemplateReference): MessageTemplateIssue | undefined {
     if (path.startsWith(FREE_PREFIX)) {
       return undefined;
     }
 
     const field = formField(path);
-    if (field === undefined) {
-      return knows(KNOWN_PATHS, path)
-        ? undefined
-        : { code: 'variable/unknown', path };
+    if (field === undefined && !knows(KNOWN_PATHS, path)) {
+      return { code: 'variable/unknown', path };
     }
-    if (!knows(this.formFields, field)) {
+    if (field !== undefined && !knows(this.formFields, field)) {
       return { code: 'field/unknown', field };
     }
-
-    return this.isSensitive(field)
-      ? { code: 'field/sensitive', field }
-      : undefined;
-  }
-
-  // Only stored values: the printed ones are labels in the reader's language.
-  private checkComparison(
-    params: hbs.AST.Expression[],
-    atRoot: boolean,
-    issues: MessageTemplateIssue[],
-  ) {
-    const node = params.find(isPath);
-    const path = node && rootPath(node, atRoot);
-    const value = params
-      .map(literalOf)
-      .find((literal) => literal !== undefined);
-    if (!path || value === undefined || this.checkPath(path)) {
-      return;
+    if (field !== undefined && this.isSensitive(field)) {
+      return { code: 'field/sensitive', field };
     }
 
     const allowed = this.valuesOf(path);
-    if (allowed && !allowed.has(value)) {
-      const field = formField(path) ?? 'role';
-      issues.push({ code: 'value/unknown', field, value });
-    }
+    return comparedWith === undefined || !allowed || allowed.has(comparedWith)
+      ? undefined
+      : { code: 'value/unknown', field: field ?? 'role', value: comparedWith };
   }
 
-  private valuesOf(path: string): Set<string> | undefined {
+  // Only stored values: the printed ones are labels in the reader's language.
+  private valuesOf(path: string): ReadonlySet<string> | undefined {
     if (path === ROLE_VALUE) {
       return this.roles;
     }
-    if (!path.startsWith(STORED_DATA_PREFIX)) {
-      return undefined;
-    }
 
-    const question = questionAtPath(
-      this.questions,
-      path.slice(STORED_DATA_PREFIX.length),
-    );
-    return question && storedValues(question);
+    return path.startsWith(STORED_DATA_PREFIX)
+      ? valuesOfAll(
+          questionsAtPath(
+            this.questions,
+            path.slice(STORED_DATA_PREFIX.length),
+          ),
+        )
+      : undefined;
   }
-
-  // An answer goes with its container, and a comment with its question.
-  private isSensitive(field: string): boolean {
-    const plain = field.endsWith(this.commentSuffix)
-      ? field.slice(0, -this.commentSuffix.length)
-      : field;
-    const keys = plain.split('.');
-
-    return keys.some((_, i) => {
-      const question = questionAtPath(
-        this.questions,
-        joinPath(...keys.slice(0, i + 1)),
-      );
-      return !!question && isSpecialCategory(privacyCategoryOf(question));
-    });
-  }
-}
-
-const syntaxChecker = new MessageTemplateReferenceChecker({});
-
-/** Whether a template can be rendered at all, whatever it refers to. */
-export function isRenderableTemplate(source: string): boolean {
-  return !syntaxChecker
-    .checkSource(source)
-    .some(({ code }) => code === 'syntax/invalid');
 }
 
 function formField(path: string): string | undefined {
@@ -386,31 +187,36 @@ function formField(path: string): string | undefined {
 }
 
 function knows(paths: ReadonlySet<string>, path: string): boolean {
-  const has = (p: string) =>
-    pathPatterns(p).some((pattern) => paths.has(pattern));
-
   return (
-    has(path) ||
-    (path.endsWith(LENGTH_SUFFIX) && has(path.slice(0, -LENGTH_SUFFIX.length)))
+    hasPath(paths, path) ||
+    (path.endsWith(LENGTH_SUFFIX) &&
+      hasPath(paths, path.slice(0, -LENGTH_SUFFIX.length)))
   );
+}
+
+/** What any of the questions can store, or undefined when one isn't limited. */
+function valuesOfAll(
+  questions: readonly Question[],
+): ReadonlySet<string> | undefined {
+  const values = questions.map(storedValues);
+
+  return values.length > 0 && values.every((set) => set !== undefined)
+    ? new Set(values.flatMap((set) => [...set]))
+    : undefined;
 }
 
 /** The roles the form can store, or undefined when it doesn't limit them. */
 function roleValues(
   model: SurveyModel,
-  index: ReadonlyMap<string, Question>,
-): Set<string> | undefined {
-  const values = model
-    .getAllQuestions(false, undefined, true)
-    .filter((question) => eventDataTypeOf(question) === 'role')
-    // By the index: a composite question's choices are its inner question's.
-    .map((question) =>
-      storedValues(index.get(question.getValueName()) ?? question),
-    );
-
-  return values.length > 0 && values.every((set) => set !== undefined)
-    ? new Set(values.flatMap((set) => [...set]))
-    : undefined;
+  index: ReadonlyMap<string, readonly Question[]>,
+): ReadonlySet<string> | undefined {
+  return valuesOfAll(
+    model
+      .getAllQuestions(false, undefined, true)
+      .filter((question) => eventDataTypeOf(question) === 'role')
+      // By the index: a composite question's choices are its inner question's.
+      .flatMap((question) => index.get(question.getValueName()) ?? [question]),
+  );
 }
 
 function unique(issues: MessageTemplateIssue[]): MessageTemplateIssue[] {

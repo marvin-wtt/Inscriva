@@ -26,20 +26,15 @@ import { storeToRefs } from 'pinia';
 import { useQuasar } from 'quasar';
 import { useRegistrationsStore } from '@/stores/registration-store';
 import FormEditor from '@/components/event/settings/form/FormEditor.vue';
-import type { FormJson, MessageTemplate } from '@inscriva/common/entities';
+import type { FormJson } from '@inscriva/common/entities';
 import type { ITheme } from 'survey-core';
 import EditorRestrictedAccessDialog from '@/components/event/settings/form/EditorRestrictedAccessDialog.vue';
 import { createUuid } from '@/utils/uuid';
-import { brokenEmails } from '@/utils/brokenEmails';
-import { useAPIService } from '@/services/APIService';
-import { usePermissions } from '@/composables/permissions';
-import { useResource, useRouteKey } from '@/composables/resource';
+import { useBrokenEmails } from '@/composables/brokenEmails';
 
 const quasar = useQuasar();
 const router = useRouter();
 const { t } = useI18n();
-const { can } = usePermissions();
-const api = useAPIService();
 const eventDetailsStore = useEventDetailsStore();
 const eventFileStore = useEventFilesStore();
 const registrationStore = useRegistrationsStore();
@@ -61,12 +56,7 @@ const error = computed(() => {
 });
 
 // Only to say when an edit breaks one, so the editor doesn't wait for them.
-const { data: messageTemplates, load: loadMessageTemplates } = useResource<
-  MessageTemplate[]
->({
-  key: useRouteKey('eventId'),
-  fetch: (eventId) => api.fetchMessageTemplates(eventId),
-});
+const { emails: brokenEmails } = useBrokenEmails();
 
 void loadPage();
 
@@ -78,10 +68,6 @@ async function loadPage() {
 
   if (!eventDetailsStore.data) {
     return;
-  }
-
-  if (can('event.message_templates.view')) {
-    void loadMessageTemplates();
   }
 
   if (registrationStore.data && registrationStore.data.length > 0) {
@@ -108,25 +94,27 @@ async function saveForm(form: FormJson): Promise<void> {
   const data = {
     form,
   };
-  const brokenBefore = brokenEmailIds();
+  knownBroken ??= brokenEmailIds();
 
   await eventDetailsStore.updateData(data, 'error');
 
-  notifyBrokenEmails(brokenBefore);
+  notifyBrokenEmails();
 }
 
-function brokenEmailIds(): Set<string> {
-  const event = eventDetailsStore.data;
-  return new Set(
-    event && messageTemplates.value
-      ? brokenEmails(messageTemplates.value, event).map(({ id }) => id)
-      : [],
-  );
+// Kept between saves: the editor saves every change, a next one while the
+// last is still running, and each email is only worth a word once.
+let knownBroken: ReadonlySet<string> | undefined;
+
+function brokenEmailIds(): Set<string> | undefined {
+  return brokenEmails.value && new Set(brokenEmails.value.map(({ id }) => id));
 }
 
-// The editor saves every change: only what this one broke is worth a word.
-function notifyBrokenEmails(before: ReadonlySet<string>) {
-  const count = [...brokenEmailIds()].filter((id) => !before.has(id)).length;
+function notifyBrokenEmails() {
+  const before = knownBroken;
+  knownBroken = brokenEmailIds();
+  const count = before
+    ? [...(knownBroken ?? [])].filter((id) => !before.has(id)).length
+    : 0;
   if (count === 0) {
     return;
   }
@@ -200,30 +188,30 @@ async function saveFile(file: File): Promise<string> {
 
 <i18n lang="yaml" locale="en">
 brokenEmails:
-  message: 'One automated email refers to something this change removed | {n} automated emails refer to something this change removed'
+  message: 'One automated email no longer matches the form | {n} automated emails no longer match the form'
   show: 'Show emails'
 </i18n>
 
 <i18n lang="yaml" locale="de">
 brokenEmails:
-  message: 'Eine automatische E-Mail verweist auf etwas, das mit dieser Änderung entfernt wurde | {n} automatische E-Mails verweisen auf etwas, das mit dieser Änderung entfernt wurde'
+  message: 'Eine automatische E-Mail passt nicht mehr zum Formular | {n} automatische E-Mails passen nicht mehr zum Formular'
   show: 'E-Mails anzeigen'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
 brokenEmails:
-  message: 'Un e-mail automatique fait référence à un élément supprimé par cette modification | {n} e-mails automatiques font référence à un élément supprimé par cette modification'
+  message: 'Un e-mail automatique ne correspond plus au formulaire | {n} e-mails automatiques ne correspondent plus au formulaire'
   show: 'Afficher les e-mails'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
 brokenEmails:
-  message: 'Jeden automatyczny e-mail odwołuje się do czegoś, co usunęła ta zmiana | Automatyczne e-maile odwołujące się do czegoś, co usunęła ta zmiana: {n}'
+  message: 'Jeden automatyczny e-mail nie pasuje już do formularza | Automatyczne e-maile niepasujące już do formularza: {n}'
   show: 'Pokaż e-maile'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
 brokenEmails:
-  message: 'Jeden automatický e-mail odkazuje na něco, co tato změna odstranila | Automatické e-maily odkazující na něco, co tato změna odstranila: {n}'
+  message: 'Jeden automatický e-mail už neodpovídá formuláři | Automatické e-maily, které už neodpovídají formuláři: {n}'
   show: 'Zobrazit e-maily'
 </i18n>

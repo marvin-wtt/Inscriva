@@ -141,9 +141,57 @@ describe('MessageTemplateReferenceChecker', () => {
     '{{ event name }}',
     '{{#if}}x{{/if}}',
     '{{> partial }}',
+    // Helpers, not variables: they throw when rendered.
+    '{{if}}',
+    '{{each}}',
+    '{{#if (with)}}x{{/if}}',
+    // Prints "true" in place of its content.
+    '{{#eq event.name "x"}}y{{/eq}}',
   ])('reports %s as invalid', (source) => {
     expect(check(source)).toEqual([{ code: 'syntax/invalid' }]);
     expect(isRenderableTemplate(source)).toBe(false);
+  });
+
+  it('knows every question that shares a stored name', () => {
+    const shared = new MessageTemplateReferenceChecker({
+      elements: [
+        { type: 'dropdown', name: 'a', valueName: 'stop', choices: ['berlin'] },
+        {
+          type: 'dropdown',
+          name: 'b',
+          valueName: 'stop',
+          choices: ['paris'],
+          showOtherItem: true,
+        },
+        { type: 'text', name: 'c', valueName: 'note' },
+        {
+          type: 'text',
+          name: 'd',
+          valueName: 'note',
+          privacyCategory: sensitive,
+        },
+      ],
+    });
+    const compare = (value: string) =>
+      `{{#if (eq registration.values.data.stop "${value}")}}x{{/if}}`;
+
+    expect(shared.checkSource(compare('berlin'))).toEqual([]);
+    expect(shared.checkSource(compare('paris'))).toEqual([]);
+    expect(shared.checkSource(compare('rome'))).toHaveLength(1);
+    expect(shared.checkSource('{{ registration.data.stop-Comment }}')).toEqual(
+      [],
+    );
+    expect(shared.checkSource('{{ registration.data.note }}')).toEqual([
+      { code: 'field/sensitive', field: 'note' },
+    ]);
+  });
+
+  // Trying each index as itself and as `*` doubled the work per key.
+  it('reads a path of many indexes in no time', () => {
+    const indexes = '.[0]'.repeat(500);
+
+    expect(check(`{{ registration.data.tags${indexes} }}`)).toHaveLength(1);
+    expect(isRenderableTemplate(`{{ a${indexes} }}`)).toBe(true);
   });
 
   it('counts a template with unknown references as renderable', () => {

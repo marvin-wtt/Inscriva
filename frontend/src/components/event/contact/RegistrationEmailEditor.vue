@@ -24,7 +24,7 @@ import {
 import { storeToRefs } from 'pinia';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
-import { MessageTemplateReferenceChecker } from '@inscriva/common/message-template';
+import { templateCheckerOf } from '@/utils/brokenEmails';
 import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { countryName } from '@/utils/countries';
 import EmailEditor from '@/components/event/contact/EmailEditor.vue';
@@ -52,12 +52,11 @@ const { form, trigger, singleLine, plainText, placeholder } = defineProps<{
 }>();
 
 const issueMessage = useMessageTemplateIssueMessage();
-const checker = computed(() =>
-  form ? new MessageTemplateReferenceChecker(form) : undefined,
-);
 
 function issuesOf(source: string): string[] {
-  return checker.value?.checkSource(source).map(issueMessage) ?? [];
+  return form
+    ? templateCheckerOf(form).checkSource(source).map(issueMessage)
+    : [];
 }
 
 type Path = RegistrationMessagePath;

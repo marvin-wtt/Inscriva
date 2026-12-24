@@ -34,6 +34,8 @@ describe('brokenEmails', () => {
         [
           template({ paused: true }),
           template({ group: 'fr' }),
+          // Not listed on the emails page, so nobody could fix it.
+          template({ group: null }),
           template({ trigger: 'registration_submitted' }),
         ],
         event,

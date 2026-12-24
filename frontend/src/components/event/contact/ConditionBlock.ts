@@ -11,7 +11,8 @@ import {
   type ConditionHelper,
   type ConditionOperator,
 } from './ConditionNode';
-import type { TemplateIssues, VariableList } from './VariableNode';
+import type { TemplateIssues } from './messageTemplateIssues';
+import type { VariableList } from './VariableNode';
 
 export interface ConditionBlockOptions {
   variables: VariableList;

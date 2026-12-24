@@ -249,7 +249,7 @@ import { useQuasar } from 'quasar';
 import MessageEditDialog from '@/components/event/settings/emails/MessageEditDialog.vue';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import type { MessageTemplate } from '@inscriva/common/entities';
-import { MessageTemplateReferenceChecker } from '@inscriva/common/message-template';
+import { isSent, templateCheckerOf } from '@/utils/brokenEmails';
 import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { useAPIService } from '@/services/APIService';
 import { useResource, useRouteKey } from '@/composables/resource';
@@ -320,7 +320,7 @@ const issues = computed<Map<string, string[]>>(() => {
     return new Map();
   }
 
-  const checker = new MessageTemplateReferenceChecker(form);
+  const checker = templateCheckerOf(form);
   return new Map(
     data.value.map((template) => [
       template.id,
@@ -333,10 +333,15 @@ function issuesOf(template: MessageTemplate | undefined): string[] {
   return (template && issues.value.get(template.id)) ?? [];
 }
 
-// Only the emails the page lists: the others are never sent.
+// Only emails that are sent, as the dashboard counts them.
 function brokenCount(group: string): number {
-  return rowsOf(group).filter(({ template }) => issuesOf(template).length > 0)
-    .length;
+  return rowsOf(group).filter(
+    ({ template }) =>
+      template &&
+      event.value &&
+      isSent(template, event.value) &&
+      issuesOf(template).length > 0,
+  ).length;
 }
 
 function rowsOf(group: string): TemplateRow[] {

@@ -6,11 +6,8 @@ import {
   TEMPLATE_COMPARISONS,
   type TemplateComparison,
 } from '@inscriva/common/entities';
-import {
-  markIssues,
-  type TemplateIssues,
-  type VariableList,
-} from './VariableNode';
+import { markIssues, type TemplateIssues } from './messageTemplateIssues';
+import type { VariableList } from './VariableNode';
 
 export type ConditionHelper = 'if' | 'unless';
 

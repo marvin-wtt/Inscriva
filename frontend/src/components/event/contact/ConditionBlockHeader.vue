@@ -33,6 +33,8 @@
       name="warning"
       color="warning"
       size="16px"
+      role="img"
+      :aria-label="issues.join('. ')"
       data-test="condition-issue"
     >
       <q-tooltip>

@@ -14,7 +14,8 @@ const { event, templates } = vi.hoisted(() => {
     trigger: string,
     group: string,
     body: string,
-  ) => ({ id, trigger, group, subject: 'Hi', body, attachments: null });
+    paused = false,
+  ) => ({ id, trigger, group, subject: 'Hi', body, paused, attachments: null });
 
   return {
     event: {
@@ -43,6 +44,14 @@ const { event, templates } = vi.hoisted(() => {
         'registration_submitted',
         'fr',
         '{{ registration.data.gone }}',
+      ),
+      // Not sent while paused.
+      template(
+        '4',
+        'registration_updated',
+        'fr',
+        '{{ registration.data.gone }}',
+        true,
       ),
     ],
   };

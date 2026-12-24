@@ -91,6 +91,14 @@ describe('Variable node', () => {
   });
 });
 
+describe('unwrapTemplateVariables', () => {
+  it('leaves no entity in a placeholder, which would break it', () => {
+    expect(
+      unwrapTemplateVariables('<p>a&nbsp;b {{#each&nbsp;kids}}x{{/each}}</p>'),
+    ).toBe('<p>a&nbsp;b {{#each\u00a0kids}}x{{/each}}</p>');
+  });
+});
+
 describe('issues', () => {
   it('marks a variable whose source has issues, saying which', () => {
     const editor = new Editor({

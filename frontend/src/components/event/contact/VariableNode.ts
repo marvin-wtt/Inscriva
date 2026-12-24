@@ -1,5 +1,6 @@
 import { Node, mergeAttributes, InputRule, PasteRule } from '@tiptap/core';
 import { CONDITION_SOURCE } from './ConditionNode';
+import { markIssues, type TemplateIssues } from './messageTemplateIssues';
 
 export interface VariableDefinition {
   value: string;
@@ -18,19 +19,6 @@ export interface ConditionTarget {
 }
 
 export type VariableList = VariableDefinition[];
-
-/** What is wrong with a piece of template, in the reader's words. */
-export type TemplateIssues = (source: string) => string[];
-
-/** Marks a chip whose piece of template has issues, saying which. */
-export function markIssues(dom: HTMLElement, issues: string[]) {
-  dom.classList.toggle('template-issue', issues.length > 0);
-  if (issues.length > 0) {
-    dom.title = issues.join('\n');
-  } else {
-    dom.removeAttribute('title');
-  }
-}
 
 export interface VariableAttributes {
   value: string;
@@ -110,6 +98,13 @@ export function wrapTemplateVariables(html: string): string {
   });
 }
 
+// Any placeholder, hand-written ones without a node included.
+const MARKER = /\{\{[^{}]*\}\}/g;
+
+/**
+ * The editor's output as a template. A non-breaking space, as pasted text
+ * has them, becomes the character: its entity isn't valid in a placeholder.
+ */
 export function unwrapTemplateVariables(html: string): string {
   // Matches the <span data-variable|data-condition> wrapper around a pattern.
   const regex = new RegExp(
@@ -117,7 +112,9 @@ export function unwrapTemplateVariables(html: string): string {
     'g',
   );
 
-  return html.replace(regex, (_match, source: string) => source);
+  return html
+    .replace(regex, (_match, source: string) => source)
+    .replace(MARKER, (marker) => marker.replaceAll('&nbsp;', '\u00a0'));
 }
 
 // Helper function to resolve label and category based on a variable value.

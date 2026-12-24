@@ -17,6 +17,7 @@ import { isSpecialCategory } from './privacyTags.js';
 import {
   PATH_SEPARATOR,
   PATH_WILDCARD,
+  joinPath,
   pathPatterns,
   withoutWildcard,
 } from './answerPaths.js';
@@ -187,23 +188,38 @@ function collectStoredFields(model: SurveyModel): FormField[] {
     .flatMap((q) => collectFields(q, STORELESS_TYPES));
 }
 
+type FieldQuestions = [Question, ...Question[]];
+
 /**
- * The question behind each stored field path. An array field (`tags.*`) is
- * also reachable without its wildcard, as a column of the whole array.
+ * The questions behind each stored field path, several where they share a
+ * `valueName`. An array field (`tags.*`) is also reachable without its
+ * wildcard, as a column of the whole array.
  */
-export function buildFieldIndex(model: SurveyModel): Map<string, Question> {
-  const index = new Map<string, Question>();
+export function fieldQuestions(
+  model: SurveyModel,
+): Map<string, FieldQuestions> {
+  const index = new Map<string, FieldQuestions>();
   for (const { value, question } of collectStoredFields(model)) {
     const target =
       (question.questionWrapper as Question | undefined) ?? question;
-    for (const path of [value, withoutWildcard(value)]) {
-      if (!index.has(path)) {
-        index.set(path, target);
+    for (const path of new Set([value, withoutWildcard(value)])) {
+      const questions = index.get(path);
+      if (questions) {
+        questions.push(target);
+      } else {
+        index.set(path, [target]);
       }
     }
   }
 
   return index;
+}
+
+/** The first question behind each stored field path (`fieldQuestions`). */
+export function buildFieldIndex(model: SurveyModel): Map<string, Question> {
+  return new Map(
+    [...fieldQuestions(model)].map(([path, [question]]) => [path, question]),
+  );
 }
 
 /**
@@ -219,6 +235,14 @@ export function questionAtPath(
     .find((question) => question !== undefined);
 }
 
+/** As `questionAtPath`, for every question of `fieldQuestions`. */
+export function questionsAtPath(
+  index: ReadonlyMap<string, readonly Question[]>,
+  path: string,
+): Question[] {
+  return pathPatterns(path).flatMap((pattern) => index.get(pattern) ?? []);
+}
+
 /** `paths` and their parents: `address` is known through `address.city`. */
 export function pathSet(paths: Iterable<string>): Set<string> {
   const set = new Set<string>();
@@ -232,6 +256,24 @@ export function pathSet(paths: Iterable<string>): Set<string> {
   return set;
 }
 
+/**
+ * Whether a `pathSet` has a path, a concrete one (`kids.0.meds`) included.
+ * Drops unknown prefixes on the way: a path a user typed can hold any number
+ * of numeric keys, each doubling its `pathPatterns`.
+ */
+export function hasPath(paths: ReadonlySet<string>, path: string): boolean {
+  let known = [''];
+  for (const key of path.split(PATH_SEPARATOR)) {
+    known = known
+      .flatMap((prefix) =>
+        pathPatterns(key).map((pattern) => joinPath(prefix, pattern)),
+      )
+      .filter((prefix) => paths.has(prefix));
+  }
+
+  return known.length > 0;
+}
+
 function hasComment(question: Question): boolean {
   return (
     question.hasComment ||
@@ -240,16 +282,16 @@ function hasComment(question: Question): boolean {
 }
 
 /**
- * Every path a response of the form can hold: `index` (`buildFieldIndex`)
+ * Every path a response of the form can hold: `index` (`fieldQuestions`)
  * with its parents, comments and the calculated values kept in the result.
  */
 export function storedPaths(
   model: SurveyModel,
-  index: ReadonlyMap<string, Question>,
+  index: ReadonlyMap<string, readonly Question[]> = fieldQuestions(model),
 ): Set<string> {
   const paths = [...index.keys()];
-  for (const [path, question] of index) {
-    if (hasComment(question)) {
+  for (const [path, questions] of index) {
+    if (questions.some(hasComment)) {
       paths.push(withoutWildcard(path) + model.commentSuffix);
     }
   }

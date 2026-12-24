@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import { defineComponent } from 'vue';
+import { defineComponent, type Ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { Dialog, Notify } from 'quasar';
 import type * as Quasar from 'quasar';
@@ -76,41 +76,70 @@ vi.mock('@/stores/event-files-store', () => ({
 
 vi.mock('@/services/APIService', () => ({ useAPIService: () => ({}) }));
 
-vi.mock('@/composables/permissions', () => ({
-  usePermissions: () => ({ can: () => true }),
+// Granted late, as when the profile loads after the page.
+const { granted } = vi.hoisted(() => ({
+  granted: { value: undefined as undefined | Ref<boolean> },
 }));
+
+vi.mock('@/composables/permissions', async () => {
+  const { ref } = await import('vue');
+  granted.value = ref(false);
+  return { usePermissions: () => ({ can: () => granted.value?.value }) };
+});
 
 vi.mock('@/composables/resource', async () => {
   const { ref } = await import('vue');
   return {
     useRouteKey: () => () => 'event-1',
-    useResource: () => ({
-      data: ref([
-        {
-          id: '1',
-          trigger: 'registration_confirmed',
-          group: 'de',
-          subject: 'Hi',
-          body: '{{ registration.data.stop }}',
+    useResource: () => {
+      const data = ref<object[]>();
+      return {
+        data,
+        isLoading: ref(false),
+        load: () => {
+          data.value = [
+            {
+              id: '1',
+              trigger: 'registration_confirmed',
+              group: 'de',
+              subject: 'Hi',
+              body: '{{ registration.data.stop }}',
+            },
+          ];
+          return Promise.resolve();
         },
-      ]),
-      load: () => Promise.resolve(),
-    }),
+      };
+    },
   };
 });
 
 describe('FormEditPage', () => {
   beforeEach(() => {
     notify.mockClear();
+    granted.value!.value = false;
     setActivePinia(createPinia());
   });
 
-  it('says once when a change breaks an email', async () => {
+  async function mountPage() {
     const wrapper = mount(FormEditPage);
     await flushPromises();
-    const save = wrapper
+    granted.value!.value = true;
+    await flushPromises();
+
+    return wrapper
       .findComponent({ name: 'FormEditor' })
       .props('saveFormFunc') as (form: FormJson) => Promise<void>;
+  }
+
+  it('says it once when saves overlap', async () => {
+    const save = await mountPage();
+
+    await Promise.all([save(form('renamed')), save(form('renamed', 'more'))]);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('says once when a change breaks an email', async () => {
+    const save = await mountPage();
 
     await save(form('stop'));
     expect(notify).not.toHaveBeenCalled();

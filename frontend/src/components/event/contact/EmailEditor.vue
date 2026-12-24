@@ -352,10 +352,10 @@ import Underline from '@tiptap/extension-underline';
 import Typography from '@tiptap/extension-typography';
 import Document from '@tiptap/extension-document';
 import HardBreak from '@tiptap/extension-hard-break';
+import type { TemplateIssues } from './messageTemplateIssues';
 import Variable, {
   unwrapTemplateVariables,
   wrapTemplateVariables,
-  type TemplateIssues,
   type VariableAttributes,
   type VariableDefinition,
   type VariableList,
@@ -476,7 +476,10 @@ const editor = useEditor({
     }),
     ...(blocks
       ? [
-          EmailButton.configure({ edit: openButtonDialog }),
+          EmailButton.configure({
+            issues: (source) => issues(source),
+            edit: openButtonDialog,
+          }),
           ConditionBlock.configure({
             variables: variables.value,
             issues: (source) => issues(source),
@@ -816,7 +819,8 @@ async function onAddButton() {
 
 /* Refers to something the form doesn't have; the title says what. */
 .variable.template-issue,
-.condition.template-issue {
+.condition.template-issue,
+.email-button.template-issue .email-button__target {
   border-color: var(--md3-warning);
   text-decoration: underline wavy var(--md3-warning);
   text-underline-offset: 3px;

@@ -1,4 +1,5 @@
 import { Node } from '@tiptap/core';
+import { markIssues, type TemplateIssues } from './messageTemplateIssues';
 
 export interface EmailButtonAttributes {
   href: string;
@@ -13,6 +14,7 @@ export function isButtonLink(href: string): boolean {
 }
 
 interface EmailButtonOptions {
+  issues: TemplateIssues;
   // Resolves with the new attributes, `null` to remove the button, or
   // `undefined` to leave it as it is.
   edit: (
@@ -39,6 +41,7 @@ const EmailButton = Node.create<EmailButtonOptions>({
 
   addOptions() {
     return {
+      issues: () => [],
       edit: () => Promise.resolve(undefined),
     };
   },
@@ -91,6 +94,12 @@ const EmailButton = Node.create<EmailButtonOptions>({
         const attrs = current.attrs as EmailButtonAttributes;
         label.textContent = attrs.label;
         target.textContent = attrs.href;
+        markIssues(dom, [
+          ...new Set([
+            ...this.options.issues(attrs.label),
+            ...this.options.issues(attrs.href),
+          ]),
+        ]);
       };
       render();
 

@@ -70,7 +70,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, watch } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import DashboardCardHeader from '@/components/event/dashboard/DashboardCardHeader.vue';
@@ -83,10 +83,7 @@ import { isOwing } from '@/utils/registrationFee';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import type { EventPhase } from '@/composables/eventPhase';
 import { usePermissions } from '@/composables/permissions';
-import { useResource, useRouteKey } from '@/composables/resource';
-import { useAPIService } from '@/services/APIService';
-import { brokenEmails } from '@/utils/brokenEmails';
-import type { MessageTemplate } from '@inscriva/common/entities';
+import { useBrokenEmails } from '@/composables/brokenEmails';
 import { SurveyModel } from 'survey-core';
 import { formDataCoverage } from '@inscriva/common/form';
 import {
@@ -100,7 +97,7 @@ import {
 // The flags say which features the manager can see.
 const {
   phase,
-  loading = false,
+  loading: pageLoading = false,
   registrations = false,
   files = false,
   rooms = false,
@@ -139,29 +136,9 @@ const uncollectedContacts = computed<number>(() => {
 });
 
 // Optional here: if they can't be loaded, the item is left out.
-const api = useAPIService();
-const { data: messageTemplates, load: loadMessageTemplates } = useResource<
-  MessageTemplate[]
->({
-  key: useRouteKey('eventId'),
-  fetch: (eventId) => api.fetchMessageTemplates(eventId),
-});
-watch(
-  () => can('event.message_templates.view'),
-  (allowed) => {
-    if (allowed) {
-      void loadMessageTemplates();
-    }
-  },
-  { immediate: true },
-);
+const { emails: brokenEmails, isLoading: emailsLoading } = useBrokenEmails();
 
-const brokenEmailCount = computed<number>(() => {
-  const event = eventDetailsStore.data;
-  return event && messageTemplates.value
-    ? brokenEmails(messageTemplates.value, event).length
-    : 0;
-});
+const loading = computed<boolean>(() => pageLoading || emailsLoading.value);
 
 interface AttentionItem {
   key: string;
@@ -251,7 +228,7 @@ const items = computed<AttentionItem[]>(() => {
     {
       key: 'emails',
       label: t('item.emails'),
-      count: brokenEmailCount.value,
+      count: brokenEmails.value?.length ?? 0,
       icon: 'mark_email_unread',
       route: 'management.event.settings.emails',
       shown: can('event.message_templates.view'),

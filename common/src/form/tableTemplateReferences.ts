@@ -8,12 +8,13 @@ import {
 } from '../entities/index.js';
 import {
   buildFieldIndex,
+  hasPath,
   pathSet,
   questionAtPath,
   storedPaths,
   storedValues,
 } from './fields.js';
-import { pathPatterns, valuesAtPath } from './answerPaths.js';
+import { valuesAtPath } from './answerPaths.js';
 
 /** `registrations` counts those that still hold the field or value. */
 export type TableTemplateIssue =
@@ -83,7 +84,7 @@ export class TableTemplateReferenceChecker {
   ) {
     const model = new SurveyModel(form);
     this.questions = buildFieldIndex(model);
-    this.formFields = storedPaths(model, this.questions);
+    this.formFields = storedPaths(model);
   }
 
   check(template: Pick<TableTemplate, 'columns' | 'sortBy'>) {
@@ -147,7 +148,7 @@ export class TableTemplateReferenceChecker {
         ? [this.computedFields, field.slice(COMPUTED_PREFIX.length)]
         : [this.rowFields, field];
 
-    return pathPatterns(path).some((pattern) => known.has(pattern));
+    return hasPath(known, path);
   }
 
   // How many registrations hold the field, or that value in it.
