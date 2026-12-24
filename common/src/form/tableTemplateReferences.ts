@@ -1,4 +1,4 @@
-import { type Question, QuestionSelectBase, SurveyModel } from 'survey-core';
+import { type Question, SurveyModel } from 'survey-core';
 import {
   TABLE_COMPUTED_FIELDS,
   TABLE_META_FIELDS,
@@ -6,8 +6,15 @@ import {
   type TableColumnTemplate,
   type TableTemplate,
 } from '../entities/index.js';
-import { buildFieldIndex, questionAtPath, storedValues } from './fields.js';
-import { pathPatterns, valuesAtPath, withoutWildcard } from './answerPaths.js';
+import {
+  fieldQuestions,
+  hasPath,
+  pathSet,
+  questionsAtPath,
+  storedPaths,
+  storedValues,
+} from './fields.js';
+import { valuesAtPath } from './answerPaths.js';
 
 /** `registrations` counts those that still hold the field or value. */
 export type TableTemplateIssue =
@@ -40,26 +47,6 @@ const ROW_FIELDS = [
 ] as const satisfies readonly (keyof Registration)[];
 const COMPUTED_FIELDS = [...TABLE_COMPUTED_FIELDS, 'phoneNumbers.*'];
 
-// A known field also covers its parents, e.g. `address` for `address.city`.
-function pathSet(paths: Iterable<string>): Set<string> {
-  const set = new Set<string>();
-  for (const path of paths) {
-    const keys = path.split('.');
-    for (let i = 1; i <= keys.length; i++) {
-      set.add(keys.slice(0, i).join('.'));
-    }
-  }
-
-  return set;
-}
-
-function hasComment(question: Question): boolean {
-  return (
-    question.hasComment ||
-    (question instanceof QuestionSelectBase && question.hasOther)
-  );
-}
-
 function mappedValues(column: TableColumnTemplate): string[] {
   if (column.renderAs !== 'icon_mapping') {
     return [];
@@ -86,7 +73,7 @@ function mappedValues(column: TableColumnTemplate): string[] {
  */
 export class TableTemplateReferenceChecker {
   private readonly formFields: Set<string>;
-  private readonly questions: Map<string, Question>;
+  private readonly questions: ReadonlyMap<string, readonly Question[]>;
   private readonly computedFields = pathSet(COMPUTED_FIELDS);
   private readonly rowFields = new Set<string>(ROW_FIELDS);
   private readonly usage = new Map<string, number>();
@@ -96,21 +83,8 @@ export class TableTemplateReferenceChecker {
     private readonly registrations: readonly object[] = [],
   ) {
     const model = new SurveyModel(form);
-    this.questions = buildFieldIndex(model);
-
-    const paths = [...this.questions.keys()];
-    for (const [path, question] of this.questions) {
-      if (hasComment(question)) {
-        paths.push(withoutWildcard(path) + model.commentSuffix);
-      }
-    }
-    for (const calculated of model.calculatedValues) {
-      if (calculated.includeIntoResult) {
-        paths.push(calculated.name);
-      }
-    }
-
-    this.formFields = pathSet(paths);
+    this.questions = fieldQuestions(model);
+    this.formFields = storedPaths(model, this.questions);
   }
 
   check(template: Pick<TableTemplate, 'columns' | 'sortBy'>) {
@@ -147,11 +121,9 @@ export class TableTemplateReferenceChecker {
       return [];
     }
 
-    const question = questionAtPath(
-      this.questions,
-      field.slice(FORM_PREFIX.length),
+    const allowed = storedValues(
+      questionsAtPath(this.questions, field.slice(FORM_PREFIX.length)),
     );
-    const allowed = question ? storedValues(question) : undefined;
     if (!allowed) {
       return [];
     }
@@ -174,7 +146,7 @@ export class TableTemplateReferenceChecker {
         ? [this.computedFields, field.slice(COMPUTED_PREFIX.length)]
         : [this.rowFields, field];
 
-    return pathPatterns(path).some((pattern) => known.has(pattern));
+    return hasPath(known, path);
   }
 
   // How many registrations hold the field, or that value in it.

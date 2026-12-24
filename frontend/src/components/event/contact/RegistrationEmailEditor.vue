@@ -2,6 +2,7 @@
   <email-editor
     v-model="model"
     :tokens
+    :issues="issuesOf"
     :single-line
     :plain-text
     :placeholder
@@ -15,6 +16,7 @@ import type {
 } from '@inscriva/common/entities';
 import { computed } from 'vue';
 import {
+  choiceListFields,
   extractFormFields,
   selectOptionsOf,
   taggedField,
@@ -23,6 +25,8 @@ import {
 import { storeToRefs } from 'pinia';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useObjectTranslation } from '@/composables/objectTranslation';
+import { templateCheckerOf } from '@/utils/brokenEmails';
+import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { countryName } from '@/utils/countries';
 import EmailEditor from '@/components/event/contact/EmailEditor.vue';
 import { useI18n } from 'vue-i18n';
@@ -47,6 +51,14 @@ const { form, trigger, singleLine, plainText, placeholder } = defineProps<{
   plainText?: boolean;
   placeholder?: string;
 }>();
+
+const issueMessage = useMessageTemplateIssueMessage();
+
+function issuesOf(source: string): string[] {
+  return form
+    ? templateCheckerOf(form).checkSource(source).map(issueMessage)
+    : [];
+}
 
 type Path = RegistrationMessagePath;
 
@@ -89,6 +101,15 @@ function formFieldCondition(field: string): TokenCondition<Path> | undefined {
   return choices
     ? { path: `registration.values.data.${path}`, type: 'choice', choices }
     : undefined;
+}
+
+const choiceLists = computed(() => new Set(form ? choiceListFields(form) : []));
+
+// Several choices print as one text, whose first entry would be a letter.
+function printedPath(field: string): string {
+  return replaceWildcard(
+    choiceLists.value.has(field) ? withoutWildcard(field) : field,
+  );
 }
 
 const roleField = computed(() =>
@@ -148,7 +169,7 @@ const tokens = computed<TokenItem<Path>[]>(() => [
           }).map(({ label, value }) => ({
             label,
             caption: value,
-            value: `registration.data.${replaceWildcard(value)}`,
+            value: `registration.data.${printedPath(value)}`,
             condition: formFieldCondition(value),
           }))
         : [],

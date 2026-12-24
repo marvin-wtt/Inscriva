@@ -119,6 +119,13 @@
   contain: inline-size;
 }
 
+// QBtn's loading overlay fades out above a button that is already clickable
+// again. A press that lands on it and is released after its removal fires no
+// `click`, so a submit is lost; let the button itself take the press.
+.q-btn > .absolute-full {
+  pointer-events: none;
+}
+
 // Fix the active item color in rail mode for nested routes
 .body--dark
   .q-list--rail

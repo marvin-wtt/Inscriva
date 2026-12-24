@@ -1,4 +1,9 @@
 import Handlebars from 'handlebars';
+import {
+  TEMPLATE_BLOCK_HELPERS,
+  TEMPLATE_COMPARISONS,
+  type TemplateComparison,
+} from '@inscriva/common/entities';
 import { describeError } from '#utils/errors';
 
 // The one place that knows which template engine renders manager-written
@@ -34,11 +39,21 @@ const COMPARISONS = {
   ne: (value: unknown, operand: unknown) => !same(value, operand),
   gt: (value: unknown, operand: unknown) => (compare(value, operand) ?? 0) > 0,
   lt: (value: unknown, operand: unknown) => (compare(value, operand) ?? 0) < 0,
-};
+} satisfies Record<
+  TemplateComparison,
+  (value: unknown, operand: unknown) => boolean
+>;
 
 for (const [name, helper] of Object.entries(COMPARISONS)) {
   engine.registerHelper(name, helper);
 }
+
+const KNOWN_HELPERS = Object.fromEntries(
+  [...TEMPLATE_BLOCK_HELPERS, ...TEMPLATE_COMPARISONS].map((name) => [
+    name,
+    true,
+  ]),
+);
 
 /** A template that can't be rendered: a fault of whoever wrote it. */
 export class TemplateError extends Error {}
@@ -84,16 +99,7 @@ export function compileTemplate(
   const render = engine.compile(ast, {
     noEscape: format === 'text',
     knownHelpersOnly: true,
-    knownHelpers: {
-      if: true,
-      unless: true,
-      each: true,
-      with: true,
-      eq: true,
-      ne: true,
-      gt: true,
-      lt: true,
-    },
+    knownHelpers: KNOWN_HELPERS,
   });
 
   return (context) => {

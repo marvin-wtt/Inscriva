@@ -152,6 +152,31 @@ describe('TableTemplateReferenceChecker', () => {
   });
 
   describe('icon mapped values', () => {
+    it('accepts the values of every question sharing a stored name', () => {
+      const shared = (name: string, choices: string[]) => ({
+        type: 'radiogroup',
+        name,
+        valueName: 'arrival',
+        choices,
+      });
+      const sharedChecker = new TableTemplateReferenceChecker({
+        elements: [shared('a', ['bus']), shared('b', ['train'])],
+      });
+
+      expect(
+        sharedChecker.checkColumn(
+          iconMapping('data.arrival', ['bus', 'train', 'boat']),
+        ),
+      ).toEqual([
+        {
+          code: 'value/unknown',
+          column: 'col',
+          field: 'data.arrival',
+          value: 'boat',
+        },
+      ]);
+    });
+
     it('accepts choice values', () => {
       expect(
         checker.checkColumn(iconMapping('data.leave', ['alone', 'none'])),

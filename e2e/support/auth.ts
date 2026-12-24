@@ -56,14 +56,8 @@ export async function signIn(
   await emailInput.fill(email);
   await loginForm.getByTestId('password').fill(password);
 
-  // WebKit occasionally drops a submit right after the form re-enables
-  const verifyOtpUrl = /\/verify-otp(\?.*)?$/;
-  await expect(async () => {
-    if (!verifyOtpUrl.test(page.url())) {
-      await loginForm.getByTestId('submit').click({ timeout: 1000 });
-    }
-    await expect(page).toHaveURL(verifyOtpUrl, { timeout: 2000 });
-  }).toPass();
+  await loginForm.getByTestId('submit').click();
+  await expect(page).toHaveURL(/\/verify-otp(\?.*)?$/);
   await enterTotp(page, email);
   await expect(page).toHaveURL(/\/management\/events$/);
 }
