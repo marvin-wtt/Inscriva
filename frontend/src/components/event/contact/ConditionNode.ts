@@ -2,12 +2,16 @@ import { InputRule, Node, PasteRule } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import {
+  TEMPLATE_COMPARISONS,
+  type TemplateComparison,
+} from '@inscriva/common/entities';
+import { markIssues, type TemplateIssues } from './messageTemplateIssues';
 import type { VariableList } from './VariableNode';
 
 export type ConditionHelper = 'if' | 'unless';
 
-export const CONDITION_OPERATORS = ['eq', 'ne', 'gt', 'lt'] as const;
-export type ConditionOperator = (typeof CONDITION_OPERATORS)[number];
+export type ConditionOperator = TemplateComparison;
 
 export interface ConditionAttributes {
   kind: 'open' | 'else' | 'close';
@@ -29,6 +33,7 @@ export interface ConditionLabels {
 
 interface ConditionOptions {
   variables: VariableList;
+  issues: TemplateIssues;
   labels: ConditionLabels;
   // Resolves with the new tested path, or `undefined` to leave it as it is.
   edit: (attrs: ConditionAttributes) => Promise<string | undefined>;
@@ -48,7 +53,7 @@ const PATH = String.raw`[a-zA-Z0-9_.[\]]+`;
 // Text that can't end the literal, the template block or read as markup.
 const SAFE_TEXT = String.raw`[^"\{}<>&]*`;
 const LITERAL = String.raw`"${SAFE_TEXT}"|-?\d+(?:\.\d+)?`;
-const COMPARISON = String.raw`\(\s*(?<operator>${CONDITION_OPERATORS.join('|')})\s+(?<comparedPath>${PATH})\s+(?<operand>${LITERAL})\s*\)`;
+const COMPARISON = String.raw`\(\s*(?<operator>${TEMPLATE_COMPARISONS.join('|')})\s+(?<comparedPath>${PATH})\s+(?<operand>${LITERAL})\s*\)`;
 
 /** A block helper marker as a template writes it. */
 export const CONDITION_SOURCE = String.raw`\{\{\s*(?:#(?<openHelper>if|unless)\s+(?:(?<conditionPath>${PATH})|${COMPARISON})|(?<else>else)|\/(?<closeHelper>if|unless))\s*\}\}`;
@@ -110,6 +115,14 @@ export function conditionSource({
     case 'close':
       return `{{/${helper}}}`;
   }
+}
+
+/** An empty block with the test of an `open` marker, to check it alone. */
+export function conditionTestSource(attrs: ConditionAttributes) {
+  return (
+    conditionSource({ ...attrs, kind: 'open' }) +
+    conditionSource({ ...attrs, kind: 'close' })
+  );
 }
 
 export const OPERATOR_SIGNS: Record<ConditionOperator, string> = {
@@ -236,6 +249,7 @@ const Condition = Node.create<ConditionOptions>({
   addOptions() {
     return {
       variables: [] as VariableList,
+      issues: () => [],
       labels: { if: 'If', unless: 'Unless', else: 'Otherwise', end: 'End' },
       edit: () => Promise.resolve(undefined),
     };
@@ -320,6 +334,12 @@ const Condition = Node.create<ConditionOptions>({
           }
         }
         dom.setAttribute('aria-label', dom.textContent);
+        markIssues(
+          dom,
+          attrs.kind === 'open'
+            ? this.options.issues(conditionTestSource(attrs))
+            : [],
+        );
       };
       render();
 

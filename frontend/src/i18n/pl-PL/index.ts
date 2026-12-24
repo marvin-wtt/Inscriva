@@ -1,6 +1,7 @@
 import stores from './stores';
 import audit from './audit';
 import privacy from './privacy';
+import messageTemplates from './messageTemplates';
 import tableTemplates from './tableTemplates';
 import tasks from './tasks';
 import finance from './finance';
@@ -11,6 +12,7 @@ export default {
   stores,
   audit,
   privacy,
+  messageTemplates,
   tableTemplates,
   tasks,
   finance,

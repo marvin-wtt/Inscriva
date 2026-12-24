@@ -29,6 +29,25 @@
     class="condition-bar row items-center"
   >
     <q-icon
+      v-if="issues.length > 0"
+      name="warning"
+      color="warning"
+      size="16px"
+      role="img"
+      :aria-label="issues.join('. ')"
+      data-test="condition-issue"
+    >
+      <q-tooltip>
+        <div
+          v-for="issue in issues"
+          :key="issue"
+        >
+          {{ issue }}
+        </div>
+      </q-tooltip>
+    </q-icon>
+    <q-icon
+      v-else
       name="alt_route"
       size="16px"
       class="condition-bar__icon"
@@ -189,6 +208,7 @@ import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { TextSelection, type Transaction } from '@tiptap/pm/state';
 import type { ConditionBlockOptions } from './ConditionBlock';
 import {
+  conditionTestSource,
   conditionVariable,
   fromLiteral,
   toLiteral,
@@ -210,6 +230,10 @@ const editable = editor.options.editable;
 
 const isElse = computed(() => node.type.name === 'conditionElse');
 const attrs = computed(() => node.attrs as ConditionAttributes);
+
+const issues = computed(() =>
+  isElse.value ? [] : options.issues(conditionTestSource(attrs.value)),
+);
 
 const variable = computed(() =>
   conditionVariable(options.variables, attrs.value.value),

@@ -69,5 +69,7 @@ information sheet. For messages, the total is limited to 20 MB.
 - **Only first values**: _Email_ and _Phone number_ show the first address or
   number of the registration, even though the email goes to all its
   addresses.
+- **Broken variables and conditions are underlined**: they refer to a question
+  or choice the form no longer has. Point at one to see what is wrong.
 - **Check the preview.** Before sending a message, the preview shows it as
   received by each recipient, and warns about a broken placeholder.
