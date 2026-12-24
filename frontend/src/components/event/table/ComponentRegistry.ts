@@ -23,6 +23,8 @@ interface ComponentOptions<T extends Options> {
     ctx: CsvFormatContext,
     column: { fieldName: string },
   ) => string;
+  /** Long values may break over several lines in print; others stay on one. */
+  wrapInPrint?: boolean;
 }
 
 interface ComponentEntry<T extends Options = undefined> {
@@ -61,7 +63,7 @@ const TableComponentRegistry = {
     return (
       componentMap.get(name) ?? {
         component: DefaultTableCell,
-        options: {},
+        options: { wrapInPrint: true },
       }
     );
   },

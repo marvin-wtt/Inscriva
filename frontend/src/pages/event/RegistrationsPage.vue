@@ -25,19 +25,24 @@ import { useRegistrationsStore } from '@/stores/registration-store';
 import ResultTableInteractive from '@/components/event/table/ResultTableInteractive.vue';
 import { useTemplateStore } from '@/stores/template-store';
 import { useRouteQueryParams } from '@/composables/useRouteQueryParams';
-import type { TableColumnTemplate } from '@inscriva/common/entities';
+import type {
+  TableColumnTemplate,
+  TableTemplate,
+} from '@inscriva/common/entities';
 import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import RegistrationDataPurgedState from '@/components/privacy/RegistrationDataPurgedState.vue';
 import RegistrationDetailsDialog from '@/components/event/table/dialogs/RegistrationDetailsDialog.vue';
 import { formQuestionColumns } from '@/components/event/table/useTableTemplateList';
 import type {
   PrintTablesPayload,
+  PrintTablesResult,
   PrintTablesSelection,
 } from '@/components/event/table/PrintTablesPayload';
 import { openPrintIframe } from '@/utils/printIframe';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { useQuasar } from 'quasar';
+import { useObjectTranslation } from '@/composables/objectTranslation';
 
 const eventDetailStore = useEventDetailsStore();
 const { data: event } = storeToRefs(eventDetailStore);
@@ -50,7 +55,9 @@ const router = useRouter();
 const route = useRoute();
 const { getStringQueryParam } = useRouteQueryParams();
 const quasar = useQuasar();
+const { t } = useI18n();
 const { locale } = useI18n({ useScope: 'global' });
+const { to } = useObjectTranslation();
 
 // Started during setup, not awaited: the stores flag themselves loading before
 // the first render, so the page renders its skeletons instead of an idle frame.
@@ -151,6 +158,70 @@ function onTemplatesPrint({ templateIds, groups }: PrintTablesSelection) {
         caption: error,
       });
     },
+    onAfterPrint: (details) => {
+      notifySmallTables(details as PrintTablesResult, templates);
+    },
+  });
+}
+
+function notifySmallTables(
+  { smallTables }: PrintTablesResult,
+  templates: TableTemplate[],
+) {
+  if (smallTables.length === 0) {
+    return;
+  }
+
+  const percent = new Intl.NumberFormat(locale.value, { style: 'percent' });
+  const tables = smallTables
+    .map(({ templateId, scale }) => {
+      const title = templates.find(({ id }) => id === templateId)?.title;
+      return `${to(title)} (${percent.format(scale)})`;
+    })
+    .join(', ');
+
+  quasar.notify({
+    type: 'warning',
+    message: t('print.small.message'),
+    caption: t('print.small.caption', { tables }),
+    // Mobile prints from another window: still there on return.
+    timeout: 0,
+    closeBtn: true,
   });
 }
 </script>
+
+<i18n lang="yaml" locale="en">
+print:
+  small:
+    message: 'Some text was printed very small'
+    caption: '{tables}. Use fewer columns for larger text.'
+</i18n>
+
+<i18n lang="yaml" locale="de">
+print:
+  small:
+    message: 'Manche Texte wurden sehr klein gedruckt'
+    caption: '{tables}. Weniger Spalten ergeben größeren Text.'
+</i18n>
+
+<i18n lang="yaml" locale="fr">
+print:
+  small:
+    message: 'Certains textes ont été imprimés en très petit'
+    caption: '{tables}. Utilisez moins de colonnes pour agrandir le texte.'
+</i18n>
+
+<i18n lang="yaml" locale="pl">
+print:
+  small:
+    message: 'Część tekstu wydrukowano bardzo małą czcionką'
+    caption: '{tables}. Użyj mniejszej liczby kolumn, aby powiększyć tekst.'
+</i18n>
+
+<i18n lang="yaml" locale="cs">
+print:
+  small:
+    message: 'Některé texty byly vytištěny velmi malým písmem'
+    caption: '{tables}. Pro větší text použijte méně sloupců.'
+</i18n>

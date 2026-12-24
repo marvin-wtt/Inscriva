@@ -19,6 +19,8 @@ export interface UsePrintPageOptions<T> {
   prepare: (payload: T) => void | Promise<void>;
   /** Optional `beforeprint` handler (re-measured right before each print). */
   beforePrint?: () => void;
+  /** Optional plain data handed to the opener along with `AFTERPRINT`. */
+  afterPrintDetails?: () => unknown;
 }
 
 export interface UsePrintPageResult<T> {
@@ -41,7 +43,7 @@ export interface UsePrintPageResult<T> {
 export function usePrintPage<T>(
   options: UsePrintPageOptions<T>,
 ): UsePrintPageResult<T> {
-  const { messagePrefix, prepare, beforePrint } = options;
+  const { messagePrefix, prepare, beforePrint, afterPrintDetails } = options;
   const { locale } = useI18n({ useScope: 'global' });
 
   const payload = ref<T | null>(null) as Ref<T | null>;
@@ -86,7 +88,10 @@ export function usePrintPage<T>(
   }
 
   function onAfterPrint(): void {
-    postToParent({ type: `${messagePrefix}:AFTERPRINT` });
+    postToParent({
+      type: `${messagePrefix}:AFTERPRINT`,
+      details: afterPrintDetails?.(),
+    });
 
     // On Chrome mobile `afterprint` fires too early; onFocus handles the close.
     if (!isChromeMobile()) {
