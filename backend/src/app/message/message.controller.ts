@@ -17,6 +17,7 @@ import { MessageResource } from '#app/message/message.resource';
 import { FileResource } from '#app/file/file.resource';
 import { inject, injectable } from 'inversify';
 import { FileService } from '#app/file/file.service';
+import { InternalFieldDefinitions } from '#app/internalField/internal-field.definitions';
 import { RealtimeService } from '#core/realtime/RealtimeService';
 import type { MessagePreview } from '@inscriva/common/entities';
 
@@ -31,6 +32,8 @@ export class MessageController extends BaseController {
     private readonly fileService: FileService,
     @inject(RealtimeService)
     private readonly realtimeService: RealtimeService,
+    @inject(InternalFieldDefinitions)
+    private readonly internalFields: InternalFieldDefinitions,
   ) {
     super();
   }
@@ -139,6 +142,7 @@ export class MessageController extends BaseController {
       event,
       registration,
       email: registration.emails?.[0] ?? '',
+      internalFields: await this.internalFields.ofEvent(event.id),
       message: draftToRenderable(prepareMessageContent({ subject, body })),
     });
 

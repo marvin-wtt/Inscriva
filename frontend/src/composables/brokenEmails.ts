@@ -1,5 +1,6 @@
 import { computed, watch } from 'vue';
 import type { MessageTemplate } from '@inscriva/common/entities';
+import { useInternalFields } from '@/composables/internalFields';
 import { usePermissions } from '@/composables/permissions';
 import { useResource, useRouteKey } from '@/composables/resource';
 import { useAPIService } from '@/services/APIService';
@@ -14,6 +15,7 @@ export function useBrokenEmails() {
   const api = useAPIService();
   const eventDetailsStore = useEventDetailsStore();
   const { can } = usePermissions();
+  const internalFields = useInternalFields();
   const { data, isLoading, load } = useResource<MessageTemplate[]>({
     key: useRouteKey('eventId'),
     fetch: (eventId) => api.fetchMessageTemplates(eventId),
@@ -32,7 +34,9 @@ export function useBrokenEmails() {
   const emails = computed<MessageTemplate[] | undefined>(() => {
     const event = eventDetailsStore.data;
 
-    return event && data.value ? brokenEmails(data.value, event) : undefined;
+    return event && data.value && internalFields.value
+      ? brokenEmails(data.value, event, internalFields.value)
+      : undefined;
   });
 
   return { emails, isLoading };

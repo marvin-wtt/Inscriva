@@ -74,6 +74,7 @@ export default defineConfig({
               collapsed: false,
               items: [
                 { text: 'Participants', link: '/events/participants' },
+                { text: 'Internal fields', link: '/events/internal-fields' },
                 { text: 'Table templates', link: '/events/table-templates' },
                 { text: 'Messages', link: '/events/messages' },
                 {

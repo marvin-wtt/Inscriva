@@ -12,7 +12,7 @@ import {
   LANGUAGES_PROPERTY,
 } from '@inscriva/common/form';
 import { groupLanguages } from '@inscriva/common/utils';
-import type { EventPresetName } from '@inscriva/common/entities';
+import type { EventPresetName, Translatable } from '@inscriva/common/entities';
 
 export const EVENT_PRESETS: Record<EventPresetName, EventPreset> = {
   camp,
@@ -83,10 +83,16 @@ export function getEventPreset(
     locales,
   );
 
+  const internalFields = preset.internalFields?.map((field) => ({
+    ...field,
+    label: filterTranslatedValue(field.label, locales) as Translatable,
+  }));
+
   return {
     ...preset,
     form,
     tableTemplates,
+    ...(internalFields ? { internalFields } : {}),
   };
 }
 
@@ -175,6 +181,7 @@ export function presetSeed(
     form: withGroupLanguages(preset.form, countries),
     themes: preset.themes,
     tableTemplates: preset.tableTemplates.map((data) => ({ data })),
+    internalFields: preset.internalFields ?? [],
     messageTemplates: messageTemplatesForCountries(
       preset.messageTemplates,
       countries,

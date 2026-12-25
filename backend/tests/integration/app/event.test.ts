@@ -1468,6 +1468,34 @@ describe('/api/v1/events', () => {
         ).toBe(copiedGroup?.id);
       });
 
+      it('should copy the internal fields, archived ones included', async () => {
+        const { event: referenceEvent, accessToken } =
+          await createEventWithManagerAndToken();
+        await prisma.internalField.createMany({
+          data: [
+            { key: 'bus', type: 'TEXT' as const },
+            { key: 'old', type: 'FILE' as const, archivedAt: new Date() },
+          ].map((field) => ({
+            ...field,
+            eventId: referenceEvent.id,
+            label: { default: field.key },
+          })),
+        });
+
+        const { body } = await request()
+          .post(`/api/v1/events/`)
+          .send({ ...eventCreateNational, referenceEventId: referenceEvent.id })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(201);
+
+        const fields = await prisma.internalField.findMany({
+          where: { eventId: body.data.id },
+          orderBy: { key: 'asc' },
+        });
+        expect(fields.map(({ key }) => key)).toEqual(['bus', 'old']);
+        expect(fields[1]?.archivedAt).not.toBeNull();
+      });
+
       it('should copy the number prefixes but start the counters anew', async () => {
         const { event: referenceEvent, accessToken } =
           await createEventWithManagerAndToken();

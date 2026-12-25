@@ -1,3 +1,5 @@
+import { INTERNAL_FIELD_LABELS } from './internalFields.js';
+
 export default [
   {
     title: {
@@ -521,15 +523,19 @@ export default [
         shrink: true,
       },
       {
+        name: 'arrived',
+        field: 'customData.arrived',
+        label: INTERNAL_FIELD_LABELS.arrived,
+        align: 'center',
+        renderAs: 'editor',
+        sortable: true,
+        shrink: true,
+        source: 'custom',
+      },
+      {
         name: 'arrival',
         field: 'customData.arrival',
-        label: {
-          en: 'Arrival',
-          de: 'Anreise',
-          fr: 'Arrivée',
-          pl: 'Przyjazd',
-          cs: 'Příjezd',
-        },
+        label: INTERNAL_FIELD_LABELS.arrival,
         align: 'left',
         renderAs: 'editor',
         sortable: true,
@@ -538,13 +544,7 @@ export default [
       {
         name: 'departure',
         field: 'customData.departure',
-        label: {
-          en: 'Departure',
-          de: 'Abreise',
-          fr: 'Départ',
-          pl: 'Wyjazd',
-          cs: 'Odjezd',
-        },
+        label: INTERNAL_FIELD_LABELS.departure,
         align: 'left',
         renderAs: 'editor',
         sortable: true,
@@ -553,13 +553,7 @@ export default [
       {
         name: 'travel_notes',
         field: 'customData.travel_notes',
-        label: {
-          en: 'Travel notes',
-          de: 'Reisenotizen',
-          fr: 'Notes de voyage',
-          pl: 'Notatki podróżne',
-          cs: 'Poznámky k cestě',
-        },
+        label: INTERNAL_FIELD_LABELS.travel_notes,
         align: 'left',
         renderAs: 'editor',
         source: 'custom',

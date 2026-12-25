@@ -28,6 +28,7 @@ export interface ExportRegistrationsToCsvOptions {
 
 export function useCsvExport() {
   const { t, locale } = useI18n();
+  const { t: gt } = useI18n({ useScope: 'global' });
   const { to } = useObjectTranslation();
 
   function translateCountry(country: string): string {
@@ -84,6 +85,7 @@ export function useCsvExport() {
         FormSelectCache.get(event, fieldName),
       // From the calling table's messages.
       purgedLabel: t('purgedValue'),
+      yesLabel: gt('internalFields.yes'),
     };
 
     const headerRow = columns.map((column) => to(column.label));

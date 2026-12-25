@@ -11,6 +11,7 @@
       :questions="columns"
       :registrations="registrations ?? []"
       :templates="templates ?? []"
+      :internal-fields="internalFields ?? []"
       :event
       @export="onTemplatesPrint"
     />
@@ -23,6 +24,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useRegistrationsStore } from '@/stores/registration-store';
 import ResultTableInteractive from '@/components/event/table/ResultTableInteractive.vue';
+import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { useTemplateStore } from '@/stores/template-store';
 import { useRouteQueryParams } from '@/composables/useRouteQueryParams';
 import type {
@@ -50,6 +52,8 @@ const registrationStore = useRegistrationsStore();
 const { data: registrations } = storeToRefs(registrationStore);
 const templateStore = useTemplateStore();
 const { data: templates } = storeToRefs(templateStore);
+const internalFieldStore = useInternalFieldStore();
+const { data: internalFields } = storeToRefs(internalFieldStore);
 
 const router = useRouter();
 const route = useRoute();
@@ -68,6 +72,7 @@ async function loadPage(): Promise<void> {
     eventDetailStore.fetchData(),
     registrationStore.fetchData(),
     templateStore.fetchData(),
+    internalFieldStore.fetchData(),
   ]);
 
   openLinkedRegistration();
@@ -108,7 +113,8 @@ const loading = computed<boolean>(() => {
   return (
     registrationStore.isLoading ||
     eventDetailStore.isLoading ||
-    templateStore.isLoading
+    templateStore.isLoading ||
+    internalFieldStore.isLoading
   );
 });
 
@@ -116,7 +122,10 @@ const loading = computed<boolean>(() => {
 // plain template instead of the one the user expects.
 const error = computed<string | null>(() => {
   return (
-    eventDetailStore.error ?? registrationStore.error ?? templateStore.error
+    eventDetailStore.error ??
+    registrationStore.error ??
+    templateStore.error ??
+    internalFieldStore.error
   );
 });
 
@@ -139,6 +148,7 @@ function onTemplatesPrint({ templateIds, groups }: PrintTablesSelection) {
     questions: columns.value,
     registrations: registrations.value ?? [],
     event: event.value,
+    internalFields: internalFields.value ?? [],
     templates,
     groups,
     timestamp: new Date().toISOString(),

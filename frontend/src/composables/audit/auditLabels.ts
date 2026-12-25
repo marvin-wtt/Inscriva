@@ -3,24 +3,37 @@ import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import type { AuditEntityType, AuditValue } from '@inscriva/common/entities';
 import { useEventDetailsStore } from '@/stores/event-details-store';
-import { extractFormFields } from '@inscriva/common/form';
+import {
+  extractFormFields,
+  internalFieldPath,
+  isInternalFieldPath,
+} from '@inscriva/common/form';
+import { useInternalFields } from '@/composables/internalFields';
+import { useObjectTranslation } from '@/composables/objectTranslation';
 import { countryName } from '@/utils/countries';
 
 // How the backend records a `Date` value.
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
-// Question labels for `data.*`/`form.*` audit paths, from the event's current form.
+// Labels for the paths of changed fields: a question's by its field name, an
+// internal field's by its whole path (`customData.arrived`).
 export function useFormFieldLabels(): ComputedRef<Map<string, string>> {
   const { data: event } = storeToRefs(useEventDetailsStore());
+  const { to } = useObjectTranslation();
+  const internalFields = useInternalFields();
 
   return computed(() => {
     const form = event.value?.form;
-    if (!form) {
-      return new Map();
-    }
-    return new Map(
-      extractFormFields(form).map(({ value, label }) => [value, label]),
-    );
+    return new Map([
+      ...(form
+        ? extractFormFields(form).map(
+            ({ value, label }) => [value, label] as const,
+          )
+        : []),
+      ...(internalFields.value ?? []).map(
+        (field) => [internalFieldPath(field), to(field.label)] as const,
+      ),
+    ]);
   });
 }
 
@@ -64,7 +77,7 @@ export function useAuditLabels() {
     const prefixKey = `audit.entities.${entityType}.fields.${path.slice(0, separatorIndex)}`;
     if (separatorIndex !== -1 && te(prefixKey)) {
       const rest = path.slice(separatorIndex + 1);
-      return `${t(prefixKey)}: ${formFieldLabels?.get(rest) ?? rest}`;
+      return `${t(prefixKey)}: ${formFieldLabels?.get(isInternalFieldPath(path) ? path : rest) ?? rest}`;
     }
     return translate([`audit.entities.${entityType}.fields.${path}`], path);
   }

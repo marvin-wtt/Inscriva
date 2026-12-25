@@ -249,7 +249,8 @@ import { useQuasar } from 'quasar';
 import MessageEditDialog from '@/components/event/settings/emails/MessageEditDialog.vue';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import type { MessageTemplate } from '@inscriva/common/entities';
-import { isSent, templateCheckerOf } from '@/utils/brokenEmails';
+import { isSent } from '@/utils/brokenEmails';
+import { useMessageTemplateChecker } from '@/composables/messageTemplateChecker';
 import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { useAPIService } from '@/services/APIService';
 import { useResource, useRouteKey } from '@/composables/resource';
@@ -314,17 +315,17 @@ const rows = computed<TemplateRow[]>(() =>
 
 const issueMessage = useMessageTemplateIssueMessage();
 
+const checker = useMessageTemplateChecker(() => event.value?.form);
 const issues = computed<Map<string, string[]>>(() => {
-  const form = event.value?.form;
-  if (!form || !data.value) {
+  const templateChecker = checker.value;
+  if (!templateChecker || !data.value) {
     return new Map();
   }
 
-  const checker = templateCheckerOf(form);
   return new Map(
     data.value.map((template) => [
       template.id,
-      checker.check(template).map(issueMessage),
+      templateChecker.check(template).map(issueMessage),
     ]),
   );
 });

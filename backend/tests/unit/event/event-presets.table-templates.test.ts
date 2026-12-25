@@ -17,6 +17,7 @@ describe('event preset table templates', () => {
     (name) => {
       const checker = new TableTemplateReferenceChecker(
         EVENT_PRESETS[name].form,
+        EVENT_PRESETS[name].internalFields ?? [],
       );
 
       const issues = templatesOf(name).flatMap((template) =>

@@ -648,6 +648,11 @@ Applies to every form, not only the presets. Justified by Art. 9(1) (processing
 without a basis is prohibited) and Art. 7(1) (the controller must be able to
 demonstrate consent).
 
+Tagging also covers what the team notes itself: an internal field has the same
+`privacyCategory` (`architecture/internal-fields.md`, section 6). It asks the
+registrant for nothing, so it needs no consent question and never closes the
+registration; a category the notice leaves out is only a warning.
+
 **Tagging — two question properties, both set by the organizer**
 
 **[implemented]** `common/src/form/properties/privacy.ts` registers the properties;
@@ -1078,6 +1083,8 @@ verification:
     knows no question for them, and dropping unknown keys would need storage rules
     of the platform's own. The editor's confirmation covers this (section 5, "Form
     changes after registrations exist").
+  - **Internal fields.** `printedInternalValues()` leaves out sensitive ones, and
+    values without a field; the picker doesn't offer them.
 - **[implemented]** Queued mail jobs carry the full registration snapshot, so they
   must not outlive the mail. Each queue has a `retention: { completed, failed }`
   (`QueueOptions`, default 30 and 90 days) and prunes its own jobs
@@ -1257,6 +1264,7 @@ contract (Art. 17(3)(e)); a daily job removes them 3 years after the deletion.
   removed. Answers and uploads to a question removed from the form since stay
   with the registration until it is deleted — a form edit, often a rename or a
   slip, never deletes submitted data.
+  Sensitive internal fields are cleared the same way, file included.
   Consent answers stay as proof of what was agreed. It reads the current form's
   tags: answers to a question removed or untagged since are no longer treated as
   sensitive and fall under the general deadline, which "Delete all

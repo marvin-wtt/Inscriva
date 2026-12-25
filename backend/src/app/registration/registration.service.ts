@@ -4,13 +4,18 @@ import { notRetentionPurged } from '#app/event/event.util';
 import {
   Prisma,
   type File,
+  type InternalField,
   type Registration,
 } from '#generated/prisma/client.js';
 import type {
   EventForRegistration,
   EventWithFreePlaces,
 } from '#app/event/event.types';
-import { fileLinkLocale } from '@inscriva/common/form';
+import {
+  fileLinkLocale,
+  sensitiveInternalFields,
+  type InternalFieldDefinition,
+} from '@inscriva/common/form';
 import { computeAmountDue } from '@inscriva/common/domain/payment';
 import { eventGroupFields } from '@inscriva/common/domain/event';
 import { assertAmountWithinLimit } from './registration.price-check.js';
@@ -30,6 +35,11 @@ import {
   lockProofFiles,
   mergeCustomData,
 } from '#app/registration/registration.helper';
+import {
+  validateInternalValues,
+  withoutInternalValues,
+} from '#app/registration/registration.internalFields';
+import { InternalFieldDefinitions } from '#app/internalField/internal-field.definitions';
 import { registrationColumns } from '#app/registration/registration.columns';
 import { initialStatus } from '#app/registration/registration.status';
 import { inject, injectable } from 'inversify';
@@ -138,6 +148,8 @@ export class RegistrationService extends BaseService {
     private readonly privacyNoticeService: PrivacyNoticeService,
     @inject(AuditService) private readonly audit: AuditService,
     @inject(PaymentService) private readonly paymentService: PaymentService,
+    @inject(InternalFieldDefinitions)
+    private readonly internalFields: InternalFieldDefinitions,
   ) {
     super();
   }
@@ -335,8 +347,18 @@ export class RegistrationService extends BaseService {
     sessionId: string,
   ) {
     return this.transaction(async (tx) => {
-      // Two edits of different custom fields must both survive the merge.
+      const editsInternal = !!update.customData || !!update.customFiles;
+      if (editsInternal) {
+        await this.internalFields.lockShared(tx, event.id);
+      }
+      // Two edits of different internal fields must both survive the merge.
       await this.lockRegistration(tx, registrationId);
+      const internal = editsInternal
+        ? validateInternalValues(
+            await this.internalFields.ofEvent(event.id),
+            update,
+          )
+        : undefined;
       const before = await tx.registration.findUniqueOrThrow({
         where: { id: registrationId },
       });
@@ -345,11 +367,12 @@ export class RegistrationService extends BaseService {
       const answers = update.data
         ? answersUpdate(event, before, update.data, update.group)
         : undefined;
-      const customFilesBefore = update.customFiles
+      const sensitive = !!answers?.sensitive || !!internal?.sensitive;
+      const customFilesBefore = internal?.customFiles
         ? await this.syncCustomFiles(
             tx,
             registrationId,
-            update.customFiles,
+            internal.customFiles,
             sessionId,
           )
         : undefined;
@@ -364,16 +387,16 @@ export class RegistrationService extends BaseService {
             // Sensitive answers deleted for good never come back through an
             // edit (architecture/privacy.md, 8). Part of the write, so a
             // deletion that started since is caught too.
-            ...(answers?.sensitive ? { event: notRetentionPurged } : {}),
+            ...(sensitive ? { event: notRetentionPurged } : {}),
           },
           data: {
             ...answers?.columns,
             data: answers?.data,
             customData:
-              update.customData &&
+              internal?.customData &&
               (mergeCustomData(
                 before.customData,
-                update.customData,
+                internal.customData,
               ) as Prisma.InputJsonObject),
             status: update.status,
             group: update.group,
@@ -383,7 +406,7 @@ export class RegistrationService extends BaseService {
         })
         .catch((error: unknown) => {
           // The registration was read above, so a miss is the purge filter.
-          throw answers?.sensitive && isRecordNotFound(error)
+          throw sensitive && isRecordNotFound(error)
             ? sensitiveDataPurgedError()
             : error;
         });
@@ -393,7 +416,10 @@ export class RegistrationService extends BaseService {
         withCustomFiles(before, customFilesBefore),
         withCustomFiles(
           after,
-          customFilesBefore && { ...customFilesBefore, ...update.customFiles },
+          customFilesBefore && {
+            ...customFilesBefore,
+            ...internal?.customFiles,
+          },
         ),
       );
 
@@ -552,17 +578,20 @@ export class RegistrationService extends BaseService {
   }
 
   /**
-   * Clears the answers to special-category questions in every registration of
-   * the event and detaches the files uploaded to them; the file cleanup removes
-   * those. No mails, no audit entry per registration. Returns how many changed.
+   * Clears the answers to special-category questions and the values of
+   * sensitive internal fields in every registration of the event, and detaches
+   * the files uploaded to them; the file cleanup removes those. No mails, no audit entry per registration. Returns how many changed.
    */
   async clearSensitiveAnswers(event: EventWithFreePlaces): Promise<number> {
     const formFor = registrationForms(event);
+    const sensitiveFields = sensitiveInternalFields(
+      await this.internalFields.ofEvent(event.id),
+    );
     let cleared = 0;
 
     for await (const batch of this.registrationBatchesOfEvent(event.id)) {
       for (const { id } of batch) {
-        if (await this.clearSensitiveAnswersOf(formFor, id)) {
+        if (await this.clearSensitiveAnswersOf(formFor, sensitiveFields, id)) {
           cleared++;
         }
       }
@@ -578,18 +607,31 @@ export class RegistrationService extends BaseService {
    */
   private async clearSensitiveAnswersOf(
     formFor: ReturnType<typeof registrationForms>,
+    sensitiveFields: readonly InternalFieldDefinition[],
     registrationId: string,
   ): Promise<boolean> {
     return this.transaction(async (tx) => {
       await this.lockRegistration(tx, registrationId);
       const registration = await tx.registration.findUnique({
         where: { id: registrationId },
-        select: { ...BULK_REGISTRATION_SELECT, proofRecords: true },
+        select: {
+          ...BULK_REGISTRATION_SELECT,
+          proofRecords: true,
+          customData: true,
+        },
       });
       if (!registration) {
         return false;
       }
 
+      const customData = withoutInternalValues(
+        registration.customData,
+        sensitiveFields,
+      );
+      const customFiles = await this.customFileSlots(tx, registrationId);
+      const internalFiles = sensitiveFields.flatMap(
+        ({ key }) => customFiles[key] ?? [],
+      );
       const cleared = formFor(registration, (form) => {
         // Read before the response is cleared: entry paths need its panels.
         const proofRecords = registration.proofRecords
@@ -614,23 +656,84 @@ export class RegistrationService extends BaseService {
           removed: removedFiles({ previous, next: form.getFileIds() }),
         };
       });
-      if (!cleared) {
+      if (!cleared && !customData && internalFiles.length === 0) {
         return false;
       }
 
       await tx.registration.update({
         where: { id: registrationId },
-        data: cleared.data,
+        data: {
+          ...cleared?.data,
+          ...(customData ? { customData } : {}),
+        },
       });
-      await this.fileService.detachFiles(
-        tx,
-        'registrationId',
-        registrationId,
-        cleared.removed,
-      );
+      await this.fileService.detachFiles(tx, 'registrationId', registrationId, [
+        ...(cleared?.removed ?? []),
+        ...internalFiles,
+      ]);
 
       return true;
     });
+  }
+
+  /**
+   * How many registrations of the event hold a value for the field, or that
+   * option of it.
+   */
+  async countInternalValues(
+    field: InternalFieldRow,
+    option?: string,
+  ): Promise<number> {
+    if (field.type === 'FILE') {
+      return this.db.file.count({ where: internalFilesWhere(field) });
+    }
+
+    const path = jsonPath(field.key);
+    const holds =
+      option === undefined
+        ? Prisma.sql`JSON_CONTAINS_PATH(custom_data, 'one', ${path}) = 1`
+        : Prisma.sql`JSON_CONTAINS(custom_data, ${JSON.stringify(option)}, ${path}) = 1`;
+    const [{ count }] = await this.db.$queryRaw<[{ count: bigint }]>`
+      SELECT COUNT(*) AS count FROM registrations
+      WHERE event_id = ${field.eventId} AND ${holds}`;
+
+    return Number(count);
+  }
+
+  /**
+   * Removes the field's values, or detaches its files (the file cleanup
+   * removes those), in every registration of the event. Returns how many held
+   * one. No audit entry per registration.
+   */
+  async clearInternalField(
+    tx: PrismaTransaction,
+    field: InternalFieldRow,
+  ): Promise<number> {
+    if (field.type !== 'FILE') {
+      const path = jsonPath(field.key);
+
+      return tx.$executeRaw`
+        UPDATE registrations SET custom_data = JSON_REMOVE(custom_data, ${path})
+        WHERE event_id = ${field.eventId}
+          AND JSON_CONTAINS_PATH(custom_data, 'one', ${path}) = 1`;
+    }
+
+    const files = await tx.file.findMany({
+      where: internalFilesWhere(field),
+      select: { id: true, registrationId: true },
+    });
+    for (const { id, registrationId } of files) {
+      if (registrationId) {
+        await this.fileService.detachFiles(
+          tx,
+          'registrationId',
+          registrationId,
+          [id],
+        );
+      }
+    }
+
+    return files.length;
   }
 
   /** Detaches the uploads a changed response removed and connects its new ones. */
@@ -741,6 +844,20 @@ async function assertNotPurged(
       'Registration data of this event was deleted; it takes no registrations.',
     );
   }
+}
+
+type InternalFieldRow = Pick<InternalField, 'eventId' | 'key' | 'type'>;
+
+/** The key as a JSON path: quoted, as a taken-over one may hold anything. */
+function jsonPath(key: string): string {
+  return `$.${JSON.stringify(key)}`;
+}
+
+function internalFilesWhere(field: InternalFieldRow): Prisma.FileWhereInput {
+  return {
+    registration: { eventId: field.eventId },
+    field: CUSTOM_FILE_FIELD_PREFIX + field.key,
+  };
 }
 
 /** The uploads a response's file questions read, before and after a change. */

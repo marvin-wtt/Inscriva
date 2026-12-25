@@ -58,11 +58,11 @@
             round
           >
             <q-badge
-              v-if="brokenTemplateCount > 0"
+              v-if="attentionCount > 0"
               color="warning"
               rounded
               floating
-              :label="brokenTemplateCount"
+              :label="attentionCount"
               data-test="template-issues-badge"
             />
             <q-menu>
@@ -101,6 +101,7 @@
                   v-if="canEditTemplates"
                   v-close-popup
                   clickable
+                  data-test="table-templates-open"
                   @click="editTemplates"
                 >
                   <q-item-section avatar>
@@ -119,9 +120,15 @@
                     >
                       {{ t('template_issues', brokenTemplateCount) }}
                     </q-item-label>
+                    <q-item-label
+                      v-if="review.isPending"
+                      caption
+                    >
+                      {{ gt('internalFields.review.hint') }}
+                    </q-item-label>
                   </q-item-section>
                   <q-item-section
-                    v-if="brokenTemplateCount > 0"
+                    v-if="attentionCount > 0"
                     side
                   >
                     <q-icon
@@ -144,20 +151,24 @@
             class="header-action-btn"
             flat
             round
+            data-test="table-templates-open"
             @click="editTemplates"
           >
             <q-badge
-              v-if="brokenTemplateCount > 0"
+              v-if="attentionCount > 0"
               color="warning"
               rounded
               floating
-              :label="brokenTemplateCount"
+              :label="attentionCount"
               data-test="template-issues-badge"
             />
             <q-tooltip>
               <div>{{ t('action.edit_templates') }}</div>
               <div v-if="brokenTemplateCount > 0">
                 {{ t('template_issues', brokenTemplateCount) }}
+              </div>
+              <div v-if="review.isPending">
+                {{ gt('internalFields.review.hint') }}
               </div>
             </q-tooltip>
           </q-btn>
@@ -463,6 +474,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import type {
   EventDetails,
+  InternalField,
   TableTemplate,
   TableColumnTemplate,
   Registration,
@@ -470,6 +482,7 @@ import type {
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { usePermissions } from '@/composables/permissions';
 import { TableTemplateReferenceChecker } from '@inscriva/common/form';
+import { useInternalFieldReviewStore } from '@/stores/internal-field-review-store';
 import { useTemplateStore } from '@/stores/template-store';
 import TableTemplateIndexDialog from '@/components/event/table/dialogs/TableTemplateIndexDialog.vue';
 import type { TableTemplateIndexResult } from '@/components/event/table/TableTemplateIndexResult';
@@ -492,18 +505,21 @@ import { computed, nextTick, ref, toRef } from 'vue';
 // Only mounted by `ResultTableInteractive` once everything has loaded: the
 // table model resolves its initial state (selected template, sort) from these
 // props at setup, so they must be complete by then.
-const { questions, registrations, templates, event } = defineProps<{
-  questions: TableColumnTemplate[];
-  registrations: Registration[];
-  templates: TableTemplate[];
-  event: EventDetails;
-}>();
+const { questions, registrations, templates, internalFields, event } =
+  defineProps<{
+    questions: TableColumnTemplate[];
+    registrations: Registration[];
+    templates: TableTemplate[];
+    internalFields: InternalField[];
+    event: EventDetails;
+  }>();
 
 const emit = defineEmits<{
   (e: 'export', selection: PrintTablesSelection): void;
 }>();
 
 const { t, locale } = useI18n();
+const { t: gt } = useI18n({ useScope: 'global' });
 const quasar = useQuasar();
 const route = useRoute();
 const router = useRouter();
@@ -511,6 +527,7 @@ const { to } = useObjectTranslation();
 const { can } = usePermissions();
 
 const templateStore = useTemplateStore();
+const review = useInternalFieldReviewStore();
 // The one writer of the table settings in this tab (see `useTableSettings`).
 const { settings: tableSettings } = useTableSettings();
 const { exportRegistrationsToCsv } = useCsvExport();
@@ -530,6 +547,7 @@ const {
     questions: toRef(() => questions),
     registrations: toRef(() => registrations),
     templates: toRef(() => templates),
+    internalFields: toRef(() => internalFields),
     event: toRef(() => event),
     phase: computed(() => eventPhaseOf(event)),
     showPlainTemplate: toRef(() => tableSettings.showPlainTemplate),
@@ -589,7 +607,7 @@ const canEditTemplates = computed<boolean>(() => {
 // Without registrations: the count only needs whether a template has issues,
 // and live registration updates shouldn't re-check every template.
 const referenceChecker = computed(
-  () => new TableTemplateReferenceChecker(event.form),
+  () => new TableTemplateReferenceChecker(event.form, internalFields),
 );
 
 // Templates with broken references (fields, values or the sort column).
@@ -604,6 +622,13 @@ const brokenTemplateCount = computed<number>(() => {
       referenceChecker.value.check(template).length > 0,
   ).length;
 });
+
+// What waits behind "Edit tables", the check of the internal fields included.
+const attentionCount = computed<number>(
+  () =>
+    brokenTemplateCount.value +
+    (canEditTemplates.value && review.isPending ? 1 : 0),
+);
 
 const countLabel = computed<string>(() => {
   const total = registrations.length;

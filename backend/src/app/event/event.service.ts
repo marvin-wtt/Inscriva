@@ -2,6 +2,7 @@ import { participantsOnly } from '#app/registration/registration.capacity';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import type { Event, File, Prisma } from '#generated/prisma/client.js';
+import type { InternalFieldSeed } from '#app/internalField/internal-field.service';
 import type { FinanceCategoryCreateManyData } from '#app/financeCategory/finance-category.service';
 import { ulid } from '#utils/ulid';
 import { dbNullable } from '#core/database/json';
@@ -42,6 +43,7 @@ type EventSettingCreateData = OptionalByKeys<
 // The child records a new event starts with, cloned or from a preset.
 interface EventSeed {
   tableTemplates?: TableTemplateCreateData;
+  internalFields?: InternalFieldSeed[];
   messageTemplates?: MessageTemplateCreateData;
   files?: FileCreateData;
   settings?: EventSettingCreateData;
@@ -433,6 +435,7 @@ export class EventService extends BaseService {
   async createEvent({ event: data, userId, seed = {} }: EventCreateInput) {
     const {
       tableTemplates = [],
+      internalFields = [],
       messageTemplates = [],
       files = [],
       settings = [],
@@ -476,6 +479,20 @@ export class EventService extends BaseService {
           },
           tableTemplates: {
             createMany: { data: this.stripIds(tableTemplates) },
+          },
+          internalFields: {
+            createMany: {
+              // Ids in order, as the fields are listed in it.
+              data: internalFields.map((field) => ({
+                id: ulid(),
+                key: field.key,
+                label: field.label,
+                type: field.type,
+                options: dbNullable(field.options),
+                privacyCategory: field.privacyCategory,
+                archivedAt: field.archivedAt,
+              })),
+            },
           },
           messageTemplates: {
             createMany: { data: this.stripIds(messageTemplateData) },

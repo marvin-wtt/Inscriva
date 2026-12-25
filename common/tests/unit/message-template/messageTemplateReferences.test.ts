@@ -33,7 +33,20 @@ const form = {
   ],
 };
 
-const checker = new MessageTemplateReferenceChecker(form);
+const choice = (values: string[]) =>
+  values.map((value) => ({ value, label: { default: value } }));
+
+const checker = new MessageTemplateReferenceChecker(form, [
+  { key: 'arrived', type: 'CHECKBOX', options: null, privacyCategory: null },
+  {
+    key: 'bus',
+    type: 'CHOICE',
+    options: choice(['north', 'south']),
+    privacyCategory: null,
+  },
+  { key: 'meds', type: 'TEXT', options: null, privacyCategory: sensitive },
+  { key: 'scan', type: 'FILE', options: null, privacyCategory: null },
+]);
 const check = (source: string) => checker.checkSource(source);
 
 describe('MessageTemplateReferenceChecker', () => {
@@ -47,7 +60,8 @@ describe('MessageTemplateReferenceChecker', () => {
     '{{ registration.data.open-Comment }}',
     '{{ registration.computedData.emails.[0] }}',
     '{{#if registration.computedData.emails.length}}x{{/if}}',
-    '{{ registration.customData.anything }}',
+    '{{ registration.customData.arrived }}',
+    '{{#if (eq registration.values.customData.bus "north")}}x{{/if}}',
     // Not offered any more, but still rendered.
     '{{ event.price }}',
     '{{{ @root.event.name }}}',
@@ -115,6 +129,21 @@ describe('MessageTemplateReferenceChecker', () => {
     ]);
   });
 
+  it('reports internal fields that are missing, sensitive or a file', () => {
+    expect(check('{{ registration.customData.gone }}')).toEqual([
+      { code: 'internalField/unknown', field: 'gone' },
+    ]);
+    expect(check('{{ registration.customData.scan }}')).toEqual([
+      { code: 'internalField/unknown', field: 'scan' },
+    ]);
+    expect(check('{{ registration.customData.meds }}')).toEqual([
+      { code: 'field/sensitive', field: 'meds' },
+    ]);
+    expect(
+      check('{{#if (eq registration.values.customData.bus "west")}}x{{/if}}'),
+    ).toEqual([{ code: 'value/unknown', field: 'bus', value: 'west' }]);
+  });
+
   it('reports compared values no choice stores', () => {
     expect(
       check('{{#if (ne registration.values.data.diet "fish")}}x{{/if}}'),
@@ -125,9 +154,12 @@ describe('MessageTemplateReferenceChecker', () => {
   });
 
   it("compares roles with the built-in role question's choices", () => {
-    const roles = new MessageTemplateReferenceChecker({
-      elements: [{ type: 'role', name: 'role', eventDataType: 'role' }],
-    });
+    const roles = new MessageTemplateReferenceChecker(
+      {
+        elements: [{ type: 'role', name: 'role', eventDataType: 'role' }],
+      },
+      [],
+    );
     const source = (role: string) =>
       `{{#if (eq registration.values.role "${role}")}}x{{/if}}`;
 
@@ -153,25 +185,33 @@ describe('MessageTemplateReferenceChecker', () => {
   });
 
   it('knows every question that shares a stored name', () => {
-    const shared = new MessageTemplateReferenceChecker({
-      elements: [
-        { type: 'dropdown', name: 'a', valueName: 'stop', choices: ['berlin'] },
-        {
-          type: 'dropdown',
-          name: 'b',
-          valueName: 'stop',
-          choices: ['paris'],
-          showOtherItem: true,
-        },
-        { type: 'text', name: 'c', valueName: 'note' },
-        {
-          type: 'text',
-          name: 'd',
-          valueName: 'note',
-          privacyCategory: sensitive,
-        },
-      ],
-    });
+    const shared = new MessageTemplateReferenceChecker(
+      {
+        elements: [
+          {
+            type: 'dropdown',
+            name: 'a',
+            valueName: 'stop',
+            choices: ['berlin'],
+          },
+          {
+            type: 'dropdown',
+            name: 'b',
+            valueName: 'stop',
+            choices: ['paris'],
+            showOtherItem: true,
+          },
+          { type: 'text', name: 'c', valueName: 'note' },
+          {
+            type: 'text',
+            name: 'd',
+            valueName: 'note',
+            privacyCategory: sensitive,
+          },
+        ],
+      },
+      [],
+    );
     const compare = (value: string) =>
       `{{#if (eq registration.values.data.stop "${value}")}}x{{/if}}`;
 

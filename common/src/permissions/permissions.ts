@@ -207,6 +207,7 @@ export const EVENT_COPY_PERMISSIONS = {
   privacyNotice: ['event.view'],
   files: ['event.files.view'],
   tableTemplates: ['event.table_templates.view'],
+  internalFields: ['event.view'],
   messageTemplates: ['event.message_templates.view'],
   settings: [
     'event.view',

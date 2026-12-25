@@ -132,7 +132,7 @@ import CountryIcon from '@/components/common/localization/CountryIcon.vue';
 import RegistrationEmailEditor from '@/components/event/contact/RegistrationEmailEditor.vue';
 import type { EventDetails, ServiceFile } from '@inscriva/common/entities';
 import { isRenderableTemplate } from '@inscriva/common/message-template';
-import { templateCheckerOf } from '@/utils/brokenEmails';
+import { useMessageTemplateChecker } from '@/composables/messageTemplateChecker';
 import { useMessageTemplateIssueMessage } from '@/components/event/contact/messageTemplateIssues';
 import { deepToRaw } from '@/utils/deepToRaw';
 import FileInput, {
@@ -192,8 +192,9 @@ function renderable(value: string): true | string {
 
 // Hints: the form may be the side still to be changed.
 const issueMessage = useMessageTemplateIssueMessage();
-const issues = computed<string[]>(() =>
-  templateCheckerOf(form).check(message).map(issueMessage),
+const checker = useMessageTemplateChecker(() => form);
+const issues = computed<string[]>(
+  () => checker.value?.check(message).map(issueMessage) ?? [],
 );
 
 const saving = ref(false);

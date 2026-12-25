@@ -243,6 +243,96 @@
         </g>
       </g>
 
+      <!-- ========================================== INTERNAL FIELDS -->
+      <g v-else-if="variant === 'internal_fields'">
+        <rect
+          x="16"
+          y="38"
+          width="288"
+          height="22"
+          rx="6"
+          fill="var(--md3-surface-container-high)"
+        />
+        <rect
+          v-for="(x, i) in [26, 150, 226]"
+          :key="x"
+          :x="x"
+          y="46"
+          :width="[48, 40, 58][i]"
+          height="6"
+          rx="3"
+          fill="var(--md3-on-surface-variant)"
+          opacity="0.4"
+        />
+
+        <g
+          v-for="i in [0, 1, 2, 3]"
+          :key="i"
+        >
+          <rect
+            x="16"
+            :y="66 + i * 30"
+            width="288"
+            height="26"
+            rx="6"
+            :fill="
+              i % 2 === 0 ? 'var(--md3-surface-container-low)' : 'transparent'
+            "
+          />
+          <circle
+            cx="30"
+            :cy="79 + i * 30"
+            r="7"
+            :fill="avatarFill(i)"
+          />
+          <rect
+            x="44"
+            :y="76 + i * 30"
+            :width="66 - i * 8"
+            height="6"
+            rx="3"
+            fill="var(--md3-outline-variant)"
+          />
+          <!-- The last one is just being ticked. -->
+          <circle
+            v-if="i === 3"
+            cx="170"
+            cy="169"
+            r="13"
+            fill="var(--md3-primary)"
+            opacity="0.2"
+          />
+          <rect
+            x="162"
+            :y="71 + i * 30"
+            width="16"
+            height="16"
+            rx="4"
+            :fill="i === 2 ? 'none' : 'var(--md3-primary)'"
+            :stroke="i === 2 ? 'var(--md3-outline)' : 'var(--md3-primary)'"
+            stroke-width="2"
+          />
+          <path
+            v-if="i !== 2"
+            :d="`M166 ${79 + i * 30}l3 3 5-6`"
+            fill="none"
+            stroke="var(--md3-on-primary)"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <rect
+            v-if="i !== 1"
+            x="226"
+            :y="76 + i * 30"
+            :width="58 - i * 10"
+            height="6"
+            rx="3"
+            fill="var(--md3-outline-variant)"
+          />
+        </g>
+      </g>
+
       <!-- ========================================= AUTOMATED EMAILS -->
       <g v-else-if="variant === 'email'">
         <rect

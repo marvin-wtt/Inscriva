@@ -39,6 +39,7 @@ export interface RegistrationMessageContext {
       emails: string[];
       phoneNumbers: string[];
     };
+    /** The team's internal fields, sensitive ones left out. */
     customData: Record<string, unknown>;
     /** The fields an edit changed; empty outside the "updated" trigger. */
     changes: string;
@@ -59,6 +60,8 @@ export interface RegistrationMessageContext {
       group: string | null;
       /** The answers as stored, special-category ones cleared. */
       data: Record<string, unknown>;
+      /** The internal fields as stored, sensitive ones left out. */
+      customData: Record<string, unknown>;
     };
     createdAt: string;
     updatedAt: string;

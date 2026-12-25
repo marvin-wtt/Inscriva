@@ -1,5 +1,6 @@
 import { SurveyModel, type Question } from 'survey-core';
 import type {
+  InternalField,
   MessageTemplate,
   RegistrationMessagePath,
 } from '../entities/index.js';
@@ -15,6 +16,7 @@ import {
   storedValues,
 } from '../form/fields.js';
 import { eventDataTypeOf } from '../form/properties/accessors.js';
+import { isSpecialCategory } from '../form/privacyTags.js';
 import { specialCategoryFieldTest } from '../form/purgedFields.js';
 import { readTemplate, type TemplateReference } from './templateReader.js';
 
@@ -24,6 +26,8 @@ export type MessageTemplateIssue =
   | { code: 'variable/unknown'; path: string }
   /** `field` as the form knows it, without the template's prefix. */
   | { code: 'field/unknown'; field: string }
+  /** By its key: no internal field has it. */
+  | { code: 'internalField/unknown'; field: string }
   /** Tagged as a special category, so cleared before a mail is rendered. */
   | { code: 'field/sensitive'; field: string }
   | { code: 'value/unknown'; field: string; value: string };
@@ -31,14 +35,15 @@ export type MessageTemplateIssue =
 const DATA_PREFIX = 'registration.data.';
 const STORED_DATA_PREFIX = 'registration.values.data.';
 const ROLE_VALUE = 'registration.values.role';
-// Staff-entered: no form defines the fields.
-const FREE_PREFIX = 'registration.customData.';
+const INTERNAL_PREFIX = 'registration.customData.';
+const STORED_INTERNAL_PREFIX = 'registration.values.customData.';
 
 type FixedPath = Exclude<
   RegistrationMessagePath,
   | `${typeof DATA_PREFIX}${string}`
   | `${typeof STORED_DATA_PREFIX}${string}`
-  | `${typeof FREE_PREFIX}${string}`
+  | `${typeof INTERNAL_PREFIX}${string}`
+  | `${typeof STORED_INTERNAL_PREFIX}${string}`
   | `${string}[${string}`
 >;
 
@@ -101,9 +106,22 @@ const KNOWN_PATHS = pathSet([
   'registration.data',
   'registration.values.data',
   'registration.customData',
+  'registration.values.customData',
 ]);
 
 const LENGTH_SUFFIX = '.length';
+
+/** What the check reads of an internal field. */
+export type MessageInternalField = Pick<
+  InternalField,
+  'key' | 'type' | 'options' | 'privacyCategory'
+>;
+
+interface InternalFieldReference {
+  sensitive: boolean;
+  /** What a choice stores; undefined where any value goes. */
+  values: ReadonlySet<string> | undefined;
+}
 
 /**
  * Finds what a message template refers to that the event's form can't
@@ -115,13 +133,29 @@ export class MessageTemplateReferenceChecker {
   private readonly formFields: ReadonlySet<string>;
   private readonly roles: ReadonlySet<string> | undefined;
   private readonly isSensitive: (field: string) => boolean;
+  private readonly internalFields: ReadonlyMap<string, InternalFieldReference>;
 
-  constructor(form: object) {
+  constructor(form: object, internalFields: readonly MessageInternalField[]) {
     const model = new SurveyModel(form);
     this.questions = fieldQuestions(model);
     this.formFields = storedPaths(model, this.questions);
     this.roles = roleValues(model, this.questions);
     this.isSensitive = specialCategoryFieldTest(form);
+    this.internalFields = new Map(
+      internalFields
+        // A mail shows no files.
+        .filter((field) => field.type !== 'FILE')
+        .map((field) => [
+          field.key,
+          {
+            sensitive: isSpecialCategory(field.privacyCategory),
+            values:
+              field.type === 'CHOICE'
+                ? new Set((field.options ?? []).map(({ value }) => value))
+                : undefined,
+          },
+        ]),
+    );
   }
 
   check({
@@ -148,8 +182,14 @@ export class MessageTemplateReferenceChecker {
     path,
     comparedWith,
   }: TemplateReference): MessageTemplateIssue | undefined {
-    if (path.startsWith(FREE_PREFIX)) {
-      return undefined;
+    if (path.startsWith(INTERNAL_PREFIX)) {
+      return this.checkInternal(path.slice(INTERNAL_PREFIX.length));
+    }
+    if (path.startsWith(STORED_INTERNAL_PREFIX)) {
+      return this.checkInternal(
+        path.slice(STORED_INTERNAL_PREFIX.length),
+        comparedWith,
+      );
     }
 
     const field = formField(path);
@@ -167,6 +207,29 @@ export class MessageTemplateReferenceChecker {
     return comparedWith === undefined || !allowed || allowed.has(comparedWith)
       ? undefined
       : { code: 'value/unknown', field: field ?? 'role', value: comparedWith };
+  }
+
+  // `storedValue` only for a comparison of stored values, as for the answers.
+  private checkInternal(
+    path: string,
+    storedValue?: string,
+  ): MessageTemplateIssue | undefined {
+    const field = path.endsWith(LENGTH_SUFFIX)
+      ? path.slice(0, -LENGTH_SUFFIX.length)
+      : path;
+    const known = this.internalFields.get(field);
+    if (!known) {
+      return { code: 'internalField/unknown', field };
+    }
+    if (known.sensitive) {
+      return { code: 'field/sensitive', field };
+    }
+
+    return storedValue === undefined ||
+      !known.values ||
+      known.values.has(storedValue)
+      ? undefined
+      : { code: 'value/unknown', field, value: storedValue };
   }
 
   // Only stored values: the printed ones are labels in the reader's language.

@@ -239,6 +239,10 @@ export function fieldSpan(field: CardField): FieldSpan {
     return 'wide';
   }
   const { column } = field;
+  // Of the internal fields only a text runs long.
+  if (column.internalField) {
+    return column.internalField.type === 'TEXT' ? 'wide' : 'tile';
+  }
   const renderAs = column.renderAs ?? 'default';
 
   if (

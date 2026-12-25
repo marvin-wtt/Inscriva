@@ -1,0 +1,96 @@
+export default {
+  title: 'Interní pole',
+  subtitle:
+    'Poznámky tvého týmu ke každému účastníkovi. Účastníci je nikdy neuvidí.',
+  learnMore: 'Zjistit více',
+  examples: 'Například: Na místě, Zaplaceno hotově, Místo v autobuse',
+  new: 'Nové pole',
+  more: 'Další akce',
+  sensitive: 'Citlivé',
+  yes: 'Ano',
+  archived: 'Archivované',
+  showArchived: 'Archivované ({count})',
+  type: {
+    CHECKBOX: 'Zaškrtávací políčko',
+    TEXT: 'Text',
+    CHOICE: 'Výběr',
+    NUMBER: 'Číslo',
+    DATE: 'Datum',
+    FILE: 'Soubor',
+  },
+  typeHint: {
+    CHECKBOX: 'Ano nebo ne',
+    TEXT: 'Poznámka',
+    CHOICE: 'Jedna z několika možností',
+    NUMBER: 'Množství nebo číslo sedadla',
+    DATE: 'Den',
+    FILE: 'Sken nebo dokument',
+  },
+  action: {
+    edit: 'Upravit',
+    archive: 'Archivovat',
+    restore: 'Obnovit',
+    delete: 'Smazat',
+    deleteForGood: 'Trvale smazat',
+    cancel: 'Zrušit',
+    save: 'Uložit',
+    add: 'Přidat pole',
+    done: 'Hotovo',
+    clear: 'Vymazat',
+    privacy: 'Nastavení ochrany údajů',
+  },
+  review: {
+    hint: 'Zkontroluj, zda interní pole neobsahují citlivé údaje',
+    text: 'Obsahuje některé z těchto polí zdravotní nebo jiné citlivé údaje? Uprav ho a zaškrtni „Obsahuje citlivé údaje“.',
+    done: 'Zkontrolováno',
+  },
+  form: {
+    newTitle: 'Nové interní pole',
+    editTitle: 'Upravit interní pole',
+    name: 'Název',
+    nameRequired: 'Zadej název pole',
+    type: 'Co chceš zapisovat?',
+    typeLocked: 'Už nelze změnit, protože je něco vyplněno.',
+    options: 'Možnosti',
+    option: 'Možnost {number}',
+    optionRequired: 'Zadej text nebo možnost odeber',
+    optionUsed: 'Používá se, lze ji jen přejmenovat',
+    addOption: 'Přidat možnost',
+    removeOption: 'Odebrat možnost',
+    sensitive: 'Obsahuje citlivé údaje',
+    sensitiveHint: 'Zdraví, alergie, postižení nebo náboženství',
+    category: 'Jakého druhu?',
+    categoryRequired: 'Vyber, čeho se týká',
+    consequence:
+      'Nikdy se neobjeví v e-mailech. Smaže se spolu s ostatními citlivými údaji.',
+    textHint: 'Bez zaškrtnutí sem nepiš zdravotní údaje.',
+    undeclared:
+      'Informace o ochraně osobních údajů to zatím neuvádějí. Doplň je, než tým začne pole používat.',
+    undeclaredExisting:
+      'Už přihlášení změnu neuvidí, informuj je proto zvlášť, například zprávou.',
+    advanced: 'Pokročilé možnosti',
+    key: 'Název ve výrazech a e-mailech',
+    copy: 'Kopírovat',
+    copied: 'Zkopírováno',
+  },
+  untag: {
+    title: 'Už ne citlivé?',
+    message:
+      'Už zapsané údaje ztratí ochranu: mohou se objevit v e-mailech a nesmažou se s citlivými údaji.',
+    ok: 'Zrušit ochranu',
+  },
+  archive: {
+    title: 'Archivovat „{name}“?',
+    lists:
+      'Zmizí z jednoho seznamu: {lists}. | Zmizí ze seznamů ({count}): {lists}.',
+    kept: 'Co tým zapsal u jednoho účastníka, zůstane zachováno. | Co tým zapsal u účastníků ({count}), zůstane zachováno.',
+  },
+  remove: {
+    title: 'Smazat „{name}“?',
+    lists:
+      'Jeden seznam přijde o sloupec: {lists}. | Seznamy přijdou o sloupec ({count}): {lists}.',
+    values:
+      'Co tým zapsal u jednoho účastníka, bude smazáno. | Co tým zapsal u účastníků ({count}), bude smazáno.',
+    undo: 'Tuto akci nelze vrátit zpět.',
+  },
+};

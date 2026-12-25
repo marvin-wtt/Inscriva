@@ -489,15 +489,23 @@ feature:
   registrations:
     title: 'Registration lists you shape yourself'
     text: 'Everyone who signs up appears in one list, showing the columns you picked — ready to filter, print and work through.'
-    detail: 'Decide up front whether places are handed out automatically or only once you have read each sign-up. From there it is one list: you choose which answers become columns and how each is shown, save that as a template, and switch between an arrival list, an allergy list and a payment overview without touching the data. Columns of your own sit next to the form answers, so the team can note who has paid or who still needs a bus seat straight in the table.'
+    detail: 'Decide up front whether places are handed out automatically or only once you have read each sign-up. From there it is one list: you choose which answers become columns and how each is shown, save that as a template, and switch between an arrival list, an allergy list and a payment overview without touching the data.'
     point:
       1: 'Hand out places automatically, or check each sign-up yourself first'
       2: 'Save a table template for every list you actually need'
       3: 'Columns that show properly: country flags, dates, ages, files, statuses'
-      4: 'Add columns of your own and write notes straight into a cell'
-      5: 'Search, sort and filter by status, group or any answer'
-      6: 'Open a sign-up to read it in full, fix an answer, or move someone off the waiting list'
-      7: 'Print-ready layouts for the folder you take on site'
+      4: 'Search, sort and filter by status, group or any answer'
+      5: 'Open a sign-up to read it in full, fix an answer, or move someone off the waiting list'
+      6: 'Print-ready layouts for the folder you take on site'
+  internal_fields:
+    title: 'Your team’s notes, next to every name'
+    text: 'Tick off arrivals, note who paid in cash, attach a signed form. Only your team sees it.'
+    detail: 'Every event has things the registration form doesn’t ask. Add a field in seconds, pick a checkbox, a text or a choice, and fill it in straight from the list, on the laptop or at the gate on your phone. Everyone on the team sees it at once.'
+    point:
+      1: 'Checkboxes, texts, choices, numbers, dates and files'
+      2: 'One tap to tick off an arrival, on the phone too'
+      3: 'Use them in your lists, printouts and emails'
+      4: 'Mark a field as sensitive, and it stays out of emails and is deleted with the health data'
   emails:
     title: 'Emails that send themselves'
     text: 'Confirmation, acceptance and waitlist mails go out automatically — in your wording and in the registrant’s language.'
@@ -692,15 +700,23 @@ feature:
   registrations:
     title: 'Anmeldelisten, die du selbst gestaltest'
     text: 'Alle, die sich anmelden, stehen in einer Liste mit den Spalten, die du ausgewählt hast — bereit zum Filtern, Drucken und Abarbeiten.'
-    detail: 'Entscheide vorab, ob Plätze automatisch vergeben werden oder erst, wenn du jede Anmeldung gelesen hast. Danach ist es eine Liste: Du wählst, welche Antworten zu Spalten werden und wie sie aussehen, speicherst das als Vorlage und wechselst zwischen Anreiseliste, Allergieliste und Zahlungsübersicht, ohne die Daten anzufassen. Eigene Spalten stehen neben den Formularantworten — so notiert das Team direkt in der Tabelle, wer bezahlt hat oder wer noch einen Busplatz braucht.'
+    detail: 'Entscheide vorab, ob Plätze automatisch vergeben werden oder erst, wenn du jede Anmeldung gelesen hast. Danach ist es eine Liste: Du wählst, welche Antworten zu Spalten werden und wie sie aussehen, speicherst das als Vorlage und wechselst zwischen Anreiseliste, Allergieliste und Zahlungsübersicht, ohne die Daten anzufassen.'
     point:
       1: 'Plätze automatisch vergeben oder jede Anmeldung erst selbst prüfen'
       2: 'Eine Tabellenvorlage für jede Liste, die du wirklich brauchst'
       3: 'Spalten, die richtig aussehen: Länderflaggen, Daten, Alter, Dateien, Status'
-      4: 'Eigene Spalten anlegen und Notizen direkt in die Zelle schreiben'
-      5: 'Suchen, sortieren und filtern nach Status, Gruppe oder jeder Antwort'
-      6: 'Eine Anmeldung öffnen, vollständig lesen, eine Antwort korrigieren oder jemanden von der Warteliste nachrücken lassen'
-      7: 'Druckfertige Layouts für den Ordner, den du mitnimmst'
+      4: 'Suchen, sortieren und filtern nach Status, Gruppe oder jeder Antwort'
+      5: 'Eine Anmeldung öffnen, vollständig lesen, eine Antwort korrigieren oder jemanden von der Warteliste nachrücken lassen'
+      6: 'Druckfertige Layouts für den Ordner, den du mitnimmst'
+  internal_fields:
+    title: 'Notizen deines Teams, neben jedem Namen'
+    text: 'Ankünfte abhaken, Barzahlungen notieren, ein unterschriebenes Formular anhängen. Nur dein Team sieht es.'
+    detail: 'Bei jeder Veranstaltung gibt es Dinge, nach denen das Anmeldeformular nicht fragt. Lege in Sekunden ein Feld an, wähle Kontrollkästchen, Text oder Auswahl und fülle es direkt in der Liste aus, am Laptop oder am Eingang auf dem Handy. Das ganze Team sieht es sofort.'
+    point:
+      1: 'Kontrollkästchen, Texte, Auswahlen, Zahlen, Daten und Dateien'
+      2: 'Ankunft mit einem Tipp abhaken, auch auf dem Handy'
+      3: 'In deinen Listen, Ausdrucken und E-Mails nutzbar'
+      4: 'Als sensibel markierte Felder bleiben aus E-Mails draußen und werden mit den Gesundheitsdaten gelöscht'
   emails:
     title: 'E-Mails, die sich selbst versenden'
     text: 'Bestätigungs-, Zusage- und Warteliste-Mails gehen automatisch raus — in deinen Worten und in der Sprache der Anmeldenden.'
@@ -895,15 +911,23 @@ feature:
   registrations:
     title: 'Des listes d’inscrits que vous façonnez'
     text: 'Toutes les personnes inscrites figurent dans une seule liste, avec les colonnes que vous avez choisies — prête à filtrer, imprimer et traiter.'
-    detail: 'Décidez d’emblée si les places sont attribuées automatiquement ou seulement après avoir lu chaque inscription. Ensuite, c’est une seule liste : vous choisissez quelles réponses deviennent des colonnes et comment chacune s’affiche, enregistrez cela comme modèle et passez de la liste d’arrivée à la liste des allergies ou au suivi des paiements sans toucher aux données. Vos propres colonnes se placent à côté des réponses du formulaire : l’équipe note qui a payé ou qui attend encore une place dans le bus directement dans le tableau.'
+    detail: 'Décidez d’emblée si les places sont attribuées automatiquement ou seulement après avoir lu chaque inscription. Ensuite, c’est une seule liste : vous choisissez quelles réponses deviennent des colonnes et comment chacune s’affiche, enregistrez cela comme modèle et passez de la liste d’arrivée à la liste des allergies ou au suivi des paiements sans toucher aux données.'
     point:
       1: 'Attribuer les places automatiquement, ou examiner chaque inscription d’abord'
       2: 'Un modèle de tableau enregistré pour chaque liste réellement utile'
       3: 'Des colonnes bien rendues : drapeaux, dates, âges, fichiers, statuts'
-      4: 'Ajoutez vos propres colonnes et écrivez vos notes dans la cellule'
-      5: 'Recherche, tri et filtres par statut, groupe ou n’importe quelle réponse'
-      6: 'Ouvrir une inscription pour la lire en entier, corriger une réponse ou repêcher quelqu’un de la liste d’attente'
-      7: 'Des mises en page prêtes à imprimer pour le classeur emporté sur place'
+      4: 'Recherche, tri et filtres par statut, groupe ou n’importe quelle réponse'
+      5: 'Ouvrir une inscription pour la lire en entier, corriger une réponse ou repêcher quelqu’un de la liste d’attente'
+      6: 'Des mises en page prêtes à imprimer pour le classeur emporté sur place'
+  internal_fields:
+    title: 'Les notes de votre équipe, à côté de chaque nom'
+    text: 'Cochez les arrivées, notez qui a payé en espèces, joignez un formulaire signé. Seule votre équipe le voit.'
+    detail: 'Chaque événement comporte des points que le formulaire d’inscription ne demande pas. Ajoutez un champ en quelques secondes, choisissez une case à cocher, un texte ou un choix, et remplissez-le directement dans la liste, sur l’ordinateur ou à l’accueil sur votre téléphone. Toute l’équipe le voit aussitôt.'
+    point:
+      1: 'Cases à cocher, textes, choix, nombres, dates et fichiers'
+      2: 'Une arrivée cochée d’un seul geste, sur téléphone aussi'
+      3: 'À utiliser dans vos listes, impressions et e-mails'
+      4: 'Un champ marqué comme sensible n’apparaît pas dans les e-mails et est supprimé avec les données de santé'
   emails:
     title: 'Des e-mails qui partent tout seuls'
     text: 'Confirmations, acceptations et mises en liste d’attente partent automatiquement — avec vos mots, dans la langue de la personne inscrite.'
@@ -1098,15 +1122,23 @@ feature:
   registrations:
     title: 'Listy zgłoszeń, które układasz sam'
     text: 'Wszyscy zapisani trafiają na jedną listę z wybranymi przez Ciebie kolumnami — gotową do filtrowania, druku i pracy.'
-    detail: 'Ustal z góry, czy miejsca przyznają się automatycznie, czy dopiero po przeczytaniu każdego zgłoszenia. Dalej to już jedna lista: wybierasz, które odpowiedzi stają się kolumnami i jak wyglądają, zapisujesz to jako szablon i przełączasz się między listą przyjazdów, listą alergii a przeglądem płatności bez ruszania danych. Twoje własne kolumny stoją obok odpowiedzi z formularza — zespół notuje wprost w tabeli, kto zapłacił i kto wciąż czeka na miejsce w autokarze.'
+    detail: 'Ustal z góry, czy miejsca przyznają się automatycznie, czy dopiero po przeczytaniu każdego zgłoszenia. Dalej to już jedna lista: wybierasz, które odpowiedzi stają się kolumnami i jak wyglądają, zapisujesz to jako szablon i przełączasz się między listą przyjazdów, listą alergii a przeglądem płatności bez ruszania danych.'
     point:
       1: 'Przyznawaj miejsca automatycznie albo najpierw sprawdź każde zgłoszenie'
       2: 'Zapisany szablon tabeli dla każdej naprawdę potrzebnej listy'
       3: 'Kolumny, które dobrze wyglądają: flagi krajów, daty, wiek, pliki, statusy'
-      4: 'Dodawaj własne kolumny i wpisuj notatki prosto do komórki'
-      5: 'Szukanie, sortowanie i filtrowanie po statusie, grupie lub dowolnej odpowiedzi'
-      6: 'Otwórz zgłoszenie, aby przeczytać je w całości, poprawić odpowiedź lub wpuścić kogoś z listy oczekujących'
-      7: 'Gotowe do druku układy do segregatora zabieranego na miejsce'
+      4: 'Szukanie, sortowanie i filtrowanie po statusie, grupie lub dowolnej odpowiedzi'
+      5: 'Otwórz zgłoszenie, aby przeczytać je w całości, poprawić odpowiedź lub wpuścić kogoś z listy oczekujących'
+      6: 'Gotowe do druku układy do segregatora zabieranego na miejsce'
+  internal_fields:
+    title: 'Notatki Twojego zespołu obok każdego nazwiska'
+    text: 'Odhaczaj przyjazdy, zapisuj, kto zapłacił gotówką, dołącz podpisany formularz. Widzi to tylko Twój zespół.'
+    detail: 'Przy każdym wydarzeniu są sprawy, o które formularz zgłoszeniowy nie pyta. Dodaj pole w kilka sekund, wybierz pole wyboru, tekst lub listę opcji i wypełniaj je prosto na liście, na laptopie albo przy wejściu na telefonie. Cały zespół widzi to od razu.'
+    point:
+      1: 'Pola wyboru, teksty, opcje, liczby, daty i pliki'
+      2: 'Przyjazd odhaczysz jednym dotknięciem, także na telefonie'
+      3: 'Używaj ich na listach, wydrukach i w e-mailach'
+      4: 'Pole oznaczone jako wrażliwe nie trafia do e-maili i jest usuwane razem z danymi o zdrowiu'
   emails:
     title: 'E-maile, które wysyłają się same'
     text: 'Potwierdzenia, akceptacje i wiadomości o liście oczekujących wychodzą automatycznie — Twoimi słowami i w języku zgłaszającego.'
@@ -1301,15 +1333,23 @@ feature:
   registrations:
     title: 'Seznamy registrací, které si utvoříte sami'
     text: 'Všichni přihlášení jsou v jednom seznamu se sloupci, které jste si vybrali — připraveném k filtrování, tisku a odbavení.'
-    detail: 'Rozhodněte předem, zda se místa přidělují automaticky, nebo až když si každou přihlášku přečtete. Dál je to jeden seznam: vyberete, které odpovědi se stanou sloupci a jak budou vypadat, uložíte si to jako šablonu a přepínáte mezi seznamem příjezdů, seznamem alergií a přehledem plateb, aniž byste se dotkli dat. Vaše vlastní sloupce stojí vedle odpovědí z formuláře — tým si přímo v tabulce poznamená, kdo zaplatil nebo kdo ještě čeká na místo v autobuse.'
+    detail: 'Rozhodněte předem, zda se místa přidělují automaticky, nebo až když si každou přihlášku přečtete. Dál je to jeden seznam: vyberete, které odpovědi se stanou sloupci a jak budou vypadat, uložíte si to jako šablonu a přepínáte mezi seznamem příjezdů, seznamem alergií a přehledem plateb, aniž byste se dotkli dat.'
     point:
       1: 'Přidělujte místa automaticky, nebo si každou přihlášku nejdřív projděte'
       2: 'Uložená šablona tabulky pro každý seznam, který opravdu potřebujete'
       3: 'Sloupce, které vypadají správně: vlajky zemí, data, věk, soubory, stavy'
-      4: 'Přidejte si vlastní sloupce a pište poznámky přímo do buňky'
-      5: 'Hledání, řazení a filtrování podle stavu, skupiny nebo libovolné odpovědi'
-      6: 'Otevřete přihlášku, přečtěte ji celou, opravte odpověď nebo někoho posuňte z čekací listiny'
-      7: 'Sestavy připravené k tisku do složky, kterou berete s sebou'
+      4: 'Hledání, řazení a filtrování podle stavu, skupiny nebo libovolné odpovědi'
+      5: 'Otevřete přihlášku, přečtěte ji celou, opravte odpověď nebo někoho posuňte z čekací listiny'
+      6: 'Sestavy připravené k tisku do složky, kterou berete s sebou'
+  internal_fields:
+    title: 'Poznámky vašeho týmu u každého jména'
+    text: 'Odškrtněte příjezdy, poznamenejte si, kdo zaplatil hotově, přiložte podepsaný formulář. Vidí to jen váš tým.'
+    detail: 'Každá akce má věci, na které se přihláška neptá. Pole přidáte během pár vteřin, zvolíte zaškrtávací políčko, text nebo výběr a vyplňujete ho přímo v seznamu, na notebooku nebo u vstupu na telefonu. Celý tým to hned vidí.'
+    point:
+      1: 'Zaškrtávací políčka, texty, výběry, čísla, data a soubory'
+      2: 'Příjezd odškrtnete jedním klepnutím, i na telefonu'
+      3: 'Použijte je v seznamech, výtiscích i e-mailech'
+      4: 'Pole označené jako citlivé se nedostane do e-mailů a smaže se spolu se zdravotními údaji'
   emails:
     title: 'E-maily, které se odešlou samy'
     text: 'Potvrzení, schválení i zprávy o čekací listině odcházejí automaticky — vašimi slovy a v jazyce přihlášeného.'

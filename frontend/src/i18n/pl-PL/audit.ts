@@ -62,8 +62,8 @@ export default {
       },
       fields: {
         data: 'Odpowiedź z formularza',
-        customData: 'Pole niestandardowe',
-        customFiles: 'Plik niestandardowy',
+        customData: 'Pole wewnętrzne',
+        customFiles: 'Plik wewnętrzny',
         status: 'Status',
         country: 'Kraj',
         group: 'Grupa',
@@ -157,6 +157,18 @@ export default {
           EXPENSE: 'Wydatek',
           REFUND: 'Zwrot',
         },
+      },
+    },
+    internalField: {
+      label: 'Pole wewnętrzne',
+      fields: {
+        key: 'Key',
+        label: 'Nazwa',
+        type: 'Typ',
+        options: 'Opcje',
+        privacyCategory: 'Dane wrażliwe',
+        archivedAt: 'Zarchiwizowano',
+        count: 'Usunięte wpisy',
       },
     },
     financeCategory: {

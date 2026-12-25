@@ -26,3 +26,4 @@ export * from './privacy-notice.factory';
 export * from './legal-agreement.factory';
 export * from './organization-member.factory';
 export * from './admin-access-grant.factory';
+export * from './internal-field.factory';
