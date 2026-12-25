@@ -342,6 +342,7 @@ import {
   TABLE_COMPUTED_FIELDS,
   TABLE_META_FIELDS,
   type EventDetails,
+  type InternalFieldCreateData,
   type TableColumnTemplate,
 } from '@inscriva/common/entities';
 import TranslatedInput from '@/components/common/inputs/TranslatedInput.vue';
@@ -360,17 +361,16 @@ import ColumnWarnings from '@/components/event/table/dialogs/ColumnWarnings.vue'
 import { useTableTemplateIssueMessage } from '@/components/event/table/tableTemplateIssues';
 import { deepToRaw } from '@/utils/deepToRaw';
 import InternalFieldEditDialog from '@/components/event/internalFields/InternalFieldEditDialog.vue';
-import type { InternalFieldEditResult } from '@/components/event/internalFields/internalFieldEditResult';
 import { internalFieldRenderer } from '@/components/event/internalFields/internalFieldColumn';
 import { usePermissions } from '@/composables/permissions';
 import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { FormSelectCache } from '@/components/event/table/tableCells/FormSelectCache';
 
-const { event, column, checker } = defineProps<{
+const { event, column, getChecker } = defineProps<{
   column: TableColumnTemplate;
   event: EventDetails;
   /** Shared with the template dialog, which knows the registrations. */
-  checker: TableTemplateReferenceChecker;
+  getChecker: () => TableTemplateReferenceChecker;
 }>();
 
 defineEmits([...useDialogPluginComponent.emits]);
@@ -596,9 +596,9 @@ const internalFieldOptions = computed<QSelectOption[]>(() =>
 function createInternalField() {
   quasar
     .dialog({ component: InternalFieldEditDialog, componentProps: { event } })
-    .onOk((result: InternalFieldEditResult) => {
+    .onOk((created: InternalFieldCreateData) => {
       internalFieldStore
-        .createEntry(result.data)
+        .createEntry(created)
         .then((field) => {
           data.field = internalFieldPath(field);
           data.label = field.label;
@@ -672,7 +672,7 @@ function updateFieldPath(): string {
 const issueMessage = useTableTemplateIssueMessage();
 
 const issues = computed(() =>
-  checker.checkColumn({
+  getChecker().checkColumn({
     ...data,
     name: data.name ?? '',
     field: updateFieldPath(),
@@ -681,12 +681,7 @@ const issues = computed(() =>
 
 const fieldWarnings = computed<string[]>(() =>
   issues.value
-    .filter(
-      (issue) =>
-        issue.code === 'field/unknown' &&
-        // Made here just now: the checker was built before it.
-        !internalFieldAt(internalFields.value ?? [], issue.field),
-    )
+    .filter((issue) => issue.code === 'field/unknown')
     .map(issueMessage),
 );
 
@@ -721,15 +716,15 @@ advanced:
 
 field:
   name:
-    label: 'Name'
+    label: 'Technical name'
     hint: 'A unique name to identify the column (some_name)'
     rules:
       no_spaces: 'Use underscores instead of spaces'
   label:
-    label: 'Label'
+    label: 'Heading'
     hint: ''
     rules:
-      required: 'Label must not be empty'
+      required: 'Heading must not be empty'
   source:
     label: 'Source'
     options:
@@ -832,15 +827,15 @@ advanced:
 
 field:
   name:
-    label: 'Name'
+    label: 'Technischer Name'
     hint: 'Ein eindeutiger Name zur Identifizierung (some_name)'
     rules:
       no_spaces: 'Unterstriche statt Leerzeichen verwenden'
   label:
-    label: 'Label'
+    label: 'Überschrift'
     hint: ''
     rules:
-      required: 'Label darf nicht leer sein'
+      required: 'Überschrift darf nicht leer sein'
   source:
     label: 'Quelle'
     options:
@@ -943,15 +938,15 @@ advanced:
 
 field:
   name:
-    label: 'Nom'
+    label: 'Nom technique'
     hint: 'Un nom unique pour identifier la colonne (some_name)'
     rules:
       no_spaces: "Utiliser des traits de soulignement au lieu d'espaces"
   label:
-    label: 'Libellé'
+    label: 'En-tête'
     hint: ''
     rules:
-      required: 'Le libellé ne doit pas être vide'
+      required: "L'en-tête ne doit pas être vide"
   source:
     label: 'Source'
     options:
@@ -1054,15 +1049,15 @@ advanced:
 
 field:
   name:
-    label: 'Nazwa'
+    label: 'Nazwa techniczna'
     hint: 'Unikalna nazwa identyfikacyjna (np. some_name)'
     rules:
       no_spaces: 'Użyj podkreśleń zamiast spacji'
   label:
-    label: 'Etykieta'
+    label: 'Nagłówek'
     hint: ''
     rules:
-      required: 'Etykieta nie może być pusta'
+      required: 'Nagłówek nie może być pusty'
   source:
     label: 'Źródło'
     options:
@@ -1165,15 +1160,15 @@ advanced:
 
 field:
   name:
-    label: 'Název'
+    label: 'Technický název'
     hint: 'Jedinečný název pro identifikaci (např. some_name)'
     rules:
       no_spaces: 'Použijte podtržítka místo mezer'
   label:
-    label: 'Popisek'
+    label: 'Záhlaví'
     hint: ''
     rules:
-      required: 'Popisek nesmí být prázdný'
+      required: 'Záhlaví nesmí být prázdné'
   source:
     label: 'Zdroj'
     options:

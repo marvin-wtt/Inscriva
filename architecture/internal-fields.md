@@ -32,15 +32,16 @@ to one list. German: _Interne Felder_.
 
 ## 3. The UI
 
-### 3.1 Main path: three steps
+### 3.1 Main path
 
-> _Participants_ → **Internal fields** → **New field** → name, type, _Add field_
+> _Participants_ → **Edit tables** → ⋮ → **Internal fields** → **New field** → name, type, _Add field_
 
-The field appears as the last column of the list the person is looking at. A message says: _"Arrived" added. Click a
-cell to fill it in._
+The field is then in every participant's details. A table shows it once it has a column for it, and the column dialog
+creates fields too (3.4).
 
-**Entry point.** A labelled text button **Internal fields** in the _Participants_ header, beside _Export CSV_. Below `md`
-only its icon, on phones an entry in the ⋮ menu, as the other actions do. Shown to those who may edit the event.
+**Entry point.** The ⋮ menu of _Edit tables_, for those who may edit the event. Fields are set up once and rarely touched
+again, so a button of their own in the _Participants_ header took more room than it earned. The fields save at once, the
+tables only with _Ok_: the tables being edited drop the columns of a field deleted meanwhile.
 
 **The list** — also explains the feature the first time:
 
@@ -68,17 +69,11 @@ _Delete for good_.
 │ Name      [ Arrived                          ] │
 │                                                │
 │ What do you want to enter?                     │
-│  (•) ☑ Checkbox   Yes or no                    │
-│  ( ) T Text       A note                       │
-│  ( ) ≡ Choice     One of several options       │
-│  ( ) # Number                                  │
-│  ( ) ▦ Date                                    │
-│  ( ) ⎙ File       A scan or a document         │
+│ [ ☑ Checkbox                                ▾ ] │
 │                                                │
 │ [ ] Contains sensitive information             │
 │     Health, allergies, disability or religion  │
 │                                                │
-│ Show in   [ Check-in list                  ▾ ] │
 │                          Cancel   [Add field]  │
 └────────────────────────────────────────────────┘
 ```
@@ -88,8 +83,7 @@ _Delete for good_.
 - **Sensitive** ticked asks _What kind?_ with exactly the four special categories. It then says what follows: _Never
   included in emails. Deleted together with other sensitive data._
 - For **Text** without the tick, one line of help: _Don't note health details here unless you tick this._
-- **Show in** is preset to the current list; _No list_ is possible. It is left out when the dialog was opened from a
-  column, and falls back to _No list_ on _All form answers_, which can't be edited.
+- **No table is asked for.** Which tables show the field is decided in the tables.
 
 ### 3.2 Filling in
 
@@ -111,7 +105,7 @@ _Delete for good_.
 
 ### 3.3 Changing, archiving and deleting
 
-- **Edit** is the same dialog without _Show in_. The type is locked once a value exists, and says why.
+- **Edit** is the same dialog. The type is locked once a value exists, and says why.
 - **Out of one list:** remove the column there, as today. The field, its values and its other lists stay.
 - **Archive** is what a field with values offers, as for a fund with records (_Finances_), and in line with "hide
   instead of delete" for form questions. It says where the field is used: _Archive "Arrived"? It disappears from 2 lists:
@@ -232,7 +226,7 @@ table templates.
 - `stores/internal-field-store.ts`, `services/InternalFieldService.ts` — like the template store.
 - `components/event/internalFields/`
   - `InternalFieldsDialog.vue` — the list;
-  - `InternalFieldEditDialog.vue` — create and edit; returns the data and the chosen list, saves nothing itself;
+  - `InternalFieldEditDialog.vue` — create and edit; returns the data, saves nothing itself;
   - `internalFieldTypes.ts` — icon and input component per type;
   - `inputs/` — one small input per type: value in, value out, no store access.
 - `composables/useInternalFieldValue.ts` — save, loading and error state of one value; the only place that writes one.
@@ -284,7 +278,7 @@ Nothing stops the migration: a self-hosted instance would have no app left to re
 
 **After the update** migrated fields are unprotected until someone looks. The _Internal fields_ list shows a one-time note:
 _Do any of these hold health details or other sensitive information? Edit them and tick "Contains sensitive
-information"._ Dismissed per event, for the whole team.
+information"._ Until then a badge on _Edit tables_ and on its ⋮ menu leads there. Dismissed per event, for the whole team.
 
 ## 8. Documentation
 
@@ -299,11 +293,11 @@ Docs stay short and task-based. The word "custom field" disappears from them.
 >
 > ## Add a field
 >
-> 1. Open _Participants_ and choose **Internal fields** → **New field**.
+> 1. Open _Participants_ → **Edit Tables** → ⋮ → **Internal fields**, and choose **New field**.
 > 2. Give it a name and choose what to enter: a checkbox, text, a choice, a number, a date or a file.
-> 3. Choose the list to show it in, and **Add field**.
+> 3. Choose **Add field**.
 >
-> Then click a cell to fill it in. It saves by itself.
+> Every internal field is in a participant's details. To show one in a table as well, add a column for it.
 >
 > ## Sensitive information
 >
@@ -373,7 +367,7 @@ writes, copy and preset. The existing cell sends only its own key.
 **2. Create and fill in.** Both dialogs, the button, typed inputs, details section, column dialog, print and CSV,
 reference checker. Translations in five locales.
 
-- Tests: each input; the dialog per type; the column added to the current list; read-only without permission; quiet save.
+- Tests: each input; the dialog per type; a deleted field's column leaving the tables being edited; read-only without permission; quiet save.
 - E2E, desktop and phone: create _Arrived_, tick it, reload, see it in the details; archive it with two lists showing it, restore it, both show it again.
 
 **3. Privacy.** Everything in section 6 and the note for migrated fields.
@@ -389,8 +383,7 @@ in the service is small enough for a fix of its own; step 1 then builds on it.
 
 ## 11. Done when
 
-- Someone who has never opened _Edit templates_ adds an _Arrived_ checkbox and ticks it, without help, in under a
-  minute, also on a phone. Try it with two or three event managers after step 2, before the texts are translated.
+- Someone who has never used internal fields adds an _Arrived_ checkbox and ticks it, without help, also on a phone. Try it with two or three event managers after step 2, before the texts are translated.
 - The main path shows no key, source or display type.
 - No path creates a value without a definition.
 - A sensitive field gets every protection a sensitive answer gets.

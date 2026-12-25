@@ -15,9 +15,6 @@ const fetchEventNotice = vi.hoisted(() => vi.fn());
 vi.mock('@/services/PrivacyNoticeService', () => ({
   usePrivacyNoticeService: () => ({ fetchEventNotice }),
 }));
-vi.mock('@/composables/objectTranslation', () => ({
-  useObjectTranslation: () => ({ to: (value: unknown) => value }),
-}));
 
 const event = { id: 'e1', locales: ['en'] } as unknown as EventDetails;
 const choice = {
@@ -49,6 +46,11 @@ type Wrapper = Awaited<ReturnType<typeof open>>;
 const has = (test: string) =>
   document.querySelector(`[data-test="${test}"]`) !== null;
 
+const select = (wrapper: Wrapper, label: string) =>
+  wrapper
+    .findAllComponents(QSelect)
+    .find((c) => c.props('label') === `internalFields.${label}`)!;
+
 async function submit(wrapper: Wrapper) {
   wrapper.findComponent(DialogCard).vm.$emit('submit');
   await flushPromises();
@@ -72,31 +74,29 @@ describe('InternalFieldEditDialog', () => {
     });
   });
 
-  it('creates a checkbox by default, in the preset list', async () => {
-    const wrapper = await open({
-      lists: [{ id: 'l1', title: 'Arrivals' }],
-      defaultListId: 'l1',
-    });
+  it('creates a checkbox by default', async () => {
+    const wrapper = await open();
     wrapper
       .findComponent(TranslatedInput)
       .vm.$emit('update:modelValue', { default: 'Arrived' });
 
     expect(await submit(wrapper)).toEqual({
-      data: {
-        label: { default: 'Arrived' },
-        type: 'CHECKBOX',
-        options: null,
-        privacyCategory: null,
-      },
-      listId: 'l1',
+      label: { default: 'Arrived' },
+      type: 'CHECKBOX',
+      options: null,
+      privacyCategory: null,
     });
     wrapper.unmount();
   });
 
-  it('asks for no list without any on offer', async () => {
+  it('asks for options once the type is a choice', async () => {
     const wrapper = await open();
+    expect(has('internal-field-option-0')).toBe(false);
 
-    expect(has('internal-field-list')).toBe(false);
+    select(wrapper, 'form.type').vm.$emit('update:modelValue', 'CHOICE');
+    await flushPromises();
+
+    expect(has('internal-field-option-0')).toBe(true);
     wrapper.unmount();
   });
 
@@ -107,9 +107,7 @@ describe('InternalFieldEditDialog', () => {
       usedOptions: ['a'],
     });
 
-    expect(
-      document.querySelectorAll('[role="radio"][aria-disabled="true"]').length,
-    ).toBeGreaterThan(0);
+    expect(select(wrapper, 'form.type').props('disable')).toBe(true);
     const removals = [
       ...document.querySelectorAll<HTMLButtonElement>(
         'button[aria-label="internalFields.form.removeOption"]',
@@ -128,7 +126,7 @@ describe('InternalFieldEditDialog', () => {
       .vm.$emit('update:modelValue', { default: 'C' });
 
     expect(await submit(wrapper)).toMatchObject({
-      data: { options: [...choice.options!, { label: { default: 'C' } }] },
+      options: [...choice.options!, { label: { default: 'C' } }],
     });
     wrapper.unmount();
   });
@@ -139,7 +137,7 @@ describe('InternalFieldEditDialog', () => {
 
     await click('internal-field-sensitive');
     expect(has('internal-field-undeclared')).toBe(false);
-    wrapper.findComponent(QSelect).vm.$emit('update:modelValue', 'health');
+    select(wrapper, 'form.category').vm.$emit('update:modelValue', 'health');
     await flushPromises();
 
     expect(has('internal-field-undeclared')).toBe(true);

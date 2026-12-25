@@ -62,7 +62,12 @@ async function open(
         ...column,
       },
       event,
-      checker: new TableTemplateReferenceChecker(event.form, [], registrations),
+      getChecker: () =>
+        new TableTemplateReferenceChecker(
+          event.form,
+          store.fields,
+          registrations,
+        ),
     },
   });
   wrapper.findComponent(QDialog).vm.show();

@@ -40,6 +40,7 @@ export default {
     privacy: 'Paramètres de confidentialité',
   },
   review: {
+    hint: 'Vérifie si les champs internes contiennent des données sensibles',
     text: 'L’un de ces champs contient-il des données de santé ou d’autres données sensibles ? Modifie-le et coche « Contient des données sensibles ».',
     done: 'Vérifié',
   },
@@ -67,8 +68,6 @@ export default {
       'Les informations sur la protection des données ne le mentionnent pas encore. Complète-les avant que ton équipe utilise le champ.',
     undeclaredExisting:
       'Les personnes déjà inscrites ne voient pas la modification : informe-les séparément, par exemple par message.',
-    list: 'Afficher dans',
-    noList: 'Aucune liste',
     advanced: 'Options avancées',
     key: 'Nom dans les expressions et les e-mails',
     copy: 'Copier',

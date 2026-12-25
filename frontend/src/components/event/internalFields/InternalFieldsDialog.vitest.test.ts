@@ -17,7 +17,7 @@ installQuasarPlugin({ components: { QDialog }, plugins: { Dialog } });
 
 const can = vi.hoisted(() => vi.fn());
 const dialog = vi.hoisted(() => vi.fn());
-const settings = vi.hoisted(() => ({ value: {} }));
+const review = vi.hoisted(() => ({ value: {} }));
 const stores = vi.hoisted(() => ({
   fields: [] as InternalField[],
   templates: [] as TableTemplate[],
@@ -25,15 +25,13 @@ const stores = vi.hoisted(() => ({
 }));
 const createEntry = vi.hoisted(() => vi.fn());
 const updateEntry = vi.hoisted(() => vi.fn());
-const updateList = vi.hoisted(() => vi.fn());
 
 vi.mock('@/stores/internal-field-store', () => ({
   useInternalFieldStore: () =>
     reactive({ data: ref(stores.fields), createEntry, updateEntry }),
 }));
 vi.mock('@/stores/template-store', () => ({
-  useTemplateStore: () =>
-    reactive({ data: ref(stores.templates), updateEntry: updateList }),
+  useTemplateStore: () => reactive({ data: ref(stores.templates) }),
 }));
 vi.mock('@/stores/registration-store', () => ({
   useRegistrationsStore: () => reactive({ data: ref(stores.registrations) }),
@@ -54,8 +52,8 @@ vi.mock('@/composables/objectTranslation', () => ({
     to: (value: { default: string }) => value.default,
   }),
 }));
-vi.mock('@/composables/internalFieldSettings', () => ({
-  useInternalFieldSettings: () => ({ settings: settings.value }),
+vi.mock('@/stores/internal-field-review-store', () => ({
+  useInternalFieldReviewStore: () => review.value,
 }));
 
 function field(
@@ -81,11 +79,10 @@ const list = {
     { name: 'used', label: { default: 'used' }, field: 'customData.used' },
   ],
 } as unknown as TableTemplate;
-const generated = { ...list, id: 'g', generated: true } as TableTemplate;
 
 async function open() {
   const wrapper = mount(InternalFieldsDialog, {
-    props: { event: { id: 'e1' } as EventDetails, templateId: 'l1' },
+    props: { event: { id: 'e1' } as EventDetails },
   });
   wrapper.findComponent(QDialog).vm.show();
   await flushPromises();
@@ -110,15 +107,14 @@ describe('InternalFieldsDialog', () => {
     document.body.innerHTML = '';
     createEntry.mockReset().mockResolvedValue(field('bus'));
     updateEntry.mockReset().mockResolvedValue(undefined);
-    updateList.mockReset().mockResolvedValue(undefined);
-    settings.value = reactive({ sensitivityReviewPending: false });
+    review.value = { isPending: false };
     can.mockReset().mockReturnValue(true);
     confirmed = undefined;
     dialog.mockReset().mockReturnValue({
       onOk: (fn: typeof confirmed) => (confirmed = fn),
     });
     stores.fields = [field('used'), field('unused')];
-    stores.templates = [list, generated];
+    stores.templates = [list];
     stores.registrations = [
       { id: 'r1', customData: { used: 'x' } },
     ] as unknown as Registration[];
@@ -155,46 +151,23 @@ describe('InternalFieldsDialog', () => {
     wrapper.unmount();
   });
 
-  it('adds the new field to the chosen list, after its columns', async () => {
+  it('creates a field', async () => {
     const wrapper = await open();
     document
       .querySelector('[data-test="internal-field-new"]')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    confirmed!({ type: 'TEXT' });
 
-    // Generated lists can't be edited, so they aren't offered.
-    expect(dialog.mock.calls[0]![0].componentProps).toMatchObject({
-      lists: [{ id: 'l1' }],
-      defaultListId: 'l1',
-    });
-    confirmed!({ data: {}, listId: 'l1' });
-    await flushPromises();
-
-    expect(updateList).toHaveBeenCalledExactlyOnceWith(
-      'l1',
-      expect.objectContaining({
-        columns: [
-          ...list.columns,
-          expect.objectContaining({ field: 'customData.bus' }),
-        ],
-      }),
-    );
-    wrapper.unmount();
-  });
-
-  it('leaves the lists alone when none was chosen', async () => {
-    const wrapper = await open();
-    document
-      .querySelector('[data-test="internal-field-new"]')!
-      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    confirmed!({ data: {}, listId: null });
-    await flushPromises();
-
-    expect(updateList).not.toHaveBeenCalled();
+    expect(createEntry).toHaveBeenCalledExactlyOnceWith({ type: 'TEXT' });
     wrapper.unmount();
   });
 
   it('asks for a review of taken-over fields until it is done', async () => {
-    settings.value = reactive({ sensitivityReviewPending: true });
+    const state = reactive({
+      isPending: true,
+      complete: () => (state.isPending = false),
+    });
+    review.value = state;
     const wrapper = await open();
     const note = () =>
       document.querySelector('[data-test="internal-fields-review"]');

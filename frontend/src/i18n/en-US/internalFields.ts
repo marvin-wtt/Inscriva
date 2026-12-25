@@ -40,6 +40,7 @@ export default {
     privacy: 'Privacy settings',
   },
   review: {
+    hint: 'Check the internal fields for sensitive information',
     text: 'Do any of these hold health details or other sensitive information? Edit them and tick "Contains sensitive information".',
     done: 'Checked',
   },
@@ -68,8 +69,6 @@ export default {
       "The privacy notice doesn't mention this yet. Add it before your team uses the field.",
     undeclaredExisting:
       "People who have already registered don't see the change, so tell them separately, for example by message.",
-    list: 'Show in',
-    noList: 'No list',
     advanced: 'Advanced options',
     key: 'Name in expressions and emails',
     copy: 'Copy',

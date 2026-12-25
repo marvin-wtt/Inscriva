@@ -33,55 +33,21 @@
           data-test="internal-field-name"
         />
 
-        <div>
-          <div class="text-subtitle2">{{ t('internalFields.form.type') }}</div>
-          <div
-            v-if="used"
-            class="text-caption text-on-surface-variant"
-          >
-            {{ t('internalFields.form.typeLocked') }}
-          </div>
-          <q-list
-            dense
-            role="radiogroup"
-            :aria-label="t('internalFields.form.type')"
-          >
-            <q-item
-              v-for="option in INTERNAL_FIELD_TYPES"
-              :key="option"
-              tag="label"
-              class="rounded-md"
-              :disable="used"
-              :data-test="`internal-field-type-${option}`"
-            >
-              <q-item-section avatar>
-                <q-radio
-                  v-model="type"
-                  :val="option"
-                  :disable="used"
-                  dense
-                />
-              </q-item-section>
-              <q-item-section
-                side
-                class="q-pr-sm"
-              >
-                <q-icon
-                  :name="INTERNAL_FIELD_TYPE_INFO[option].icon"
-                  size="20px"
-                />
-              </q-item-section>
-              <q-item-section>
-                <q-item-label>
-                  {{ t(`internalFields.type.${option}`) }}
-                </q-item-label>
-                <q-item-label caption>
-                  {{ t(`internalFields.typeHint.${option}`) }}
-                </q-item-label>
-              </q-item-section>
-            </q-item>
-          </q-list>
-        </div>
+        <caption-select
+          v-model="type"
+          :label="t('internalFields.form.type')"
+          :options="typeOptions"
+          :disable="used"
+          :hint="used ? t('internalFields.form.typeLocked') : undefined"
+          hide-bottom-space
+          outlined
+          rounded
+          data-test="internal-field-type"
+        >
+          <template #prepend>
+            <q-icon :name="INTERNAL_FIELD_TYPE_INFO[type].icon" />
+          </template>
+        </caption-select>
 
         <div
           v-if="type === 'CHOICE'"
@@ -206,18 +172,6 @@
           </div>
         </div>
 
-        <q-select
-          v-if="lists"
-          v-model="listId"
-          :label="t('internalFields.form.list')"
-          :options="listOptions"
-          emit-value
-          map-options
-          outlined
-          rounded
-          data-test="internal-field-list"
-        />
-
         <q-expansion-item
           v-if="field"
           :label="t('internalFields.form.advanced')"
@@ -281,6 +235,7 @@ import {
   INTERNAL_FIELD_TYPES,
   type EventDetails,
   type InternalField,
+  type InternalFieldCreateData,
   type InternalFieldType,
   type Translatable,
 } from '@inscriva/common/entities';
@@ -297,10 +252,11 @@ import {
 import ConfirmDialog from '@/components/common/dialogs/ConfirmDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
+import CaptionSelect, {
+  type CaptionSelectOption,
+} from '@/components/common/inputs/CaptionSelect.vue';
 import TranslatedInput from '@/components/common/inputs/TranslatedInput.vue';
 import { INTERNAL_FIELD_TYPE_INFO } from '@/components/event/internalFields/internalFieldTypes';
-import type { InternalFieldEditResult } from '@/components/event/internalFields/internalFieldEditResult';
-import { useObjectTranslation } from '@/composables/objectTranslation';
 import { usePrivacyNoticeService } from '@/services/PrivacyNoticeService';
 
 /** Creates or edits a field. It returns the data and saves nothing itself. */
@@ -310,8 +266,6 @@ const {
   usedOptions = [],
   used = false,
   hasRegistrations = false,
-  lists,
-  defaultListId = null,
 } = defineProps<{
   event: EventDetails;
   /** The field to edit; none for a new one. */
@@ -321,15 +275,11 @@ const {
   /** The options they hold. */
   usedOptions?: string[];
   hasRegistrations?: boolean;
-  /** Offered for a new field's column; without them, none is asked for. */
-  lists?: { id: string; title: Translatable }[] | undefined;
-  defaultListId?: string | null;
 }>();
 
 defineEmits([...useDialogPluginComponent.emits]);
 
 const { t } = useI18n({ useScope: 'global' });
-const { to } = useObjectTranslation();
 const quasar = useQuasar();
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
@@ -352,7 +302,6 @@ const category = ref<SpecialCategoryDataKey | null>(
   field?.privacyCategory ?? null,
 );
 const sensitive = ref<boolean>(category.value !== null);
-const listId = ref<string | null>(defaultListId);
 
 watch(
   type,
@@ -373,17 +322,20 @@ function isUsed(option: OptionDraft): boolean {
   return option.value !== undefined && usedOptions.includes(option.value);
 }
 
+const typeOptions = computed<CaptionSelectOption<InternalFieldType>[]>(() =>
+  INTERNAL_FIELD_TYPES.map((value) => ({
+    label: t(`internalFields.type.${value}`),
+    caption: t(`internalFields.typeHint.${value}`),
+    value,
+  })),
+);
+
 const categoryOptions = computed<QSelectOption[]>(() =>
   SPECIAL_CATEGORY_DATA_KEYS.map((key) => ({
     label: t(`privacy.dataCategory.${key}`),
     value: key,
   })),
 );
-
-const listOptions = computed<QSelectOption<string | null>[]>(() => [
-  ...(lists ?? []).map(({ id, title }) => ({ label: to(title), value: id })),
-  { label: t('internalFields.form.noList'), value: null },
-]);
 
 const expressionName = computed<string>(() =>
   field ? `{${internalFieldPath(field)}}` : '',
@@ -437,21 +389,16 @@ function submit() {
   if (!label.value) {
     return;
   }
-  const result: InternalFieldEditResult = {
-    data: {
-      label: label.value,
-      type: type.value,
-      options:
-        type.value === 'CHOICE'
-          ? options.value.flatMap(({ value, label }) =>
-              label
-                ? [{ ...(value === undefined ? {} : { value }), label }]
-                : [],
-            )
-          : null,
-      privacyCategory: sensitive.value ? category.value : null,
-    },
-    listId: listId.value,
+  const result: InternalFieldCreateData = {
+    label: label.value,
+    type: type.value,
+    options:
+      type.value === 'CHOICE'
+        ? options.value.flatMap(({ value, label }) =>
+            label ? [{ ...(value === undefined ? {} : { value }), label }] : [],
+          )
+        : null,
+    privacyCategory: sensitive.value ? category.value : null,
   };
 
   // What is entered already would lose its protection.

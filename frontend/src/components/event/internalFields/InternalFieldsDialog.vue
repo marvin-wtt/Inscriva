@@ -20,10 +20,16 @@
             class="text-primary"
             >{{ t('internalFields.learnMore') }}</a
           >
+          <div
+            v-if="active.length === 0"
+            class="q-mt-xs"
+          >
+            {{ t('internalFields.examples') }}
+          </div>
         </div>
 
         <q-banner
-          v-if="settings.sensitivityReviewPending && active.length > 0"
+          v-if="review.isPending"
           rounded
           class="review-note"
           data-test="internal-fields-review"
@@ -36,7 +42,7 @@
             <m-btn
               :label="t('internalFields.review.done')"
               text
-              @click="settings.sensitivityReviewPending = false"
+              @click="review.complete()"
             />
           </template>
         </q-banner>
@@ -68,12 +74,6 @@
             </q-item-section>
           </q-item>
         </q-list>
-        <div
-          v-else
-          class="text-body2"
-        >
-          {{ t('internalFields.examples') }}
-        </div>
 
         <m-btn
           :label="t('internalFields.new')"
@@ -122,7 +122,11 @@ import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { useDialogPluginComponent, useQuasar } from 'quasar';
-import type { EventDetails, InternalField } from '@inscriva/common/entities';
+import type {
+  EventDetails,
+  InternalField,
+  InternalFieldCreateData,
+} from '@inscriva/common/entities';
 import ConfirmDialog from '@/components/common/dialogs/ConfirmDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
@@ -130,25 +134,20 @@ import ResponsiveMenu, {
   type ResponsiveMenuItem,
 } from '@/components/common/ResponsiveMenu.vue';
 import InternalFieldEditDialog from '@/components/event/internalFields/InternalFieldEditDialog.vue';
-import type { InternalFieldEditResult } from '@/components/event/internalFields/internalFieldEditResult';
-import { internalFieldColumn } from '@/components/event/internalFields/internalFieldColumn';
 import { INTERNAL_FIELD_TYPE_INFO } from '@/components/event/internalFields/internalFieldTypes';
-import { useInternalFieldSettings } from '@/composables/internalFieldSettings';
 import {
   type InternalFieldUsage,
   useInternalFieldUsage,
 } from '@/composables/internalFieldUsage';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { usePermissions } from '@/composables/permissions';
+import { useInternalFieldReviewStore } from '@/stores/internal-field-review-store';
 import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { useRegistrationsStore } from '@/stores/registration-store';
-import { useTemplateStore } from '@/stores/template-store';
 import { docsUrl } from '@/utils/docsUrl';
 
-const { event, templateId = null } = defineProps<{
+const { event } = defineProps<{
   event: EventDetails;
-  /** The list the dialog was opened from, preset for a new field. */
-  templateId?: string | null;
 }>();
 
 defineEmits([...useDialogPluginComponent.emits]);
@@ -161,10 +160,8 @@ const { dialogRef, onDialogHide, onDialogCancel } = useDialogPluginComponent();
 
 const fieldStore = useInternalFieldStore();
 const { data: fields } = storeToRefs(fieldStore);
-const templateStore = useTemplateStore();
-const { data: templates } = storeToRefs(templateStore);
 const { data: registrations } = storeToRefs(useRegistrationsStore());
-const { settings } = useInternalFieldSettings();
+const review = useInternalFieldReviewStore();
 const usageOf = useInternalFieldUsage();
 
 const active = computed(() =>
@@ -236,37 +233,17 @@ function update(
 }
 
 function create() {
-  // Generated lists can't be edited, so they take no column.
-  const lists = can('event.table_templates.edit')
-    ? (templates.value ?? []).filter((template) => !template.generated)
-    : undefined;
-
   quasar
     .dialog({
       component: InternalFieldEditDialog,
       componentProps: {
         event,
         hasRegistrations: !!registrations.value?.length,
-        lists,
-        defaultListId:
-          lists?.find((template) => template.id === templateId)?.id ?? null,
       },
     })
-    .onOk((result: InternalFieldEditResult) => {
-      add(result).catch(() => undefined);
+    .onOk((data: InternalFieldCreateData) => {
+      fieldStore.createEntry(data).catch(() => undefined);
     });
-}
-
-async function add({ data, listId }: InternalFieldEditResult): Promise<void> {
-  const field = await fieldStore.createEntry(data);
-
-  const list = templates.value?.find((template) => template.id === listId);
-  if (list) {
-    await templateStore.updateEntry(list.id, {
-      ...list,
-      columns: [...list.columns, internalFieldColumn(field, list.columns)],
-    });
-  }
 }
 
 function edit(field: InternalField) {
@@ -283,7 +260,7 @@ function edit(field: InternalField) {
         hasRegistrations: !!registrations.value?.length,
       },
     })
-    .onOk(({ data }: InternalFieldEditResult) => update(field, data));
+    .onOk((data: InternalFieldCreateData) => update(field, data));
 }
 
 function archive(field: InternalField) {

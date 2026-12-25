@@ -39,6 +39,7 @@ export default {
     privacy: 'Datenschutz-Einstellungen',
   },
   review: {
+    hint: 'Prüfe die internen Felder auf sensible Daten',
     text: 'Enthält eines dieser Felder Gesundheitsangaben oder andere sensible Daten? Bearbeite es und setze den Haken bei „Enthält sensible Daten“.',
     done: 'Geprüft',
   },
@@ -68,8 +69,6 @@ export default {
       'Die Datenschutzinformationen nennen das noch nicht. Ergänze sie, bevor dein Team das Feld nutzt.',
     undeclaredExisting:
       'Bereits Angemeldete sehen die Änderung nicht. Informiere sie gesondert, zum Beispiel per Nachricht.',
-    list: 'Anzeigen in',
-    noList: 'Keine Liste',
     advanced: 'Erweiterte Optionen',
     key: 'Name in Ausdrücken und E-Mails',
     copy: 'Kopieren',

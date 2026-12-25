@@ -3,15 +3,12 @@ import type { InternalField } from '@inscriva/common/entities';
 import { TableTemplateReferenceChecker } from '@inscriva/common/form';
 import { internalFieldColumn } from './internalFieldColumn';
 
-function column(field: Partial<InternalField>, taken: string[] = []) {
-  return internalFieldColumn(
-    {
-      key: 'arrived',
-      label: { default: 'Arrived' },
-      ...field,
-    } as InternalField,
-    taken.map((name) => ({ name, label: 'x', field: 'x' })),
-  );
+function column(field: Partial<InternalField>) {
+  return internalFieldColumn({
+    key: 'arrived',
+    label: { default: 'Arrived' },
+    ...field,
+  } as InternalField);
 }
 
 describe('internalFieldColumn', () => {
@@ -26,12 +23,6 @@ describe('internalFieldColumn', () => {
       field: 'customFiles.arrived',
       renderAs: 'file_editor',
     });
-  });
-
-  it('keeps its name apart from the other columns', () => {
-    const first = column({ type: 'TEXT' }).name;
-
-    expect(column({ type: 'TEXT' }, [first]).name).not.toBe(first);
   });
 
   it('passes the reference check', () => {

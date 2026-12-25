@@ -58,11 +58,11 @@
             round
           >
             <q-badge
-              v-if="brokenTemplateCount > 0"
+              v-if="attentionCount > 0"
               color="warning"
               rounded
               floating
-              :label="brokenTemplateCount"
+              :label="attentionCount"
               data-test="template-issues-badge"
             />
             <q-menu>
@@ -98,26 +98,10 @@
                   </q-item-section>
                 </q-item>
                 <q-item
-                  v-if="can('event.edit')"
-                  v-close-popup
-                  clickable
-                  data-test="internal-fields-open"
-                  @click="openInternalFields"
-                >
-                  <q-item-section avatar>
-                    <q-icon
-                      name="fact_check"
-                      size="sm"
-                    />
-                  </q-item-section>
-                  <q-item-section>
-                    {{ gt('internalFields.title') }}
-                  </q-item-section>
-                </q-item>
-                <q-item
                   v-if="canEditTemplates"
                   v-close-popup
                   clickable
+                  data-test="table-templates-open"
                   @click="editTemplates"
                 >
                   <q-item-section avatar>
@@ -136,9 +120,15 @@
                     >
                       {{ t('template_issues', brokenTemplateCount) }}
                     </q-item-label>
+                    <q-item-label
+                      v-if="review.isPending"
+                      caption
+                    >
+                      {{ gt('internalFields.review.hint') }}
+                    </q-item-label>
                   </q-item-section>
                   <q-item-section
-                    v-if="brokenTemplateCount > 0"
+                    v-if="attentionCount > 0"
                     side
                   >
                     <q-icon
@@ -161,14 +151,15 @@
             class="header-action-btn"
             flat
             round
+            data-test="table-templates-open"
             @click="editTemplates"
           >
             <q-badge
-              v-if="brokenTemplateCount > 0"
+              v-if="attentionCount > 0"
               color="warning"
               rounded
               floating
-              :label="brokenTemplateCount"
+              :label="attentionCount"
               data-test="template-issues-badge"
             />
             <q-tooltip>
@@ -176,25 +167,11 @@
               <div v-if="brokenTemplateCount > 0">
                 {{ t('template_issues', brokenTemplateCount) }}
               </div>
+              <div v-if="review.isPending">
+                {{ gt('internalFields.review.hint') }}
+              </div>
             </q-tooltip>
           </q-btn>
-
-          <m-btn
-            v-if="can('event.edit')"
-            :label="
-              quasar.screen.lt.md ? undefined : gt('internalFields.title')
-            "
-            :aria-label="gt('internalFields.title')"
-            color="primary"
-            icon="fact_check"
-            text
-            data-test="internal-fields-open"
-            @click="openInternalFields"
-          >
-            <q-tooltip v-if="quasar.screen.lt.md">
-              {{ gt('internalFields.title') }}
-            </q-tooltip>
-          </m-btn>
 
           <m-btn
             :label="quasar.screen.lt.md ? undefined : t('action.export_csv')"
@@ -505,8 +482,8 @@ import type {
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { usePermissions } from '@/composables/permissions';
 import { TableTemplateReferenceChecker } from '@inscriva/common/form';
+import { useInternalFieldReviewStore } from '@/stores/internal-field-review-store';
 import { useTemplateStore } from '@/stores/template-store';
-import InternalFieldsDialog from '@/components/event/internalFields/InternalFieldsDialog.vue';
 import TableTemplateIndexDialog from '@/components/event/table/dialogs/TableTemplateIndexDialog.vue';
 import type { TableTemplateIndexResult } from '@/components/event/table/TableTemplateIndexResult';
 import { useTableSettings } from '@/composables/tableSettings';
@@ -550,6 +527,7 @@ const { to } = useObjectTranslation();
 const { can } = usePermissions();
 
 const templateStore = useTemplateStore();
+const review = useInternalFieldReviewStore();
 // The one writer of the table settings in this tab (see `useTableSettings`).
 const { settings: tableSettings } = useTableSettings();
 const { exportRegistrationsToCsv } = useCsvExport();
@@ -645,6 +623,13 @@ const brokenTemplateCount = computed<number>(() => {
   ).length;
 });
 
+// What waits behind "Edit tables", the check of the internal fields included.
+const attentionCount = computed<number>(
+  () =>
+    brokenTemplateCount.value +
+    (canEditTemplates.value && review.isPending ? 1 : 0),
+);
+
 const countLabel = computed<string>(() => {
   const total = registrations.length;
 
@@ -728,13 +713,6 @@ function onExportCsv() {
     columns: template.value.columns,
     renderers: renderers.value,
     rows: rows.value,
-  });
-}
-
-function openInternalFields() {
-  quasar.dialog({
-    component: InternalFieldsDialog,
-    componentProps: { event, templateId: template.value.id },
   });
 }
 

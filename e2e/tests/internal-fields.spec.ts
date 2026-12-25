@@ -5,16 +5,15 @@ import { signIn } from '../support/auth';
 const EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCC01';
 
 test.describe('internal fields', () => {
-  test('should add a checkbox to a list and tick it', async ({
-    page,
-    isMobile,
-  }) => {
+  test('should add a checkbox and tick it', async ({ page, isMobile }) => {
     await signIn(page, 'john@example.com');
     await page.goto(`/management/events/${EVENT_ID}/participants`);
 
     if (isMobile) {
       await page.getByRole('button', { name: 'Actions', exact: true }).click();
     }
+    await page.getByTestId('table-templates-open').click();
+    await page.getByTestId('table-templates-menu').click();
     await page.getByTestId('internal-fields-open').click();
     await page.getByTestId('internal-field-new').click();
     await page
@@ -24,10 +23,22 @@ test.describe('internal fields', () => {
       .fill('Arrived');
     await page.getByTestId('internal-field-submit').click();
     await expect(page.getByTestId('internal-field-arrived')).toBeVisible();
-    await page.keyboard.press('Escape');
 
+    // Close both dialogs: the field is in the details without any table.
+    await page.reload();
+    const openDetails = async () => {
+      const row = page.getByRole('row', { name: /Mia/ });
+      if (isMobile) {
+        await row.getByText('Mia').click();
+        await page.getByTestId('registration-template-chip-overview').click();
+      } else {
+        await row.getByRole('button').last().click();
+        await page.getByTestId('registration-details').click();
+      }
+    };
+    await openDetails();
     const tick = page
-      .getByRole('row', { name: /Mia/ })
+      .getByTestId('registration-internal-fields')
       .getByTestId('internal-checkbox');
     const saved = page.waitForResponse(
       (response) =>
@@ -38,6 +49,7 @@ test.describe('internal fields', () => {
     await saved;
 
     await page.reload();
+    await openDetails();
     await expect(tick).toBeChecked();
   });
 });

@@ -40,6 +40,7 @@ export default {
     privacy: 'Nastavení ochrany údajů',
   },
   review: {
+    hint: 'Zkontroluj, zda interní pole neobsahují citlivé údaje',
     text: 'Obsahuje některé z těchto polí zdravotní nebo jiné citlivé údaje? Uprav ho a zaškrtni „Obsahuje citlivé údaje“.',
     done: 'Zkontrolováno',
   },
@@ -67,8 +68,6 @@ export default {
       'Informace o ochraně osobních údajů to zatím neuvádějí. Doplň je, než tým začne pole používat.',
     undeclaredExisting:
       'Už přihlášení změnu neuvidí, informuj je proto zvlášť, například zprávou.',
-    list: 'Zobrazit v',
-    noList: 'Žádný seznam',
     advanced: 'Pokročilé možnosti',
     key: 'Název ve výrazech a e-mailech',
     copy: 'Kopírovat',

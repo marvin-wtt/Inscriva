@@ -47,8 +47,8 @@ Further settings of a column:
 
 | Setting                   | What it does                                                               |
 | ------------------------- | -------------------------------------------------------------------------- |
-| **Name**                  | A unique identifier for the column, such as `first_name`                   |
-| **Label**                 | The column heading, per language                                           |
+| **Technical name**        | A unique identifier for the column, such as `first_name`                   |
+| **Heading**               | The text above the column, per language                                    |
 | **Render As**             | How the value is displayed (see below)                                     |
 | **Multiple values**       | Splits a list, such as several children in one registration, into sub-rows |
 | **Align**                 | Left, center or right                                                      |
@@ -90,8 +90,8 @@ the form's conditions, written against the registration:
 | `{group}`              | The group's country code                       |
 | `{customData.<field>}` | An internal field, by its name for expressions |
 
-The name of an internal field is under _Internal fields_ → _Edit_ →
-_Advanced options_, ready to copy.
+The name of an internal field is under _Edit Tables_ → ⋮ →
+_Internal fields_ → _Edit_ → _Advanced options_, ready to copy.
 
 Examples:
 

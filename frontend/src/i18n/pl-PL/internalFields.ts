@@ -40,6 +40,7 @@ export default {
     privacy: 'Ustawienia prywatności',
   },
   review: {
+    hint: 'Sprawdź, czy pola wewnętrzne zawierają dane wrażliwe',
     text: 'Czy któreś z tych pól zawiera dane o zdrowiu lub inne dane wrażliwe? Edytuj je i zaznacz „Zawiera dane wrażliwe”.',
     done: 'Sprawdzone',
   },
@@ -67,8 +68,6 @@ export default {
       'Informacje o ochronie danych jeszcze o tym nie wspominają. Uzupełnij je, zanim zespół zacznie używać pola.',
     undeclaredExisting:
       'Osoby już zapisane nie zobaczą tej zmiany, więc poinformuj je osobno, na przykład w wiadomości.',
-    list: 'Pokaż w',
-    noList: 'Żadna lista',
     advanced: 'Opcje zaawansowane',
     key: 'Nazwa w wyrażeniach i e-mailach',
     copy: 'Kopiuj',

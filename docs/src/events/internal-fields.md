@@ -5,17 +5,19 @@ who needs a bus seat. Only your team sees them; participants never do.
 
 ## Add a field
 
-1. Open _Participants_ and choose **Internal fields** → **New field**.
+1. Open _Participants_ → **Edit Tables** → ⋮ → **Internal fields**, and choose
+   **New field**.
 2. Give it a name and choose what to enter: a checkbox, text, a choice, a
    number, a date or a file.
-3. Choose the list to show it in, and **Add field**.
+3. Choose **Add field**.
 
-Then click a cell to fill it in. It saves by itself. A participant's details
-show every internal field, also those in no list.
+Every internal field is in a participant's details. To show one in a table as
+well, add a column with the source _Internal fields_ to that
+[table template](./table-templates#columns). You can also create a field right
+there.
 
-Directors and coordinators set up fields. To show one in another list as well,
-add a column with the source _Internal fields_ to that
-[table template](./table-templates#columns).
+Click a value to fill it in. It saves by itself. Directors and coordinators set
+up fields.
 
 ## Sensitive information
 
