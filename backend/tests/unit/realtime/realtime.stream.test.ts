@@ -7,7 +7,7 @@ import * as container from '#core/ioc/container';
 import {
   realtimeStream,
   type RealtimeSubscriber,
-} from '#app/realtime/realtime.stream';
+} from '#core/realtime/realtime.stream';
 
 vi.mock('#core/logger', () => ({
   default: {

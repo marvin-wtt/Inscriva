@@ -7,10 +7,6 @@ import { createRouter } from '#core/router/router';
 import { csrfProtection } from '#core/auth/csrf.middleware';
 import { sessionId } from '#core/auth/session.middleware';
 import convertEmptyStringsToNull from '#core/router/string.middleware';
-import { initializePassport } from '#core/passport';
-
-// authentication
-initializePassport();
 
 const router = createRouter()
   // global rate‐limit & maintenance‐mode
@@ -23,7 +19,7 @@ const router = createRouter()
   // custom request‐extensions
   .use(extensions)
 
-  // authentication
+  // authentication, by the strategies SessionModule registers
   .use(passport.authenticate(['session', 'anonymous'], { session: false }))
 
   // the authenticated user, for the audit log

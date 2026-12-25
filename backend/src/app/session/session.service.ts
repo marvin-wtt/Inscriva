@@ -19,7 +19,7 @@ const sessionUserInclude = {
   _count: { select: { passkeys: true } },
 } satisfies Prisma.UserInclude;
 
-export type SessionUser = Prisma.UserGetPayload<{
+type SessionUser = Prisma.UserGetPayload<{
   include: typeof sessionUserInclude;
 }>;
 

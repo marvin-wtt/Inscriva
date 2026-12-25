@@ -1,16 +1,13 @@
 import { type File, Prisma } from '#generated/prisma/client.js';
 import type { PrismaTransaction } from '#core/database/transaction';
-import { ulid } from '#utils/ulid';
 import { decodeTime, isValid } from 'ulidx';
 import moment from 'moment';
 import logger from '#core/logger';
 import { DiskStorage } from '#core/storage/disk.storage';
 import { StorageRegistry } from '#core/storage/storage.registry';
 import { BaseService } from '#core/base/BaseService';
-import {
-  extractKeyFromFieldName,
-  fileNameExtension,
-} from '#app/file/file.utils';
+import { extractKeyFromFieldName } from '#app/file/file.utils';
+import { fileNameExtension } from '#core/storage/tmp-files';
 import { isClientDisconnect } from '#utils/stream';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
@@ -570,17 +567,6 @@ export class FileService extends BaseService {
     }
   }
 
-  async deleteTempFile(fileName: string) {
-    return this.tmpStorage.removeFile(fileName);
-  }
-
-  generateFileName(originalName: string): string {
-    const fileName = ulid();
-    const fileExtension = fileNameExtension(originalName);
-
-    return fileName + fileExtension;
-  }
-
   /**
    * Duplicates the file models without model relationship so that they can be attached to a new model by another request
    */
@@ -613,46 +599,38 @@ export class FileService extends BaseService {
     } satisfies Prisma.FileCreateWithoutRegistrationInput;
   }
 
+  /**
+   * Removes the stored files no row points at. Storage is listed before the
+   * rows are read: an upload's row exists before its file is stored, so every
+   * listed file still in use has its row by then. The other way round, a file
+   * uploaded in between would be deleted.
+   */
   async deleteUnreferencedFiles(): Promise<
     { location: string; count: number }[]
   > {
-    const fileModels = await this.prisma.file.findMany({
-      where: {
-        storageLocation: {
-          in: ['disk', 's3'],
-        },
-      },
-      select: {
-        name: true,
-        storageLocation: true,
-      },
+    // Only locations with rows: storage none points at is left alone.
+    const locations = await this.prisma.file.findMany({
+      where: { storageLocation: { in: ['disk', 's3'] } },
+      distinct: ['storageLocation'],
+      select: { storageLocation: true },
     });
-
-    const fileModesByLocation = Object.groupBy(
-      fileModels,
-      (fileModel) => fileModel.storageLocation,
-    );
 
     const deletions: { location: string; count: number }[] = [];
 
-    for (const [location, models] of Object.entries(fileModesByLocation)) {
-      if (!models) {
-        continue;
-      }
-      const fileModelNames = models.map((value) => value.name);
-
+    for (const { storageLocation: location } of locations) {
       const storage = this.storageRegistry.getStorage(location);
+      const storedNames = await storage.getFileNames();
 
-      const fileNames = await storage.getFileNames();
-      const filesToDelete = fileNames.filter(
-        (fileName) => !fileModelNames.includes(fileName),
-      );
+      const files = await this.prisma.file.findMany({
+        where: { storageLocation: location },
+        select: { name: true },
+      });
+      const usedNames = new Set(files.map((file) => file.name));
+      const unused = storedNames.filter((name) => !usedNames.has(name));
 
-      await Promise.all(
-        filesToDelete.map((fileName) => storage.removeFile(fileName)),
-      );
+      await Promise.all(unused.map((name) => storage.removeFile(name)));
 
-      deletions.push({ location, count: filesToDelete.length });
+      deletions.push({ location, count: unused.length });
     }
 
     return deletions;

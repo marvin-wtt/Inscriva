@@ -8,6 +8,7 @@ import type { GuardFn } from '#core/guard';
 import ApiError from '#core/router/ApiError';
 import { catchMiddlewareAsync } from '#core/router/catchAsync';
 import { resolve } from '#core/ioc/container';
+import { requestFiles } from '#core/storage/tmp-files';
 import { FeaturePauseService } from './feature-pause.service.js';
 
 /** Throws the 503 every paused feature answers with; for services that gate themselves. */
@@ -54,13 +55,7 @@ export function featureNotPaused(feature: PausableFeature): GuardFn {
  */
 export const refuseUploadsWhilePaused = catchMiddlewareAsync(
   async (req: Request) => {
-    const files = req.file
-      ? [req.file]
-      : Array.isArray(req.files)
-        ? req.files
-        : Object.values(req.files ?? {}).flat();
-
-    if (files.length > 0) {
+    if (requestFiles(req).length > 0) {
       await assertFeatureNotPaused('uploads');
     }
   },

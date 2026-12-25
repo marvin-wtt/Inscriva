@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { resolve } from '#core/ioc/container';
 import { admin } from '#core/guard';
 import { findActiveAdminAccess } from '#core/permission/admin-access';
-import type { SubscriberResolver } from '#app/realtime/realtime.stream';
+import type { SubscriberResolver } from '#core/realtime/realtime.stream';
 
 /**
  * Allows a manager to act on their own event-manager record (e.g. leaving the

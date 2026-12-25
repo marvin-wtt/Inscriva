@@ -1,14 +1,14 @@
 import multer, { type Field } from 'multer';
 import config from '#config/index';
 import type { NextFunction, Request, Response } from 'express';
-import { FileService } from '#app/file/file.service';
-import { resolve } from '#core/ioc/container';
 import { fileTypeFromFile } from 'file-type';
-import { remove } from 'fs-extra';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
-import logger from '#core/logger';
-import { isPathInside } from '#core/storage/safe-path';
+import {
+  removeRequestFiles,
+  requestFiles,
+  tmpFileName,
+} from '#core/storage/tmp-files';
 import { emptyStringsToNull } from '#core/router/string.middleware';
 
 type ParameterType = string | Field | readonly Field[] | null | undefined;
@@ -27,16 +27,6 @@ const BLOCKED_MIME_TYPES = new Set([
   'application/x-dosexec',
 ]);
 
-const getAllFiles = (req: Request): Express.Multer.File[] => {
-  if (req.file) {
-    return [req.file];
-  }
-  if (!req.files) {
-    return [];
-  }
-  return Array.isArray(req.files) ? req.files : Object.values(req.files).flat();
-};
-
 const multiPart = (fields: ParameterType) => {
   // Chain upload with formatter
   return async (req: Request, res: Response, next: NextFunction) => {
@@ -51,7 +41,6 @@ const multiPart = (fields: ParameterType) => {
 };
 
 const upload = (fields: ParameterType) => {
-  const fileService = resolve(FileService);
   const tmpDir = config.storage.tmpDir;
 
   const tmpStorage = multer.diskStorage({
@@ -59,8 +48,7 @@ const upload = (fields: ParameterType) => {
       cb(null, tmpDir);
     },
     filename: (_req, file, cb) => {
-      const fileName = fileService.generateFileName(file.originalname);
-      cb(null, fileName);
+      cb(null, tmpFileName(file.originalname));
     },
   });
 
@@ -112,27 +100,14 @@ const formatterMiddleware = async (
   // TODO Why do I need to do this? This seems to be a bug but I cant find out why...
   req.body = emptyStringsToNull(removePrototype(req.body));
 
-  const files = getAllFiles(req);
-
-  const removeTmpFile = async (f: Express.Multer.File) => {
-    if (!isPathInside(f.path, config.storage.tmpDir)) {
-      logger.warn({ path: f.path }, 'Refusing to remove file outside tmpDir');
-      return;
-    }
-
-    return remove(f.path).catch((e: unknown) => {
-      logger.warn({ err: e }, 'Failed to remove tmp file');
-    });
-  };
-
-  for (const file of files) {
+  for (const file of requestFiles(req)) {
     const detected = await fileTypeFromFile(file.path);
     // Fall back to application/octet-stream for types without magic bytes (e.g. plain text, CSV).
     // This is safe: browsers download rather than execute octet-stream responses.
     const mime = detected?.mime ?? 'application/octet-stream';
 
     if (BLOCKED_MIME_TYPES.has(mime)) {
-      await Promise.all(files.map(removeTmpFile));
+      await removeRequestFiles(req);
       next(
         new ApiError(httpStatus.UNPROCESSABLE_ENTITY, 'File type not allowed'),
       );
