@@ -199,7 +199,10 @@ export class RegistrationService extends BaseService {
 
         return registration;
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        retryOnConflict: true,
+      },
     );
 
     registrationsCreated.add(1, { status: registration.status.toLowerCase() });
