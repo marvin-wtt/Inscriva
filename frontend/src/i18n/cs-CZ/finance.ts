@@ -367,5 +367,34 @@ export default {
       CASH: 'Hotovost',
       OTHER: 'Jiné',
     },
+    request: {
+      none: 'Zatím nevyžádáno',
+      noOptions: 'chybí platební údaje',
+      requested: 'Vyžádáno, splatné {due}',
+      deposit: 'Vyžádána záloha {amount}, splatná {due}',
+      rest: 'Záloha zaplacena, doplatek nevyžádán',
+      raised: 'Částka zvýšena, doplatek nevyžádán',
+      unverified:
+        'Tvoje organizace ještě není ověřená, proto se platební e-maily neodesílají.',
+      overdue: 'Po splatnosti od {due}',
+      reminded: 'upomenuto: {n}',
+      bounced: 'e-mail nedoručen',
+      request: 'Vyžádat platbu',
+      remind: 'Odeslat upomínku',
+      dueDate: 'Změnit splatnost',
+      resend: 'Odeslat výzvu znovu',
+      resendMessage:
+        'Odeslat znovu e-mail „Platba vyžádána“ na {amount}? Splatnost zůstává stejná.',
+      copyLink: 'Kopírovat odkaz na platbu',
+      linkCopied:
+        'Odkaz na platbu zkopírován. Stránku může otevřít každý, kdo má odkaz.',
+      linkFailed: 'Odkaz na platbu se nepodařilo zkopírovat',
+      remindMessage:
+        'Odeslat nyní e-mail „Upomínka platby“ na {amount}? Započítá se do limitu upomínek.',
+      send: 'Odeslat',
+      save: 'Uložit',
+      settings: 'Výzvy k platbě',
+      requestAll: 'Vyžádat platbu ({n})',
+    },
   },
 };

@@ -33,13 +33,18 @@ export const MailQueuePriority = {
   bulk: 10,
 } as const;
 
+export interface EnqueueOptions {
+  /** Rejects when the queue refuses the mail, instead of only logging it. */
+  rethrow?: boolean;
+}
+
 export interface MailableCtor<P> {
   new (payload: P): MailBase<P>;
   readonly type: string;
 
   // static methods provided by MailBase
   enqueue(payload: P): Promise<void>;
-  enqueueBulk(payloads: P[]): Promise<void>;
+  enqueueBulk(payloads: P[], options?: EnqueueOptions): Promise<void>;
   send(payload: P): Promise<void>;
   jobOptions(): JobOptions | undefined;
 }
@@ -268,6 +273,7 @@ export abstract class MailBase<P> {
   static async enqueueBulk<P>(
     this: MailableCtor<P>,
     payloads: P[],
+    options: EnqueueOptions = {},
   ): Promise<void> {
     if (payloads.length === 0) {
       return;
@@ -286,6 +292,9 @@ export abstract class MailBase<P> {
     await mailService
       .dispatchMailBulk(this, payloads)
       .catch((error: unknown) => {
+        if (options.rethrow) {
+          throw error;
+        }
         logger.error({ err: error }, 'Failed to bulk-enqueue mail jobs');
       });
   }

@@ -430,6 +430,7 @@ export class RegistrationService extends BaseService {
           orderBy: { createdAt: 'asc' },
         },
         payments: { orderBy: [{ paidOn: 'asc' }, { createdAt: 'asc' }] },
+        paymentRequests: { orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }] },
         deliveries: { orderBy: { createdAt: 'asc' } },
         choreAssignmentMembers: {
           include: { choreAssignment: { include: { chore: true } } },

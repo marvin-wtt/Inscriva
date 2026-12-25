@@ -223,7 +223,79 @@ const seminarMessageTemplates: PresetMessageTemplates = {
            <p>Z poważaniem,<br>Zespół seminarium</p>`,
       cs: `<p>Dobrý den,</p>
            <p>obdrželi jsme Vaši platbu ve výši <strong>{{ payment.amountWithCurrency }}</strong> ze dne {{ payment.paidOn }} za seminář <strong>{{ event.name }}</strong>. Děkujeme.</p>
-           <p>{{#if payment.outstanding}}Zbývá ještě zaplatit <strong>{{ payment.outstandingWithCurrency }}</strong>. Při převodu prosím uveďte referenci <strong>{{ registration.reference }}</strong>.{{else}}Vaše registrace je nyní plně zaplacena.{{/if}}</p>
+           <p>{{#if payment.outstanding}}Zbývá ještě zaplatit <strong>{{ payment.outstandingWithCurrency }}</strong>. Při převodu prosím uveďte do zprávy pro příjemce <strong>{{ registration.reference }}</strong>.{{else}}Vaše registrace je nyní plně zaplacena.{{/if}}</p>
+           <p>S pozdravem,<br>Tým semináře</p>`,
+    },
+  },
+  payment_requested: {
+    subject: {
+      en: 'Payment for {{ event.name }}',
+      de: 'Zahlung für {{ event.name }}',
+      fr: 'Paiement pour {{ event.name }}',
+      pl: 'Płatność za {{ event.name }}',
+      cs: 'Platba za {{ event.name }}',
+    },
+    body: {
+      en: `<p>Dear {{ registration.computedData.firstName }} {{ registration.computedData.lastName }},</p>
+           <p>Please pay <strong>{{ payment.requestedWithCurrency }}</strong> for the seminar <strong>{{ event.name }}</strong> by <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} This is a deposit; we will ask you for the remaining amount later.{{/if}}</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Please always quote the reference so we can match your payment. If you have any questions, just reply to this email.</p>
+           <p>Kind regards,<br>The Seminar Team</p>`,
+      de: `<p>Guten Tag {{ registration.computedData.firstName }} {{ registration.computedData.lastName }},</p>
+           <p>bitte zahlen Sie <strong>{{ payment.requestedWithCurrency }}</strong> für das Seminar <strong>{{ event.name }}</strong> bis zum <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} Das ist eine Anzahlung, um den Restbetrag bitten wir Sie später.{{/if}}</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Bitte geben Sie immer den Verwendungszweck an, damit wir Ihre Zahlung zuordnen können. Bei Fragen antworten Sie einfach auf diese E-Mail.</p>
+           <p>Mit freundlichen Grüßen<br>Ihr Seminarteam</p>`,
+      fr: `<p>Bonjour {{ registration.computedData.firstName }} {{ registration.computedData.lastName }},</p>
+           <p>merci de régler <strong>{{ payment.requestedWithCurrency }}</strong> pour le séminaire <strong>{{ event.name }}</strong> avant le <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} Il s'agit d'un acompte ; nous vous demanderons le solde plus tard.{{/if}}</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Merci d'indiquer toujours la référence afin que nous puissions identifier votre paiement. Si vous avez des questions, répondez simplement à cet e-mail.</p>
+           <p>Cordialement,<br>L'équipe du séminaire</p>`,
+      pl: `<p>Dzień dobry,</p>
+           <p>prosimy o wpłatę <strong>{{ payment.requestedWithCurrency }}</strong> za seminarium <strong>{{ event.name }}</strong> do <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} To jest zaliczka – o pozostałą kwotę poprosimy później.{{/if}}</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Prosimy o podawanie numeru referencyjnego, abyśmy mogli przypisać wpłatę. W razie pytań prosimy odpowiedzieć na tę wiadomość.</p>
+           <p>Z poważaniem,<br>Zespół seminarium</p>`,
+      cs: `<p>Dobrý den,</p>
+           <p>prosíme o úhradu <strong>{{ payment.requestedWithCurrency }}</strong> za seminář <strong>{{ event.name }}</strong> do <strong>{{ payment.dueOn }}</strong>.{{#if (lt payment.requested payment.outstanding)}} Jde o zálohu, o doplatek vás požádáme později.{{/if}}</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Vždy prosím vyplňte zprávu pro příjemce, abychom mohli vaši platbu přiřadit. Pokud máte dotazy, stačí odpovědět na tento e-mail.</p>
+           <p>S pozdravem,<br>Tým semináře</p>`,
+    },
+  },
+  payment_reminder: {
+    subject: {
+      en: 'Payment Reminder – {{ event.name }}',
+      de: 'Zahlungserinnerung – {{ event.name }}',
+      fr: 'Rappel de paiement – {{ event.name }}',
+      pl: 'Przypomnienie o płatności – {{ event.name }}',
+      cs: 'Upomínka platby – {{ event.name }}',
+    },
+    body: {
+      en: `<p>Dear {{ registration.computedData.firstName }} {{ registration.computedData.lastName }},</p>
+           <p>We have not yet received your payment of <strong>{{ payment.requestedWithCurrency }}</strong> for the seminar <strong>{{ event.name }}</strong> (due date: <strong>{{ payment.dueOn }}</strong>). Please pay it as soon as possible:</p>
+           <p>{{ payment.instructions }}</p>
+           <p>If you have already paid, please ignore this email. If you have any questions, just reply to it.</p>
+           <p>Kind regards,<br>The Seminar Team</p>`,
+      de: `<p>Guten Tag {{ registration.computedData.firstName }} {{ registration.computedData.lastName }},</p>
+           <p>Ihre Zahlung über <strong>{{ payment.requestedWithCurrency }}</strong> für das Seminar <strong>{{ event.name }}</strong>, fällig am <strong>{{ payment.dueOn }}</strong>, ist bei uns noch nicht eingegangen. Bitte zahlen Sie sie so bald wie möglich:</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Falls Sie bereits bezahlt haben, betrachten Sie diese E-Mail bitte als gegenstandslos. Bei Fragen antworten Sie einfach darauf.</p>
+           <p>Mit freundlichen Grüßen<br>Ihr Seminarteam</p>`,
+      fr: `<p>Bonjour {{ registration.computedData.firstName }} {{ registration.computedData.lastName }},</p>
+           <p>nous n'avons pas encore reçu votre paiement de <strong>{{ payment.requestedWithCurrency }}</strong> pour le séminaire <strong>{{ event.name }}</strong>, attendu le <strong>{{ payment.dueOn }}</strong>. Merci de le régler dès que possible :</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Si vous avez déjà payé, veuillez ne pas tenir compte de cet e-mail. Pour toute question, répondez-y simplement.</p>
+           <p>Cordialement,<br>L'équipe du séminaire</p>`,
+      pl: `<p>Dzień dobry,</p>
+           <p>nie otrzymaliśmy jeszcze wpłaty w wysokości <strong>{{ payment.requestedWithCurrency }}</strong> za seminarium <strong>{{ event.name }}</strong> (termin płatności: <strong>{{ payment.dueOn }}</strong>). Prosimy o wpłatę jak najszybciej:</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Jeśli wpłata została już dokonana, prosimy zignorować tę wiadomość. W razie pytań prosimy na nią odpowiedzieć.</p>
+           <p>Z poważaniem,<br>Zespół seminarium</p>`,
+      cs: `<p>Dobrý den,</p>
+           <p>zatím jsme neobdrželi vaši platbu ve výši <strong>{{ payment.requestedWithCurrency }}</strong> za seminář <strong>{{ event.name }}</strong>, splatnou <strong>{{ payment.dueOn }}</strong>. Prosíme o úhradu co nejdříve:</p>
+           <p>{{ payment.instructions }}</p>
+           <p>Pokud jste již zaplatili, tento e-mail prosím ignorujte. S dotazy stačí odpovědět.</p>
            <p>S pozdravem,<br>Tým semináře</p>`,
     },
   },

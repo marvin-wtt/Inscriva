@@ -1,6 +1,8 @@
 import moment from 'moment';
 import type { PrismaClient } from '#generated/prisma/client.js';
 import { BaseSeeder } from './BaseSeeder';
+import type { PaymentOptionKind } from '@inscriva/common/entities';
+import { missingPaymentTemplates } from '../migrations/20261224120000_payment_requests/migration';
 import { EVENT_IDS, USER_IDS } from './ids';
 
 /**
@@ -37,6 +39,45 @@ class PaymentSeeder extends BaseSeeder {
   async run(prisma: PrismaClient): Promise<void> {
     await this.seedFees(prisma, EVENT_IDS.spring);
     await this.seedFees(prisma, EVENT_IDS.summer);
+    await this.seedCollection(prisma, EVENT_IDS.spring, [
+      'bank_transfer',
+      'cash',
+    ]);
+    await this.seedCollection(prisma, EVENT_IDS.summer, ['bank_transfer']);
+  }
+
+  /** Makes payment requests work: an account, the ways to pay, the emails. */
+  private async seedCollection(
+    prisma: PrismaClient,
+    eventId: string,
+    methods: PaymentOptionKind[],
+  ) {
+    // The shared funds, which every group's fees go to.
+    const fund = await prisma.financeFund.findFirstOrThrow({
+      where: { eventId },
+      orderBy: { position: 'asc' },
+    });
+    await prisma.financeFund.update({
+      where: { id: fund.id },
+      data: {
+        bankAccountHolder: 'Youth Events Association',
+        bankIban: 'DE89370400440532013000',
+        bankBic: 'COBADEFFXXX',
+      },
+    });
+    await prisma.paymentCollection.create({ data: { eventId, methods } });
+    // Without its emails, no payment can be requested.
+    const event = await prisma.event.findUniqueOrThrow({
+      where: { id: eventId },
+      select: {
+        id: true,
+        countries: true,
+        messageTemplates: { select: { trigger: true, group: true } },
+      },
+    });
+    await prisma.messageTemplate.createMany({
+      data: missingPaymentTemplates(event),
+    });
   }
 
   private async seedFees(prisma: PrismaClient, eventId: string) {

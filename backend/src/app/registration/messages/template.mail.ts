@@ -1,5 +1,8 @@
 import type { Event, Registration } from '#generated/prisma/client.js';
-import type { RegistrationMessageContext } from '@inscriva/common/entities';
+import type {
+  PaymentOption,
+  RegistrationMessageContext,
+} from '@inscriva/common/entities';
 import {
   countryName,
   formatMoney,
@@ -29,6 +32,11 @@ import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import type { RegistrationChange } from '../registration.changes.js';
 import { insertChangesBlock, redactChangeValues } from './changes.markup.js';
+import {
+  insertInstructionsBlock,
+  renderInstructionsHtml,
+  renderInstructionsText,
+} from './payment-instructions.markup.js';
 import { renderTemplate, TemplateError } from '#core/mail/templating';
 import { renderEmailLinks } from '#core/mail/links';
 import { RegistrationMessage } from './base.mail.js';
@@ -79,10 +87,35 @@ export interface PaymentMessageData {
   outstanding: number;
 }
 
+/**
+ * What is asked of the registration and how to pay: for the request and
+ * reminder triggers and the confirmations. Minor units.
+ */
+export interface PaymentDueMessageData {
+  currency: string;
+  /** Still open in total. */
+  outstanding: number;
+  /** What the request still asks for; `null` without a request. */
+  requested: number | null;
+  /** `YYYY-MM-DD`; `null` without a request. */
+  dueOn: string | null;
+  /** 1, 2, … on a reminder. */
+  reminderNumber: number | null;
+  /** Empty when the group's fund offers no way to pay. */
+  options: PaymentOption[];
+  /**
+   * The request's payment page; `null` without a request, absent on jobs
+   * queued before it.
+   */
+  payUrl?: string | null;
+  /** What a transfer quotes; absent on jobs queued before it. */
+  reference?: string;
+}
+
 /** What only some triggers render: the "updated" and "payment" tokens. */
 export type RegistrationMessageExtras = Pick<
   RegistrationTemplatePayload,
-  'changes' | 'payment'
+  'changes' | 'payment' | 'paymentDue'
 >;
 
 export interface RegistrationTemplatePayload {
@@ -92,6 +125,7 @@ export interface RegistrationTemplatePayload {
   email: string;
   changes?: RegistrationChange[];
   payment?: PaymentMessageData;
+  paymentDue?: PaymentDueMessageData;
   // Groups this send's per-address deliveries; absent on jobs queued before it.
   batchId?: string;
 }
@@ -149,7 +183,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
     // A subject is plain text, so values must not be HTML-escaped.
     const subject = renderTemplate(
       template,
-      this.context(this.renderChanges('text')),
+      this.context(this.renderChanges('text'), this.renderInstructions('text')),
       'text',
     );
 
@@ -200,31 +234,95 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
     };
   }
 
-  /** Empty outside the "payment received" trigger. */
-  private paymentContext(): RegistrationMessageContext['payment'] {
-    const { payment } = this.payload;
-    if (!payment) {
-      return {
-        amount: null,
-        amountWithCurrency: null,
-        paidOn: null,
-        outstanding: null,
-        outstandingWithCurrency: null,
-      };
-    }
+  /**
+   * The payment just recorded ("payment received"), and what is asked for
+   * and how to pay (requests, reminders, confirmations). Empty elsewhere.
+   */
+  private paymentContext(
+    instructions: string,
+  ): RegistrationMessageContext['payment'] {
+    const { payment, paymentDue } = this.payload;
     const locale = this.locale();
+    const money = (minor: number | null | undefined, currency: string) =>
+      minor === null || minor === undefined
+        ? { value: null, text: null }
+        : {
+            value: fromMinorUnits(minor, currency),
+            text: formatMoney(minor, currency, locale),
+          };
+
+    const received = payment
+      ? money(payment.amount, payment.currency)
+      : money(null, '');
+    const outstanding = payment
+      ? money(payment.outstanding, payment.currency)
+      : paymentDue
+        ? money(paymentDue.outstanding, paymentDue.currency)
+        : money(null, '');
+    const requested = paymentDue
+      ? money(paymentDue.requested, paymentDue.currency)
+      : money(null, '');
+    const transfer = paymentDue?.options.find(
+      (option) => option.kind === 'bank_transfer',
+    );
 
     return {
-      amount: fromMinorUnits(payment.amount, payment.currency),
-      amountWithCurrency: formatMoney(payment.amount, payment.currency, locale),
-      paidOn: formatDate(payment.paidOn, locale, NUMERIC_DATE),
-      outstanding: fromMinorUnits(payment.outstanding, payment.currency),
-      outstandingWithCurrency: formatMoney(
-        payment.outstanding,
-        payment.currency,
-        locale,
-      ),
+      amount: received.value,
+      amountWithCurrency: received.text,
+      paidOn: payment ? formatDate(payment.paidOn, locale, NUMERIC_DATE) : null,
+      outstanding: outstanding.value,
+      outstandingWithCurrency: outstanding.text,
+      requested: requested.value,
+      requestedWithCurrency: requested.text,
+      dueOn: paymentDue?.dueOn
+        ? formatDate(paymentDue.dueOn, locale, NUMERIC_DATE)
+        : null,
+      reminderNumber: paymentDue?.reminderNumber ?? null,
+      instructions,
+      bankTransfer: {
+        holder: transfer?.holder ?? null,
+        iban: transfer?.iban ?? null,
+        bic: transfer?.bic ?? null,
+      },
     };
+  }
+
+  /**
+   * The `payment.instructions` token: every way to pay with the amount asked
+   * for and the reference. Empty without a way to pay.
+   */
+  private renderInstructions(format: 'html' | 'text'): string {
+    const { paymentDue, registration } = this.payload;
+    if (!paymentDue || paymentDue.options.length === 0) {
+      return '';
+    }
+    const t = this.getTg();
+    const amount = formatMoney(
+      paymentDue.requested ?? paymentDue.outstanding,
+      paymentDue.currency,
+      this.locale(),
+    );
+    const reference = registration.paymentReference;
+    const values = {
+      options: paymentDue.options,
+      amount,
+      reference: paymentDue.reference ?? reference,
+      payUrl: paymentDue.payUrl ?? null,
+    };
+    const labels = {
+      bankTransfer: t('registration:email.payment.bankTransfer'),
+      holder: t('registration:email.payment.holder'),
+      iban: t('registration:email.payment.iban'),
+      bic: t('registration:email.payment.bic'),
+      amount: t('registration:email.payment.amount'),
+      reference: t('registration:email.payment.reference'),
+      cash: t('registration:email.payment.cash', { amount, reference }),
+      payPage: t('registration:email.payment.payPage'),
+    };
+
+    return format === 'text'
+      ? renderInstructionsText(values, labels)
+      : renderInstructionsHtml(values, labels);
   }
 
   private mailAnswers?: MailAnswers;
@@ -274,7 +372,10 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
    * accident. Event texts follow the template's language (the group's), dates
    * the registration's full locale.
    */
-  private context(changes: string): RegistrationMessageContext {
+  private context(
+    changes: string,
+    instructions: string,
+  ): RegistrationMessageContext {
     const { event, registration } = this.payload;
     const contact = this.contact();
     const eventContext = translateEventContext(event, contact);
@@ -349,7 +450,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
           event.timezone,
         ),
       },
-      payment: this.paymentContext(),
+      payment: this.paymentContext(instructions),
     };
   }
 
@@ -428,10 +529,26 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
     // placeholder: `{{#if registration.changes}}` must stay false.
     const list = this.renderChanges('html');
     const placeholder = list ? `changes-${ulid()}` : '';
-    const html = renderTemplate(template, this.context(placeholder), 'html');
+    // The payment instructions go in the same way.
+    const instructions = this.renderInstructions('html');
+    const instructionsPlaceholder = instructions ? `payment-${ulid()}` : '';
+    const html = renderTemplate(
+      template,
+      this.context(placeholder, instructionsPlaceholder),
+      'html',
+    );
     const body = renderEmailLinks(html);
+    const withChanges = placeholder
+      ? insertChangesBlock(body, placeholder, list)
+      : body;
 
-    return placeholder ? insertChangesBlock(body, placeholder, list) : body;
+    return instructionsPlaceholder
+      ? insertInstructionsBlock(
+          withChanges,
+          instructionsPlaceholder,
+          instructions,
+        )
+      : withChanges;
   }
 
   /** Subject and body as this recipient would get them, without sending. */
@@ -505,10 +622,11 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
     event: Event,
     registrations: Registration[],
     message: RenderableMessage,
+    extras: RegistrationMessageExtras = {},
   ): Promise<void> {
     const payloads = registrations.flatMap(
       (registration) =>
-        this.prepareForRegistration(event, registration, message) ?? [],
+        this.prepareForRegistration(event, registration, message, extras) ?? [],
     );
 
     await this.enqueueBulk(payloads);

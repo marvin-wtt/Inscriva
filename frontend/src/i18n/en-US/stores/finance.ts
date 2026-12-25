@@ -112,5 +112,23 @@ export default {
       success: 'Refund deleted',
       error: 'Failed to delete the refund',
     },
+    requestPayment: { error: 'Failed to request the payment' },
+    resendRequest: {
+      success: 'Request sent again',
+      error: 'Failed to send the request again',
+    },
+    sendReminder: {
+      success: 'Reminder sent',
+      error: 'Failed to send the reminder',
+    },
+    changeDueDate: {
+      success: 'Due date changed',
+      error: 'Failed to change the due date',
+    },
+    fetchCollection: { error: 'Failed to fetch the payment request settings' },
+    updateCollection: {
+      success: 'Settings saved',
+      error: 'Failed to save the settings',
+    },
   },
 };

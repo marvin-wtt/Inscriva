@@ -1,12 +1,16 @@
 <template>
-  <!-- Each group's default fund for new payments, and a way to move the
-       payments already recorded: a wrong default fixed in one go. -->
+  <!-- The default fund for new payments, of one group or of each, and a way to
+       move the payments already recorded: a wrong default fixed in one go. -->
   <responsive-dialog
     ref="dialogRef"
     @hide="onDialogHide"
   >
     <dialog-card
-      :title="t('finance.fee.funds')"
+      :title="
+        forGroup
+          ? t('groupTitle', { group: groupLabel(forGroup) })
+          : t('finance.fee.funds')
+      "
       icon="savings"
       @submit="save"
       @cancel="onDialogCancel"
@@ -55,6 +59,18 @@
             />
           </template>
         </div>
+
+        <div v-if="canConfigure">
+          <m-btn
+            :label="t('newFund')"
+            icon="add"
+            text
+            primary
+            no-caps
+            data-test="fee-funds-new"
+            @click="createFund"
+          />
+        </div>
       </div>
 
       <template #actions>
@@ -83,11 +99,12 @@
 <script lang="ts" setup>
 import { computed, reactive, ref } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useDialogPluginComponent } from 'quasar';
+import { useDialogPluginComponent, useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import type { PaymentFundMove } from '@inscriva/common/entities';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
+import FinanceFundDialog from '@/components/event/finances/dialogs/FinanceFundDialog.vue';
 import FundSelect from '@/components/event/finances/FundSelect.vue';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { useGroupLabel } from '@/composables/groupLabel';
@@ -97,11 +114,17 @@ import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useFeeStore } from '@/stores/fee-store';
 import { useFundStore } from '@/stores/fund-store';
 
+const { forGroup = null } = defineProps<{
+  /** Only this group's fund; every group's otherwise. */
+  forGroup?: string | null;
+}>();
+
 defineEmits([...useDialogPluginComponent.emits]);
 
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
 
+const quasar = useQuasar();
 const { t, d } = useI18n();
 const { can } = usePermissions();
 const { money, fundName } = useFinanceFormat();
@@ -123,7 +146,9 @@ const lockedHint = computed(() =>
 );
 const canAdjust = computed(() => can('event.payments.adjust'));
 
-const groups = computed(() => event.value?.countries ?? []);
+const groups = computed(() =>
+  forGroup ? [forGroup] : (event.value?.countries ?? []),
+);
 const current = computed(() => fundStore.feeFunds ?? {});
 // Only what was picked here: the rest follows the store as it loads.
 const chosen = reactive<Record<string, string>>({});
@@ -207,6 +232,20 @@ function choose(group: string, fundId: string | null) {
   }
 }
 
+/** Creates a fund, chosen right away where it is clear for which group. */
+function createFund() {
+  const known = new Set(fundStore.activeFunds.map((fund) => fund.id));
+  quasar
+    .dialog({ component: FinanceFundDialog, componentProps: { add: true } })
+    .onDismiss(() => {
+      const created = fundStore.activeFunds.find((fund) => !known.has(fund.id));
+      const [group] = groups.value;
+      if (created && group && groups.value.length === 1) {
+        choose(group, created.id);
+      }
+    });
+}
+
 const saving = ref(false);
 
 async function save() {
@@ -244,6 +283,8 @@ async function save() {
 <i18n lang="yaml" locale="en">
 hint: 'New payments go to the chosen fund. Each one can still go elsewhere.'
 fund: 'Fund'
+groupTitle: 'Fund for {group}'
+newFund: 'New fund'
 lockedSince: 'Locked since {date}'
 move: 'Move the payment in {fund} ({amount}) to {target} | Move {n} payments in {fund} ({amount}) to {target}'
 </i18n>
@@ -251,6 +292,8 @@ move: 'Move the payment in {fund} ({amount}) to {target} | Move {n} payments in 
 <i18n lang="yaml" locale="de">
 hint: 'Neue Zahlungen gehen an die gewählte Kasse. Jede einzelne kann trotzdem woandershin gehen.'
 fund: 'Kasse'
+groupTitle: 'Kasse für {group}'
+newFund: 'Neue Kasse'
 lockedSince: 'Gesperrt seit {date}'
 move: 'Die Zahlung in {fund} ({amount}) nach {target} verschieben | {n} Zahlungen in {fund} ({amount}) nach {target} verschieben'
 </i18n>
@@ -258,6 +301,8 @@ move: 'Die Zahlung in {fund} ({amount}) nach {target} verschieben | {n} Zahlunge
 <i18n lang="yaml" locale="fr">
 hint: 'Les nouveaux paiements vont dans la caisse choisie. Chacun peut quand même aller ailleurs.'
 fund: 'Caisse'
+groupTitle: 'Caisse pour {group}'
+newFund: 'Nouvelle caisse'
 lockedSince: 'Verrouillé depuis le {date}'
 move: 'Déplacer le paiement de {fund} ({amount}) vers {target} | Déplacer {n} paiements de {fund} ({amount}) vers {target}'
 </i18n>
@@ -265,6 +310,8 @@ move: 'Déplacer le paiement de {fund} ({amount}) vers {target} | Déplacer {n} 
 <i18n lang="yaml" locale="pl">
 hint: 'Nowe wpłaty trafiają do wybranej kasy. Każda może jednak trafić gdzie indziej.'
 fund: 'Kasa'
+groupTitle: 'Kasa: {group}'
+newFund: 'Nowa kasa'
 lockedSince: 'Zablokowane od {date}'
 move: 'Przenieś wpłaty z {fund} do {target} (liczba: {n}, {amount})'
 </i18n>
@@ -272,6 +319,8 @@ move: 'Przenieś wpłaty z {fund} do {target} (liczba: {n}, {amount})'
 <i18n lang="yaml" locale="cs">
 hint: 'Nové platby jdou do zvolené pokladny. Každá může přesto jít jinam.'
 fund: 'Pokladna'
+groupTitle: 'Pokladna: {group}'
+newFund: 'Nová pokladna'
 lockedSince: 'Uzamčeno od {date}'
 move: 'Přesunout platby z {fund} do {target} (počet: {n}, {amount})'
 </i18n>

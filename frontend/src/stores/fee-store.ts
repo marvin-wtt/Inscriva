@@ -7,6 +7,10 @@ import {
   useRouteKey,
 } from '@/composables/resource';
 import { replaceById } from '@/utils/collection';
+import {
+  MAX_BULK_PAYMENT_REQUESTS,
+  type PaymentRequestSkipReason,
+} from '@inscriva/common/entities';
 import type {
   AmountDueUpdateData,
   Payment,
@@ -15,6 +19,10 @@ import type {
   PaymentRefundCreateData,
   PaymentFundMove,
   PaymentUpdateData,
+  PaymentCollection,
+  PaymentCollectionUpdateData,
+  PaymentRequestCreateData,
+  PaymentRequestResult,
   RegistrationFee,
 } from '@inscriva/common/entities';
 
@@ -42,6 +50,13 @@ export const useFeeStore = defineStore('fee', () => {
     name: 'fee',
     key,
     fetch: (eventId) => api.fetchOrphanedPayments(eventId),
+  });
+
+  // How the event asks for payment: loaded where it is shown.
+  const collection = useResource<PaymentCollection>({
+    name: 'fee',
+    key,
+    fetch: (eventId) => api.fetchPaymentCollection(eventId),
   });
 
   const byId = computed(
@@ -149,7 +164,119 @@ export const useFeeStore = defineStore('fee', () => {
     );
   }
 
+  // Funds and other managers change it without a live update, so it is read
+  // again wherever it is shown.
+  function fetchCollection() {
+    collection.invalidate();
+    return collection.load();
+  }
+
+  function updateCollection(data: PaymentCollectionUpdateData) {
+    return collection.mutate(
+      'updateCollection',
+      (eventId) => api.updatePaymentCollection(eventId, data),
+      { apply: (_, result) => result, feedback: 'result' },
+    );
+  }
+
+  /**
+   * Asks any number of registrations, in as many calls as the server's limit
+   * needs. Once some were mailed, a failing call only marks the rest as failed:
+   * the result must still say who was asked.
+   */
+  async function requestInBatches(
+    eventId: string,
+    { registrationIds, ...data }: PaymentRequestCreateData,
+  ): Promise<PaymentRequestResult> {
+    const result: PaymentRequestResult = { requested: [], skipped: [] };
+    for (
+      let start = 0;
+      start < registrationIds.length;
+      start += MAX_BULK_PAYMENT_REQUESTS
+    ) {
+      try {
+        const batch = await api.requestPayment(eventId, {
+          ...data,
+          registrationIds: registrationIds.slice(
+            start,
+            start + MAX_BULK_PAYMENT_REQUESTS,
+          ),
+        });
+        result.requested.push(...batch.requested);
+        result.skipped.push(...batch.skipped);
+      } catch (error) {
+        if (start === 0) {
+          throw error;
+        }
+        const reason: PaymentRequestSkipReason = 'FAILED';
+        result.skipped.push(
+          ...registrationIds
+            .slice(start)
+            .map((registrationId) => ({ registrationId, reason })),
+        );
+        break;
+      }
+    }
+
+    return result;
+  }
+
+  /** Many registrations may change: the ledger is read again. */
+  function requestPayment(
+    data: PaymentRequestCreateData,
+  ): Promise<PaymentRequestResult> {
+    return registrations.mutate(
+      'requestPayment',
+      (eventId) => requestInBatches(eventId, data),
+      { reload: true, multiWrite: true },
+    );
+  }
+
+  /** Changes one registration's request, then reads its fee again. */
+  function changeRequest(
+    name: string,
+    registrationId: string,
+    change: (eventId: string) => Promise<void>,
+  ): Promise<RegistrationFee> {
+    return registrations.mutate(
+      name,
+      async (eventId) => {
+        await change(eventId);
+        return api.fetchRegistrationFee(eventId, registrationId);
+      },
+      { apply: replaceById, feedback: 'result' },
+    );
+  }
+
+  function sendReminder(registrationId: string) {
+    return changeRequest('sendReminder', registrationId, (eventId) =>
+      api.sendPaymentReminder(eventId, registrationId),
+    );
+  }
+
+  function resendRequest(registrationId: string) {
+    return changeRequest('resendRequest', registrationId, (eventId) =>
+      api.resendPaymentRequest(eventId, registrationId),
+    );
+  }
+
+  function changeDueDate(registrationId: string, dueOn: string) {
+    return changeRequest('changeDueDate', registrationId, (eventId) =>
+      api.updatePaymentDueDate(eventId, registrationId, dueOn),
+    );
+  }
+
   return {
+    collection: collection.data,
+    collectionLoading: collection.isLoading,
+    collectionError: collection.error,
+    fetchCollection,
+    reloadCollection: collection.reload,
+    updateCollection,
+    requestPayment,
+    sendReminder,
+    resendRequest,
+    changeDueDate,
     registrations: registrations.data,
     orphanedPayments: orphaned.data,
     byId,

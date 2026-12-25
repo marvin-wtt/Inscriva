@@ -115,5 +115,23 @@ export default {
       success: 'Vrácení smazáno',
       error: 'Smazání vrácení se nezdařilo',
     },
+    requestPayment: { error: 'Nepodařilo se vyžádat platbu' },
+    resendRequest: {
+      success: 'Výzva odeslána znovu',
+      error: 'Výzvu se nepodařilo znovu odeslat',
+    },
+    sendReminder: {
+      success: 'Upomínka odeslána',
+      error: 'Nepodařilo se odeslat upomínku',
+    },
+    changeDueDate: {
+      success: 'Splatnost změněna',
+      error: 'Nepodařilo se změnit splatnost',
+    },
+    fetchCollection: { error: 'Nepodařilo se načíst nastavení výzev k platbě' },
+    updateCollection: {
+      success: 'Nastavení uloženo',
+      error: 'Nepodařilo se uložit nastavení',
+    },
   },
 };
