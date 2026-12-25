@@ -11,7 +11,7 @@ export interface VariableDefinition {
 }
 
 /** What a condition on a variable compares, and how. */
-export interface ConditionTarget {
+interface ConditionTarget {
   // The compared path, when not the variable's own: a stored value, say.
   path?: string | undefined;
   type?: 'choice' | 'number' | undefined;
@@ -53,7 +53,7 @@ const PLAIN = String.raw`\{\{\s*(?!else\b)(?<path>${PATH})\s*\}\}`;
 const WITH_FALLBACK = String.raw`\{\{#if (?<fallbackPath>${PATH})\}\}\{\{\s*\k<fallbackPath>\s*\}\}\{\{else\}\}(?<fallback>[^{}<>]*)\{\{\/if\}\}`;
 
 /** A variable as a template writes it, with or without a fallback. */
-export const VARIABLE_SOURCE = `(?:${WITH_FALLBACK}|${PLAIN})`;
+const VARIABLE_SOURCE = `(?:${WITH_FALLBACK}|${PLAIN})`;
 
 const VARIABLE_EXACT = new RegExp(`^${VARIABLE_SOURCE}$`);
 

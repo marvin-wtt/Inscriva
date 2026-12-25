@@ -197,6 +197,7 @@ Before opening a pull request, run:
 npm run build
 npm run typecheck
 npm run lint --workspaces --if-present
+npm run knip
 npm run format:check --workspaces --if-present
 npm run test:unit --workspace backend -- run
 npm run test --workspace frontend

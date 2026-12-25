@@ -1,14 +1,14 @@
 import type { SurveyCreatorModel } from 'survey-creator-core';
 import type { Question } from 'survey-core';
 
-export interface QuestionMessage {
+interface QuestionMessage {
   text: string;
   action?: string;
   onClick?: () => void;
 }
 
 /** Built when the panel is drawn, so it follows the current locale. */
-export type QuestionMessageFactory = () => QuestionMessage;
+type QuestionMessageFactory = () => QuestionMessage;
 
 export type SetQuestionMessage = (
   question: Question,
