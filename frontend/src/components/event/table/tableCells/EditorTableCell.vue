@@ -162,7 +162,6 @@ import { useI18n } from 'vue-i18n';
 import { usePermissions } from '@/composables/permissions';
 import { useQuasar } from 'quasar';
 import { formatPersonName } from '@/utils/formatters';
-import { deepToRaw } from '@/utils/deepToRaw';
 import DefaultTableCell from '@/components/event/table/tableCells/DefaultTableCell.vue';
 
 const {
@@ -286,13 +285,10 @@ function onSave() {
 
   loading.value = true;
 
+  // Only this field: the row may be out of date for the others.
   void registrationsStore
     .updateData(registrationId.value, {
-      customData: updateObjectAtPath(
-        structuredClone(deepToRaw(getExistingCustomData())),
-        fieldName.value,
-        modelValue.value,
-      ),
+      customData: updateObjectAtPath({}, fieldName.value, modelValue.value),
     })
     .then(() => {
       editMode.value = false;
@@ -300,18 +296,6 @@ function onSave() {
     .finally(() => {
       loading.value = false;
     });
-}
-
-function getExistingCustomData(): Record<string, unknown> {
-  if (
-    'customData' in cellProps.row &&
-    cellProps.row.customData != null &&
-    typeof cellProps.row.customData === 'object'
-  ) {
-    return cellProps.row.customData;
-  }
-
-  return {};
 }
 
 function getStringValue(obj: object, key: string): string | undefined {
