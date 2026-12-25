@@ -8,6 +8,16 @@ export default {
       file: 'Datei aktualisiert',
       sensitive: 'geändert',
     },
+    payment: {
+      payPage: 'Zur Zahlungsseite',
+      bankTransfer: 'Überweisung',
+      holder: 'Kontoinhaber',
+      iban: 'IBAN',
+      bic: 'BIC',
+      amount: 'Betrag',
+      reference: 'Verwendungszweck',
+      cash: 'Barzahlung von {{amount}} bei der Veranstaltung, Referenz {{reference}}.',
+    },
     managerNotification: {
       accepted: {
         subject: 'Neue Anmeldung | {{ event.name }}',
@@ -92,6 +102,8 @@ export default {
       json: 'alle Daten in einem maschinenlesbaren Format',
       csv: 'deine Antworten im Formular, eine pro Zeile',
       files: 'die mit der Anmeldung hochgeladenen Dateien',
+      proof:
+        'die in den als Nachweis gespeicherten Fragen verlinkten Dokumente, wie sie angezeigt wurden',
       emails: 'die E-Mails, die dir dazu geschickt wurden',
       contact: 'Fragen zu deinen Daten richtest du an die Veranstalter.',
     },

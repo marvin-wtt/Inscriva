@@ -32,6 +32,8 @@
         <proof-record-list
           :records
           :displayed
+          :event-id
+          :files
         />
       </div>
     </dialog-card>
@@ -41,7 +43,11 @@
 <script lang="ts" setup>
 import { useDialogPluginComponent } from 'quasar';
 import { useI18n } from 'vue-i18n';
-import type { ProofRecords, ProofWordings } from '@inscriva/common/entities';
+import type {
+  ProofFile,
+  ProofRecords,
+  ProofWordings,
+} from '@inscriva/common/entities';
 import ProofRecordList from '@/components/event/table/dialogs/ProofRecordList.vue';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
@@ -50,6 +56,8 @@ const { records, displayed = null } = defineProps<{
   records: ProofRecords;
   // The browser's wording, where it differed: the registration was flagged.
   displayed?: ProofWordings | null;
+  eventId?: string | undefined;
+  files?: Record<string, ProofFile> | undefined;
   name: string;
 }>();
 

@@ -7,6 +7,16 @@ export default {
       file: 'soubor aktualizován',
       sensitive: 'změněno',
     },
+    payment: {
+      payPage: 'Otevřít platební stránku',
+      bankTransfer: 'Bankovní převod',
+      holder: 'Majitel účtu',
+      iban: 'IBAN',
+      bic: 'BIC',
+      amount: 'Částka',
+      reference: 'Zpráva pro příjemce',
+      cash: 'Platba {{amount}} v hotovosti na místě, kód {{reference}}.',
+    },
     managerNotification: {
       accepted: {
         subject: 'Nová přihláška | {{ event.name }}',
@@ -85,6 +95,8 @@ export default {
       json: 'všechny údaje ve strojově čitelném formátu',
       csv: 'tvoje odpovědi ve formuláři, jedna na řádek',
       files: 'soubory nahrané s přihláškou',
+      proof:
+        'dokumenty, na které odkazují otázky uložené jako doklad, tak jak byly zobrazeny',
       emails: 'e-maily, které ti k ní byly odeslány',
       contact: 'S dotazy k tvým údajům se obracej na pořadatele akce.',
     },

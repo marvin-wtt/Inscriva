@@ -30,6 +30,26 @@ export class RegistrationEventMessage extends RegistrationTemplateMessage {
     await this.enqueueMany(payloads);
   }
 
+  /**
+   * For a caller that records the mail as sent: rejects when nothing was
+   * queued, be it a refusing queue, a missing or paused template, or no email.
+   */
+  static async enqueueForOrFail(
+    this: typeof RegistrationEventMessage,
+    event: Event,
+    registration: Registration,
+    extras?: RegistrationMessageExtras,
+  ): Promise<void> {
+    const payloads = await this.payloadsFor(event, registration, extras);
+    if (payloads.length === 0) {
+      throw new Error(
+        `No ${this.trigger} mail to send for registration ${registration.id}`,
+      );
+    }
+
+    await this.enqueueBulk(payloads, { rethrow: true });
+  }
+
   static async sendFor(
     this: typeof RegistrationEventMessage,
     event: Event,

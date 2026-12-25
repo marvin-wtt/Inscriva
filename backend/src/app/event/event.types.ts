@@ -1,4 +1,4 @@
-import type { Event } from '#generated/prisma/client';
+import type { Event, File } from '#generated/prisma/client';
 import type { OrganizationVerificationStatus } from '#generated/prisma/enums';
 
 // The shape `eventResourceInclude()` fetches, enriched with the computed
@@ -18,8 +18,14 @@ export interface EventWithRelations extends Event {
   // by id.
   hasLogo: boolean;
   hasBanner: boolean;
+  /** Every file in a slot, newest first: what `{_file.<slot>}` links pick from. */
+  slotFiles: File[];
 }
 
 export interface EventWithFreePlaces extends Event {
   freePlaces: number | Record<string, number>;
 }
+
+/** What a registration is submitted against. */
+export type EventForRegistration = EventWithFreePlaces &
+  Pick<EventWithRelations, 'slotFiles'>;

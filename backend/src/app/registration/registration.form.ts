@@ -14,6 +14,7 @@ import {
   consentAnswers,
   displayValueOf,
   proofRecords,
+  proofShownTexts,
   withoutSensitiveProof,
   isSpecialCategory,
   unconsentedQuestions,
@@ -256,6 +257,11 @@ export class RegistrationForm {
     return this;
   }
 
+  /** The locale the form renders in; empty for the survey's default. */
+  get locale(): string {
+    return this.survey.locale;
+  }
+
   /** The response after the form's logic ran — computed values included. */
   get data(): Record<string, unknown> {
     return this.survey.data as Record<string, unknown>;
@@ -325,6 +331,11 @@ export class RegistrationForm {
    */
   proofRecords(): ProofRecords {
     return proofRecords(this.survey);
+  }
+
+  /** Every text those questions showed, also where nothing was answered. */
+  proofShownTexts(): string[] {
+    return proofShownTexts(this.survey);
   }
 
   /** `records` without answers this form now tags sensitive; null if unchanged. */

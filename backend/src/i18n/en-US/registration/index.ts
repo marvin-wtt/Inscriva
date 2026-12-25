@@ -7,6 +7,16 @@ export default {
       file: 'file updated',
       sensitive: 'changed',
     },
+    payment: {
+      payPage: 'Open payment page',
+      bankTransfer: 'Bank transfer',
+      holder: 'Account holder',
+      iban: 'IBAN',
+      bic: 'BIC',
+      amount: 'Amount',
+      reference: 'Reference',
+      cash: 'Cash payment of {{amount}} at the event, reference {{reference}}.',
+    },
     managerNotification: {
       accepted: {
         subject: 'New registration | {{ event.name }}',
@@ -90,6 +100,8 @@ export default {
       json: 'all data in a machine-readable format',
       csv: 'your form answers, one per line',
       files: 'the files uploaded with the registration',
+      proof:
+        'the documents linked from the questions kept as proof, as they were shown',
       emails: 'the emails sent to you about it',
       contact: 'Questions about your data go to the organizer of the event.',
     },

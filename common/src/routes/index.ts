@@ -16,6 +16,7 @@ export const webRoutes = {
   'forgot-password': '/forgot-password',
   'confirm-email-change': '/confirm-email-change',
   'settings.security': '/settings/security',
+  payment: '/pay/:token',
   'newsletter.confirm': '/newsletters/confirm/:token',
   'newsletter.unsubscribe': '/newsletters/unsubscribe/:token',
   'newsletter.signup': '/newsletters/:newsletterId/signup',
@@ -78,5 +79,6 @@ export const NON_INDEXED_PATHS = [
   '/administration',
   '/settings',
   '/newsletters',
+  '/pay',
   '/print',
 ] as const;

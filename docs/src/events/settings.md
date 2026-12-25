@@ -8,6 +8,7 @@ the general settings; the form, emails, team and data have pages of their own.
 | **Access**            | The team. See [Team & roles](./team)                   |
 | **Edit**              | The event's details (below)                            |
 | **Registration Form** | See [The form editor](./form/)                         |
+| **Payments**          | See [Asking for payment](./money#asking-for-payment)   |
 | **Navigation**        | Which modules the event uses (below)                   |
 | **Automated emails**  | See [Automated emails](./automated-emails)             |
 | **Files**             | Logo, banner and documents (below)                     |

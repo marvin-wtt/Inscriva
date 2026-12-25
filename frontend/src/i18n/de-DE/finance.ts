@@ -369,5 +369,34 @@ export default {
       CASH: 'Bar',
       OTHER: 'Sonstiges',
     },
+    request: {
+      none: 'Noch nicht angefordert',
+      noOptions: 'keine Zahlungsangaben',
+      requested: 'Angefordert, fällig am {due}',
+      deposit: 'Anzahlung von {amount} angefordert, fällig am {due}',
+      rest: 'Anzahlung bezahlt, Rest nicht angefordert',
+      raised: 'Betrag erhöht, Rest nicht angefordert',
+      unverified:
+        'Deine Organisation ist noch nicht verifiziert. Bis dahin werden keine Zahlungs-E-Mails versendet.',
+      overdue: 'Überfällig seit {due}',
+      reminded: '{n}× erinnert',
+      bounced: 'E-Mail unzustellbar',
+      request: 'Zahlung anfordern',
+      remind: 'Erinnerung senden',
+      dueDate: 'Fälligkeit ändern',
+      resend: 'Aufforderung erneut senden',
+      resendMessage:
+        'Die E-Mail „Zahlung angefordert“ über {amount} erneut senden? Die Fälligkeit bleibt gleich.',
+      copyLink: 'Zahlungslink kopieren',
+      linkCopied:
+        'Zahlungslink kopiert. Jeder mit dem Link kann die Seite öffnen.',
+      linkFailed: 'Fehler beim Kopieren des Zahlungslinks',
+      remindMessage:
+        'Die E-Mail „Zahlungserinnerung“ über {amount} jetzt senden? Sie zählt zum Erinnerungslimit.',
+      send: 'Senden',
+      save: 'Speichern',
+      settings: 'Zahlungsaufforderungen',
+      requestAll: 'Zahlung anfordern ({n})',
+    },
   },
 };

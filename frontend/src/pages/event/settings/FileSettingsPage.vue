@@ -25,6 +25,19 @@
         </template>
       </page-header>
 
+      <!-- Linked files are part of the form's version (`formVersionOf`). -->
+      <q-banner
+        v-if="liveLinkedFiles"
+        rounded
+        class="bg-warning-container text-on-warning-container"
+        data-test="files-live-notice"
+      >
+        <template #avatar>
+          <q-icon name="warning" />
+        </template>
+        {{ t('live') }}
+      </q-banner>
+
       <!-- Missing documents — surfaced above Logo/Banner since it's a
            required action item, not an optional branding tweak. -->
       <settings-section
@@ -423,7 +436,11 @@ import {
   useEventFilesStore,
 } from '@/stores/event-files-store';
 import { usePermissions } from '@/composables/permissions';
-import { EVENT_LOGO_SLOT, EVENT_BANNER_SLOT } from '@inscriva/common/form';
+import {
+  EVENT_LOGO_SLOT,
+  EVENT_BANNER_SLOT,
+  formFileSlots,
+} from '@inscriva/common/form';
 
 // eslint-disable-next-line @typescript-eslint/unbound-method
 const { t, te, locale } = useI18n();
@@ -435,6 +452,13 @@ const { can } = usePermissions();
 void Promise.allSettled([eventStore.fetchData(), eventFileStore.fetchData()]);
 
 const uploadOngoing = ref(false);
+
+const liveLinkedFiles = computed<boolean>(() => {
+  const event = eventStore.data;
+  return (
+    event?.registrationStatus === 'open' && formFileSlots(event.form).length > 0
+  );
+});
 
 // The logo and banner have their own sections above — excluded here so they
 // aren't listed twice. Any other file in those slots stays listed so it can
@@ -919,6 +943,7 @@ function copyLink(url: string) {
 <i18n lang="yaml" locale="en">
 title: 'Files'
 subtitle: 'Upload and manage documents for this event.'
+live: 'Registration is open: uploading, replacing or deleting a document the form links to makes registrations in progress invalid. Anyone filling in the form is asked to start over.'
 
 action:
   delete: 'Delete'
@@ -988,6 +1013,7 @@ notification:
 <i18n lang="yaml" locale="de">
 title: 'Dateien'
 subtitle: 'Lade Dokumente für diese Veranstaltung hoch und verwalte sie.'
+live: 'Die Anmeldung ist offen: Wenn du ein Dokument hochlädst, ersetzt oder löschst, auf das das Formular verlinkt, werden laufende Anmeldungen ungültig. Wer das Formular gerade ausfüllt, muss von vorne beginnen.'
 
 action:
   delete: 'Löschen'
@@ -1057,6 +1083,7 @@ notification:
 <i18n lang="yaml" locale="fr">
 title: 'Fichiers'
 subtitle: 'Téléversez et gérez les documents de cet événement.'
+live: 'Les inscriptions sont ouvertes : ajouter, remplacer ou supprimer un document auquel le formulaire renvoie invalide les inscriptions en cours. Les personnes qui remplissent le formulaire doivent recommencer.'
 
 action:
   delete: 'Supprimer'
@@ -1126,6 +1153,7 @@ notification:
 <i18n lang="yaml" locale="pl">
 title: 'Pliki'
 subtitle: 'Przesyłaj i zarządzaj dokumentami tego wydarzenia.'
+live: 'Zapisy są otwarte: dodanie, zastąpienie lub usunięcie dokumentu, do którego odsyła formularz, unieważnia zgłoszenia w toku. Osoby wypełniające formularz muszą zacząć od nowa.'
 
 action:
   delete: 'Usuń'
@@ -1195,6 +1223,7 @@ notification:
 <i18n lang="yaml" locale="cs">
 title: 'Soubory'
 subtitle: 'Nahrávejte a spravujte dokumenty této akce.'
+live: 'Přihlášky jsou otevřené: nahrání, nahrazení nebo smazání dokumentu, na který formulář odkazuje, zneplatní rozpracované přihlášky. Kdo formulář právě vyplňuje, musí začít znovu.'
 
 action:
   delete: 'Smazat'

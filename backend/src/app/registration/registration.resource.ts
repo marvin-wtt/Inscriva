@@ -5,7 +5,10 @@ import type {
   Registration as RegistrationData,
 } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
-import { customFileSlots } from '#app/registration/registration.helper';
+import {
+  customFileSlots,
+  proofFileSlots,
+} from '#app/registration/registration.helper';
 
 export interface RegistrationWithBed extends Registration {
   bed?: BedWithRoom | null;
@@ -19,6 +22,7 @@ interface BedWithRoom extends Bed {
 interface FileSlot {
   id: string;
   field: string | null;
+  originalName?: string;
 }
 
 export class RegistrationResource extends JsonResource<
@@ -57,6 +61,7 @@ export class RegistrationResource extends JsonResource<
       // What the browser showed instead; set means flagged for review.
       displayedProofRecords:
         (this.data.displayedProofRecords as ProofWordings | null) ?? null,
+      proofFiles: proofFileSlots(this.data.files ?? []),
       room: this.data.bed ? this.data.bed.room.name : null,
       // Use snake case because form keys should be snake case too
       updatedAt: this.data.updatedAt?.toISOString() ?? null,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SurveyModel } from 'survey-core';
 import {
   proofRecords,
+  proofShownTexts,
   withoutSensitiveProof,
 } from '../../../src/form/index.js';
 import type { ProofRecords } from '../../../src/entities/index.js';
@@ -418,5 +419,87 @@ describe('withoutSensitiveProof', () => {
 
       expect(withoutSensitiveProof(records, survey('religion'))).toBeNull();
     });
+  });
+});
+
+describe('proofShownTexts', () => {
+  const textsOf = (element: object, data: object = {}) => {
+    const survey = new SurveyModel({
+      elements: [{ name: 'q', keepAsProof: true, ...element }],
+    });
+    survey.data = data;
+    return proofShownTexts(survey);
+  };
+
+  it.each([
+    [
+      'matrix rows',
+      { type: 'matrix', columns: ['a'], rows: [{ value: 1, text: 'LINK' }] },
+    ],
+    [
+      'multiple text items',
+      { type: 'multipletext', items: [{ name: 'i', title: 'LINK' }] },
+    ],
+    [
+      'dynamic panel questions',
+      {
+        type: 'paneldynamic',
+        panelCount: 1,
+        templateElements: [{ type: 'text', name: 'i', title: 'LINK' }],
+      },
+    ],
+    [
+      'matrix dropdown rows',
+      {
+        type: 'matrixdropdown',
+        columns: [{ name: 'c', cellType: 'text' }],
+        rows: [{ value: 1, text: 'LINK' }],
+      },
+    ],
+    [
+      'matrix dropdown columns',
+      {
+        type: 'matrixdropdown',
+        columns: [{ name: 'c', cellType: 'text', title: 'LINK' }],
+        rows: [1],
+      },
+    ],
+    ['yes labels', { type: 'boolean', labelTrue: 'LINK' }],
+    ['no labels', { type: 'boolean', labelFalse: 'LINK' }],
+    [
+      'comment box labels',
+      {
+        type: 'radiogroup',
+        choices: [1],
+        showCommentArea: true,
+        commentText: 'LINK',
+      },
+    ],
+  ])('has unanswered %s', (_, element) => {
+    expect(textsOf(element)).toContain('LINK');
+  });
+
+  it('leaves out the label of a comment box that is not shown', () => {
+    expect(
+      textsOf({ type: 'radiogroup', choices: [1], commentText: 'LINK' }),
+    ).not.toContain('LINK');
+  });
+
+  it('leaves out nested questions the person could not see', () => {
+    const texts = textsOf({
+      type: 'paneldynamic',
+      panelCount: 1,
+      templateElements: [
+        { type: 'text', name: 'i', title: 'HIDDEN', visibleIf: '1 = 2' },
+      ],
+    });
+
+    expect(texts).not.toContain('HIDDEN');
+  });
+
+  it('leaves out questions not kept as proof', () => {
+    expect(textsOf({ type: 'text', title: 'X', keepAsProof: false })).toEqual(
+      [],
+    );
   });
 });

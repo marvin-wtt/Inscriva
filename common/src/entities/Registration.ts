@@ -40,6 +40,8 @@ export interface Registration extends Identifiable, Timestamps {
    * from `proofRecords`. Its presence flags the registration for review.
    */
   displayedProofRecords?: ProofWordings | null;
+  /** The files proof texts linked to, as shown, by slot. */
+  proofFiles?: Record<string, ProofFile>;
 }
 
 export type RegistrationCreateData = Pick<Registration, 'data'> & {
@@ -75,8 +77,10 @@ export const REGISTRATION_REVIEW_REQUIRED = 'REGISTRATION_REVIEW_REQUIRED';
 export const REGISTRATION_CONSENT_MISSING = 'REGISTRATION_CONSENT_MISSING';
 
 export type RegistrationUpdateData = Partial<
-  Pick<Registration, 'data' | 'customData' | 'status' | 'group'>
+  Pick<Registration, 'data' | 'status' | 'group'>
 > & {
+  /** Only the changed fields; the others are kept. `null` removes a field. */
+  customData?: Record<string, unknown>;
   customFiles?: Record<string, string | null>;
   /** Required to accept a registration flagged for review. */
   confirmProofMismatch?: boolean;
@@ -103,4 +107,10 @@ export interface RegistrationDeleteQuery {
   reason?: RegistrationDeleteReason | undefined;
   /** Needed while the registration still holds money; see `Payment`. */
   settlement?: PaymentSettlement | undefined;
+}
+
+/** A kept copy of a document a proof text linked to. */
+export interface ProofFile {
+  id: string;
+  name: string;
 }

@@ -123,5 +123,25 @@ export default {
       success: 'Erstattung gelöscht',
       error: 'Fehler beim Löschen der Erstattung',
     },
+    requestPayment: { error: 'Fehler beim Anfordern der Zahlung' },
+    resendRequest: {
+      success: 'Aufforderung erneut gesendet',
+      error: 'Fehler beim erneuten Senden der Aufforderung',
+    },
+    sendReminder: {
+      success: 'Erinnerung gesendet',
+      error: 'Fehler beim Senden der Erinnerung',
+    },
+    changeDueDate: {
+      success: 'Fälligkeit geändert',
+      error: 'Fehler beim Ändern der Fälligkeit',
+    },
+    fetchCollection: {
+      error: 'Fehler beim Laden der Einstellungen zu Zahlungsaufforderungen',
+    },
+    updateCollection: {
+      success: 'Einstellungen gespeichert',
+      error: 'Fehler beim Speichern der Einstellungen',
+    },
   },
 };

@@ -5,6 +5,7 @@ import { zipPathSegment } from '#utils/zip';
 import { fromMinorUnits, translate } from '@inscriva/common/utils';
 import type { EventWithFreePlaces } from '#app/event/event.types';
 import type { FormAnswer } from '#app/registration/registration.form';
+import { PROOF_FILE_FIELD_PREFIX } from '#app/registration/registration.helper';
 import type {
   AuditLog,
   Bed,
@@ -14,6 +15,7 @@ import type {
   File,
   MessageDelivery,
   Payment,
+  PaymentRequest,
   PrivacyNoticeVersion,
   Registration,
   Room,
@@ -25,6 +27,7 @@ export interface RegistrationExportData {
     bed: (Bed & { room: Room }) | null;
     files: File[];
     payments: Payment[];
+    paymentRequests: PaymentRequest[];
     deliveries: MessageDelivery[];
     choreAssignmentMembers: (ChoreAssignmentMember & {
       choreAssignment: ChoreAssignment & { chore: Chore };
@@ -59,14 +62,21 @@ export function buildRegistrationExport(
   const eventName = translate(event.name, locale) ?? '';
 
   const names = uniqueNames();
-  const files = registration.files.map((file) => ({
+  const inFolder = (folder: string) => (file: File) => ({
     file,
     name: names(
-      'files',
+      folder,
       zipPathSegment(file.originalName, file.id),
       extensionOf(file.originalName),
     ),
-  }));
+  });
+  const isProof = (file: File) =>
+    file.field?.startsWith(PROOF_FILE_FIELD_PREFIX) ?? false;
+  const files = registration.files
+    .filter((file) => !isProof(file))
+    .map(inFolder('files'));
+  // The documents the proof texts linked to, as shown.
+  const proofFiles = registration.files.filter(isProof).map(inFolder('proof'));
   const fileNames = new Map(files.map(({ file, name }) => [file.id, name]));
   const emails = registration.deliveries.map((delivery) => ({
     delivery,
@@ -128,6 +138,13 @@ export function buildRegistrationExport(
     // Fields the organizer keeps about the registration.
     customData: registration.customData,
     proof: registration.proofRecords,
+    proofFiles: proofFiles.map(({ file, name }) => ({
+      file: name,
+      slot: file.field?.slice(PROOF_FILE_FIELD_PREFIX.length),
+      originalName: file.originalName,
+      type: file.type,
+      size: file.size,
+    })),
     // Where the browser showed other wording: what it sent.
     proofAsShownByBrowser: registration.displayedProofRecords,
     consents: {
@@ -154,6 +171,22 @@ export function buildRegistrationExport(
         payerName: payment.payerName,
         note: payment.note,
         createdAt: payment.createdAt,
+      })),
+      requests: registration.paymentRequests.map((request, index, all) => ({
+        requestedAt: request.requestedAt,
+        dueOn: request.dueOn,
+        // What was asked to be paid in total by then, earlier deposits
+        // included; null asked for everything that was open.
+        depositsInTotal:
+          request.amount === null
+            ? null
+            : money(
+                all
+                  .slice(0, index + 1)
+                  .reduce((sum, { amount }) => sum + (amount ?? 0), 0),
+              ),
+        reminderCount: request.reminderCount,
+        remindedAt: request.remindedAt,
       })),
     },
     room: registration.bed
@@ -205,6 +238,7 @@ export function buildRegistrationExport(
           .filter(Boolean)
           .join(' '),
         exportedAt: exportedAt.toISOString(),
+        hasProofFiles: proofFiles.length > 0,
       }),
     },
     { name: 'registration.json', content: JSON.stringify(json, null, 2) },
@@ -222,7 +256,7 @@ export function buildRegistrationExport(
         ]),
       }),
     },
-    ...files.map(({ file, name }) => ({ name, file })),
+    ...[...files, ...proofFiles].map(({ file, name }) => ({ name, file })),
     ...emails.map(({ delivery, name }) => ({
       name,
       content: emailDocument(delivery),
@@ -251,7 +285,12 @@ export function registrationExportFileName(
 
 function readme(
   t: TFunction<'registration', 'export'>,
-  values: { eventName: string; name: string; exportedAt: string },
+  values: {
+    eventName: string;
+    name: string;
+    exportedAt: string;
+    hasProofFiles: boolean;
+  },
 ): string {
   return [
     t('readme.title', values),
@@ -261,6 +300,7 @@ function readme(
     `registration.json — ${t('readme.json')}`,
     `answers.csv — ${t('readme.csv')}`,
     `files/ — ${t('readme.files')}`,
+    ...(values.hasProofFiles ? [`proof/ — ${t('readme.proof')}`] : []),
     `emails/ — ${t('readme.emails')}`,
     '',
     t('readme.contact'),

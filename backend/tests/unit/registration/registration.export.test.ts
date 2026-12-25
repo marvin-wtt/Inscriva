@@ -12,6 +12,7 @@ import type {
   File,
   MessageDelivery,
   Payment,
+  PaymentRequest,
 } from '#generated/prisma/client';
 
 beforeAll(async () => {
@@ -56,6 +57,7 @@ function exportData(
       bed: null,
       files: [],
       payments: [],
+      paymentRequests: [],
       deliveries: [],
       choreAssignmentMembers: [],
       organizationPrivacyNotice: null,
@@ -83,7 +85,11 @@ function json(entries: RegistrationExportEntry[]) {
   }
   return JSON.parse(entry.content) as Record<string, unknown> & {
     answers: { displayValue: unknown }[];
-    payment: { quotedAmount: number; payments: { amount: number }[] };
+    payment: {
+      quotedAmount: number;
+      payments: { amount: number }[];
+      requests: unknown[];
+    };
     history: Record<string, unknown>[];
     customData: unknown;
   };
@@ -123,6 +129,43 @@ describe('buildRegistrationExport', () => {
     expect(data.payment.payments[0]?.amount).toBe(50);
   });
 
+  it('includes the requests to pay and their reminders', () => {
+    const requestedAt = new Date('2026-06-01T10:00:00Z');
+    const request = (overrides: Partial<PaymentRequest>) =>
+      ({
+        requestedAt,
+        dueOn: '2026-06-15',
+        reminderCount: 0,
+        remindedAt: null,
+        ...overrides,
+      }) as PaymentRequest;
+    const data = json(
+      buildRegistrationExport(
+        event,
+        exportData({
+          paymentRequests: [
+            request({ amount: 5000, reminderCount: 2 }),
+            request({ amount: 3000 }),
+            request({ amount: null }),
+          ],
+        }),
+        [],
+      ),
+    );
+
+    expect(data.payment.requests).toEqual([
+      {
+        requestedAt: requestedAt.toISOString(),
+        dueOn: '2026-06-15',
+        depositsInTotal: 50,
+        reminderCount: 2,
+        remindedAt: null,
+      },
+      expect.objectContaining({ depositsInTotal: 80 }),
+      expect.objectContaining({ depositsInTotal: null }),
+    ]);
+  });
+
   it('puts uploads in files/ and names them in the file answers', () => {
     const entries = buildRegistrationExport(
       event,
@@ -146,6 +189,30 @@ describe('buildRegistrationExport', () => {
     expect(json(entries).answers[0]?.displayValue).toEqual([
       'files/passport.pdf',
       'files/passport (2).pdf',
+    ]);
+  });
+
+  it('puts the kept proof documents in proof/, apart from the uploads', () => {
+    const entries = buildRegistrationExport(
+      event,
+      exportData({
+        files: [
+          file('01FILE0000000000000000000A', 'terms.pdf'),
+          {
+            ...file('01FILE0000000000000000000B', 'terms.pdf'),
+            field: 'proof:toc',
+          },
+        ],
+      }),
+      [],
+    );
+
+    expect(entries.map((e) => e.name)).toEqual(
+      expect.arrayContaining(['files/terms.pdf', 'proof/terms.pdf']),
+    );
+    expect(json(entries).files).toHaveLength(1);
+    expect(json(entries).proofFiles).toEqual([
+      expect.objectContaining({ file: 'proof/terms.pdf', slot: 'toc' }),
     ]);
   });
 
