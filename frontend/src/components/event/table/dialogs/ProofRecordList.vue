@@ -4,7 +4,7 @@
        wording too. -->
   <div class="column q-gutter-y-md">
     <section
-      v-for="{ path, record, shown, differs } in entries"
+      v-for="{ path, record, shown, differs, documents } in entries"
       :key="path"
       class="proof-record rounded-lg q-pa-md"
       :class="{ 'proof-record--differs': differs }"
@@ -23,6 +23,13 @@
 
       <template v-if="record">
         <proof-wording :wording="record" />
+
+        <!-- The documents its links opened, as kept on submission. -->
+        <proof-documents
+          v-if="documents.length"
+          :documents="documents"
+          class="q-mt-xs"
+        />
 
         <div class="q-mt-sm">
           <div
@@ -91,25 +98,63 @@
         </div>
       </div>
     </section>
+
+    <!-- Linked where no answer was kept, such as an unanswered row. -->
+    <proof-documents
+      v-if="otherDocuments.length"
+      :documents="otherDocuments"
+    />
   </div>
 </template>
 
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { ProofRecords, ProofWordings } from '@inscriva/common/entities';
+import type {
+  ProofFile,
+  ProofRecords,
+  ProofWordings,
+} from '@inscriva/common/entities';
 import {
   differingProofPaths,
+  proofTexts,
   proofWordings,
 } from '@inscriva/common/domain/registration';
+import { linkedFileSlots } from '@inscriva/common/form';
 import ProofWording from '@/components/event/table/dialogs/ProofWording.vue';
+import ProofDocuments from '@/components/event/table/dialogs/ProofDocuments.vue';
 
-const { records, displayed = null } = defineProps<{
+const {
+  records,
+  displayed = null,
+  eventId,
+  files = {},
+} = defineProps<{
   records: ProofRecords;
   displayed?: ProofWordings | null;
+  eventId?: string | undefined;
+  // The kept copies of the documents the records linked to, by slot.
+  files?: Record<string, ProofFile> | undefined;
 }>();
 
 const { t } = useI18n();
+
+function documentsOf(path: string): ProofFile[] {
+  const record = records[path];
+  if (!record || !eventId) {
+    return [];
+  }
+
+  return linkedFileSlots(
+    // A row or nested question is named only by its answer's label.
+    [
+      ...proofTexts({ [path]: record }),
+      ...(record.answer ?? []).flatMap(({ label }) => label ?? []),
+    ],
+    eventId,
+    Object.keys(files),
+  ).flatMap((slot) => files[slot] ?? []);
+}
 
 const entries = computed(() => {
   const differing = new Set(
@@ -126,7 +171,15 @@ const entries = computed(() => {
     record: records[path],
     shown: displayed?.[path],
     differs: differing.has(path),
+    documents: documentsOf(path),
   }));
+});
+
+const otherDocuments = computed<ProofFile[]>(() => {
+  const listed = new Set(
+    entries.value.flatMap(({ documents }) => documents.map(({ id }) => id)),
+  );
+  return Object.values(files).filter(({ id }) => !listed.has(id));
 });
 </script>
 

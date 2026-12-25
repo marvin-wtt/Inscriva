@@ -20,6 +20,16 @@ export function proofWordings(records: ProofRecords): ProofWordings {
   );
 }
 
+/** Every text the records showed: context, titles, descriptions, choices. */
+export function proofTexts(records: ProofWordings): string[] {
+  return Object.values(records).flatMap((record) => [
+    ...record.context,
+    record.title,
+    ...(record.description !== undefined ? [record.description] : []),
+    ...(record.choices ?? []),
+  ]);
+}
+
 /** The paths whose wording differs, or that only one side has. */
 export function differingProofPaths(
   ours: ProofWordings,

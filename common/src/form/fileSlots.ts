@@ -2,6 +2,8 @@ import type { SurveyModel } from 'survey-core';
 import { FILE_VARIABLE } from './files.js';
 
 const FILE_PREFIX = `${FILE_VARIABLE}.`;
+// SurveyJS trims a placeholder's name, so `{ _file.toc }` links too.
+const FILE_PLACEHOLDER = /\{\s*_file\.([^{}\s"]+)\s*\}/g;
 
 export interface FileSlotOptions {
   /** Without one, the server picks by the browser's Accept-Language. */
@@ -30,7 +32,43 @@ export function fileSlotPath(
   }
   const query = params.toString();
 
-  return `/api/v1/events/${eventId}/files/slots/${slot}/${query ? `?${query}` : ''}`;
+  return `${slotBase(eventId, slot)}${query ? `?${query}` : ''}`;
+}
+
+/**
+ * The locale a form's file links name. SurveyJS keeps its default locale as an
+ * empty string, and a link without one is served by the browser's language.
+ */
+export function fileLinkLocale(surveyLocale: string): string {
+  return surveyLocale || 'en';
+}
+
+const slotBase = (eventId: string, slot: string) =>
+  `/api/v1/events/${eventId}/files/slots/${slot}/`;
+
+/** The slots a form links to through `{_file.<slot>}`. */
+export function formFileSlots(form: unknown): string[] {
+  const slots = new Set<string>();
+  for (const [, slot] of JSON.stringify(form ?? null).matchAll(
+    FILE_PLACEHOLDER,
+  )) {
+    if (slot) {
+      slots.add(slot);
+    }
+  }
+
+  return [...slots].sort();
+}
+
+/** The slots among `slots` that `texts` link to (`fileSlotPath`). */
+export function linkedFileSlots(
+  texts: string[],
+  eventId: string,
+  slots: Iterable<string>,
+): string[] {
+  return [...slots].filter((slot) =>
+    texts.some((text) => text.includes(slotBase(eventId, slot))),
+  );
 }
 
 /**
@@ -48,7 +86,7 @@ export function addFileSlotResolver(
     const group: unknown = sender.getVariable('event.group');
     options.value = resolveUrl(
       options.name.slice(FILE_PREFIX.length),
-      sender.locale,
+      fileLinkLocale(sender.locale),
       typeof group === 'string' ? group : null,
     );
   });

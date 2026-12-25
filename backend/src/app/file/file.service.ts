@@ -22,7 +22,7 @@ import { Queue } from '#core/queue/Queue';
 import { QueueManager } from '#core/queue/QueueManager';
 import type { StorageFile } from '#core/storage/storage';
 import type { MailAttachment } from '#core/mail/mail.types';
-import { selectFileByLocale } from '@inscriva/common/form';
+import { pickSlotFile } from '#app/file/file.utils';
 
 type RequestFile = Express.Multer.File;
 
@@ -399,22 +399,7 @@ export class FileService extends BaseService {
     });
   }
 
-  /**
-   * Resolves the best-matching file for a form slot ({_file.<slot>}) on a model,
-   * group and locale. The slot maps to the file's `field` column. Readiness
-   * and access are not checked here — that is the caller's (guard/stream)
-   * responsibility.
-   *
-   * The group narrows first: a file of the group, else one for every group
-   * (`group` null) — never another group's, since its terms are not this
-   * one's. Only within those does the locale decide, so a group's own file in
-   * another language beats a generic one in the reader's.
-   *
-   * Several files can share a (field, locale) pair while a replacement is
-   * uploading. Ready files are tried first so a pending replacement doesn't
-   * shadow the one being served; on a tied locale score public beats private
-   * and newer beats older (`selectFileByLocale` keeps the first on a tie).
-   */
+  /** The file a form slot ({_file.<slot>}) links to on a model (`pickSlotFile`). */
   async getModelFileForSlot(
     model: ModelData,
     slot: string,
@@ -429,58 +414,7 @@ export class FileService extends BaseService {
       orderBy: { createdAt: 'desc' },
     });
 
-    const candidates = [
-      ...(group ? [files.filter((file) => file.group === group)] : []),
-      files.filter((file) => file.group === null),
-    ];
-    const targetLocale = locale ?? 'en';
-
-    for (const pool of candidates) {
-      const file = this.pickByLocale(pool, targetLocale);
-      if (file) {
-        return file;
-      }
-    }
-
-    return null;
-  }
-
-  private pickByLocale(files: File[], locale: string): File | null {
-    const ready = files
-      .filter((file) => file.uploadStatus === 'READY')
-      // Stable sort: newest-first order is kept within each access level.
-      .sort(
-        (a, b) =>
-          Number(b.accessLevel === 'public') -
-          Number(a.accessLevel === 'public'),
-      );
-
-    return (
-      selectFileByLocale(ready, locale) ??
-      selectFileByLocale(files, locale) ??
-      ready.at(0) ??
-      files.at(0) ??
-      null
-    );
-  }
-
-  /**
-   * Prisma `files` include fragment for "does this model have a publicly
-   * servable file in each of `slots`" — for a caller that only needs presence,
-   * not the file itself (e.g. `EventResource`, which addresses the file by
-   * slot), so it can ask within its own query instead of a separate lookup per
-   * row. `field` is selected alongside `id` so a caller checking several slots
-   * at once can tell which slot each matched row belongs to.
-   */
-  publicSlotFileInclude(slots: string | string[]) {
-    return {
-      where: {
-        field: { in: Array.isArray(slots) ? slots : [slots] },
-        uploadStatus: 'READY' as const,
-        accessLevel: 'public' as const,
-      },
-      select: { id: true, field: true },
-    };
+    return pickSlotFile(files, slot, locale, group);
   }
 
   async queryModelFiles(
@@ -654,24 +588,29 @@ export class FileService extends BaseService {
     // CreateManyAndReturn is currently not supported for MySQL
     return this.prisma.$transaction(
       files.map((file) =>
-        this.prisma.file.create({
-          data: {
-            name: file.name,
-            originalName: file.originalName,
-            type: file.type,
-            size: file.size,
-            locale: file.locale,
-            accessLevel: file.accessLevel,
-            storageLocation: file.storageLocation,
-            uploadStatus: file.uploadStatus,
-            // The duplicate points at the same stored blob, so it must
-            // record the same encryption format.
-            encryption: file.encryption,
-            field: sessionId,
-          },
-        }),
+        this.prisma.file.create({ data: this.sharedCopyData(file, sessionId) }),
       ),
     );
+  }
+
+  /**
+   * A new File row for the same stored blob: storage removes the blob only
+   * once no row names it (`deleteFile`, `deleteUnassignedFiles`).
+   */
+  sharedCopyData(file: File, field: string) {
+    return {
+      name: file.name,
+      originalName: file.originalName,
+      type: file.type,
+      size: file.size,
+      locale: file.locale,
+      accessLevel: file.accessLevel,
+      storageLocation: file.storageLocation,
+      uploadStatus: file.uploadStatus,
+      // Same blob, so the same encryption format.
+      encryption: file.encryption,
+      field,
+    } satisfies Prisma.FileCreateWithoutRegistrationInput;
   }
 
   async deleteUnreferencedFiles(): Promise<

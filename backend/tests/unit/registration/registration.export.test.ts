@@ -192,6 +192,30 @@ describe('buildRegistrationExport', () => {
     ]);
   });
 
+  it('puts the kept proof documents in proof/, apart from the uploads', () => {
+    const entries = buildRegistrationExport(
+      event,
+      exportData({
+        files: [
+          file('01FILE0000000000000000000A', 'terms.pdf'),
+          {
+            ...file('01FILE0000000000000000000B', 'terms.pdf'),
+            field: 'proof:toc',
+          },
+        ],
+      }),
+      [],
+    );
+
+    expect(entries.map((e) => e.name)).toEqual(
+      expect.arrayContaining(['files/terms.pdf', 'proof/terms.pdf']),
+    );
+    expect(json(entries).files).toHaveLength(1);
+    expect(json(entries).proofFiles).toEqual([
+      expect.objectContaining({ file: 'proof/terms.pdf', slot: 'toc' }),
+    ]);
+  });
+
   it('writes each email as a page, escaping its subject', () => {
     const entries = buildRegistrationExport(
       event,

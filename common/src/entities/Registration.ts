@@ -40,6 +40,8 @@ export interface Registration extends Identifiable, Timestamps {
    * from `proofRecords`. Its presence flags the registration for review.
    */
   displayedProofRecords?: ProofWordings | null;
+  /** The files proof texts linked to, as shown, by slot. */
+  proofFiles?: Record<string, ProofFile>;
 }
 
 export type RegistrationCreateData = Pick<Registration, 'data'> & {
@@ -105,4 +107,10 @@ export interface RegistrationDeleteQuery {
   reason?: RegistrationDeleteReason | undefined;
   /** Needed while the registration still holds money; see `Payment`. */
   settlement?: PaymentSettlement | undefined;
+}
+
+/** A kept copy of a document a proof text linked to. */
+export interface ProofFile {
+  id: string;
+  name: string;
 }

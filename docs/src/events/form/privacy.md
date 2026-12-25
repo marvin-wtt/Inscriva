@@ -97,15 +97,24 @@ For every kept question the registrant could see, the registration stores:
   (such as `{medication}`): the text is stored as shown, so the answer would be
   kept with it;
 - the answer as shown, including comments and _Other_ texts. A question left
-  empty is stored as _Not answered_.
+  empty is stored as _Not answered_;
+- a copy of each file its texts link to, such as the terms in
+  `[terms]({_file.toc})`, as it was when the person registered. Replacing or
+  deleting the file later doesn't change the kept copy. Private files aren't
+  kept, since registrants can't open them.
+
+While registration is open, uploading, replacing or deleting a file the form
+links to asks anyone filling in the form to start over, just like saving a
+change to the form.
 
 **Sensitive questions keep their wording only, never the answer.** The editor
 shows a red note under the setting when that applies, also when only some
 columns or panel questions are sensitive. Deleting sensitive data later removes
 answers from the proof too.
 
-Open a registration and choose _Questions kept as proof_ to read them. They're
-part of the data export and are deleted with the registration.
+Open a registration and choose _Questions kept as proof_ to read them and open
+the kept files. They're part of the data export and are deleted with the
+registration.
 
 If the form changes while someone is filling it in, submitting is refused and
 they're asked to reload and fill it in again. If the wording they saw still
