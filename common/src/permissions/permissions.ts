@@ -106,7 +106,8 @@ export type PaymentPermission =
   | 'event.payments.view'
   | 'event.payments.create'
   | 'event.payments.refund'
-  | 'event.payments.adjust';
+  | 'event.payments.adjust'
+  | 'event.payments.request';
 
 export type NewsletterPermission =
   | 'newsletter.view'

@@ -89,6 +89,14 @@ const FIXED_PATHS: Record<FixedPath, true> = {
   'payment.paidOn': true,
   'payment.outstanding': true,
   'payment.outstandingWithCurrency': true,
+  'payment.requested': true,
+  'payment.requestedWithCurrency': true,
+  'payment.dueOn': true,
+  'payment.reminderNumber': true,
+  'payment.instructions': true,
+  'payment.bankTransfer.holder': true,
+  'payment.bankTransfer.iban': true,
+  'payment.bankTransfer.bic': true,
 };
 
 const KNOWN_PATHS = pathSet([

@@ -52,6 +52,8 @@
           <proof-record-list
             :records="registration.proofRecords ?? {}"
             :displayed="registration.displayedProofRecords ?? null"
+            :event-id
+            :files="registration.proofFiles"
           />
 
           <q-checkbox
@@ -111,6 +113,8 @@ defineEmits([...useDialogPluginComponent.emits]);
 
 const { registration, placesLeft, hasTemplate } = defineProps<{
   registration: Registration;
+  // For the documents the proof linked to.
+  eventId?: string | undefined;
   // Null: no limit applies, or it couldn't be counted.
   placesLeft: number | null;
   hasTemplate: Record<Status, boolean>;

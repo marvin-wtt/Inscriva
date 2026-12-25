@@ -1,6 +1,7 @@
 import type { Identifiable } from './Identifiable.js';
 import type { Timestamps } from './Timestamps.js';
 import type { Registration } from './Registration.js';
+import type { PaymentRequest } from './PaymentRequest.js';
 
 /** Where a payment came from; providers join later (architecture/payments.md). */
 export type PaymentSource = 'MANUAL';
@@ -110,6 +111,8 @@ export interface RegistrationFee extends Identifiable {
   amountDue: AmountDueDetails;
   balance: PaymentBalance;
   payments: Payment[];
+  /** The requests to pay, oldest first; the last is the current one. */
+  requests: PaymentRequest[];
 }
 
 export interface PaymentCreateData {

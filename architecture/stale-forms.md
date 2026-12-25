@@ -39,7 +39,8 @@ untrusted and only ever compared:
 - **[implemented]** `formVersion` (`formVersionOf`, `event.form-version.ts`)
   hashes the form JSON and the event data it shows or computes with
   (`setVariables`, file links, `computeAmountDue`): name, dates, ages,
-  organizers, prices, currency, location. Not the waiting list, which
+  organizers, prices, currency, location, and the files in every slot the form
+  links to (`formFileSlots`), with all that decides which one is served. Not the waiting list, which
   changes as any group fills up and most forms never read.
   The registration page sends the version it was **opened** with: a
   refetched event updates the form's variables, never its questions.
@@ -167,6 +168,12 @@ A matching version only helps if both sides then render the same:
   (`uniformSpaces`).
 - **[implemented]** A file link (`{_file.rules}`) is written by one resolver
   on both sides (`prepareEventSurvey`, `fileSlotPath`).
+- **[implemented]** A file link names its slot, not the document behind it,
+  so the files of every slot the form links to are part of the version
+  (#736): replacing one interrupts registrations in progress, and the files
+  page warns while registration is open. On submission, each file a proof
+  text links to is kept with the registration (`linkedProofFiles`, picked
+  from the same slot files the version was computed from).
 - **[implemented]** Prices come from one calculation (`computeAmountDue`).
 - **[implemented]** Choices in random order can't be set: each side would
   shuffle differently. The editor offers `choicesOrder` without `random`,
@@ -181,8 +188,6 @@ A matching version only helps if both sides then render the same:
 
 ## Not covered
 
-- **[review]** A file link names its slot, not the document behind it.
-  Replacing the linked file changes no version.
 - **[review]** The event's logo is a form variable but not part of the
   version: replacing it should not interrupt anyone.
 - **[review]** A placeholder that fills a sensitive answer into proof

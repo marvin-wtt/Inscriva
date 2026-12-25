@@ -9,7 +9,10 @@ export type PaymentAuditAction =
   | 'payment_refund_deleted'
   | 'payment_settled'
   | 'amount_due_adjusted'
-  | 'amount_due_reset';
+  | 'amount_due_reset'
+  | 'payment_requested'
+  | 'payment_reminded'
+  | 'payment_due_changed';
 
 /**
  * Payment entries are filed on their registration, so they show in its

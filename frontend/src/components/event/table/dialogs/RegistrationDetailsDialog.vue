@@ -872,6 +872,8 @@ function showProof(records: ProofRecords): void {
     componentProps: {
       records,
       displayed: registration.value?.displayedProofRecords ?? null,
+      eventId,
+      files: registration.value?.proofFiles,
       name: fullName.value,
     },
   });

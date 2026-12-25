@@ -19,6 +19,8 @@ import { RegistrationDeletedMessage } from '#app/registration/messages/deleted.m
 import { RegistrationUpdatedMessage } from '#app/registration/messages/updated.mail';
 import { RegistrationWaitlistedMessage } from '#app/registration/messages/waitlisted.mail';
 import { PaymentReceivedMessage } from '#app/registration/messages/payment-received.mail';
+import { PaymentRequestedMessage } from '#app/registration/messages/payment-requested.mail';
+import { PaymentReminderMessage } from '#app/registration/messages/payment-reminder.mail';
 import { MailableRegistry } from '#core/mail/mail.registry';
 import { resolve } from '#core/ioc/container';
 import { registerAuditNameResolver } from '#app/audit/audit.names';
@@ -42,6 +44,8 @@ export class RegistrationModule implements AppModule {
     mailRegistry.register(RegistrationDeletedMessage);
     mailRegistry.register(RegistrationAcceptedMessage);
     mailRegistry.register(PaymentReceivedMessage);
+    mailRegistry.register(PaymentRequestedMessage);
+    mailRegistry.register(PaymentReminderMessage);
   }
 
   registerApiRoutes(router: AppRouter): void {

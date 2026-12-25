@@ -7,6 +7,16 @@ export default {
       file: 'plik zaktualizowany',
       sensitive: 'zmieniono',
     },
+    payment: {
+      payPage: 'Otwórz stronę płatności',
+      bankTransfer: 'Przelew bankowy',
+      holder: 'Właściciel rachunku',
+      iban: 'IBAN',
+      bic: 'BIC',
+      amount: 'Kwota',
+      reference: 'Tytuł przelewu',
+      cash: 'Płatność gotówką {{amount}} na miejscu, kod {{reference}}.',
+    },
     managerNotification: {
       accepted: {
         subject: 'Nowe zgłoszenie | {{ event.name }}',
@@ -91,6 +101,8 @@ export default {
       json: 'wszystkie dane w formacie do odczytu maszynowego',
       csv: 'twoje odpowiedzi z formularza, jedna w wierszu',
       files: 'pliki przesłane ze zgłoszeniem',
+      proof:
+        'dokumenty, do których odsyłają pytania zachowane jako dowód, w wyświetlonej wersji',
       emails: 'e-maile wysłane do ciebie w tej sprawie',
       contact:
         'Pytania dotyczące twoich danych kieruj do organizatora wydarzenia.',

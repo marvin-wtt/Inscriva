@@ -352,6 +352,13 @@ const routes: RouteRecordRaw[] = [
                       import('@/pages/event/settings/NavigationSettingsPage.vue'),
                   },
                   {
+                    path: 'payments',
+                    name: 'management.event.settings.payments',
+                    meta: { eventPermission: 'event.payments.request' },
+                    component: () =>
+                      import('@/pages/event/settings/PaymentSettingsPage.vue'),
+                  },
+                  {
                     path: 'privacy',
                     name: 'management.event.settings.privacy',
                     meta: { eventPermission: 'event.edit' },
@@ -546,6 +553,17 @@ const routes: RouteRecordRaw[] = [
         name: 'settings.account',
         path: 'account',
         redirect: { name: 'settings.profile' },
+      },
+    ],
+  },
+  {
+    path: '/pay/:token',
+    component: () => import('@/layouts/PublicLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'payment',
+        component: () => import('@/pages/payment/PaymentPage.vue'),
       },
     ],
   },

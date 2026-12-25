@@ -637,6 +637,10 @@ sign-off. What that leaves open:
   question marked _Keep as proof_, is stored with the registration
   (`Registration.proofRecords`). Other questions are not copied; the form editor
   autosaves, so their wording is not provable.
+- **[implemented]** A file a proof text links to (`{_file.toc}`) is kept as
+  the registration's own File row (`field = 'proof:<slot>'`) that shares the
+  event file's stored blob, so replacing or deleting the event file leaves it
+  (#736). Private files are not kept: the link was refused. It is deleted with the registration and is part of its export.
 
 ### Planned: consent questions and special categories
 

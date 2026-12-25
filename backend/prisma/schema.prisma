@@ -43,6 +43,7 @@ model User {
   createdIncomes                Income[]                   @relation("IncomeCreatedBy")
   createdFundTransfers          FundTransfer[]             @relation("FundTransferCreatedBy")
   createdPayments               Payment[]                  @relation("PaymentCreatedBy")
+  createdPaymentRequests        PaymentRequest[]           @relation("PaymentRequestCreatedBy")
   createdPaymentRefunds         PaymentRefund[]            @relation("PaymentRefundCreatedBy")
   postponedEventRetentionStates EventRetentionState[]      @relation("EventRetentionStatePostponedBy")
   adminAccessGrants             AdminAccessGrant[]
@@ -317,6 +318,7 @@ model Event {
   financeFeeFunds      FinanceFeeFund[]
   fundTransfers        FundTransfer[]
   finance              EventFinance?
+  paymentCollection    PaymentCollection?
   retentionStates      EventRetentionState[]
 
   @@index([organizationId], map: "events_organization_id_index")
@@ -460,6 +462,7 @@ model Registration {
   deliveries                MessageDelivery[]
   choreAssignmentMembers    ChoreAssignmentMember[]
   payments                  Payment[]
+  paymentRequests           PaymentRequest[]
   roommateWishes            RoommatePreference[]    @relation("RoommatePreferenceFrom")
   roommateWishedBy          RoommatePreference[]    @relation("RoommatePreferenceTo")
 
@@ -994,6 +997,68 @@ model Payment {
   @@index([fundId], map: "payments_fund_id_index")
   @@index([createdByUserId], map: "payments_created_by_user_id_index")
   @@map("payments")
+}
+
+enum PaymentDueRule {
+  AFTER_REQUEST
+  FIXED_DATE
+  BEFORE_START
+}
+
+// How an event asks its registrations to pay (architecture/payment-requests.md).
+// Apart from `EventFinance`, which only hands out numbers. Both automations are
+// off by default; the due-date settings also prefill manual requests.
+model PaymentCollection {
+  eventId              String         @id @map("event_id") @db.Char(26)
+  // Requests a registration when it is accepted, beside its confirmation.
+  autoRequests         Boolean        @default(false) @map("auto_requests")
+  // The ways to pay a request offers; null until chosen, then what the fee
+  // funds can take.
+  /// ![PaymentOptionKind[]]
+  methods              Json?          @db.Json
+  // What a transfer says after its reference; null for the event's name.
+  referenceText        String?        @map("reference_text") @db.VarChar(40)
+  dueRule              PaymentDueRule @default(AFTER_REQUEST) @map("due_rule")
+  dueDays              Int            @default(14) @map("due_days") @db.UnsignedSmallInt
+  dueDate              String?        @map("due_date") @db.Char(10)
+  minDueDays           Int            @default(7) @map("min_due_days") @db.UnsignedSmallInt
+  // When reminders were switched on; null while they are off. A request
+  // overdue before then is reminded as if it fell due then.
+  autoRemindersSince   DateTime?      @map("auto_reminders_since")
+  reminderAfterDays    Int            @default(3) @map("reminder_after_days") @db.UnsignedSmallInt
+  reminderIntervalDays Int            @default(7) @map("reminder_interval_days") @db.UnsignedSmallInt
+  maxReminders         Int            @default(2) @map("max_reminders") @db.UnsignedTinyInt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "payment_collections_event_id_foreign")
+
+  @@map("payment_collections")
+}
+
+// A registration was asked to pay by a date. It holds no money: the amount is
+// read from the balance. The latest is the current one; earlier ones are
+// history. Not an accounting record: it goes with its registration.
+model PaymentRequest {
+  id              String    @id @unique(map: "payment_requests_id_unique") @default(ulid()) @db.Char(26)
+  registrationId  String    @map("registration_id") @db.Char(26)
+  // Minor units a deposit adds to what was asked for before, including what was
+  // paid unasked; null for everything that is open.
+  amount          Int?      @db.UnsignedInt
+  // For a full request: the amount due when its mail last went out. One that
+  // was met stays met when the amount due is raised later.
+  askedTotal      Int?      @map("asked_total") @db.UnsignedInt
+  // A calendar date in the event's time zone.
+  dueOn           String    @map("due_on") @db.Char(10)
+  requestedAt     DateTime  @default(now()) @map("requested_at")
+  remindedAt      DateTime? @map("reminded_at")
+  reminderCount   Int       @default(0) @map("reminder_count") @db.UnsignedTinyInt
+  createdByUserId String?   @map("created_by_user_id") @db.Char(26)
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "payment_requests_registration_id_foreign")
+  createdBy    User?        @relation("PaymentRequestCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "payment_requests_created_by_user_id_foreign")
+
+  @@index([registrationId, requestedAt], map: "payment_requests_registration_id_requested_at_index")
+  @@index([createdByUserId], map: "payment_requests_created_by_user_id_index")
+  @@map("payment_requests")
 }
 
 // Manual refunds are recorded once sent; providers add `PENDING` and `FAILED`.

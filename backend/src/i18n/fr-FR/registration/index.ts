@@ -8,6 +8,16 @@ export default {
       file: 'fichier mis à jour',
       sensitive: 'modifié',
     },
+    payment: {
+      payPage: 'Ouvrir la page de paiement',
+      bankTransfer: 'Virement bancaire',
+      holder: 'Titulaire du compte',
+      iban: 'IBAN',
+      bic: 'BIC',
+      amount: 'Montant',
+      reference: 'Référence',
+      cash: 'Paiement de {{amount}} en espèces sur place, référence {{reference}}.',
+    },
     managerNotification: {
       accepted: {
         subject: 'Nouvelle inscription | {{ event.name }}',
@@ -89,6 +99,8 @@ export default {
       json: 'toutes les données dans un format lisible par machine',
       csv: 'tes réponses au formulaire, une par ligne',
       files: 'les fichiers envoyés avec l’inscription',
+      proof:
+        'les documents liés dans les questions conservées comme preuve, tels qu’ils étaient affichés',
       emails: 'les e-mails qui t’ont été envoyés à ce sujet',
       contact:
         'Pour toute question sur tes données, adresse-toi à l’organisateur de l’événement.',

@@ -48,14 +48,14 @@ export function checkDisplayed(
     displayed.formVersion !== undefined &&
     displayed.formVersion !== quote.formVersion
   ) {
-    throw changedError();
+    throw formChangedError();
   }
 
   if (
     displayed.waitingList !== undefined &&
     displayed.waitingList !== quote.waitingList
   ) {
-    throw changedError();
+    throw formChangedError();
   }
 
   if (displayed.total !== undefined && displayed.total !== quote.total) {
@@ -63,7 +63,7 @@ export function checkDisplayed(
       `Total differs on event ${eventId}, form ${quote.formVersion}: ` +
         `${String(displayed.total)} shown, ${String(quote.total)} computed`,
     );
-    throw changedError();
+    throw formChangedError();
   }
 
   if (displayed.proof === undefined) {
@@ -85,7 +85,8 @@ export function checkDisplayed(
   return displayed.proof;
 }
 
-function changedError(): ApiError {
+/** The person starts over with the current form. */
+export function formChangedError(): ApiError {
   return new ApiError(
     httpStatus.CONFLICT,
     'The form changed while it was open',

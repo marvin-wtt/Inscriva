@@ -66,7 +66,11 @@ export {
   type InternalFieldDefinition,
 } from './internalFields.js';
 export { displayValueOf } from './displayValue.js';
-export { proofRecords, withoutSensitiveProof } from './proofRecords.js';
+export {
+  proofRecords,
+  proofShownTexts,
+  withoutSensitiveProof,
+} from './proofRecords.js';
 export {
   reservedNameIssue,
   reservedNameUses,
@@ -105,7 +109,13 @@ export {
   EVENT_BANNER_SLOT,
   FILE_VARIABLE,
 } from './files.js';
-export { fileSlotPath, type FileSlotOptions } from './fileSlots.js';
+export {
+  fileLinkLocale,
+  fileSlotPath,
+  formFileSlots,
+  linkedFileSlots,
+  type FileSlotOptions,
+} from './fileSlots.js';
 export {
   prepareEventSurvey,
   type EventSurvey,

@@ -163,6 +163,12 @@ function group(key: string, items: TokenItem<Path>[]): TokenItem<Path> {
   };
 }
 
+const PAYMENT_REQUEST_TRIGGERS = ['payment_requested', 'payment_reminder'];
+const ACCEPTANCE_TRIGGERS = [
+  'registration_confirmed',
+  'registration_waitlist_accepted',
+];
+
 const tokens = computed<TokenItem<Path>[]>(() => [
   group('registration', [
     group('participant', [
@@ -246,6 +252,33 @@ const tokens = computed<TokenItem<Path>[]>(() => [
               { ...NUMBER, path: 'payment.outstanding' },
             ),
           ]
+        : []),
+      ...(PAYMENT_REQUEST_TRIGGERS.includes(trigger ?? '')
+        ? [
+            token('payment', 'requested', 'payment.requestedWithCurrency', {
+              ...NUMBER,
+              path: 'payment.requested',
+            }),
+            token('payment', 'due', 'payment.outstandingWithCurrency', {
+              ...NUMBER,
+              path: 'payment.outstanding',
+            }),
+            token('payment', 'dueOn', 'payment.dueOn'),
+            ...(trigger === 'payment_reminder'
+              ? [
+                  token('payment', 'reminderNumber', 'payment.reminderNumber', {
+                    ...NUMBER,
+                  }),
+                ]
+              : []),
+            token('payment', 'iban', 'payment.bankTransfer.iban'),
+            token('payment', 'holder', 'payment.bankTransfer.holder'),
+          ]
+        : []),
+      // Accepting tells how to pay; empty without a way to pay.
+      ...(PAYMENT_REQUEST_TRIGGERS.includes(trigger ?? '') ||
+      ACCEPTANCE_TRIGGERS.includes(trigger ?? '')
+        ? [token('payment', 'instructions', 'payment.instructions')]
         : []),
     ]),
     token('registration', 'group', 'registration.group', {
@@ -349,6 +382,27 @@ token:
     outstanding:
       label: 'Still open'
       caption: 'What is left to pay after this payment, with currency'
+    requested:
+      label: 'Amount requested'
+      caption: 'What this request asks for, with currency: the deposit or everything open'
+    due:
+      label: 'Still open'
+      caption: 'Everything still to pay, with currency'
+    dueOn:
+      label: 'Due on'
+      caption: 'The date the payment is due'
+    reminderNumber:
+      label: 'Reminder number'
+      caption: '1 for the first reminder, 2 for the second, …'
+    iban:
+      label: 'IBAN'
+      caption: 'The account to pay into'
+    holder:
+      label: 'Account holder'
+      caption: 'Who the account belongs to'
+    instructions:
+      label: 'How to pay'
+      caption: 'Every way to pay with the amount and reference; empty without one'
   event:
     label: 'Event'
     caption: 'General information about the event'
@@ -455,6 +509,27 @@ token:
     outstanding:
       label: 'Noch offen'
       caption: 'Was nach dieser Zahlung noch zu zahlen ist, mit Währung'
+    requested:
+      label: 'Angeforderter Betrag'
+      caption: 'Was diese Aufforderung verlangt, mit Währung: die Anzahlung oder alles Offene'
+    due:
+      label: 'Noch offen'
+      caption: 'Alles, was noch zu zahlen ist, mit Währung'
+    dueOn:
+      label: 'Fällig am'
+      caption: 'Das Datum, an dem die Zahlung fällig ist'
+    reminderNumber:
+      label: 'Nummer der Erinnerung'
+      caption: '1 für die erste Erinnerung, 2 für die zweite, …'
+    iban:
+      label: 'IBAN'
+      caption: 'Das Konto, auf das gezahlt wird'
+    holder:
+      label: 'Kontoinhaber'
+      caption: 'Wem das Konto gehört'
+    instructions:
+      label: 'Zahlungsangaben'
+      caption: 'Jeder Zahlungsweg mit Betrag und Verwendungszweck; leer, wenn es keinen gibt'
   event:
     label: 'Veranstaltung'
     caption: 'Allgemeine Informationen zur Veranstaltung'
@@ -561,6 +636,27 @@ token:
     outstanding:
       label: 'Reste à payer'
       caption: 'Ce qui reste à payer après ce paiement, avec devise'
+    requested:
+      label: 'Montant demandé'
+      caption: 'Ce que demande cette demande, avec la devise : l’acompte ou tout ce qui reste dû'
+    due:
+      label: 'Reste dû'
+      caption: 'Tout ce qui reste à payer, avec la devise'
+    dueOn:
+      label: 'Échéance'
+      caption: 'La date à laquelle le paiement est dû'
+    reminderNumber:
+      label: 'Numéro du rappel'
+      caption: '1 pour le premier rappel, 2 pour le deuxième, …'
+    iban:
+      label: 'IBAN'
+      caption: 'Le compte sur lequel payer'
+    holder:
+      label: 'Titulaire du compte'
+      caption: 'À qui appartient le compte'
+    instructions:
+      label: 'Modalités de paiement'
+      caption: 'Chaque moyen de paiement avec le montant et la référence ; vide s’il n’y en a aucun'
   event:
     label: 'Événement'
     caption: "Informations générales sur l'événement"
@@ -667,6 +763,27 @@ token:
     outstanding:
       label: 'Pozostało do zapłaty'
       caption: 'Kwota pozostała do zapłaty po tej płatności, z walutą'
+    requested:
+      label: 'Żądana kwota'
+      caption: 'Kwota tej prośby z walutą: zaliczka lub całość do zapłaty'
+    due:
+      label: 'Pozostało'
+      caption: 'Wszystko, co pozostało do zapłaty, z walutą'
+    dueOn:
+      label: 'Termin płatności'
+      caption: 'Data, do której należy zapłacić'
+    reminderNumber:
+      label: 'Numer przypomnienia'
+      caption: '1 dla pierwszego przypomnienia, 2 dla drugiego, …'
+    iban:
+      label: 'IBAN'
+      caption: 'Konto, na które należy wpłacić'
+    holder:
+      label: 'Właściciel konta'
+      caption: 'Do kogo należy konto'
+    instructions:
+      label: 'Sposób płatności'
+      caption: 'Każdy sposób płatności z kwotą i tytułem; pusty, gdy nie ma żadnego'
   event:
     label: 'Wydarzenie'
     caption: 'Ogólne informacje o wydarzeniu'
@@ -757,12 +874,12 @@ token:
     caption: 'Odpověď na libovolné pole registračního formuláře'
   payment:
     label: 'Platba'
-    caption: 'Cena a reference platby'
+    caption: 'Cena a zpráva pro příjemce'
     price:
       label: 'Cena'
       caption: 'Cena této registrace, s měnou'
     reference:
-      label: 'Reference platby'
+      label: 'Zpráva pro příjemce'
       caption: 'Do zprávy pro příjemce u převodu, např. K7MX-0042'
     received:
       label: 'Přijatá částka'
@@ -773,6 +890,27 @@ token:
     outstanding:
       label: 'Zbývá zaplatit'
       caption: 'Co zbývá zaplatit po této platbě, s měnou'
+    requested:
+      label: 'Vyžádaná částka'
+      caption: 'Co tato výzva požaduje, s měnou: záloha nebo vše nezaplacené'
+    due:
+      label: 'Zbývá zaplatit'
+      caption: 'Vše, co zbývá zaplatit, s měnou'
+    dueOn:
+      label: 'Splatnost'
+      caption: 'Datum splatnosti platby'
+    reminderNumber:
+      label: 'Číslo upomínky'
+      caption: '1 pro první upomínku, 2 pro druhou, …'
+    iban:
+      label: 'IBAN'
+      caption: 'Účet, na který se platí'
+    holder:
+      label: 'Majitel účtu'
+      caption: 'Komu účet patří'
+    instructions:
+      label: 'Platební údaje'
+      caption: 'Každý způsob platby s částkou a zprávou pro příjemce; prázdné, pokud žádný není'
   event:
     label: 'Akce'
     caption: 'Obecné informace o akci'

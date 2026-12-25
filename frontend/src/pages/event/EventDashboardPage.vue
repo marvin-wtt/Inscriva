@@ -129,6 +129,7 @@
               :loading
               :rooms="features.rooms && features.registrations"
               :program="features.program"
+              :fees="features.fees"
               :style="card.style"
             />
             <retention-card
@@ -436,7 +437,11 @@ function isAvailable(key: CardKey): boolean {
     case 'duties':
       return features.value.duties;
     case 'readiness':
-      return (registrations && features.value.rooms) || features.value.program;
+      return (
+        (registrations && features.value.rooms) ||
+        features.value.program ||
+        features.value.fees
+      );
     default:
       return true;
   }
