@@ -16,7 +16,7 @@
       <q-item
         v-for="row in rows"
         :key="row.key"
-        :to="{ name: row.route }"
+        :to="{ name: row.route, query: row.query }"
         clickable
         class="readiness-row"
         :data-test="`dashboard-readiness-${row.key}`"
@@ -81,6 +81,7 @@ import type { Event } from '@inscriva/common/entities';
 import DashboardCardHeader from '@/components/event/dashboard/DashboardCardHeader.vue';
 import { useProgramPlannerStore } from '@/stores/program-planner-store';
 import { useEventStatistics } from '@/composables/eventStatistics';
+import { useFeeStore } from '@/stores/fee-store';
 import { eventDayOf, eventDays } from '@/composables/eventPhase';
 
 // Rendered only when at least one row is enabled.
@@ -89,22 +90,27 @@ const {
   loading = false,
   rooms = false,
   program = false,
+  fees = false,
 } = defineProps<{
   event: Event;
   loading?: boolean;
   rooms?: boolean;
   program?: boolean;
+  /** Sees registration fees. */
+  fees?: boolean;
 }>();
 
 const { t } = useI18n();
 const programStore = useProgramPlannerStore();
 const stats = useEventStatistics();
+const feeStore = useFeeStore();
 
 interface ReadinessRow {
   key: string;
   label: string;
   icon: string;
   route: string;
+  query?: Record<string, string>;
   value: number;
   total: number;
   loading: boolean;
@@ -143,6 +149,23 @@ const rows = computed(() => {
       value: plannedDays.size,
       total: eventDayOf(event, last).days,
       loading: programStore.isLoading,
+    });
+  }
+
+  if (fees) {
+    // Accepted registrations with something due: how many have settled.
+    const due = (feeStore.registrations ?? []).filter(
+      (fee) => fee.status === 'ACCEPTED' && (fee.balance.amountDue ?? 0) > 0,
+    );
+    list.push({
+      key: 'fees',
+      label: t('fees'),
+      icon: 'payments',
+      route: 'management.event.finances',
+      query: { tab: 'income', view: 'fees', fees: 'owing' },
+      value: due.filter((fee) => fee.balance.outstanding === 0).length,
+      total: due.length,
+      loading: feeStore.isLoading,
     });
   }
 
@@ -200,6 +223,7 @@ const rows = computed(() => {
 </style>
 
 <i18n lang="yaml" locale="en">
+fees: 'Fees paid'
 title: 'Readiness'
 subtitle: 'Before the event starts'
 rooms: 'Rooms assigned'
@@ -207,6 +231,7 @@ program: 'Days with program'
 </i18n>
 
 <i18n lang="yaml" locale="de">
+fees: 'Beiträge bezahlt'
 title: 'Vorbereitung'
 subtitle: 'Vor Veranstaltungsbeginn'
 rooms: 'Zimmer zugeteilt'
@@ -214,6 +239,7 @@ program: 'Tage mit Programm'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+fees: 'Frais payés'
 title: 'Préparatifs'
 subtitle: "Avant le début de l'événement"
 rooms: 'Chambres attribuées'
@@ -221,6 +247,7 @@ program: 'Jours avec programme'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+fees: 'Opłacone opłaty'
 title: 'Przygotowania'
 subtitle: 'Przed rozpoczęciem wydarzenia'
 rooms: 'Przydzielone pokoje'
@@ -228,6 +255,7 @@ program: 'Dni z programem'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+fees: 'Zaplacené poplatky'
 title: 'Příprava'
 subtitle: 'Před začátkem akce'
 rooms: 'Přidělené pokoje'

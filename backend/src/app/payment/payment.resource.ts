@@ -9,6 +9,7 @@ import {
   refundableAmount,
 } from '@inscriva/common/domain/payment';
 import type { PaymentRefund } from '#generated/prisma/client';
+import { latestMailBounced } from '#app/paymentRequest/payment-request.bounce';
 import { JsonResource } from '#core/resource/JsonResource';
 import type {
   PaymentWithRefunds,
@@ -70,6 +71,27 @@ export class RegistrationFeeResource extends JsonResource<
       },
       balance: paymentBalance(registration, currency, registration.payments),
       payments: PaymentResource.collection(registration.payments).transform(),
+      requests: registration.paymentRequests.map((request, index, all) => {
+        // A bounce counts against the current request, sent since.
+        const bounced =
+          index === all.length - 1 &&
+          latestMailBounced(
+            registration.deliveries.filter(
+              ({ createdAt }) => createdAt >= request.requestedAt,
+            ),
+          );
+
+        return {
+          id: request.id,
+          amount: request.amount,
+          askedTotal: request.askedTotal,
+          dueOn: request.dueOn,
+          requestedAt: request.requestedAt.toISOString(),
+          remindedAt: request.remindedAt?.toISOString() ?? null,
+          reminderCount: request.reminderCount,
+          bounced,
+        };
+      }),
     };
   }
 }

@@ -228,7 +228,7 @@ record: 'Zarejestruj płatność'
 <i18n lang="yaml" locale="cs">
 title: 'Poplatek'
 paidOf: 'Zaplaceno {paid} z {due}'
-copy: 'Kopírovat referenci'
+copy: 'Kopírovat zprávu pro příjemce'
 copied: 'Reference zkopírována'
 stillOpen: 'Zbývá zaplatit'
 overpaid: 'Přeplaceno'

@@ -1,0 +1,65 @@
+<template>
+  <!-- An open payment by transfer: what most links lead to. -->
+  <div
+    aria-busy="true"
+    data-test="payment-loading"
+  >
+    <q-card-section class="q-pb-none">
+      <q-skeleton
+        type="text"
+        width="60%"
+        class="text-h5"
+      />
+      <q-skeleton
+        type="text"
+        width="45%"
+        class="text-body2"
+      />
+    </q-card-section>
+    <q-card-section>
+      <q-skeleton
+        type="text"
+        width="35%"
+        class="text-h4"
+      />
+      <q-skeleton
+        type="text"
+        width="50%"
+        class="text-body1"
+      />
+    </q-card-section>
+    <q-separator />
+    <q-card-section>
+      <q-skeleton
+        type="text"
+        width="40%"
+        class="text-subtitle1"
+      />
+      <div class="row justify-center q-py-md">
+        <q-skeleton
+          type="rect"
+          width="200px"
+          height="200px"
+          class="rounded-md"
+        />
+      </div>
+      <q-item
+        v-for="row in 4"
+        :key="row"
+        class="q-px-sm"
+      >
+        <q-item-section>
+          <q-skeleton
+            type="text"
+            width="25%"
+            class="text-caption"
+          />
+          <q-skeleton
+            type="text"
+            width="70%"
+          />
+        </q-item-section>
+      </q-item>
+    </q-card-section>
+  </div>
+</template>

@@ -367,5 +367,34 @@ export default {
       CASH: 'Cash',
       OTHER: 'Other',
     },
+    request: {
+      none: 'Not requested yet',
+      noOptions: 'no payment details',
+      requested: 'Requested, due {due}',
+      deposit: 'Deposit of {amount} requested, due {due}',
+      rest: 'Deposit paid, rest not requested',
+      raised: 'Amount raised, rest not requested',
+      unverified:
+        'Your organization is not verified yet, so no payment emails are sent.',
+      overdue: 'Overdue since {due}',
+      reminded: 'reminded {n}×',
+      bounced: 'email bounced',
+      request: 'Request payment',
+      remind: 'Send reminder',
+      dueDate: 'Change due date',
+      resend: 'Send request again',
+      resendMessage:
+        'Send the “Payment requested” email for {amount} again? The due date stays the same.',
+      copyLink: 'Copy payment link',
+      linkCopied:
+        'Payment link copied. Anyone with the link can open the page.',
+      linkFailed: 'Failed to copy the payment link',
+      remindMessage:
+        'Send the “Payment reminder” email for {amount} now? It counts towards the reminder limit.',
+      send: 'Send',
+      save: 'Save',
+      settings: 'Payment requests',
+      requestAll: 'Request payment ({n})',
+    },
   },
 };

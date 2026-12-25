@@ -15,6 +15,7 @@ import type {
   File,
   MessageDelivery,
   Payment,
+  PaymentRequest,
   PrivacyNoticeVersion,
   Registration,
   Room,
@@ -26,6 +27,7 @@ export interface RegistrationExportData {
     bed: (Bed & { room: Room }) | null;
     files: File[];
     payments: Payment[];
+    paymentRequests: PaymentRequest[];
     deliveries: MessageDelivery[];
     choreAssignmentMembers: (ChoreAssignmentMember & {
       choreAssignment: ChoreAssignment & { chore: Chore };
@@ -169,6 +171,22 @@ export function buildRegistrationExport(
         payerName: payment.payerName,
         note: payment.note,
         createdAt: payment.createdAt,
+      })),
+      requests: registration.paymentRequests.map((request, index, all) => ({
+        requestedAt: request.requestedAt,
+        dueOn: request.dueOn,
+        // What was asked to be paid in total by then, earlier deposits
+        // included; null asked for everything that was open.
+        depositsInTotal:
+          request.amount === null
+            ? null
+            : money(
+                all
+                  .slice(0, index + 1)
+                  .reduce((sum, { amount }) => sum + (amount ?? 0), 0),
+              ),
+        reminderCount: request.reminderCount,
+        remindedAt: request.remindedAt,
       })),
     },
     room: registration.bed

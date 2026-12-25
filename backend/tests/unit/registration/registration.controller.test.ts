@@ -6,6 +6,7 @@ import type { Event, Prisma } from '#generated/prisma/client.js';
 import { RegistrationService } from '#app/registration/registration.service';
 import { RealtimeService } from '#core/realtime/RealtimeService';
 import { FileService } from '#app/file/file.service';
+import { PaymentRequestService } from '#app/paymentRequest/payment-request.service';
 import { RegistrationController } from '#app/registration/registration.controller';
 import { RegistrationResource } from '#app/registration/registration.resource';
 import { RegistrationNotifyMessage } from '#app/registration/messages/notify.mail';
@@ -41,11 +42,13 @@ vi.mock('#app/registration/messages/waitlisted.mail', () => ({
 const registrationService = mock<RegistrationService>();
 const realtimeService = mock<RealtimeService>();
 const fileService = mock<FileService>();
+const paymentRequestService = mock<PaymentRequestService>();
 
 const controller = new RegistrationController(
   registrationService,
   realtimeService,
   fileService,
+  paymentRequestService,
 );
 
 // A real form and the variables `setVariables` reads, so the update path can
@@ -194,6 +197,11 @@ describe('RegistrationController.store', () => {
     expect(RegistrationConfirmedMessage.enqueueFor).toHaveBeenCalledWith(
       event,
       registration,
+      { paymentDue: undefined },
+    );
+    expect(paymentRequestService.requestOnAcceptance).toHaveBeenCalledWith(
+      event,
+      registration.id,
     );
     expect(RegistrationWaitlistedMessage.enqueueFor).not.toHaveBeenCalled();
     expect(RegistrationSubmittedMessage.enqueueFor).not.toHaveBeenCalled();
@@ -266,6 +274,11 @@ describe('RegistrationController.update', () => {
     expect(RegistrationAcceptedMessage.enqueueFor).toHaveBeenCalledWith(
       event,
       registration,
+      { paymentDue: undefined },
+    );
+    expect(paymentRequestService.requestOnAcceptance).toHaveBeenCalledWith(
+      event,
+      registration.id,
     );
     expect(RegistrationConfirmedMessage.enqueueFor).not.toHaveBeenCalled();
     expect(realtimeService.emit).toHaveBeenCalledWith(
@@ -293,6 +306,11 @@ describe('RegistrationController.update', () => {
     expect(RegistrationConfirmedMessage.enqueueFor).toHaveBeenCalledWith(
       event,
       registration,
+      { paymentDue: undefined },
+    );
+    expect(paymentRequestService.requestOnAcceptance).toHaveBeenCalledWith(
+      event,
+      registration.id,
     );
     expect(RegistrationAcceptedMessage.enqueueFor).not.toHaveBeenCalled();
   });

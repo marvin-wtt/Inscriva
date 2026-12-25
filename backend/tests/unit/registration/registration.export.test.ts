@@ -12,6 +12,7 @@ import type {
   File,
   MessageDelivery,
   Payment,
+  PaymentRequest,
 } from '#generated/prisma/client';
 
 beforeAll(async () => {
@@ -56,6 +57,7 @@ function exportData(
       bed: null,
       files: [],
       payments: [],
+      paymentRequests: [],
       deliveries: [],
       choreAssignmentMembers: [],
       organizationPrivacyNotice: null,
@@ -83,7 +85,11 @@ function json(entries: RegistrationExportEntry[]) {
   }
   return JSON.parse(entry.content) as Record<string, unknown> & {
     answers: { displayValue: unknown }[];
-    payment: { quotedAmount: number; payments: { amount: number }[] };
+    payment: {
+      quotedAmount: number;
+      payments: { amount: number }[];
+      requests: unknown[];
+    };
     history: Record<string, unknown>[];
     customData: unknown;
   };
@@ -121,6 +127,43 @@ describe('buildRegistrationExport', () => {
     expect(data.customData).toEqual({ note: 'vegetarian' });
     expect(data.payment.quotedAmount).toBe(125.5);
     expect(data.payment.payments[0]?.amount).toBe(50);
+  });
+
+  it('includes the requests to pay and their reminders', () => {
+    const requestedAt = new Date('2026-06-01T10:00:00Z');
+    const request = (overrides: Partial<PaymentRequest>) =>
+      ({
+        requestedAt,
+        dueOn: '2026-06-15',
+        reminderCount: 0,
+        remindedAt: null,
+        ...overrides,
+      }) as PaymentRequest;
+    const data = json(
+      buildRegistrationExport(
+        event,
+        exportData({
+          paymentRequests: [
+            request({ amount: 5000, reminderCount: 2 }),
+            request({ amount: 3000 }),
+            request({ amount: null }),
+          ],
+        }),
+        [],
+      ),
+    );
+
+    expect(data.payment.requests).toEqual([
+      {
+        requestedAt: requestedAt.toISOString(),
+        dueOn: '2026-06-15',
+        depositsInTotal: 50,
+        reminderCount: 2,
+        remindedAt: null,
+      },
+      expect.objectContaining({ depositsInTotal: 80 }),
+      expect.objectContaining({ depositsInTotal: null }),
+    ]);
   });
 
   it('puts uploads in files/ and names them in the file answers', () => {
