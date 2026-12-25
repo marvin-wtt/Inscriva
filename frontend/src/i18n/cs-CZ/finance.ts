@@ -386,6 +386,10 @@ export default {
       resendTitle: 'Odeslat výzvu znovu',
       resendMessage:
         'Odeslat znovu e-mail „Platba vyžádána“ na {amount}? Splatnost zůstává stejná.',
+      copyLink: 'Kopírovat odkaz na platbu',
+      linkCopied:
+        'Odkaz na platbu zkopírován. Stránku může otevřít každý, kdo má odkaz.',
+      linkFailed: 'Odkaz na platbu se nepodařilo zkopírovat',
       remindTitle: 'Odeslat upomínku',
       remindMessage:
         'Odeslat nyní e-mail „Upomínka platby“ na {amount}? Započítá se do limitu upomínek.',

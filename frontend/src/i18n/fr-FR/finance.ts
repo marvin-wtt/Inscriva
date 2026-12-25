@@ -389,6 +389,10 @@ export default {
       resendTitle: 'Renvoyer la demande',
       resendMessage:
         'Renvoyer l’e-mail « Paiement demandé » pour {amount} ? L’échéance reste la même.',
+      copyLink: 'Copier le lien de paiement',
+      linkCopied:
+        'Lien de paiement copié. Toute personne disposant du lien peut ouvrir la page.',
+      linkFailed: 'Échec de la copie du lien de paiement',
       remindTitle: 'Envoyer un rappel',
       remindMessage:
         'Envoyer maintenant l’e-mail « Rappel de paiement » pour {amount} ? Il compte dans la limite de rappels.',

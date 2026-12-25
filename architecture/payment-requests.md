@@ -247,9 +247,11 @@ In the fees view, for one registration or a selection:
   mails, and is refused when nothing is open any more.
 - **Send reminder** sends `payment_reminder` now and counts it. Only once
   overdue, as the mail says.
+- **Copy payment link** of an open request, to pass on another way than by mail.
+  Fetched on its own, never part of the fees: more roles read those.
 - **Change due date**.
 
-All four need the new permission `event.payments.request` (`DIRECTOR`,
+All five need the new permission `event.payments.request` (`DIRECTOR`,
 `TREASURER`), which also covers the settings. The treasurer can already see the
 contact email in the [fees projection](payments.md#treasurers-view), so mailing
 about a payment stays within what that role sees. The permission is added with

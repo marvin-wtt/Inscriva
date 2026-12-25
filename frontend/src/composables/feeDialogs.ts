@@ -13,6 +13,8 @@ import { requestedOpen } from '@inscriva/common/domain/payment';
 import { useFeeStore } from '@/stores/fee-store';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { useMessageTemplateService } from '@/services/MessageTemplateService';
+import { usePaymentService } from '@/services/PaymentService';
+import { copyPending } from '@/utils/clipboard';
 import { usePermissions } from '@/composables/permissions';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useRouteKey } from '@/composables/routeKey';
@@ -22,6 +24,7 @@ import { hasTemplateForTrigger } from '@/utils/messageTemplates';
 export function useFeeDialogs() {
   const quasar = useQuasar();
   const messageTemplateService = useMessageTemplateService();
+  const paymentService = usePaymentService();
   const { can } = usePermissions();
   const financeStore = useFinanceStore();
   const eventKey = useRouteKey('eventId');
@@ -114,6 +117,26 @@ export function useFeeDialogs() {
     confirmMail(fee, 'resend', () => feeStore.resendRequest(fee.id));
   }
 
+  /** To pass the payment page on another way than by mail. */
+  async function copyLink(fee: RegistrationFee) {
+    const eventId = eventKey();
+    if (!eventId) {
+      return;
+    }
+    try {
+      await copyPending(paymentService.fetchPaymentLink(eventId, fee.id));
+      quasar.notify({
+        type: 'positive',
+        message: t('finance.fee.request.linkCopied'),
+      });
+    } catch {
+      quasar.notify({
+        type: 'negative',
+        message: t('finance.fee.request.linkFailed'),
+      });
+    }
+  }
+
   function confirmMail(
     fee: RegistrationFee,
     kind: 'remind' | 'resend',
@@ -148,6 +171,7 @@ export function useFeeDialogs() {
     dueDate,
     remind,
     resend,
+    copyLink,
     details,
     record,
     refund,

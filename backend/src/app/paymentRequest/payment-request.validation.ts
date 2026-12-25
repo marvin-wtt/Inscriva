@@ -66,6 +66,8 @@ const remind = z.object({ params: registrationParams });
 
 const resend = z.object({ params: registrationParams });
 
+const showLink = z.object({ params: registrationParams });
+
 const updateDueDate = z.object({
   params: registrationParams,
   body: z.object({
@@ -84,5 +86,6 @@ export default {
   store,
   remind,
   resend,
+  showLink,
   updateDueDate,
 };

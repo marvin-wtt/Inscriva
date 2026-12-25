@@ -56,6 +56,11 @@ export class PaymentRequestRouter extends ModuleRouter {
       mayRequest,
       action('resend'),
     );
+    this.router.get(
+      '/registrations/:registrationId/link',
+      mayRequest,
+      action('showLink'),
+    );
     this.router.put(
       '/registrations/:registrationId/due-date',
       guard(hasEventPermission('event.payments.request')),

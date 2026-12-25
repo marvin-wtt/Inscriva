@@ -389,6 +389,13 @@ const menu = computed<ResponsiveMenuItem[]>(() => {
       onClick: () => dialogs.remind(fee.value),
     },
     {
+      label: t('finance.fee.request.copyLink'),
+      icon: 'link',
+      hidden: !requests || state.open === 0 || fee.value.status !== 'ACCEPTED',
+      disable: feeRequest.unverified.value,
+      onClick: () => void dialogs.copyLink(fee.value),
+    },
+    {
       label: t('finance.fee.request.dueDate'),
       icon: 'event',
       hidden: !requests || state.open === 0,

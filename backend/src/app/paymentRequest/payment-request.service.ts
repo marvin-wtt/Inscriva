@@ -505,6 +505,25 @@ export class PaymentRequestService extends BaseService {
     };
   }
 
+  /** The open request's payment link, to pass on another way than by mail. */
+  async getPaymentLink(event: Event, registrationId: string): Promise<string> {
+    assertNotPurged(event);
+    const registration = await this.registrationOrFail(
+      event.id,
+      registrationId,
+    );
+    const current = registration.paymentRequests.at(-1);
+    const open = requestedOpen(
+      registration.paymentRequests,
+      balanceOf(event, registration),
+    );
+    if (!current || open === 0 || registration.status !== 'ACCEPTED') {
+      throw new ApiError(httpStatus.CONFLICT, 'No payment request is open.');
+    }
+
+    return this.payUrl(current);
+  }
+
   /** The page a mail about this request links to. */
   private payUrl(request: Pick<PaymentRequest, 'id'>): string {
     return generateWebUrl('payment', {

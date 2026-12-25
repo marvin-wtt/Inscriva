@@ -535,6 +535,28 @@ describe('payment requests', () => {
       await page(link).expect(404);
     });
 
+    it('is handed to those who may request, while something is open', async () => {
+      const { event, token, registration } = await setup();
+      const get = (auth: string) =>
+        request()
+          .get(`${url(event)}/registrations/${registration.id}/link`)
+          .auth(auth, { type: 'bearer' });
+      await get(token).expect(409);
+      await ask(event, token, [registration]).expect(201);
+
+      const { body } = await get(token).expect(200);
+      expect((body as { data: { url: string } }).data.url).toContain(
+        `/pay/${linkIn(sentMail())}`,
+      );
+      await get(await addManager(event, 'VIEWER')).expect(403);
+
+      await prisma.registration.update({
+        where: { id: registration.id },
+        data: { amountDueOverride: 0 },
+      });
+      await get(token).expect(409);
+    });
+
     it('outlives archiving, not the purge of the registration data', async () => {
       const { event, token, registration } = await setup();
       await ask(event, token, [registration]).expect(201);

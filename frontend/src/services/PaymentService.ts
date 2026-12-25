@@ -174,6 +174,18 @@ export function usePaymentService() {
     );
   }
 
+  /** The open request's payment link. */
+  async function fetchPaymentLink(
+    eventId: string,
+    registrationId: string,
+  ): Promise<string> {
+    const response = await api.get(
+      `events/${eventId}/payment-requests/registrations/${registrationId}/link/`,
+    );
+
+    return response?.data?.data?.url;
+  }
+
   async function updatePaymentDueDate(
     eventId: string,
     registrationId: string,
@@ -201,6 +213,7 @@ export function usePaymentService() {
     requestPayment,
     sendPaymentReminder,
     resendPaymentRequest,
+    fetchPaymentLink,
     updatePaymentDueDate,
     fetchRegistrationFees,
     fetchRegistrationFee,

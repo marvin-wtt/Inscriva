@@ -91,6 +91,21 @@ export class PaymentRequestController extends BaseController {
     res.status(httpStatus.NO_CONTENT).send();
   }
 
+  /** Kept out of the fees, which more roles read: the link needs no account. */
+  async showLink(req: Request, res: Response) {
+    const {
+      params: { registrationId },
+    } = await req.validate(validator.showLink);
+    const event = req.modelOrFail('event');
+
+    const url = await this.paymentRequestService.getPaymentLink(
+      event,
+      registrationId,
+    );
+
+    res.set('Cache-Control', 'no-store').json({ data: { url } });
+  }
+
   async updateDueDate(req: Request, res: Response) {
     const {
       params: { registrationId },
