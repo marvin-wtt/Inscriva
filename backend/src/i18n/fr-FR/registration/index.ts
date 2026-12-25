@@ -8,6 +8,16 @@ export default {
       file: 'fichier mis à jour',
       sensitive: 'modifié',
     },
+    payment: {
+      payPage: 'Ouvrir la page de paiement',
+      bankTransfer: 'Virement bancaire',
+      holder: 'Titulaire du compte',
+      iban: 'IBAN',
+      bic: 'BIC',
+      amount: 'Montant',
+      reference: 'Référence',
+      cash: 'Paiement de {{amount}} en espèces sur place, référence {{reference}}.',
+    },
     managerNotification: {
       accepted: {
         subject: 'Nouvelle inscription | {{ event.name }}',

@@ -75,7 +75,7 @@
           #filters
         >
           <filter-chip
-            v-for="value in FEE_FILTERS"
+            v-for="value in filters"
             :key="value"
             :active="filter === value"
             clickable
@@ -97,7 +97,7 @@
           </div>
           <div class="row fee-chips">
             <filter-chip
-              v-for="value in FEE_FILTERS"
+              v-for="value in filters"
               :key="value"
               :active="filter === value"
               clickable
@@ -108,6 +108,31 @@
           </div>
         </div>
       </bottom-sheet>
+
+      <!-- Whatever the filter: everyone not asked yet, narrowed by the search. -->
+      <div
+        v-if="canRequest && toRequest.length > 0"
+        class="row items-center no-wrap fee-bulk rounded-lg q-pa-sm q-pl-md"
+        data-test="fee-request-bulk"
+      >
+        <span class="col text-body2 text-on-surface-variant">
+          {{
+            feeRequest.unverified.value
+              ? t('finance.fee.request.unverified')
+              : t('bulkHint')
+          }}
+        </span>
+        <m-btn
+          :label="t('finance.fee.request.requestAll', { n: toRequest.length })"
+          icon="request_quote"
+          rounded
+          unelevated
+          color="primary"
+          :disable="feeRequest.unverified.value"
+          data-test="fee-request-all"
+          @click="dialogs.request(toRequest, true)"
+        />
+      </div>
 
       <div
         v-if="shown.length === 0"
@@ -141,6 +166,20 @@
             >
               <span class="text-amount">{{ fee.reference }}</span>
               <payment-status-chip :status="fee.balance.status" />
+            </q-item-label>
+            <q-item-label
+              v-if="requestLine(fee)"
+              caption
+              :class="
+                feeRequest.state(fee).overdue ||
+                feeRequest.state(fee).current?.bounced ||
+                feeRequest.lacksOptions(fee)
+                  ? 'text-warning'
+                  : undefined
+              "
+              data-test="fee-request-state"
+            >
+              {{ requestLine(fee) }}
             </q-item-label>
           </q-item-section>
           <q-item-section side>
@@ -217,6 +256,7 @@ import FinanceHeadline from '@/components/event/finances/FinanceHeadline.vue';
 import FinanceTabLayout from '@/components/event/finances/FinanceTabLayout.vue';
 import PaymentStatusChip from '@/components/event/finances/fees/PaymentStatusChip.vue';
 import { useFeeDialogs } from '@/composables/feeDialogs';
+import { useFeeRequest } from '@/composables/feeRequest';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { usePermissions } from '@/composables/permissions';
 import { useRouteQueryParams } from '@/composables/useRouteQueryParams';
@@ -248,9 +288,12 @@ const { getEnumQueryParam, getStringQueryParam, setQueryParams } =
 const eventStore = useEventDetailsStore();
 const feeStore = useFeeStore();
 const dialogs = useFeeDialogs();
+const feeRequest = useFeeRequest();
+const canRequest = feeRequest.canRequest;
 
 // Started here, not awaited: the store flags itself loading first.
 void feeStore.fetchData();
+void feeStore.fetchCollection();
 
 const loading = computed(() => feeStore.isLoading);
 const wide = computed(() => quasar.screen.gt.xs);
@@ -333,22 +376,53 @@ const counts = computed(
     Object.fromEntries(
       FEE_FILTERS.map((value) => [
         value,
-        inGroup.value.filter((fee) => matchesFeeFilter(fee, value)).length,
+        inGroup.value.filter((fee) =>
+          matchesFeeFilter(fee, value, feeRequest.today.value),
+        ).length,
       ]),
     ) as Record<FeeFilter, number>,
+);
+
+// Rare, and only then worth a chip.
+const filters = computed(() =>
+  FEE_FILTERS.filter(
+    (value) =>
+      value !== 'bounced' ||
+      counts.value.bounced > 0 ||
+      filter.value === 'bounced',
+  ),
 );
 
 const shown = computed(() =>
   sortFees(
     inGroup.value.filter(
       (fee) =>
-        matchesFeeFilter(fee, filter.value) &&
+        matchesFeeFilter(fee, filter.value, feeRequest.today.value) &&
         matchesFeeSearch(fee, search.value ?? ''),
     ),
     sort.value,
     descending.value,
   ),
 );
+
+const toRequest = computed(() =>
+  inGroup.value.filter(
+    (fee) =>
+      matchesFeeFilter(fee, 'notRequested', feeRequest.today.value) &&
+      matchesFeeSearch(fee, search.value ?? ''),
+  ),
+);
+
+// Missing payment details matter once someone means to ask: never a nag for
+// events that collect another way.
+function requestLine(fee: RegistrationFee): string | null {
+  return (
+    feeRequest.describe(fee) ??
+    (filter.value === 'notRequested' && feeRequest.lacksOptions(fee)
+      ? t('finance.fee.request.noOptions')
+      : null)
+  );
+}
 
 // What still needs doing for this registration, if anything.
 function sideAmount(fee: RegistrationFee): string {
@@ -389,6 +463,11 @@ function refunded(payment: Payment): number {
   gap: 8px;
 }
 
+.fee-bulk {
+  gap: 8px;
+  background: var(--md3-secondary-container);
+}
+
 .fee-list {
   overflow: hidden;
   background: var(--md3-surface-container);
@@ -396,6 +475,7 @@ function refunded(payment: Payment): number {
 </style>
 
 <i18n lang="yaml" locale="en">
+bulkHint: 'Registrations that owe more than they were asked for so far.'
 headline:
   received: 'Fees received'
   ofExpected: 'of {amount} expected'
@@ -409,6 +489,9 @@ otherCurrency: 'also {received} received, {outstanding} open'
 search: 'Name or transfer reference'
 filter:
   owing: 'Owing ({count})'
+  notRequested: 'Not requested ({count})'
+  overdue: 'Overdue ({count})'
+  bounced: 'Email bounced ({count})'
   overpaid: 'Overpaid ({count})'
   paid: 'Paid ({count})'
   all: 'All ({count})'
@@ -421,6 +504,7 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="de">
+bulkHint: 'Anmeldungen, bei denen mehr offen ist, als bisher angefordert wurde.'
 headline:
   received: 'Beiträge eingegangen'
   ofExpected: 'von {amount} erwartet'
@@ -434,6 +518,9 @@ otherCurrency: 'dazu {received} eingegangen, {outstanding} offen'
 search: 'Name oder Verwendungszweck'
 filter:
   owing: 'Offen ({count})'
+  notRequested: 'Nicht angefordert ({count})'
+  overdue: 'Überfällig ({count})'
+  bounced: 'E-Mail unzustellbar ({count})'
   overpaid: 'Überzahlt ({count})'
   paid: 'Bezahlt ({count})'
   all: 'Alle ({count})'
@@ -446,6 +533,7 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+bulkHint: 'Inscriptions qui doivent plus que ce qui leur a été demandé jusqu’ici.'
 headline:
   received: 'Frais reçus'
   ofExpected: 'sur {amount} attendus'
@@ -459,6 +547,9 @@ otherCurrency: 'plus {received} reçus, {outstanding} en attente'
 search: 'Nom ou référence du virement'
 filter:
   owing: 'À payer ({count})'
+  notRequested: 'Non demandé ({count})'
+  overdue: 'En retard ({count})'
+  bounced: 'E-mail non distribué ({count})'
   overpaid: 'Trop payé ({count})'
   paid: 'Payé ({count})'
   all: 'Tous ({count})'
@@ -471,6 +562,7 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+bulkHint: 'Zgłoszenia, które zalegają więcej, niż dotąd poproszono.'
 headline:
   received: 'Wpłacone opłaty'
   ofExpected: 'z oczekiwanych {amount}'
@@ -484,6 +576,9 @@ otherCurrency: 'oraz {received} wpłynęło, {outstanding} do zapłaty'
 search: 'Imię i nazwisko lub tytuł przelewu'
 filter:
   owing: 'Do zapłaty ({count})'
+  notRequested: 'Bez prośby ({count})'
+  overdue: 'Zaległe ({count})'
+  bounced: 'E-mail niedostarczony ({count})'
   overpaid: 'Nadpłacone ({count})'
   paid: 'Zapłacone ({count})'
   all: 'Wszystkie ({count})'
@@ -496,19 +591,23 @@ settlement:
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+bulkHint: 'Registrace, které dluží víc, než bylo dosud vyžádáno.'
 headline:
   received: 'Přijaté poplatky'
   ofExpected: 'z očekávaných {amount}'
 filters: 'Filtry'
 sort:
   name: 'Jméno'
-  reference: 'Variabilní symbol'
+  reference: 'Zpráva pro příjemce'
   created: 'Datum přihlášení'
   outstanding: 'Dluh'
 otherCurrency: 'navíc {received} přijato, {outstanding} neuhrazeno'
-search: 'Jméno nebo reference platby'
+search: 'Jméno nebo zpráva pro příjemce'
 filter:
   owing: 'Dluží ({count})'
+  notRequested: 'Nevyžádáno ({count})'
+  overdue: 'Po splatnosti ({count})'
+  bounced: 'E-mail nedoručen ({count})'
   overpaid: 'Přeplaceno ({count})'
   paid: 'Zaplaceno ({count})'
   all: 'Vše ({count})'

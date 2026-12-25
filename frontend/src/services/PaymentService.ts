@@ -6,6 +6,11 @@ import type {
   PaymentRefundCreateData,
   PaymentFundMoveData,
   PaymentUpdateData,
+  PaymentCollection,
+  PaymentCollectionUpdateData,
+  PaymentPage,
+  PaymentRequestCreateData,
+  PaymentRequestResult,
   RegistrationFee,
 } from '@inscriva/common/entities';
 import { api } from '@/services/api';
@@ -116,7 +121,100 @@ export function usePaymentService() {
     return response?.data?.data;
   }
 
+  async function fetchPaymentCollection(
+    eventId: string,
+  ): Promise<PaymentCollection> {
+    const response = await api.get(
+      `events/${eventId}/payment-requests/collection/`,
+    );
+
+    return response?.data?.data;
+  }
+
+  async function updatePaymentCollection(
+    eventId: string,
+    data: PaymentCollectionUpdateData,
+  ): Promise<PaymentCollection> {
+    const response = await api.patch(
+      `events/${eventId}/payment-requests/collection/`,
+      data,
+    );
+
+    return response?.data?.data;
+  }
+
+  async function requestPayment(
+    eventId: string,
+    data: PaymentRequestCreateData,
+  ): Promise<PaymentRequestResult> {
+    const response = await api.post(
+      `events/${eventId}/payment-requests/`,
+      data,
+    );
+
+    return response?.data?.data;
+  }
+
+  async function sendPaymentReminder(
+    eventId: string,
+    registrationId: string,
+  ): Promise<void> {
+    await api.post(
+      `events/${eventId}/payment-requests/registrations/${registrationId}/reminders/`,
+    );
+  }
+
+  /** Mails the current request once more; it stays as it is. */
+  async function resendPaymentRequest(
+    eventId: string,
+    registrationId: string,
+  ): Promise<void> {
+    await api.post(
+      `events/${eventId}/payment-requests/registrations/${registrationId}/resend/`,
+    );
+  }
+
+  /** The open request's payment link. */
+  async function fetchPaymentLink(
+    eventId: string,
+    registrationId: string,
+  ): Promise<string> {
+    const response = await api.get(
+      `events/${eventId}/payment-requests/registrations/${registrationId}/link/`,
+    );
+
+    return response?.data?.data?.url;
+  }
+
+  async function updatePaymentDueDate(
+    eventId: string,
+    registrationId: string,
+    dueOn: string,
+  ): Promise<void> {
+    await api.put(
+      `events/${eventId}/payment-requests/registrations/${registrationId}/due-date/`,
+      { dueOn },
+    );
+  }
+
+  /** What a payment link shows; needs no account. */
+  async function fetchPaymentPage(token: string): Promise<PaymentPage> {
+    const response = await api.get(
+      `payment-pages/${encodeURIComponent(token)}/`,
+    );
+
+    return response?.data?.data;
+  }
+
   return {
+    fetchPaymentPage,
+    fetchPaymentCollection,
+    updatePaymentCollection,
+    requestPayment,
+    sendPaymentReminder,
+    resendPaymentRequest,
+    fetchPaymentLink,
+    updatePaymentDueDate,
     fetchRegistrationFees,
     fetchRegistrationFee,
     fetchOrphanedPayments,

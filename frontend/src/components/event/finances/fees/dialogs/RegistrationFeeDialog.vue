@@ -72,6 +72,25 @@
             :value="`−${money(fee.amountDue.reductions, currency)}`"
           />
           <detail-row
+            v-if="requestText"
+            icon="mark_email_read"
+            :label="t('request')"
+            :value="requestText"
+            :warn="requestState.overdue || requestState.bounced"
+            wrap
+            data-test="fee-request-state"
+          />
+          <!-- Asked more than once, such as a deposit and then the rest. -->
+          <detail-row
+            v-for="request in requestHistory"
+            :key="request.id"
+            icon="history"
+            :label="request.label"
+            :value="request.text"
+            wrap
+            data-test="fee-request-history"
+          />
+          <detail-row
             v-if="fee.status !== 'ACCEPTED'"
             icon="info"
             :label="t('status')"
@@ -230,6 +249,7 @@ import DetailRow from '@/components/event/finances/DetailRow.vue';
 import FinanceHero from '@/components/event/finances/FinanceHero.vue';
 import PaymentStatusChip from '@/components/event/finances/fees/PaymentStatusChip.vue';
 import { useFeeDialogs } from '@/composables/feeDialogs';
+import { useFeeRequest } from '@/composables/feeRequest';
 import { useFinanceFormat } from '@/composables/financeFormat';
 import { usePermissions } from '@/composables/permissions';
 import { useFeeStore } from '@/stores/fee-store';
@@ -258,9 +278,13 @@ const { money, fundName } = useFinanceFormat();
 const { can } = usePermissions();
 const feeStore = useFeeStore();
 const dialogs = useFeeDialogs();
+const feeRequest = useFeeRequest();
 const fundStore = useFundStore();
 // Opened from a registration too, where the funds aren't loaded yet.
 void fundStore.fetchData({ transfers: false });
+if (!feeStore.collection) {
+  void feeStore.fetchCollection();
+}
 
 const current = computed(() => feeStore.byId.get(opened.id) ?? null);
 const fee = computed(() => current.value ?? opened);
@@ -300,17 +324,87 @@ const amountDueText = computed(() => {
   return due === null ? t('noAmountDue') : money(due, currency.value);
 });
 
-const menu = computed<ResponsiveMenuItem[]>(() =>
-  can('event.payments.adjust')
-    ? [
-        {
-          label: t('setAmountDue'),
-          icon: 'price_change',
-          onClick: () => dialogs.amountDue(fee.value),
-        },
-      ]
-    : [],
-);
+const requestState = computed(() => feeRequest.state(fee.value));
+const requestText = computed(() => {
+  const text = feeRequest.describe(fee.value);
+  if (text) {
+    return text;
+  }
+  return requestState.value.unrequested && !requestState.value.current
+    ? t('finance.fee.request.none')
+    : null;
+});
+
+/** Every request, the latest first, once there is more than the current one. */
+const requestHistory = computed(() => {
+  const { requests } = fee.value;
+  return requests.length < 2
+    ? []
+    : requests.toReversed().map((request) => ({
+        id: request.id,
+        label: t(request.amount === null ? 'askedAll' : 'askedDeposit'),
+        text: [
+          t('askedOn', {
+            date: d(new Date(request.requestedAt), 'date'),
+            due: d(parseLocalDate(request.dueOn), 'date'),
+          }),
+          request.reminderCount > 0
+            ? t('finance.fee.request.reminded', { n: request.reminderCount })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      }));
+});
+
+const menu = computed<ResponsiveMenuItem[]>(() => {
+  const requests = feeRequest.canRequest.value;
+  const state = requestState.value;
+  return [
+    {
+      label: t('finance.fee.request.request'),
+      icon: 'request_quote',
+      hidden: !requests || !state.unrequested,
+      disable: feeRequest.unverified.value,
+      onClick: () => dialogs.request([fee.value]),
+    },
+    {
+      label: t('finance.fee.request.resend'),
+      icon: 'forward_to_inbox',
+      // Once overdue, the reminder takes its place.
+      hidden: !requests || state.open === 0 || state.overdue,
+      disable: feeRequest.unverified.value,
+      onClick: () => dialogs.resend(fee.value),
+    },
+    {
+      label: t('finance.fee.request.remind'),
+      icon: 'notifications_active',
+      // Its mail says the payment is late.
+      hidden: !requests || !state.overdue,
+      disable: feeRequest.unverified.value,
+      onClick: () => dialogs.remind(fee.value),
+    },
+    {
+      label: t('finance.fee.request.copyLink'),
+      icon: 'link',
+      hidden: !requests || state.open === 0,
+      disable: feeRequest.unverified.value,
+      onClick: () => void dialogs.copyLink(fee.value),
+    },
+    {
+      label: t('finance.fee.request.dueDate'),
+      icon: 'event',
+      hidden: !requests || state.open === 0,
+      onClick: () => dialogs.dueDate(fee.value),
+    },
+    {
+      label: t('setAmountDue'),
+      icon: 'price_change',
+      hidden: !can('event.payments.adjust'),
+      onClick: () => dialogs.amountDue(fee.value),
+    },
+  ].filter((item) => !item.hidden);
+});
 
 function paymentMenu(payment: Payment): ResponsiveMenuItem[] {
   return [
@@ -409,6 +503,10 @@ async function copyReference() {
 </style>
 
 <i18n lang="yaml" locale="en">
+request: 'Payment request'
+askedDeposit: 'Deposit requested'
+askedAll: 'Full amount requested'
+askedOn: '{date}, due {due}'
 changeFund: 'Change fund'
 actions: 'Actions'
 reference: 'Transfer reference'
@@ -443,6 +541,10 @@ deleteRefundMessage: 'Only for a refund recorded by mistake: {amount} counts as 
 </i18n>
 
 <i18n lang="yaml" locale="de">
+request: 'Zahlungsaufforderung'
+askedDeposit: 'Anzahlung angefordert'
+askedAll: 'Gesamter Betrag angefordert'
+askedOn: '{date}, fällig am {due}'
 changeFund: 'Kasse ändern'
 actions: 'Aktionen'
 reference: 'Verwendungszweck'
@@ -477,6 +579,10 @@ deleteRefundMessage: 'Nur für eine versehentlich erfasste Erstattung: {amount} 
 </i18n>
 
 <i18n lang="yaml" locale="fr">
+request: 'Demande de paiement'
+askedDeposit: 'Acompte demandé'
+askedAll: 'Montant total demandé'
+askedOn: '{date}, échéance le {due}'
 changeFund: 'Changer de caisse'
 actions: 'Actions'
 reference: 'Référence du virement'
@@ -511,6 +617,10 @@ deleteRefundMessage: 'Seulement pour un remboursement saisi par erreur : {amount
 </i18n>
 
 <i18n lang="yaml" locale="pl">
+request: 'Prośba o płatność'
+askedDeposit: 'Poproszono o zaliczkę'
+askedAll: 'Poproszono o całą kwotę'
+askedOn: '{date}, termin {due}'
 changeFund: 'Zmień kasę'
 actions: 'Akcje'
 reference: 'Tytuł przelewu'
@@ -545,10 +655,14 @@ deleteRefundMessage: 'Tylko dla zwrotu zapisanego przez pomyłkę: {amount} znó
 </i18n>
 
 <i18n lang="yaml" locale="cs">
+request: 'Výzva k platbě'
+askedDeposit: 'Vyžádána záloha'
+askedAll: 'Vyžádána celá částka'
+askedOn: '{date}, splatné {due}'
 changeFund: 'Změnit pokladnu'
 actions: 'Akce'
-reference: 'Reference platby'
-copied: 'Reference zkopírována'
+reference: 'Zpráva pro příjemce'
+copied: 'Zpráva pro příjemce zkopírována'
 amountDue: 'Dlužná částka'
 noAmountDue: 'Nestanovena'
 adjusted: 'Stanoveno ručně'

@@ -370,5 +370,34 @@ export default {
       CASH: 'Espèces',
       OTHER: 'Autre',
     },
+    request: {
+      none: 'Pas encore demandé',
+      noOptions: 'aucune coordonnée de paiement',
+      requested: 'Demandé, échéance le {due}',
+      deposit: 'Acompte de {amount} demandé, échéance le {due}',
+      rest: 'Acompte payé, solde non demandé',
+      raised: 'Montant augmenté, solde non demandé',
+      unverified:
+        'Votre organisation n’est pas encore vérifiée : aucun e-mail de paiement n’est envoyé.',
+      overdue: 'En retard depuis le {due}',
+      reminded: '{n} rappel(s)',
+      bounced: 'e-mail non distribué',
+      request: 'Demander le paiement',
+      remind: 'Envoyer un rappel',
+      dueDate: 'Modifier l’échéance',
+      resend: 'Renvoyer la demande',
+      resendMessage:
+        'Renvoyer l’e-mail « Paiement demandé » pour {amount} ? L’échéance reste la même.',
+      copyLink: 'Copier le lien de paiement',
+      linkCopied:
+        'Lien de paiement copié. Toute personne disposant du lien peut ouvrir la page.',
+      linkFailed: 'Échec de la copie du lien de paiement',
+      remindMessage:
+        'Envoyer maintenant l’e-mail « Rappel de paiement » pour {amount} ? Il compte dans la limite de rappels.',
+      send: 'Envoyer',
+      save: 'Enregistrer',
+      settings: 'Demandes de paiement',
+      requestAll: 'Demander le paiement ({n})',
+    },
   },
 };

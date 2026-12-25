@@ -7,6 +7,7 @@ import {
   feeTotals,
   feeTotalsByCurrency,
   feeTotalsByGroup,
+  feeRequestState,
   matchesFeeFilter,
   matchesFeeSearch,
   sortFees,
@@ -42,9 +43,21 @@ function fee(
       ...balance,
     },
     payments: [],
+    requests: [],
     ...data,
   };
 }
+
+const request = (dueOn: string, amount: number | null = null) => ({
+  id: `q-${dueOn}`,
+  amount,
+  dueOn,
+  requestedAt: '2027-01-01T00:00:00.000Z',
+  remindedAt: null,
+  reminderCount: 0,
+  askedTotal: null,
+  bounced: false,
+});
 
 describe('matchesFeeSearch', () => {
   it('finds a reference however it was typed', () => {
@@ -68,6 +81,62 @@ describe('matchesFeeFilter', () => {
 
   it('leaves out pending registrations without payments from all', () => {
     expect(matchesFeeFilter(fee({}, { status: 'PENDING' }), 'all')).toBe(false);
+  });
+
+  it('counts registrations owing more than was asked as not requested', () => {
+    expect(matchesFeeFilter(fee(), 'notRequested')).toBe(true);
+    expect(
+      matchesFeeFilter(
+        fee({}, { requests: [request('2027-01-15', 4000)] }),
+        'notRequested',
+      ),
+    ).toBe(true);
+    expect(
+      matchesFeeFilter(
+        fee({}, { requests: [request('2027-01-15')] }),
+        'notRequested',
+      ),
+    ).toBe(false);
+  });
+
+  it('finds requests past their due date with something open', () => {
+    const asked = fee({}, { requests: [request('2027-01-15')] });
+    expect(matchesFeeFilter(asked, 'overdue', '2027-01-16')).toBe(true);
+    expect(matchesFeeFilter(asked, 'overdue', '2027-01-15')).toBe(false);
+
+    const metDeposit = fee(
+      { amountPaid: 4000, outstanding: 16000, status: 'PARTIAL' },
+      { requests: [request('2027-01-15', 4000)] },
+    );
+    expect(matchesFeeFilter(metDeposit, 'overdue', '2027-02-01')).toBe(false);
+  });
+
+  it('finds bounced requests only while something is open', () => {
+    const bounced = { ...request('2027-01-15'), bounced: true };
+    expect(matchesFeeFilter(fee({}, { requests: [bounced] }), 'bounced')).toBe(
+      true,
+    );
+    expect(
+      matchesFeeFilter(
+        fee(
+          { amountPaid: 20000, outstanding: 0, status: 'PAID' },
+          { requests: [bounced] },
+        ),
+        'bounced',
+      ),
+    ).toBe(false);
+  });
+
+  it('has nothing open for a registration no longer accepted', () => {
+    const cancelled = fee(
+      {},
+      { status: 'WAITLISTED', requests: [request('2027-01-15')] },
+    );
+    expect(feeRequestState(cancelled, '2027-02-01')).toMatchObject({
+      open: 0,
+      overdue: false,
+      unrequested: false,
+    });
   });
 });
 

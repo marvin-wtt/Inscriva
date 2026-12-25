@@ -19,6 +19,8 @@ const AUTOMATED_EMAILS: readonly AutomatedEmail[] = [
   { trigger: 'registration_waitlist_accepted', icon: 'verified_user' },
   { trigger: 'registration_updated', icon: 'edit' },
   { trigger: 'registration_canceled', icon: 'cancel' },
+  { trigger: 'payment_requested', icon: 'request_quote' },
+  { trigger: 'payment_reminder', icon: 'notifications_active' },
   { trigger: 'payment_received', icon: 'o_payments' },
 ];
 

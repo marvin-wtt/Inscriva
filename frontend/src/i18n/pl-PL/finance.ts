@@ -368,5 +368,34 @@ export default {
       CASH: 'Gotówka',
       OTHER: 'Inne',
     },
+    request: {
+      none: 'Jeszcze nie poproszono',
+      noOptions: 'brak danych do płatności',
+      requested: 'Poproszono, termin {due}',
+      deposit: 'Poproszono o zaliczkę {amount}, termin {due}',
+      rest: 'Zaliczka zapłacona, reszty nie poproszono',
+      raised: 'Kwota zwiększona, reszty nie poproszono',
+      unverified:
+        'Twoja organizacja nie jest jeszcze zweryfikowana, więc e-maile o płatności nie są wysyłane.',
+      overdue: 'Zaległe od {due}',
+      reminded: 'przypomniano: {n}',
+      bounced: 'e-mail niedostarczony',
+      request: 'Poproś o płatność',
+      remind: 'Wyślij przypomnienie',
+      dueDate: 'Zmień termin',
+      resend: 'Wyślij prośbę ponownie',
+      resendMessage:
+        'Wysłać ponownie e-mail „Prośba o płatność” na {amount}? Termin pozostaje bez zmian.',
+      copyLink: 'Kopiuj link do płatności',
+      linkCopied:
+        'Skopiowano link do płatności. Każdy, kto ma link, może otworzyć stronę.',
+      linkFailed: 'Nie udało się skopiować linku do płatności',
+      remindMessage:
+        'Wysłać teraz e-mail „Przypomnienie o płatności” na {amount}? Liczy się do limitu przypomnień.',
+      send: 'Wyślij',
+      save: 'Zapisz',
+      settings: 'Prośby o płatność',
+      requestAll: 'Poproś o płatność ({n})',
+    },
   },
 };

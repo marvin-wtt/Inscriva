@@ -152,6 +152,7 @@ const allGroups = computed<SettingsGroup[]>(() => [
     items: [
       item('edit', 'edit'),
       item('form', 'feed'),
+      item('payments', 'payments'),
       item('navigation', 'visibility'),
     ],
   },
@@ -222,6 +223,9 @@ edit:
 form:
   label: 'Registration Form'
   description: 'Design and customize the registration form and theme.'
+payments:
+  label: 'Payments'
+  description: 'Bank details, payment requests and reminders.'
 navigation:
   label: 'Navigation'
   description: "Choose which features appear in this event's navigation and dashboard."
@@ -258,6 +262,9 @@ edit:
 form:
   label: 'Anmeldeformular'
   description: 'Gestalte und passe das Anmeldeformular und das Design an.'
+payments:
+  label: 'Zahlungen'
+  description: 'Bankverbindung, Zahlungsaufforderungen und Erinnerungen.'
 navigation:
   label: 'Navigation'
   description: 'Wähle aus, welche Funktionen in der Navigation und im Dashboard dieser Veranstaltung angezeigt werden.'
@@ -294,6 +301,9 @@ edit:
 form:
   label: "Formulaire d'inscription"
   description: "Concevez et personnalisez le formulaire d'inscription et le thème."
+payments:
+  label: 'Paiements'
+  description: 'Coordonnées bancaires, demandes de paiement et rappels.'
 navigation:
   label: 'Navigation'
   description: 'Choisissez les fonctionnalités affichées dans la navigation et le tableau de bord de cet événement.'
@@ -330,6 +340,9 @@ edit:
 form:
   label: 'Formularz rejestracyjny'
   description: 'Zaprojektuj i dostosuj formularz rejestracyjny i motyw.'
+payments:
+  label: 'Płatności'
+  description: 'Dane bankowe, prośby o płatność i przypomnienia.'
 navigation:
   label: 'Nawigacja'
   description: 'Wybierz funkcje widoczne w nawigacji i na pulpicie tego wydarzenia.'
@@ -366,6 +379,9 @@ edit:
 form:
   label: 'Registrační formulář'
   description: 'Navrhněte a přizpůsobte registrační formulář a vzhled.'
+payments:
+  label: 'Platby'
+  description: 'Bankovní spojení, výzvy k platbě a upomínky.'
 navigation:
   label: 'Navigace'
   description: 'Vyberte, které funkce se zobrazí v navigaci a na přehledu této akce.'

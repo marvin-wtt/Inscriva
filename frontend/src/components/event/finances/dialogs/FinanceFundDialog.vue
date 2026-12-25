@@ -184,6 +184,13 @@ import { useObjectTranslation } from '@/composables/objectTranslation';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useFundStore } from '@/stores/fund-store';
 
+const { editFundId = null, add = false } = defineProps<{
+  /** Only to edit this fund, e.g. its missing bank details: closes once saved. */
+  editFundId?: string | null;
+  /** Only to add a fund: closes once it is there. */
+  add?: boolean;
+}>();
+
 defineEmits([...useDialogPluginComponent.emits]);
 
 const { dialogRef, onDialogHide, onDialogOK } = useDialogPluginComponent();
@@ -204,8 +211,8 @@ const archived = computed(() =>
 const locales = computed(() => eventStore.data?.locales ?? []);
 
 const saving = ref(false);
-const adding = ref(false);
-const editingId = ref<string | null>(null);
+const adding = ref(add);
+const editingId = ref<string | null>(editFundId);
 
 async function run(write: () => Promise<unknown>): Promise<boolean> {
   saving.value = true;
@@ -229,6 +236,9 @@ async function create(value: FundFormValue) {
   const ok = await run(() => fundStore.createFund(value));
   if (ok) {
     adding.value = false;
+    if (add) {
+      onDialogOK();
+    }
   }
 }
 
@@ -241,6 +251,9 @@ async function saveEdit(fund: FinanceFund, value: FundFormValue) {
   const ok = await run(() => fundStore.updateFund(fund.id, value));
   if (ok) {
     editingId.value = null;
+    if (fund.id === editFundId) {
+      onDialogOK();
+    }
   }
 }
 

@@ -1,6 +1,7 @@
 import { type IncomingMessage, ServerResponse } from 'node:http';
 import config from '#config/index';
 import logger from '#core/logger';
+import { loggablePath } from '#core/router/loggable-path';
 import { errorTrackingRegistry } from '#core/errorTracking/errorTracking.registry';
 import { createApp } from './app.js';
 import { boot, shutdown } from './boot.js';
@@ -79,7 +80,8 @@ async function main() {
       emitter instanceof ServerResponse
         ? (emitter.req as IncomingMessage & { originalUrl?: string })
         : undefined;
-    const path = (req?.originalUrl ?? req?.url)?.split('?', 1)[0];
+    const url = req?.originalUrl ?? req?.url;
+    const path = url && loggablePath(url);
     logger.warn({ err: warning, ...(path && { path }) }, warning.message);
   });
 

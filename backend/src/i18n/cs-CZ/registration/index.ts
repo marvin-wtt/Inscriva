@@ -7,6 +7,16 @@ export default {
       file: 'soubor aktualizován',
       sensitive: 'změněno',
     },
+    payment: {
+      payPage: 'Otevřít platební stránku',
+      bankTransfer: 'Bankovní převod',
+      holder: 'Majitel účtu',
+      iban: 'IBAN',
+      bic: 'BIC',
+      amount: 'Částka',
+      reference: 'Zpráva pro příjemce',
+      cash: 'Platba {{amount}} v hotovosti na místě, kód {{reference}}.',
+    },
     managerNotification: {
       accepted: {
         subject: 'Nová přihláška | {{ event.name }}',

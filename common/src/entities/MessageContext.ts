@@ -63,14 +63,33 @@ export interface RegistrationMessageContext {
     createdAt: string;
     updatedAt: string;
   };
-  /** The payment just recorded; empty outside the "payment received" trigger. */
+  /**
+   * About paying: what was just received ("payment received"), what is asked
+   * for ("payment requested", "payment reminder") and how to pay (those and
+   * the confirmations). Empty where a trigger has no such value.
+   */
   payment: {
+    /** The payment just recorded. */
     amount: number | null;
     amountWithCurrency: string | null;
     paidOn: string | null;
-    /** What is still open after it, 0 once paid in full. */
+    /** What is still open in total, 0 once paid in full. */
     outstanding: number | null;
     outstandingWithCurrency: string | null;
+    /** What this request still asks for: a deposit's part, else `outstanding`. */
+    requested: number | null;
+    requestedWithCurrency: string | null;
+    dueOn: string | null;
+    /** 1, 2, … on a reminder. */
+    reminderNumber: number | null;
+    /** Every way to pay, with amount and reference, as one block. */
+    instructions: string;
+    /** For organizers who lay the transfer out themselves. */
+    bankTransfer: {
+      holder: string | null;
+      iban: string | null;
+      bic: string | null;
+    };
   };
 }
 
