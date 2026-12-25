@@ -366,8 +366,13 @@ describe('data migration: internal_fields', () => {
     const { data } = await prisma.tableTemplate.findUniqueOrThrow({
       where: { id: template.id },
     });
-    expect(data).toMatchObject(
-      columns('customData.bus_seat', 'customFiles.Scan', 'customFiles.scan_2'),
-    );
+    // Names and labels stay: only what a column reads has moved.
+    expect(data).toMatchObject({
+      columns: [
+        { field: 'customData.bus_seat' },
+        { field: 'customFiles.Scan' },
+        { field: 'customFiles.scan_2' },
+      ],
+    });
   });
 });

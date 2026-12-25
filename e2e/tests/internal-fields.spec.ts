@@ -17,7 +17,11 @@ test.describe('internal fields', () => {
     }
     await page.getByTestId('internal-fields-open').click();
     await page.getByTestId('internal-field-new').click();
-    await page.getByTestId('internal-field-name').fill('Arrived');
+    await page
+      .getByTestId('internal-field-name')
+      .locator('input')
+      .first()
+      .fill('Arrived');
     await page.getByTestId('internal-field-submit').click();
     await expect(page.getByTestId('internal-field-arrived')).toBeVisible();
     await page.keyboard.press('Escape');
