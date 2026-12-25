@@ -232,39 +232,37 @@ export const useFeeStore = defineStore('fee', () => {
     );
   }
 
-  function sendReminder(registrationId: string): Promise<RegistrationFee> {
-    return registrations.mutate(
-      'sendReminder',
-      async (eventId) => {
-        await api.sendPaymentReminder(eventId, registrationId);
-        return api.fetchRegistrationFee(eventId, registrationId);
-      },
-      { apply: replaceById, feedback: 'result' },
-    );
-  }
-
-  function resendRequest(registrationId: string): Promise<RegistrationFee> {
-    return registrations.mutate(
-      'resendRequest',
-      async (eventId) => {
-        await api.resendPaymentRequest(eventId, registrationId);
-        return api.fetchRegistrationFee(eventId, registrationId);
-      },
-      { apply: replaceById, feedback: 'result' },
-    );
-  }
-
-  function changeDueDate(
+  /** Changes one registration's request, then reads its fee again. */
+  function changeRequest(
+    name: string,
     registrationId: string,
-    dueOn: string,
+    change: (eventId: string) => Promise<void>,
   ): Promise<RegistrationFee> {
     return registrations.mutate(
-      'changeDueDate',
+      name,
       async (eventId) => {
-        await api.updatePaymentDueDate(eventId, registrationId, dueOn);
+        await change(eventId);
         return api.fetchRegistrationFee(eventId, registrationId);
       },
       { apply: replaceById, feedback: 'result' },
+    );
+  }
+
+  function sendReminder(registrationId: string) {
+    return changeRequest('sendReminder', registrationId, (eventId) =>
+      api.sendPaymentReminder(eventId, registrationId),
+    );
+  }
+
+  function resendRequest(registrationId: string) {
+    return changeRequest('resendRequest', registrationId, (eventId) =>
+      api.resendPaymentRequest(eventId, registrationId),
+    );
+  }
+
+  function changeDueDate(registrationId: string, dueOn: string) {
+    return changeRequest('changeDueDate', registrationId, (eventId) =>
+      api.updatePaymentDueDate(eventId, registrationId, dueOn),
     );
   }
 

@@ -14,7 +14,9 @@ import {
 } from '#app/registration/messages/renderable-message';
 import { RegistrationTemplateMessage } from '#app/registration/messages/template.mail';
 import { PaymentRequestService } from '#app/paymentRequest/payment-request.service';
-import { isPaymentRequestTrigger } from '#app/paymentRequest/payment-request.triggers';
+import { PaymentReminderMessage } from '#app/registration/messages/payment-reminder.mail';
+import { PaymentRequestedMessage } from '#app/registration/messages/payment-requested.mail';
+import { RealtimeService } from '#core/realtime/RealtimeService';
 import ApiError from '#core/router/ApiError';
 
 export class MessageDeliveryController extends BaseController {
@@ -27,6 +29,8 @@ export class MessageDeliveryController extends BaseController {
     private readonly messageTemplateService: MessageTemplateService,
     @inject(PaymentRequestService)
     private readonly paymentRequestService: PaymentRequestService,
+    @inject(RealtimeService)
+    private readonly realtimeService: RealtimeService,
   ) {
     super();
   }
@@ -81,13 +85,14 @@ export class MessageDeliveryController extends BaseController {
       );
     }
 
-    if (isPaymentRequestTrigger(source.trigger)) {
-      // About the current request, or refused when nothing is open any more.
-      await this.paymentRequestService.resendCurrent(
-        event,
-        registration.id,
-        source.trigger,
-      );
+    // Mails about a request follow its rules: they say what is open by now, are
+    // refused when nothing is, and a reminder counts.
+    if (source.trigger === PaymentRequestedMessage.trigger) {
+      await this.paymentRequestService.resendRequest(event, registration.id);
+      this.emitFee(event.id, registration.id);
+    } else if (source.trigger === PaymentReminderMessage.trigger) {
+      await this.paymentRequestService.sendReminder(event, registration.id);
+      this.emitFee(event.id, registration.id);
     } else {
       await RegistrationTemplateMessage.enqueueForAll(
         event,
@@ -107,6 +112,15 @@ export class MessageDeliveryController extends BaseController {
 
     // Deliveries are recorded once the queued mail is built.
     res.sendStatus(httpStatus.ACCEPTED);
+  }
+
+  private emitFee(eventId: string, registrationId: string) {
+    void this.realtimeService.emit(
+      eventId,
+      'registration_fee',
+      registrationId,
+      'updated',
+    );
   }
 
   private async loadSource(

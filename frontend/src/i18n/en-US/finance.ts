@@ -383,18 +383,15 @@ export default {
       remind: 'Send reminder',
       dueDate: 'Change due date',
       resend: 'Send request again',
-      resendTitle: 'Send request again',
       resendMessage:
         'Send the “Payment requested” email for {amount} again? The due date stays the same.',
       copyLink: 'Copy payment link',
       linkCopied:
         'Payment link copied. Anyone with the link can open the page.',
       linkFailed: 'Failed to copy the payment link',
-      remindTitle: 'Send reminder',
       remindMessage:
         'Send the “Payment reminder” email for {amount} now? It counts towards the reminder limit.',
       send: 'Send',
-      dueDateTitle: 'Change due date',
       save: 'Save',
       settings: 'Payment requests',
       requestAll: 'Request payment ({n})',

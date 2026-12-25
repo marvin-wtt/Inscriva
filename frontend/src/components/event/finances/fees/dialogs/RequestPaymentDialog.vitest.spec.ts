@@ -20,6 +20,7 @@ vi.mock('@/stores/fee-store', () => ({
 }));
 vi.mock('@/composables/feeRequest', () => ({
   useFeeRequest: () => ({
+    today: { value: '2099-01-01' },
     lacksOptions: ({ id }: RegistrationFee) => id === 'no-options',
   }),
 }));

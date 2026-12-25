@@ -385,18 +385,15 @@ export default {
       remind: 'Erinnerung senden',
       dueDate: 'Fälligkeit ändern',
       resend: 'Aufforderung erneut senden',
-      resendTitle: 'Aufforderung erneut senden',
       resendMessage:
         'Die E-Mail „Zahlung angefordert“ über {amount} erneut senden? Die Fälligkeit bleibt gleich.',
       copyLink: 'Zahlungslink kopieren',
       linkCopied:
         'Zahlungslink kopiert. Jeder mit dem Link kann die Seite öffnen.',
       linkFailed: 'Fehler beim Kopieren des Zahlungslinks',
-      remindTitle: 'Erinnerung senden',
       remindMessage:
         'Die E-Mail „Zahlungserinnerung“ über {amount} jetzt senden? Sie zählt zum Erinnerungslimit.',
       send: 'Senden',
-      dueDateTitle: 'Fälligkeit ändern',
       save: 'Speichern',
       settings: 'Zahlungsaufforderungen',
       requestAll: 'Zahlung anfordern ({n})',

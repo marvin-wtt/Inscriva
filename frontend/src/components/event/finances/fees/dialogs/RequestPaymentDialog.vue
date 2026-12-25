@@ -127,7 +127,6 @@ import type {
   RegistrationFee,
 } from '@inscriva/common/entities';
 import { dueDateFor } from '@inscriva/common/domain/payment';
-import { currentDateInTimeZone } from '@inscriva/common/utils';
 import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
 import DialogCard from '@/components/common/dialogs/DialogCard.vue';
 import AmountInput from '@/components/event/finances/AmountInput.vue';
@@ -153,6 +152,7 @@ const { t } = useI18n();
 const quasar = useQuasar();
 const feeStore = useFeeStore();
 const feeRequest = useFeeRequest();
+const { today } = feeRequest;
 const eventStore = useEventDetailsStore();
 void feeStore.fetchCollection();
 
@@ -168,9 +168,6 @@ const asked = computed(() =>
     : payable.value,
 );
 
-const today = computed(() =>
-  currentDateInTimeZone(eventStore.data?.timezone ?? 'UTC'),
-);
 const currency = computed(() => asked.value[0]?.balance.currency ?? 'EUR');
 const subtitle = computed(() => {
   const [first] = asked.value;

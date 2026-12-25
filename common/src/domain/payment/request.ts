@@ -124,7 +124,6 @@ export function dueDateFor(
 /** A request as far as its reminders need it. Dates are local. */
 export interface ReminderState {
   dueOn: string;
-  reminderCount: number;
   /** The local date of the last reminder, if any. */
   remindedOn: string | null;
 }
@@ -132,7 +131,7 @@ export interface ReminderState {
 /**
  * The first date the next automatic reminder may go out: some days after the
  * due date, then every interval after the last reminder. Moving the due date
- * moves it, but never resets the count. `remindersSince`, the local date
+ * moves it. `remindersSince`, the local date
  * reminders were switched on, keeps a backlog from going out at once.
  */
 export function nextReminderOn(

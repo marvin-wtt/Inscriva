@@ -187,7 +187,7 @@ describe('nextReminderOn', () => {
   it('waits some days after the due date', () => {
     expect(
       nextReminderOn(
-        { dueOn: '2027-01-17', reminderCount: 0, remindedOn: null },
+        { dueOn: '2027-01-17', remindedOn: null },
         settings,
         since,
       ),
@@ -197,7 +197,7 @@ describe('nextReminderOn', () => {
   it('then waits an interval after the last reminder', () => {
     expect(
       nextReminderOn(
-        { dueOn: '2027-01-17', reminderCount: 1, remindedOn: '2027-01-20' },
+        { dueOn: '2027-01-17', remindedOn: '2027-01-20' },
         settings,
         since,
       ),
@@ -207,7 +207,7 @@ describe('nextReminderOn', () => {
   it('follows a moved due date', () => {
     expect(
       nextReminderOn(
-        { dueOn: '2027-02-15', reminderCount: 1, remindedOn: '2027-01-20' },
+        { dueOn: '2027-02-15', remindedOn: '2027-01-20' },
         settings,
         since,
       ),
@@ -217,7 +217,7 @@ describe('nextReminderOn', () => {
   it('counts from when reminders were switched on', () => {
     expect(
       nextReminderOn(
-        { dueOn: '2026-11-01', reminderCount: 0, remindedOn: null },
+        { dueOn: '2026-11-01', remindedOn: null },
         settings,
         '2027-01-10',
       ),

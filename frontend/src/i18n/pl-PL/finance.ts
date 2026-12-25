@@ -384,18 +384,15 @@ export default {
       remind: 'Wyślij przypomnienie',
       dueDate: 'Zmień termin',
       resend: 'Wyślij prośbę ponownie',
-      resendTitle: 'Wyślij prośbę ponownie',
       resendMessage:
         'Wysłać ponownie e-mail „Prośba o płatność” na {amount}? Termin pozostaje bez zmian.',
       copyLink: 'Kopiuj link do płatności',
       linkCopied:
         'Skopiowano link do płatności. Każdy, kto ma link, może otworzyć stronę.',
       linkFailed: 'Nie udało się skopiować linku do płatności',
-      remindTitle: 'Wyślij przypomnienie',
       remindMessage:
         'Wysłać teraz e-mail „Przypomnienie o płatności” na {amount}? Liczy się do limitu przypomnień.',
       send: 'Wyślij',
-      dueDateTitle: 'Zmień termin',
       save: 'Zapisz',
       settings: 'Prośby o płatność',
       requestAll: 'Poproś o płatność ({n})',

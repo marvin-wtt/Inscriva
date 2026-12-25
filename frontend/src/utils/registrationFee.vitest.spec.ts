@@ -7,6 +7,7 @@ import {
   feeTotals,
   feeTotalsByCurrency,
   feeTotalsByGroup,
+  feeRequestState,
   matchesFeeFilter,
   matchesFeeSearch,
   sortFees,
@@ -108,6 +109,34 @@ describe('matchesFeeFilter', () => {
       { requests: [request('2027-01-15', 4000)] },
     );
     expect(matchesFeeFilter(metDeposit, 'overdue', '2027-02-01')).toBe(false);
+  });
+
+  it('finds bounced requests only while something is open', () => {
+    const bounced = { ...request('2027-01-15'), bounced: true };
+    expect(matchesFeeFilter(fee({}, { requests: [bounced] }), 'bounced')).toBe(
+      true,
+    );
+    expect(
+      matchesFeeFilter(
+        fee(
+          { amountPaid: 20000, outstanding: 0, status: 'PAID' },
+          { requests: [bounced] },
+        ),
+        'bounced',
+      ),
+    ).toBe(false);
+  });
+
+  it('has nothing open for a registration no longer accepted', () => {
+    const cancelled = fee(
+      {},
+      { status: 'WAITLISTED', requests: [request('2027-01-15')] },
+    );
+    expect(feeRequestState(cancelled, '2027-02-01')).toMatchObject({
+      open: 0,
+      overdue: false,
+      unrequested: false,
+    });
   });
 });
 

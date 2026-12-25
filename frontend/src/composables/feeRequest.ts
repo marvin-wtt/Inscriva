@@ -85,7 +85,7 @@ export function useFeeRequest() {
         t('finance.fee.request.reminded', { n: request.reminderCount }),
       );
     }
-    if (request.bounced) {
+    if (current.bounced) {
       parts.push(t('finance.fee.request.bounced'));
     }
 

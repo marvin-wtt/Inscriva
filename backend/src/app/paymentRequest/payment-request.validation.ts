@@ -3,6 +3,7 @@ import { DateSchema } from '#core/validation/helper';
 import { FINANCE_AMOUNT } from '#app/expense/expense.validation';
 import {
   MAX_BULK_PAYMENT_REQUESTS,
+  PAYMENT_COLLECTION_LIMITS,
   PAYMENT_DUE_RULES,
   PAYMENT_OPTION_KINDS,
   type PaymentCollectionUpdateData,
@@ -17,7 +18,11 @@ const registrationParams = z.object({
   registrationId: z.ulid(),
 });
 
-const DAYS = z.number().int().min(0).max(365);
+function within(setting: keyof typeof PAYMENT_COLLECTION_LIMITS) {
+  const { min, max } = PAYMENT_COLLECTION_LIMITS[setting];
+
+  return z.number().int().min(min).max(max);
+}
 
 const showCollection = z.object({ params: eventParams });
 
@@ -37,13 +42,13 @@ const updateCollection = z.object({
         .transform((text) => (text === '' ? null : text)),
       autoRequests: z.boolean(),
       dueRule: z.enum(PAYMENT_DUE_RULES),
-      dueDays: DAYS,
+      dueDays: within('dueDays'),
       dueDate: DateSchema.nullable(),
-      minDueDays: DAYS,
+      minDueDays: within('minDueDays'),
       autoReminders: z.boolean(),
-      reminderAfterDays: DAYS,
-      reminderIntervalDays: z.number().int().min(1).max(365),
-      maxReminders: z.number().int().min(1).max(10),
+      reminderAfterDays: within('reminderAfterDays'),
+      reminderIntervalDays: within('reminderIntervalDays'),
+      maxReminders: within('maxReminders'),
     })
     .partial() satisfies ZodType<PaymentCollectionUpdateData>,
 });

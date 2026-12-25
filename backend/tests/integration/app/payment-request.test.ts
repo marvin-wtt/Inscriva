@@ -708,6 +708,36 @@ describe('payment requests', () => {
       expectEmailCount(1);
     });
 
+    it('counts when it is sent again from the message history', async () => {
+      const { event, registration, token } = await overdue();
+      const first = await prisma.paymentRequest.updateMany({
+        where: { registrationId: registration.id },
+        data: { dueOn: '2020-01-01' },
+      });
+      expect(first.count).toBe(1);
+      await request()
+        .post(`${url(event)}/registrations/${registration.id}/reminders`)
+        .auth(token, { type: 'bearer' })
+        .expect(204);
+      const delivery = await prisma.messageDelivery.findFirstOrThrow({
+        where: { registrationId: registration.id },
+      });
+
+      await request()
+        .post(
+          `/api/v1/events/${event.id}/registrations/${registration.id}/messages/${delivery.id}/resend`,
+        )
+        .auth(token, { type: 'bearer' })
+        .expect(202);
+
+      expectEmailCount(2);
+      expect(sentMail(1).html).toContain('/pay/');
+      const row = await prisma.paymentRequest.findFirstOrThrow({
+        where: { registrationId: registration.id },
+      });
+      expect(row.reminderCount).toBe(2);
+    });
+
     it('sends nothing at night', async () => {
       await overdue();
 

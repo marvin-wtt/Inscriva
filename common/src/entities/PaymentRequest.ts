@@ -37,6 +37,15 @@ export interface PaymentCollectionSettings {
   maxReminders: number;
 }
 
+/** The whole numbers each setting takes, both ends included. */
+export const PAYMENT_COLLECTION_LIMITS = {
+  dueDays: { min: 0, max: 365 },
+  minDueDays: { min: 0, max: 365 },
+  reminderAfterDays: { min: 0, max: 365 },
+  reminderIntervalDays: { min: 1, max: 365 },
+  maxReminders: { min: 1, max: 10 },
+} as const;
+
 export type PaymentCollectionUpdateData = Partial<PaymentCollectionSettings>;
 
 /** The ways to pay an event can offer, in the order they are printed. */

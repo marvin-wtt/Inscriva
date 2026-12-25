@@ -145,7 +145,7 @@ export function useFeeDialogs() {
     const open = requestedOpen(fee.requests, fee.balance);
     quasar
       .dialog({
-        title: t(`finance.fee.request.${kind}Title`),
+        title: t(`finance.fee.request.${kind}`),
         message: t(`finance.fee.request.${kind}Message`, {
           amount: money(open, fee.balance.currency),
         }),

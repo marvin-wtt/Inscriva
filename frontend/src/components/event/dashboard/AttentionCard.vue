@@ -79,7 +79,11 @@ import { useEventFilesStore } from '@/stores/event-files-store';
 import { useEventStatistics } from '@/composables/eventStatistics';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useFeeStore } from '@/stores/fee-store';
-import { feeRequestState, isOwing } from '@/utils/registrationFee';
+import {
+  type FeeFilter,
+  isOwing,
+  matchesFeeFilter,
+} from '@/utils/registrationFee';
 import { currentDateInTimeZone } from '@inscriva/common/utils';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import type { EventPhase } from '@/composables/eventPhase';
@@ -162,11 +166,9 @@ const items = computed<AttentionItem[]>(() => {
   const feesShown = !!showFees;
   const fees = feeStore.registrations ?? [];
   const today = currentDateInTimeZone(event?.timezone ?? 'UTC');
-  const requestStates = feesShown
-    ? fees
-        .filter((fee) => fee.status === 'ACCEPTED')
-        .map((fee) => feeRequestState(fee, today))
-    : [];
+  // As the linked list filters them.
+  const countFees = (filter: FeeFilter) =>
+    fees.filter((fee) => matchesFeeFilter(fee, filter, today)).length;
 
   const missingInfo = participants.filter(
     (r) => !helper.email(r) || !helper.fullName(r),
@@ -290,7 +292,7 @@ const items = computed<AttentionItem[]>(() => {
     {
       key: 'feesOverdue',
       label: t('item.feesOverdue'),
-      count: requestStates.filter((state) => state.overdue).length,
+      count: countFees('overdue'),
       icon: 'schedule',
       route: 'management.event.finances',
       query: { tab: 'income', view: 'fees', fees: 'overdue' },
@@ -300,9 +302,7 @@ const items = computed<AttentionItem[]>(() => {
       // Nobody was reached: the address may be wrong, or the mailbox full.
       key: 'feesBounced',
       label: t('item.feesBounced'),
-      count: requestStates.filter(
-        (state) => state.open > 0 && state.current?.bounced,
-      ).length,
+      count: countFees('bounced'),
       icon: 'unsubscribe',
       route: 'management.event.finances',
       query: { tab: 'income', view: 'fees', fees: 'bounced' },

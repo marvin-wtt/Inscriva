@@ -93,7 +93,8 @@ difference shows up under **Not requested**.
 
 If an email bounces at every address of a registration, its fees show it. Correct
 the address, then use _Send request again_ there; once overdue, send a reminder
-instead. _Copy payment link_ lets you pass the payment page on yourself, for
+instead. A reminder sent again from the messages counts towards the limit too.
+_Copy payment link_ lets you pass the payment page on yourself, for
 example in a chat.
 Automatic reminders continue, since the cause may pass, such as a full mailbox.
 

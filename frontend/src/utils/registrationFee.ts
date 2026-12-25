@@ -50,9 +50,11 @@ export function isOwing(fee: RegistrationFee): boolean {
 export interface FeeRequestState {
   /** The current request; `null` before the first. */
   current: PaymentRequest | null;
-  /** What the current request still asks for. */
+  /** What the current request still asks for; nothing unless accepted. */
   open: number;
   overdue: boolean;
+  /** Its latest mail reached nobody, and something is open. */
+  bounced: boolean;
   /** Owes more than was asked for: nothing yet, a deposit, or less than now. */
   unrequested: boolean;
   /** The current request asked for a deposit. */
@@ -64,16 +66,15 @@ export function feeRequestState(
   today: string,
 ): FeeRequestState {
   const current = fee.requests.at(-1) ?? null;
-  const open = requestedOpen(fee.requests, fee.balance);
+  const open =
+    fee.status === 'ACCEPTED' ? requestedOpen(fee.requests, fee.balance) : 0;
   const target = requestTarget(fee.requests, fee.balance);
 
   return {
     current,
     open,
-    overdue:
-      fee.status === 'ACCEPTED' &&
-      current !== null &&
-      isRequestOverdue(current, open, today),
+    overdue: current !== null && isRequestOverdue(current, open, today),
+    bounced: open > 0 && !!current?.bounced,
     unrequested:
       isOwing(fee) &&
       (target === null || target < (fee.balance.amountDue ?? 0)),
@@ -97,10 +98,8 @@ export function matchesFeeFilter(
       return feeRequestState(fee, today).unrequested;
     case 'overdue':
       return feeRequestState(fee, today).overdue;
-    case 'bounced': {
-      const { open, current } = feeRequestState(fee, today);
-      return fee.status === 'ACCEPTED' && open > 0 && !!current?.bounced;
-    }
+    case 'bounced':
+      return feeRequestState(fee, today).bounced;
     case 'overpaid':
       return fee.balance.overpaid > 0;
     case 'paid':

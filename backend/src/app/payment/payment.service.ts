@@ -59,7 +59,7 @@ const feeSelect = {
   paymentRequests: { orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }] },
   // The mails about requests, newest first, for whether the latest bounced.
   deliveries: {
-    where: { template: { trigger: { in: [...PAYMENT_REQUEST_TRIGGERS] } } },
+    where: { template: { trigger: { in: PAYMENT_REQUEST_TRIGGERS } } },
     orderBy: { createdAt: 'desc' },
     select: { batchId: true, createdAt: true, bouncedAt: true },
   },

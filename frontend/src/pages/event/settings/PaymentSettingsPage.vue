@@ -232,8 +232,8 @@
               "
               :rules="[inRange('dueDays')]"
               type="number"
-              :min="LIMITS.dueDays.min"
-              :max="LIMITS.dueDays.max"
+              :min="PAYMENT_COLLECTION_LIMITS.dueDays.min"
+              :max="PAYMENT_COLLECTION_LIMITS.dueDays.max"
               outlined
               rounded
               hide-bottom-space
@@ -244,8 +244,8 @@
               :label="t('minDueDays')"
               :rules="[inRange('minDueDays')]"
               type="number"
-              :min="LIMITS.minDueDays.min"
-              :max="LIMITS.minDueDays.max"
+              :min="PAYMENT_COLLECTION_LIMITS.minDueDays.min"
+              :max="PAYMENT_COLLECTION_LIMITS.minDueDays.max"
               outlined
               rounded
               hide-bottom-space
@@ -307,8 +307,8 @@
               :label="t('reminderAfterDays')"
               :rules="[inRange('reminderAfterDays')]"
               type="number"
-              :min="LIMITS.reminderAfterDays.min"
-              :max="LIMITS.reminderAfterDays.max"
+              :min="PAYMENT_COLLECTION_LIMITS.reminderAfterDays.min"
+              :max="PAYMENT_COLLECTION_LIMITS.reminderAfterDays.max"
               outlined
               rounded
               hide-bottom-space
@@ -319,8 +319,8 @@
               :label="t('reminderIntervalDays')"
               :rules="[inRange('reminderIntervalDays')]"
               type="number"
-              :min="LIMITS.reminderIntervalDays.min"
-              :max="LIMITS.reminderIntervalDays.max"
+              :min="PAYMENT_COLLECTION_LIMITS.reminderIntervalDays.min"
+              :max="PAYMENT_COLLECTION_LIMITS.reminderIntervalDays.max"
               outlined
               rounded
               hide-bottom-space
@@ -331,8 +331,8 @@
               :label="t('maxReminders')"
               :rules="[inRange('maxReminders')]"
               type="number"
-              :min="LIMITS.maxReminders.min"
-              :max="LIMITS.maxReminders.max"
+              :min="PAYMENT_COLLECTION_LIMITS.maxReminders.min"
+              :max="PAYMENT_COLLECTION_LIMITS.maxReminders.max"
               outlined
               rounded
               hide-bottom-space
@@ -382,6 +382,7 @@ import { computed, ref, watch } from 'vue';
 import { type QDialogOptions, useQuasar } from 'quasar';
 import { useI18n } from 'vue-i18n';
 import {
+  PAYMENT_COLLECTION_LIMITS,
   PAYMENT_DUE_RULES,
   PAYMENT_OPTION_KINDS,
   type MessageTemplate,
@@ -417,15 +418,6 @@ import { isDeepEqual } from '@/utils/deepEqual';
 import { hasTemplateForTrigger } from '@/utils/messageTemplates';
 
 const EMAILS_ROUTE = 'management.event.settings.emails';
-
-// As the API accepts them.
-const LIMITS = {
-  dueDays: { min: 0, max: 365 },
-  minDueDays: { min: 0, max: 365 },
-  reminderAfterDays: { min: 0, max: 365 },
-  reminderIntervalDays: { min: 1, max: 365 },
-  maxReminders: { min: 1, max: 10 },
-};
 
 const quasar = useQuasar();
 const { t } = useI18n();
@@ -550,8 +542,8 @@ async function submit() {
   }
 }
 
-function inRange(key: keyof typeof LIMITS) {
-  const { min, max } = LIMITS[key];
+function inRange(key: keyof typeof PAYMENT_COLLECTION_LIMITS) {
+  const { min, max } = PAYMENT_COLLECTION_LIMITS[key];
   return (value: unknown) =>
     (Number.isInteger(value) &&
       (value as number) >= min &&
@@ -692,8 +684,6 @@ function chooseFund(group: string) {
       Promise.all([
         fundStore.fetchData({ transfers: false }),
         feeStore.fetchData(),
-        // Whether the finances are locked.
-        financeStore.fetchData(),
       ]),
     { component: FeeFundsDialog, componentProps: { forGroup: group } },
   );

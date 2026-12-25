@@ -4,7 +4,7 @@
     @hide="onDialogHide"
   >
     <dialog-card
-      :title="t('finance.fee.request.dueDateTitle')"
+      :title="t('finance.fee.request.dueDate')"
       :subtitle="`${name} · ${fee.reference}`"
       icon="event"
       @submit="submit"

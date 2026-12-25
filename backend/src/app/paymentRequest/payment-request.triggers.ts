@@ -5,12 +5,4 @@ import { PaymentReminderMessage } from '#app/registration/messages/payment-remin
 export const PAYMENT_REQUEST_TRIGGERS = [
   PaymentRequestedMessage.trigger,
   PaymentReminderMessage.trigger,
-] as const;
-
-export type PaymentRequestTrigger = (typeof PAYMENT_REQUEST_TRIGGERS)[number];
-
-export function isPaymentRequestTrigger(
-  trigger: string | null,
-): trigger is PaymentRequestTrigger {
-  return PAYMENT_REQUEST_TRIGGERS.some((known) => known === trigger);
-}
+];

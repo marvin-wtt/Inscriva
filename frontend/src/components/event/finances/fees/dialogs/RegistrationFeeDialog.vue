@@ -76,7 +76,7 @@
             icon="mark_email_read"
             :label="t('request')"
             :value="requestText"
-            :warn="requestState.overdue || !!requestState.current?.bounced"
+            :warn="requestState.overdue || requestState.bounced"
             wrap
             data-test="fee-request-state"
           />
@@ -372,11 +372,7 @@ const menu = computed<ResponsiveMenuItem[]>(() => {
       label: t('finance.fee.request.resend'),
       icon: 'forward_to_inbox',
       // Once overdue, the reminder takes its place.
-      hidden:
-        !requests ||
-        state.open === 0 ||
-        state.overdue ||
-        fee.value.status !== 'ACCEPTED',
+      hidden: !requests || state.open === 0 || state.overdue,
       disable: feeRequest.unverified.value,
       onClick: () => dialogs.resend(fee.value),
     },
@@ -391,7 +387,7 @@ const menu = computed<ResponsiveMenuItem[]>(() => {
     {
       label: t('finance.fee.request.copyLink'),
       icon: 'link',
-      hidden: !requests || state.open === 0 || fee.value.status !== 'ACCEPTED',
+      hidden: !requests || state.open === 0,
       disable: feeRequest.unverified.value,
       onClick: () => void dialogs.copyLink(fee.value),
     },

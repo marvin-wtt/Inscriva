@@ -243,8 +243,8 @@ In the fees view, for one registration or a selection:
   can't ask twice.
 - **Send request again** mails the open request as it is, deposit or not: same
   due date, no new row. For a corrected address; once overdue, the reminder
-  takes its place. _Send again_ in the message history does the same for both
-  mails, and is refused when nothing is open any more.
+  takes its place. _Send again_ in the message history does the same,
+  or sends the reminder, which counts; both are refused when nothing is open.
 - **Send reminder** sends `payment_reminder` now and counts it. Only once
   overdue, as the mail says.
 - **Copy payment link** of an open request, to pass on another way than by mail.

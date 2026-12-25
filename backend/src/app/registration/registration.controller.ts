@@ -6,6 +6,7 @@ import {
 } from './registration.resource.js';
 import validator from './registration.validation.js';
 import { type Request, type Response } from 'express';
+import type { Event, Registration } from '#generated/prisma/client';
 import { RegistrationNotifyMessage } from '#app/registration/messages/notify.mail';
 import { RegistrationAcceptedMessage } from '#app/registration/messages/accepted.mail';
 import { RegistrationConfirmedMessage } from '#app/registration/messages/confirmed.mail';
@@ -133,13 +134,11 @@ export class RegistrationController extends BaseController {
 
     // Notify participant
     if (registration.status === 'ACCEPTED') {
-      await RegistrationConfirmedMessage.enqueueFor(event, registration, {
-        paymentDue: await this.paymentRequestService.paymentDueFor(
-          event,
-          registration,
-        ),
-      });
-      await this.requestOnAcceptance(event, registration.id);
+      await this.notifyAccepted(
+        event,
+        registration,
+        RegistrationConfirmedMessage,
+      );
     } else if (registration.status === 'WAITLISTED') {
       await RegistrationWaitlistedMessage.enqueueFor(event, registration);
     } else {
@@ -219,26 +218,22 @@ export class RegistrationController extends BaseController {
         previousRegistration.status === 'PENDING' &&
         registration.status === 'ACCEPTED'
       ) {
-        await RegistrationConfirmedMessage.enqueueFor(event, registration, {
-          paymentDue: await this.paymentRequestService.paymentDueFor(
-            event,
-            registration,
-          ),
-        });
-        await this.requestOnAcceptance(event, registration.id);
+        await this.notifyAccepted(
+          event,
+          registration,
+          RegistrationConfirmedMessage,
+        );
       }
 
       if (
         previousRegistration.status === 'WAITLISTED' &&
         registration.status === 'ACCEPTED'
       ) {
-        await RegistrationAcceptedMessage.enqueueFor(event, registration, {
-          paymentDue: await this.paymentRequestService.paymentDueFor(
-            event,
-            registration,
-          ),
-        });
-        await this.requestOnAcceptance(event, registration.id);
+        await this.notifyAccepted(
+          event,
+          registration,
+          RegistrationAcceptedMessage,
+        );
       }
 
       if (
@@ -322,23 +317,30 @@ export class RegistrationController extends BaseController {
   }
 
   /**
-   * Right after the confirmation: the payment request, where the event asks
-   * on acceptance. The fees view refreshes for it.
+   * The confirmation, saying how to pay, then the payment request where the
+   * event asks on acceptance. The fees view refreshes for it.
    */
-  private async requestOnAcceptance(
-    event: Parameters<PaymentRequestService['requestOnAcceptance']>[0],
-    registrationId: string,
+  private async notifyAccepted(
+    event: Event,
+    registration: Registration,
+    message:
+      typeof RegistrationConfirmedMessage | typeof RegistrationAcceptedMessage,
   ) {
-    if (
-      await this.paymentRequestService.requestOnAcceptance(
+    await message.enqueueFor(event, registration, {
+      paymentDue: await this.paymentRequestService.paymentDueFor(
         event,
-        registrationId,
-      )
-    ) {
+        registration,
+      ),
+    });
+    const requested = await this.paymentRequestService.requestOnAcceptance(
+      event,
+      registration.id,
+    );
+    if (requested) {
       void this.realtimeService.emit(
         event.id,
         'registration_fee',
-        registrationId,
+        registration.id,
         'updated',
       );
     }
