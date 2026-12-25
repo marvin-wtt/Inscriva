@@ -5,7 +5,7 @@ import { auth } from '#core/auth/auth.middleware';
 import { and, guard } from '#core/guard';
 import { eventManagerSubscriber } from '#app/eventManager/event-manager.guard';
 import { controller } from '#core/router/bindController';
-import { realtimeStream } from '#app/realtime/realtime.stream';
+import { realtimeStream } from '#core/realtime/realtime.stream';
 import { resolve } from '#core/ioc/container';
 import {
   canCopyReferenceEvent,

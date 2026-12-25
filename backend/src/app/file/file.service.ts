@@ -1,16 +1,13 @@
 import { type File, Prisma } from '#generated/prisma/client.js';
 import type { PrismaTransaction } from '#core/database/transaction';
-import { ulid } from '#utils/ulid';
 import { decodeTime, isValid } from 'ulidx';
 import moment from 'moment';
 import logger from '#core/logger';
 import { DiskStorage } from '#core/storage/disk.storage';
 import { StorageRegistry } from '#core/storage/storage.registry';
 import { BaseService } from '#core/base/BaseService';
-import {
-  extractKeyFromFieldName,
-  fileNameExtension,
-} from '#app/file/file.utils';
+import { extractKeyFromFieldName } from '#app/file/file.utils';
+import { fileNameExtension } from '#core/storage/tmp-files';
 import { isClientDisconnect } from '#utils/stream';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
@@ -568,17 +565,6 @@ export class FileService extends BaseService {
       // Do not throw an error because the operation seems successfully to the user anyway
       logger.error({ err: e }, `Error while deleting file: ${file.name}.`);
     }
-  }
-
-  async deleteTempFile(fileName: string) {
-    return this.tmpStorage.removeFile(fileName);
-  }
-
-  generateFileName(originalName: string): string {
-    const fileName = ulid();
-    const fileExtension = fileNameExtension(originalName);
-
-    return fileName + fileExtension;
   }
 
   /**

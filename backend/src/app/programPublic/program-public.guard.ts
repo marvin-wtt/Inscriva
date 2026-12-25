@@ -3,7 +3,7 @@ import { admin } from '#core/guard';
 import { resolve } from '#core/ioc/container';
 import { EventService } from '#app/event/event.service';
 import { eventPubliclyVisible } from '#app/event/event.guard';
-import type { SubscriberResolver } from '#app/realtime/realtime.stream';
+import type { SubscriberResolver } from '#core/realtime/realtime.stream';
 
 export { eventPubliclyVisible as programPublicViewGuard };
 
