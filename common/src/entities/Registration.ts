@@ -77,8 +77,10 @@ export const REGISTRATION_REVIEW_REQUIRED = 'REGISTRATION_REVIEW_REQUIRED';
 export const REGISTRATION_CONSENT_MISSING = 'REGISTRATION_CONSENT_MISSING';
 
 export type RegistrationUpdateData = Partial<
-  Pick<Registration, 'data' | 'customData' | 'status' | 'group'>
+  Pick<Registration, 'data' | 'status' | 'group'>
 > & {
+  /** Only the changed fields; the others are kept. `null` removes a field. */
+  customData?: Record<string, unknown>;
   customFiles?: Record<string, string | null>;
   /** Required to accept a registration flagged for review. */
   confirmProofMismatch?: boolean;

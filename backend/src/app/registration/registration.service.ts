@@ -28,6 +28,7 @@ import {
   customFileSlots,
   linkedProofFiles,
   lockProofFiles,
+  mergeCustomData,
 } from '#app/registration/registration.helper';
 import { registrationColumns } from '#app/registration/registration.columns';
 import { initialStatus } from '#app/registration/registration.status';
@@ -94,10 +95,6 @@ interface PreparedSubmission {
   /** The files the proof texts linked to, by slot, to be kept. */
   proofFiles: Map<string, File>;
 }
-
-export type RegistrationUpdate = Omit<RegistrationUpdateData, 'customData'> & {
-  customData?: Prisma.RegistrationUpdateInput['customData'];
-};
 
 /** The create uses relation connects throughout, so the stamp must too. */
 function connectVersion(id: string | null) {
@@ -334,10 +331,12 @@ export class RegistrationService extends BaseService {
   async updateRegistrationById(
     event: EventWithFreePlaces,
     registrationId: string,
-    update: RegistrationUpdate,
+    update: RegistrationUpdateData,
     sessionId: string,
   ) {
     return this.transaction(async (tx) => {
+      // Two edits of different custom fields must both survive the merge.
+      await this.lockRegistration(tx, registrationId);
       const before = await tx.registration.findUniqueOrThrow({
         where: { id: registrationId },
       });
@@ -370,7 +369,12 @@ export class RegistrationService extends BaseService {
           data: {
             ...answers?.columns,
             data: answers?.data,
-            customData: update.customData,
+            customData:
+              update.customData &&
+              (mergeCustomData(
+                before.customData,
+                update.customData,
+              ) as Prisma.InputJsonObject),
             status: update.status,
             group: update.group,
             files,
@@ -395,6 +399,14 @@ export class RegistrationService extends BaseService {
 
       return after;
     });
+  }
+
+  /** Taken before the first read, so that read sees the latest version. */
+  private async lockRegistration(
+    tx: PrismaTransaction,
+    registrationId: string,
+  ): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM registrations WHERE id = ${registrationId} FOR UPDATE`;
   }
 
   /** Assigns custom file slots; returns the assignments they replaced. */
@@ -569,8 +581,7 @@ export class RegistrationService extends BaseService {
     registrationId: string,
   ): Promise<boolean> {
     return this.transaction(async (tx) => {
-      // Locked before the read below, so that read sees the latest version.
-      await tx.$queryRaw`SELECT id FROM registrations WHERE id = ${registrationId} FOR UPDATE`;
+      await this.lockRegistration(tx, registrationId);
       const registration = await tx.registration.findUnique({
         where: { id: registrationId },
         select: { ...BULK_REGISTRATION_SELECT, proofRecords: true },

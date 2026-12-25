@@ -2189,7 +2189,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
         });
       });
 
-      it('should respond with `200` status code when custom data is overwritten', async () => {
+      it('should respond with `200` status code and keep the other custom fields', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken(
           undefined,
           'DIRECTOR',
@@ -2223,7 +2223,54 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
         expect(body).toHaveProperty('data.customData', {
           someKey: 'newValue',
+          anotherKey: 123,
         });
+      });
+
+      it('should remove a custom field set to null', async () => {
+        const { event, accessToken } = await createEventWithManagerAndToken(
+          undefined,
+          'DIRECTOR',
+        );
+        const registration = await createRegistration(event, {
+          customData: { someKey: 'someValue', anotherKey: 123 },
+        });
+
+        const { body } = await request()
+          .patch(`/api/v1/events/${event.id}/registrations/${registration.id}`)
+          .send({ customData: { someKey: null } })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(200);
+
+        expect(body.data.customData).toEqual({ anotherKey: 123 });
+      });
+
+      it('should keep every field when several are edited at once', async () => {
+        const { event, accessToken } = await createEventWithManagerAndToken(
+          undefined,
+          'DIRECTOR',
+        );
+        const registration = await createRegistration(event);
+        const keys = ['a', 'b', 'c', 'd', 'e'];
+
+        await Promise.all(
+          keys.map((key) =>
+            request()
+              .patch(
+                `/api/v1/events/${event.id}/registrations/${registration.id}`,
+              )
+              .send({ customData: { [key]: key } })
+              .auth(accessToken, { type: 'bearer' })
+              .expect(200),
+          ),
+        );
+
+        const { customData } = await prisma.registration.findUniqueOrThrow({
+          where: { id: registration.id },
+        });
+        expect(customData).toEqual(
+          Object.fromEntries(keys.map((key) => [key, key])),
+        );
       });
 
       it('should respond with `400` status code when custom data is invalid', async () => {
