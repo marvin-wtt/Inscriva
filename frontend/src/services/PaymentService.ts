@@ -164,6 +164,16 @@ export function usePaymentService() {
     );
   }
 
+  /** Mails the current request once more; it stays as it is. */
+  async function resendPaymentRequest(
+    eventId: string,
+    registrationId: string,
+  ): Promise<void> {
+    await api.post(
+      `events/${eventId}/payment-requests/registrations/${registrationId}/resend/`,
+    );
+  }
+
   async function updatePaymentDueDate(
     eventId: string,
     registrationId: string,
@@ -190,6 +200,7 @@ export function usePaymentService() {
     updatePaymentCollection,
     requestPayment,
     sendPaymentReminder,
+    resendPaymentRequest,
     updatePaymentDueDate,
     fetchRegistrationFees,
     fetchRegistrationFee,

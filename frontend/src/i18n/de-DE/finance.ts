@@ -384,6 +384,10 @@ export default {
       request: 'Zahlung anfordern',
       remind: 'Erinnerung senden',
       dueDate: 'Fälligkeit ändern',
+      resend: 'Aufforderung erneut senden',
+      resendTitle: 'Aufforderung erneut senden',
+      resendMessage:
+        'Die E-Mail „Zahlung angefordert“ über {amount} erneut senden? Die Fälligkeit bleibt gleich.',
       remindTitle: 'Erinnerung senden',
       remindMessage:
         'Die E-Mail „Zahlungserinnerung“ über {amount} jetzt senden? Sie zählt zum Erinnerungslimit.',

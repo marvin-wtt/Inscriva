@@ -51,6 +51,11 @@ export class PaymentRequestRouter extends ModuleRouter {
       mayRequest,
       action('remind'),
     );
+    this.router.post(
+      '/registrations/:registrationId/resend',
+      mayRequest,
+      action('resend'),
+    );
     this.router.put(
       '/registrations/:registrationId/due-date',
       guard(hasEventPermission('event.payments.request')),

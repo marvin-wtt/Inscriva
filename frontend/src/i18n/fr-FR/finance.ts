@@ -385,6 +385,10 @@ export default {
       request: 'Demander le paiement',
       remind: 'Envoyer un rappel',
       dueDate: 'Modifier l’échéance',
+      resend: 'Renvoyer la demande',
+      resendTitle: 'Renvoyer la demande',
+      resendMessage:
+        'Renvoyer l’e-mail « Paiement demandé » pour {amount} ? L’échéance reste la même.',
       remindTitle: 'Envoyer un rappel',
       remindMessage:
         'Envoyer maintenant l’e-mail « Rappel de paiement » pour {amount} ? Il compte dans la limite de rappels.',

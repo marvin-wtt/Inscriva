@@ -79,6 +79,18 @@ export class PaymentRequestController extends BaseController {
     res.status(httpStatus.NO_CONTENT).send();
   }
 
+  async resend(req: Request, res: Response) {
+    const {
+      params: { registrationId },
+    } = await req.validate(validator.resend);
+    const event = req.modelOrFail('event');
+
+    await this.paymentRequestService.resendCurrent(event, registrationId);
+
+    this.emit(event.id, registrationId);
+    res.status(httpStatus.NO_CONTENT).send();
+  }
+
   async updateDueDate(req: Request, res: Response) {
     const {
       params: { registrationId },

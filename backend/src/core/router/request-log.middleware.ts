@@ -3,6 +3,7 @@ import type { Level } from 'pino';
 import config from '#config/index';
 import logger from '#core/logger';
 import { anonymizeIp } from '#core/anonymizeIp';
+import { loggablePath } from '#core/router/loggable-path';
 import type { RequestContext } from '#core/context/requestContext';
 
 // Polled by the image's HEALTHCHECK and by uptime monitors: a success here
@@ -37,7 +38,7 @@ const errorMessage = (res: Response): string | undefined => {
  * the client went away). Fields follow pino-http's `req`/`res`/`responseTime`
  * so log tooling recognizes them.
  *
- * The path is logged without its query string, which can carry tokens, and
+ * The path is logged without its query string and tokens (`loggablePath`), and
  * the client IP only anonymized and only in production.
  *
  * Runs outside the request's async chain, so the request context comes from
@@ -58,7 +59,7 @@ export default (req: Request, res: Response, next: NextFunction) => {
     }
     logged = true;
 
-    const path = req.originalUrl.split('?', 1)[0] ?? req.originalUrl;
+    const path = loggablePath(req.originalUrl);
     // A response that never finished was cut off: by the client, a timeout,
     // or the shutdown dropping open connections. Once its headers are out
     // that is how streams (live updates, downloads) normally end; before,

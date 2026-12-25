@@ -382,6 +382,10 @@ export default {
       request: 'Vyžádat platbu',
       remind: 'Odeslat upomínku',
       dueDate: 'Změnit splatnost',
+      resend: 'Odeslat výzvu znovu',
+      resendTitle: 'Odeslat výzvu znovu',
+      resendMessage:
+        'Odeslat znovu e-mail „Platba vyžádána“ na {amount}? Splatnost zůstává stejná.',
       remindTitle: 'Odeslat upomínku',
       remindMessage:
         'Odeslat nyní e-mail „Upomínka platby“ na {amount}? Započítá se do limitu upomínek.',

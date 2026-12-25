@@ -20,6 +20,7 @@ import {
   paymentLinkToken,
   readPaymentLinkToken,
 } from '#app/paymentRequest/payment-link';
+import type { PaymentRequestTrigger } from '#app/paymentRequest/payment-request.triggers';
 import { loadMessageTemplate } from '#app/registration/messages/renderable-message';
 import { PaymentRequestedMessage } from '#app/registration/messages/payment-requested.mail';
 import { PaymentReminderMessage } from '#app/registration/messages/payment-reminder.mail';
@@ -90,15 +91,36 @@ type RequestRegistration = Prisma.RegistrationGetPayload<{
   include: typeof requestInclude;
 }>;
 
+interface RequestInput {
+  settings: CollectionRow;
+  optionsFor: (group: string | null) => Promise<PaymentOption[]>;
+  /** Skips a registration that was asked before. */
+  onlyFirst: boolean;
+  dueOn?: string | undefined;
+  deposit?: PaymentDeposit | undefined;
+  createdByUserId: string | null;
+}
+
+interface StoredRequest {
+  registration: RequestRegistration;
+  balance: PaymentBalance;
+  /** Minor units, for a deposit. */
+  deposit: number | null;
+  options: PaymentOption[];
+  request: PaymentRequest;
+  /** The request this one repeats, as it was before. */
+  resent: PaymentRequest | null;
+}
+
 /** What keeps a payment mail from being sent. */
 type MailBlock = Exclude<PaymentRequestSkipReason, 'FAILED' | 'ALREADY_ASKED'>;
 
-const REMINDER_BLOCKED: Record<MailBlock, string> = {
+const MAIL_BLOCKED: Record<MailBlock, string> = {
   NOT_ACCEPTED: 'The registration is not accepted.',
   NOTHING_OPEN: 'Nothing the request asked for is open.',
   NO_PAYMENT_OPTIONS: 'The group has no way to pay.',
   NO_EMAIL: 'The registration has no email address.',
-  NO_TEMPLATE: 'The reminder’s email template is missing or paused.',
+  NO_TEMPLATE: 'The email template is missing or paused.',
 };
 
 export function collectionSettings(
@@ -193,7 +215,7 @@ export class PaymentRequestService extends BaseService {
     const settings = await this.collectionRow(event.id);
     const registrations = await this.prisma.registration.findMany({
       where: { eventId: event.id, id: { in: data.registrationIds } },
-      include: requestInclude,
+      select: { id: true },
     });
     const optionsFor = this.options.forGroups(event);
     const result: PaymentRequestResult = { requested: [], skipped: [] };
@@ -203,14 +225,8 @@ export class PaymentRequestService extends BaseService {
       data.deposit !== undefined && data.registrationIds.length > 1;
 
     for (const registration of registrations) {
-      if (bulkDeposit && registration.paymentRequests.length > 0) {
-        result.skipped.push({
-          registrationId: registration.id,
-          reason: 'ALREADY_ASKED',
-        });
-        continue;
-      }
-      const reason = await this.requestOne(event, registration, {
+      const reason = await this.requestOne(event, registration.id, {
+        onlyFirst: bulkDeposit,
         settings,
         optionsFor,
         dueOn: data.dueOn,
@@ -247,15 +263,9 @@ export class PaymentRequestService extends BaseService {
       if (!settings.autoRequests || !(await this.mayMail(event))) {
         return false;
       }
-      const registration = await this.prisma.registration.findUnique({
-        where: { id: registrationId },
-        include: requestInclude,
-      });
-      if (!registration || registration.paymentRequests.length > 0) {
-        return false;
-      }
 
-      const reason = await this.requestOne(event, registration, {
+      const reason = await this.requestOne(event, registrationId, {
+        onlyFirst: true,
         settings,
         optionsFor: this.options.forGroups(event),
         createdByUserId: null,
@@ -293,7 +303,7 @@ export class PaymentRequestService extends BaseService {
       optionsFor: this.options.forGroups(event),
     });
     if ('block' in mail) {
-      throw new ApiError(httpStatus.CONFLICT, REMINDER_BLOCKED[mail.block]);
+      throw new ApiError(httpStatus.CONFLICT, MAIL_BLOCKED[mail.block]);
     }
     // The mail says the payment is late.
     if (
@@ -312,6 +322,93 @@ export class PaymentRequestService extends BaseService {
     if (!sent) {
       throw new ApiError(httpStatus.CONFLICT, 'A reminder is being sent.');
     }
+  }
+
+  /**
+   * Mails the current request, or its last reminder, once more, as it stands
+   * now: for a corrected address. Nothing new is asked for, the due date stays
+   * and no reminder is counted.
+   */
+  async resendCurrent(
+    event: Event,
+    registrationId: string,
+    trigger: PaymentRequestTrigger = PaymentRequestedMessage.trigger,
+  ) {
+    assertNotPurged(event);
+    if (!(await this.mayCollect(event))) {
+      throw new ApiError(
+        httpStatus.CONFLICT,
+        'The organization is not verified.',
+      );
+    }
+    const registration = await this.registrationOrFail(
+      event.id,
+      registrationId,
+    );
+    const current = registration.paymentRequests.at(-1);
+    if (!current) {
+      throw new ApiError(
+        httpStatus.CONFLICT,
+        'The registration was not asked to pay yet.',
+      );
+    }
+    const balance = balanceOf(event, registration);
+    const open = requestedOpen(registration.paymentRequests, balance);
+    const mail = await this.paymentMail(event, registration, {
+      trigger,
+      open,
+      optionsFor: this.options.forGroups(event),
+    });
+    if ('block' in mail) {
+      throw new ApiError(httpStatus.CONFLICT, MAIL_BLOCKED[mail.block]);
+    }
+    const reminder = trigger === PaymentReminderMessage.trigger;
+    if (
+      reminder &&
+      !isRequestOverdue(current, open, currentDateInTimeZone(event.timezone))
+    ) {
+      throw new ApiError(httpStatus.CONFLICT, 'The payment is not overdue.');
+    }
+
+    if (current.amount === null) {
+      // The mail names what is due by now.
+      await this.prisma.paymentRequest.update({
+        where: { id: current.id },
+        data: { askedTotal: balance.amountDue },
+      });
+    }
+    const reminderNumber = reminder ? Math.max(1, current.reminderCount) : null;
+    const message = reminder ? PaymentReminderMessage : PaymentRequestedMessage;
+    await message.enqueueForOrFail(event, plain(registration), {
+      paymentDue: {
+        currency: balance.currency,
+        outstanding: balance.outstanding,
+        requested: open,
+        dueOn: current.dueOn,
+        reminderNumber,
+        options: mail.options,
+        payUrl: this.payUrl(current),
+        reference: transferReferenceOf(
+          event,
+          registration,
+          await this.collectionRow(event.id),
+        ),
+      },
+    });
+
+    const subject = { registrationId, eventId: event.id };
+    await this.recordMailed(
+      reminderNumber === null
+        ? paymentAuditEntry(subject, 'payment_requested', {
+            amount: open,
+            dueOn: current.dueOn,
+            ...(current.amount === null ? {} : { deposit: true }),
+          })
+        : paymentAuditEntry(subject, 'payment_reminded', {
+            reminder: reminderNumber,
+            outstanding: open,
+          }),
+    );
   }
 
   /**
@@ -639,71 +736,19 @@ export class PaymentRequestService extends BaseService {
 
   private async requestOne(
     event: Event,
-    registration: RequestRegistration,
-    input: {
-      settings: CollectionRow;
-      optionsFor: (group: string | null) => Promise<PaymentOption[]>;
-      dueOn?: string | undefined;
-      deposit?: PaymentDeposit | undefined;
-      createdByUserId: string | null;
-    },
+    registrationId: string,
+    input: RequestInput,
   ): Promise<PaymentRequestSkipReason | null> {
-    const balance = balanceOf(event, registration);
-    const deposit = input.deposit
-      ? depositAmount(input.deposit, balance)
-      : null;
-    const mail = await this.paymentMail(event, registration, {
-      trigger: PaymentRequestedMessage.trigger,
-      open: deposit ?? balance.outstanding,
-      optionsFor: input.optionsFor,
-    });
-    if ('block' in mail) {
-      return mail.block;
+    const stored = await this.storeRequest(event, registrationId, input);
+    if ('block' in stored) {
+      return stored.block;
     }
-    const amount =
-      deposit === null
-        ? null
-        : depositRequestAmount(
-            deposit,
-            registration.paymentRequests,
-            balance.amountPaid,
-          );
-
-    const today = currentDateInTimeZone(event.timezone);
-    const dueOn =
-      input.dueOn ??
-      dueDateFor(
-        input.settings,
-        today,
-        event.startAt.toISOString().slice(0, 10),
-      );
-    const current = registration.paymentRequests.at(-1);
-    // Asking for everything again re-sends the current full request, unless
-    // it was met: then more is due than it asked for.
-    const resend =
-      amount === null &&
-      current?.amount === null &&
-      requestedOpen(registration.paymentRequests, balance) > 0;
-    const askedTotal = amount === null ? balance.amountDue : null;
-
-    const request = resend
-      ? await this.prisma.paymentRequest.update({
-          where: { id: current.id },
-          data: { dueOn, askedTotal },
-        })
-      : await this.prisma.paymentRequest.create({
-          data: {
-            registrationId: registration.id,
-            amount,
-            askedTotal,
-            dueOn,
-            createdByUserId: input.createdByUserId,
-          },
-        });
-
-    const requests = resend
+    const { registration, balance, deposit, options, request, resent } = stored;
+    const { dueOn } = request;
+    const requests = resent
       ? registration.paymentRequests
       : [...registration.paymentRequests, request];
+
     try {
       await PaymentRequestedMessage.enqueueForOrFail(
         event,
@@ -715,7 +760,7 @@ export class PaymentRequestService extends BaseService {
             requested: requestedOpen(requests, balance),
             dueOn,
             reminderNumber: null,
-            options: mail.options,
+            options,
             payUrl: this.payUrl(request),
             reference: transferReferenceOf(event, registration, input.settings),
           },
@@ -723,10 +768,10 @@ export class PaymentRequestService extends BaseService {
       );
     } catch (error) {
       // No mail, no request: the manager tries again.
-      if (resend) {
+      if (resent) {
         await this.prisma.paymentRequest.update({
-          where: { id: current.id },
-          data: { dueOn: current.dueOn, askedTotal: current.askedTotal },
+          where: { id: resent.id },
+          data: { dueOn: resent.dueOn, askedTotal: resent.askedTotal },
         });
       } else {
         await this.prisma.paymentRequest.delete({ where: { id: request.id } });
@@ -746,6 +791,89 @@ export class PaymentRequestService extends BaseService {
     );
 
     return null;
+  }
+
+  /**
+   * Stores the request, or renews the one it repeats (`resent`, as it was).
+   * Under the registration's lock and on what is stored by then: a second
+   * request, or a payment recorded during a long bulk run, is taken into
+   * account, so no two mails ask for the same money twice.
+   */
+  private async storeRequest(
+    event: Event,
+    registrationId: string,
+    input: RequestInput,
+  ): Promise<StoredRequest | { block: PaymentRequestSkipReason }> {
+    return this.transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM registrations WHERE id = ${registrationId} FOR UPDATE`;
+      const registration = await tx.registration.findUniqueOrThrow({
+        where: { id: registrationId },
+        include: requestInclude,
+      });
+      const current = registration.paymentRequests.at(-1);
+      if (input.onlyFirst && current) {
+        return { block: 'ALREADY_ASKED' };
+      }
+      const balance = balanceOf(event, registration);
+      const deposit = input.deposit
+        ? depositAmount(input.deposit, balance)
+        : null;
+      const mail = await this.paymentMail(event, registration, {
+        trigger: PaymentRequestedMessage.trigger,
+        open: deposit ?? balance.outstanding,
+        optionsFor: input.optionsFor,
+      });
+      if ('block' in mail) {
+        return mail;
+      }
+      const amount =
+        deposit === null
+          ? null
+          : depositRequestAmount(
+              deposit,
+              registration.paymentRequests,
+              balance.amountPaid,
+            );
+      const dueOn =
+        input.dueOn ??
+        dueDateFor(
+          input.settings,
+          currentDateInTimeZone(event.timezone),
+          event.startAt.toISOString().slice(0, 10),
+        );
+      const askedTotal = amount === null ? balance.amountDue : null;
+      // Asking for everything again re-sends the current full request, unless
+      // it was met: then more is due than it asked for.
+      const resent =
+        amount === null &&
+        current?.amount === null &&
+        requestedOpen(registration.paymentRequests, balance) > 0
+          ? current
+          : null;
+      const request = resent
+        ? await tx.paymentRequest.update({
+            where: { id: resent.id },
+            data: { dueOn, askedTotal },
+          })
+        : await tx.paymentRequest.create({
+            data: {
+              registrationId,
+              amount,
+              askedTotal,
+              dueOn,
+              createdByUserId: input.createdByUserId,
+            },
+          });
+
+      return {
+        registration,
+        balance,
+        deposit,
+        options: mail.options,
+        request,
+        resent,
+      };
+    });
   }
 
   /**

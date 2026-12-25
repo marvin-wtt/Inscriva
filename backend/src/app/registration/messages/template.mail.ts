@@ -622,10 +622,11 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
     event: Event,
     registrations: Registration[],
     message: RenderableMessage,
+    extras: RegistrationMessageExtras = {},
   ): Promise<void> {
     const payloads = registrations.flatMap(
       (registration) =>
-        this.prepareForRegistration(event, registration, message) ?? [],
+        this.prepareForRegistration(event, registration, message, extras) ?? [],
     );
 
     await this.enqueueBulk(payloads);

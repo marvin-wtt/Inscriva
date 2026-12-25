@@ -59,7 +59,7 @@ const feeSelect = {
   paymentRequests: { orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }] },
   // The mails about requests, newest first, for whether the latest bounced.
   deliveries: {
-    where: { template: { trigger: { in: PAYMENT_REQUEST_TRIGGERS } } },
+    where: { template: { trigger: { in: [...PAYMENT_REQUEST_TRIGGERS] } } },
     orderBy: { createdAt: 'desc' },
     select: { batchId: true, createdAt: true, bouncedAt: true },
   },
@@ -342,6 +342,10 @@ export class PaymentService extends BaseService {
         },
       });
 
+      if (amountDueReduction > 0 && current.registrationId) {
+        await this.lowerAskedTotal(tx, current.registrationId);
+      }
+
       await this.audit.record(
         paymentAuditEntry(auditSubject(current), 'payment_refunded', {
           amount: refund.amount,
@@ -392,6 +396,7 @@ export class PaymentService extends BaseService {
           amountDueAdjustedAt: reset ? null : new Date(),
         },
       });
+      await this.lowerAskedTotal(tx, registration.id);
 
       await this.audit.record(
         paymentAuditEntry(
@@ -406,6 +411,33 @@ export class PaymentService extends BaseService {
               },
         ),
       );
+    });
+  }
+
+  /**
+   * A full request asks for no more than is due: lowering the amount due lowers
+   * it too, so once that is paid, raising it again is a new request.
+   */
+  private async lowerAskedTotal(tx: PrismaTransaction, registrationId: string) {
+    const registration = await tx.registration.findUniqueOrThrow({
+      where: { id: registrationId },
+      select: {
+        quotedAmount: true,
+        amountDueOverride: true,
+        currency: true,
+        payments: { include: paymentInclude },
+      },
+    });
+    const amountDue =
+      paymentBalance(
+        registration,
+        registration.currency ?? '',
+        registration.payments,
+      ).amountDue ?? 0;
+
+    await tx.paymentRequest.updateMany({
+      where: { registrationId, askedTotal: { gt: amountDue } },
+      data: { askedTotal: amountDue },
     });
   }
 

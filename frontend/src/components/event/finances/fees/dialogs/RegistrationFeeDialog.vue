@@ -369,6 +369,18 @@ const menu = computed<ResponsiveMenuItem[]>(() => {
       onClick: () => dialogs.request([fee.value]),
     },
     {
+      label: t('finance.fee.request.resend'),
+      icon: 'forward_to_inbox',
+      // Once overdue, the reminder takes its place.
+      hidden:
+        !requests ||
+        state.open === 0 ||
+        state.overdue ||
+        fee.value.status !== 'ACCEPTED',
+      disable: feeRequest.unverified.value,
+      onClick: () => dialogs.resend(fee.value),
+    },
+    {
       label: t('finance.fee.request.remind'),
       icon: 'notifications_active',
       // Its mail says the payment is late.

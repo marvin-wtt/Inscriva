@@ -147,8 +147,8 @@ before the event, by giving the request an `amount`.
   payments stays exactly as it is, and overpaying the deposit simply counts
   towards the rest.
 - **A met full request stays met.** `askedTotal` keeps the amount due its mail
-  last named, so an amount due raised after it was paid is _not requested_, never
-  overdue. While the request is open, it follows the amount due.
+  last named, and drops with the amount due, so an amount due raised after it
+  was paid is _not requested_, never overdue. While the request is open, it follows the amount due.
 - **A fixed amount or a percentage, stored as an amount.** The manager enters
   either, e.g. €100 or 20% of the fee. A percentage is worked out per
   registration when the request is made, rounded to whole currency units, and
@@ -238,12 +238,18 @@ In the fees view, for one registration or a selection:
   deposit**, for a fixed amount or a percentage of each fee. A percentage suits
   bulk requests, where fees differ between groups and discounts; either way the
   amount is capped at what each registration still owes. Sending again with
-  nothing changed re-sends the current request without making a new row.
+  nothing changed re-sends the current request without making a new row. Each
+  request is stored under the registration's lock, so overlapping bulk runs
+  can't ask twice.
+- **Send request again** mails the open request as it is, deposit or not: same
+  due date, no new row. For a corrected address; once overdue, the reminder
+  takes its place. _Send again_ in the message history does the same for both
+  mails, and is refused when nothing is open any more.
 - **Send reminder** sends `payment_reminder` now and counts it. Only once
   overdue, as the mail says.
 - **Change due date**.
 
-All three need the new permission `event.payments.request` (`DIRECTOR`,
+All four need the new permission `event.payments.request` (`DIRECTOR`,
 `TREASURER`), which also covers the settings. The treasurer can already see the
 contact email in the [fees projection](payments.md#treasurers-view), so mailing
 about a payment stays within what that role sees. The permission is added with

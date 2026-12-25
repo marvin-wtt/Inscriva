@@ -113,6 +113,10 @@ export default {
       error: 'Failed to delete the refund',
     },
     requestPayment: { error: 'Failed to request the payment' },
+    resendRequest: {
+      success: 'Request sent again',
+      error: 'Failed to send the request again',
+    },
     sendReminder: {
       success: 'Reminder sent',
       error: 'Failed to send the reminder',

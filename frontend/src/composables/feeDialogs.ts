@@ -106,11 +106,24 @@ export function useFeeDialogs() {
   }
 
   function remind(fee: RegistrationFee) {
+    confirmMail(fee, 'remind', () => feeStore.sendReminder(fee.id));
+  }
+
+  /** The current request once more, e.g. to a corrected address. */
+  function resend(fee: RegistrationFee) {
+    confirmMail(fee, 'resend', () => feeStore.resendRequest(fee.id));
+  }
+
+  function confirmMail(
+    fee: RegistrationFee,
+    kind: 'remind' | 'resend',
+    send: () => Promise<unknown>,
+  ) {
     const open = requestedOpen(fee.requests, fee.balance);
     quasar
       .dialog({
-        title: t('finance.fee.request.remindTitle'),
-        message: t('finance.fee.request.remindMessage', {
+        title: t(`finance.fee.request.${kind}Title`),
+        message: t(`finance.fee.request.${kind}Message`, {
           amount: money(open, fee.balance.currency),
         }),
         ok: {
@@ -126,7 +139,7 @@ export function useFeeDialogs() {
         },
       })
       .onOk(() => {
-        void feeStore.sendReminder(fee.id).catch(() => undefined);
+        void send().catch(() => undefined);
       });
   }
 
@@ -134,6 +147,7 @@ export function useFeeDialogs() {
     request,
     dueDate,
     remind,
+    resend,
     details,
     record,
     refund,

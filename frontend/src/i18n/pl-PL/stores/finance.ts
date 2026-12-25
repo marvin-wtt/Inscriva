@@ -119,6 +119,10 @@ export default {
       error: 'Nie udało się usunąć zwrotu',
     },
     requestPayment: { error: 'Nie udało się wysłać prośby o płatność' },
+    resendRequest: {
+      success: 'Prośba wysłana ponownie',
+      error: 'Nie udało się ponownie wysłać prośby',
+    },
     sendReminder: {
       success: 'Przypomnienie wysłane',
       error: 'Nie udało się wysłać przypomnienia',

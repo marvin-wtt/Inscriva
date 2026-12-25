@@ -16,6 +16,7 @@ import { resolve } from '#core/ioc/container';
 import { MailService } from '#core/mail/mail.service';
 import { PaymentRequestService } from '#app/paymentRequest/payment-request.service';
 import type { Event, Registration } from '#generated/prisma/client.js';
+import { requestedOpen } from '@inscriva/common/domain/payment';
 import type {
   PaymentCollection,
   PaymentRequestResult,
@@ -302,6 +303,105 @@ describe('payment requests', () => {
       const token = await addManager(event, role);
 
       await ask(event, token, [registration]).expect(status);
+    });
+  });
+
+  it('asks once when two bulk deposits overlap', async () => {
+    const { event, token, registration } = await setup();
+    const other = await RegistrationFactory.create({
+      event: { connect: { id: event.id } },
+      group: 'de',
+      quotedAmount: 20000,
+      currency: 'EUR',
+    });
+    const bulk = () =>
+      ask(event, token, [registration, other], { deposit: { amount: 5000 } });
+
+    await Promise.all([bulk().expect(201), bulk().expect(201)]);
+
+    for (const { id } of [registration, other]) {
+      const requests = await prisma.paymentRequest.findMany({
+        where: { registrationId: id },
+      });
+      expect(requests.map(({ amount }) => amount)).toEqual([5000]);
+    }
+  });
+
+  it('asks anew after the amount due was lowered, paid and raised', async () => {
+    const { event, token, registration } = await setup();
+    const payments = `/api/v1/events/${event.id}/payments/registrations/${registration.id}`;
+    const amountDue = (amount: number) =>
+      request()
+        .put(`${payments}/amount-due`)
+        .send({ amount })
+        .auth(token, { type: 'bearer' })
+        .expect(200);
+    await ask(event, token, [registration]).expect(201);
+    await amountDue(16000);
+    await request()
+      .post(`${payments}?suppressMessage=true`)
+      .send({ amount: 16000, method: 'BANK_TRANSFER', paidOn: '2026-12-01' })
+      .auth(token, { type: 'bearer' })
+      .expect(201);
+    await amountDue(18000);
+
+    const { requests, balance } = await fee(event, registration, token);
+    expect(balance.outstanding).toBe(2000);
+    expect(requestedOpen(requests, balance)).toBe(0);
+  });
+
+  describe('sending again', () => {
+    const resend = (event: Event, registration: Registration, token: string) =>
+      request()
+        .post(`${url(event)}/registrations/${registration.id}/resend`)
+        .auth(token, { type: 'bearer' });
+
+    it('mails a deposit as it was asked, without asking for more', async () => {
+      const { event, token, registration } = await setup();
+      await ask(event, token, [registration], {
+        deposit: { amount: 5000 },
+        dueOn: '2027-03-01',
+      }).expect(201);
+
+      await resend(event, registration, token).expect(204);
+
+      expectEmailCount(2);
+      expect(sentMail(1).html).toContain('50.00');
+      const { requests } = await fee(event, registration, token);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toMatchObject({ amount: 5000, dueOn: '2027-03-01' });
+    });
+
+    it('is refused before the first request', async () => {
+      const { event, token, registration } = await setup();
+      await resend(event, registration, token).expect(409);
+      expectEmailCount(0);
+    });
+
+    it('from the message history says how to pay', async () => {
+      const { event, token, registration } = await setup();
+      await ask(event, token, [registration]).expect(201);
+      const delivery = await prisma.messageDelivery.findFirstOrThrow({
+        where: { registrationId: registration.id },
+      });
+      const again = () =>
+        request()
+          .post(
+            `/api/v1/events/${event.id}/registrations/${registration.id}/messages/${delivery.id}/resend`,
+          )
+          .auth(token, { type: 'bearer' });
+
+      await again().expect(202);
+      expectEmailCount(2);
+      expect(sentMail(1).html).toContain('200.00');
+      expect(sentMail(1).html).toContain('/pay/');
+
+      await prisma.registration.update({
+        where: { id: registration.id },
+        data: { amountDueOverride: 0 },
+      });
+      await again().expect(409);
+      expectEmailCount(2);
     });
   });
 

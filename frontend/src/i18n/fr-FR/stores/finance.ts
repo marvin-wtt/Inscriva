@@ -122,6 +122,10 @@ export default {
       error: 'Échec de la suppression du remboursement',
     },
     requestPayment: { error: 'Échec de la demande de paiement' },
+    resendRequest: {
+      success: 'Demande renvoyée',
+      error: 'Échec du renvoi de la demande',
+    },
     sendReminder: {
       success: 'Rappel envoyé',
       error: 'Échec de l’envoi du rappel',

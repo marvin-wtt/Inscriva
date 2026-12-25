@@ -243,6 +243,17 @@ export const useFeeStore = defineStore('fee', () => {
     );
   }
 
+  function resendRequest(registrationId: string): Promise<RegistrationFee> {
+    return registrations.mutate(
+      'resendRequest',
+      async (eventId) => {
+        await api.resendPaymentRequest(eventId, registrationId);
+        return api.fetchRegistrationFee(eventId, registrationId);
+      },
+      { apply: replaceById, feedback: 'result' },
+    );
+  }
+
   function changeDueDate(
     registrationId: string,
     dueOn: string,
@@ -266,6 +277,7 @@ export const useFeeStore = defineStore('fee', () => {
     updateCollection,
     requestPayment,
     sendReminder,
+    resendRequest,
     changeDueDate,
     registrations: registrations.data,
     orphanedPayments: orphaned.data,

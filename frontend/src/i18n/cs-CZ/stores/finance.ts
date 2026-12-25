@@ -116,6 +116,10 @@ export default {
       error: 'Smazání vrácení se nezdařilo',
     },
     requestPayment: { error: 'Nepodařilo se vyžádat platbu' },
+    resendRequest: {
+      success: 'Výzva odeslána znovu',
+      error: 'Výzvu se nepodařilo znovu odeslat',
+    },
     sendReminder: {
       success: 'Upomínka odeslána',
       error: 'Nepodařilo se odeslat upomínku',

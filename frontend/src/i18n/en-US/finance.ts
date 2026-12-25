@@ -382,6 +382,10 @@ export default {
       request: 'Request payment',
       remind: 'Send reminder',
       dueDate: 'Change due date',
+      resend: 'Send request again',
+      resendTitle: 'Send request again',
+      resendMessage:
+        'Send the “Payment requested” email for {amount} again? The due date stays the same.',
       remindTitle: 'Send reminder',
       remindMessage:
         'Send the “Payment reminder” email for {amount} now? It counts towards the reminder limit.',

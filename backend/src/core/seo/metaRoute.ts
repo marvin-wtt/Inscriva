@@ -3,6 +3,7 @@ import { pageShellContext, type PageMeta } from '#core/seo/pageMeta';
 import { renderShell } from '#core/seo/shell';
 import { spaIndexPath } from '#utils/paths';
 import logger from '#core/logger';
+import { loggablePath } from '#core/router/loggable-path';
 import config from '#config/index';
 
 type MaybePromise<T> = T | Promise<T>;
@@ -64,7 +65,7 @@ export function metaRoute(
       // than error the page, but say so — a preview that silently stops
       // working has no other symptom.
       logger.warn(
-        `Failed to render page meta for ${req.originalUrl}: ${String(error)}`,
+        `Failed to render page meta for ${loggablePath(req.originalUrl)}: ${String(error)}`,
       );
 
       next();

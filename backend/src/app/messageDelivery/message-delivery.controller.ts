@@ -13,6 +13,8 @@ import {
   templateToRenderable,
 } from '#app/registration/messages/renderable-message';
 import { RegistrationTemplateMessage } from '#app/registration/messages/template.mail';
+import { PaymentRequestService } from '#app/paymentRequest/payment-request.service';
+import { isPaymentRequestTrigger } from '#app/paymentRequest/payment-request.triggers';
 import ApiError from '#core/router/ApiError';
 
 export class MessageDeliveryController extends BaseController {
@@ -23,6 +25,8 @@ export class MessageDeliveryController extends BaseController {
     private readonly messageService: MessageService,
     @inject(MessageTemplateService)
     private readonly messageTemplateService: MessageTemplateService,
+    @inject(PaymentRequestService)
+    private readonly paymentRequestService: PaymentRequestService,
   ) {
     super();
   }
@@ -58,12 +62,12 @@ export class MessageDeliveryController extends BaseController {
       throw new ApiError(httpStatus.NOT_FOUND, 'Message not found');
     }
 
-    const renderable = await this.loadSource(
+    const source = await this.loadSource(
       event.id,
       delivery.messageId,
       delivery.templateId,
     );
-    if (!renderable) {
+    if (!source) {
       throw new ApiError(
         httpStatus.CONFLICT,
         'The message or template this email was sent from no longer exists',
@@ -77,11 +81,29 @@ export class MessageDeliveryController extends BaseController {
       );
     }
 
-    await RegistrationTemplateMessage.enqueueForAll(
-      event,
-      [registration],
-      renderable,
-    );
+    if (isPaymentRequestTrigger(source.trigger)) {
+      // About the current request, or refused when nothing is open any more.
+      await this.paymentRequestService.resendCurrent(
+        event,
+        registration.id,
+        source.trigger,
+      );
+    } else {
+      await RegistrationTemplateMessage.enqueueForAll(
+        event,
+        [registration],
+        source.renderable,
+        // The confirmations may say how to pay; a manual message can't.
+        source.trigger
+          ? {
+              paymentDue: await this.paymentRequestService.paymentDueFor(
+                event,
+                registration,
+              ),
+            }
+          : {},
+      );
+    }
 
     // Deliveries are recorded once the queued mail is built.
     res.sendStatus(httpStatus.ACCEPTED);
@@ -91,13 +113,15 @@ export class MessageDeliveryController extends BaseController {
     eventId: string,
     messageId: string | null,
     templateId: string | null,
-  ): Promise<RenderableMessage | null> {
+  ): Promise<{ renderable: RenderableMessage; trigger: string | null } | null> {
     if (messageId) {
       const message = await this.messageService.getMessageById(
         eventId,
         messageId,
       );
-      return message ? messageToRenderable(message) : null;
+      return message
+        ? { renderable: messageToRenderable(message), trigger: null }
+        : null;
     }
 
     if (templateId) {
@@ -105,7 +129,12 @@ export class MessageDeliveryController extends BaseController {
         eventId,
         templateId,
       );
-      return template ? templateToRenderable(template) : null;
+      return template
+        ? {
+            renderable: templateToRenderable(template),
+            trigger: template.trigger,
+          }
+        : null;
     }
 
     return null;

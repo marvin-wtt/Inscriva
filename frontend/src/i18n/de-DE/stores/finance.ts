@@ -124,6 +124,10 @@ export default {
       error: 'Fehler beim Löschen der Erstattung',
     },
     requestPayment: { error: 'Fehler beim Anfordern der Zahlung' },
+    resendRequest: {
+      success: 'Aufforderung erneut gesendet',
+      error: 'Fehler beim erneuten Senden der Aufforderung',
+    },
     sendReminder: {
       success: 'Erinnerung gesendet',
       error: 'Fehler beim Senden der Erinnerung',
