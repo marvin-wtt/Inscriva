@@ -674,46 +674,38 @@ export class FileService extends BaseService {
     );
   }
 
+  /**
+   * Removes the stored files no row points at. Storage is listed before the
+   * rows are read: an upload's row exists before its file is stored, so every
+   * listed file still in use has its row by then. The other way round, a file
+   * uploaded in between would be deleted.
+   */
   async deleteUnreferencedFiles(): Promise<
     { location: string; count: number }[]
   > {
-    const fileModels = await this.prisma.file.findMany({
-      where: {
-        storageLocation: {
-          in: ['disk', 's3'],
-        },
-      },
-      select: {
-        name: true,
-        storageLocation: true,
-      },
+    // Only locations with rows: storage none points at is left alone.
+    const locations = await this.prisma.file.findMany({
+      where: { storageLocation: { in: ['disk', 's3'] } },
+      distinct: ['storageLocation'],
+      select: { storageLocation: true },
     });
-
-    const fileModesByLocation = Object.groupBy(
-      fileModels,
-      (fileModel) => fileModel.storageLocation,
-    );
 
     const deletions: { location: string; count: number }[] = [];
 
-    for (const [location, models] of Object.entries(fileModesByLocation)) {
-      if (!models) {
-        continue;
-      }
-      const fileModelNames = models.map((value) => value.name);
-
+    for (const { storageLocation: location } of locations) {
       const storage = this.storageRegistry.getStorage(location);
+      const storedNames = await storage.getFileNames();
 
-      const fileNames = await storage.getFileNames();
-      const filesToDelete = fileNames.filter(
-        (fileName) => !fileModelNames.includes(fileName),
-      );
+      const files = await this.prisma.file.findMany({
+        where: { storageLocation: location },
+        select: { name: true },
+      });
+      const usedNames = new Set(files.map((file) => file.name));
+      const unused = storedNames.filter((name) => !usedNames.has(name));
 
-      await Promise.all(
-        filesToDelete.map((fileName) => storage.removeFile(fileName)),
-      );
+      await Promise.all(unused.map((name) => storage.removeFile(name)));
 
-      deletions.push({ location, count: filesToDelete.length });
+      deletions.push({ location, count: unused.length });
     }
 
     return deletions;
