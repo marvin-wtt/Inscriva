@@ -101,7 +101,8 @@ export default {
       json: 'wszystkie dane w formacie do odczytu maszynowego',
       csv: 'twoje odpowiedzi z formularza, jedna w wierszu',
       files: 'pliki przesłane ze zgłoszeniem',
-      proof: 'dokumenty, które zaakceptowałeś/aś, w wyświetlonej wersji',
+      proof:
+        'dokumenty, do których odsyłają pytania zachowane jako dowód, w wyświetlonej wersji',
       emails: 'e-maile wysłane do ciebie w tej sprawie',
       contact:
         'Pytania dotyczące twoich danych kieruj do organizatora wydarzenia.',

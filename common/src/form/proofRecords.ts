@@ -1,4 +1,5 @@
 import {
+  QuestionBooleanModel,
   QuestionFileModel,
   QuestionHtmlModel,
   QuestionMatrixDropdownModelBase,
@@ -275,7 +276,22 @@ function shownTextsOf(question: Question): string[] {
     titleOf(question),
     textOf(question.locDescription),
     ...(choicesOf(question) ?? []),
+    ...labelsOf(question),
     ...innerTextsOf(question),
+  ];
+}
+
+/** The labels of a yes/no question's answers and of a comment box. */
+function labelsOf(question: Question): string[] {
+  return [
+    ...(question instanceof QuestionBooleanModel
+      ? [question.locLabelTrue, question.locLabelFalse].map((label) =>
+          textOf(label as LocalizableString),
+        )
+      : []),
+    ...(question.hasComment
+      ? [textOf(question.locCommentText as LocalizableString)]
+      : []),
   ];
 }
 

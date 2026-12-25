@@ -464,8 +464,25 @@ describe('proofShownTexts', () => {
         rows: [1],
       },
     ],
+    ['yes labels', { type: 'boolean', labelTrue: 'LINK' }],
+    ['no labels', { type: 'boolean', labelFalse: 'LINK' }],
+    [
+      'comment box labels',
+      {
+        type: 'radiogroup',
+        choices: [1],
+        showCommentArea: true,
+        commentText: 'LINK',
+      },
+    ],
   ])('has unanswered %s', (_, element) => {
     expect(textsOf(element)).toContain('LINK');
+  });
+
+  it('leaves out the label of a comment box that is not shown', () => {
+    expect(
+      textsOf({ type: 'radiogroup', choices: [1], commentText: 'LINK' }),
+    ).not.toContain('LINK');
   });
 
   it('leaves out nested questions the person could not see', () => {

@@ -6,6 +6,7 @@ import {
   linkedFileSlots,
   prepareEventSurvey,
   proofRecords,
+  proofShownTexts,
 } from '../../../src/form/index.js';
 import { fakeEventData } from '../../util/faker.js';
 
@@ -61,6 +62,30 @@ describe('file link locale', () => {
 
     expect(model.locale).toBe('');
     expect(proofRecords(model).c.title).toContain('/slots/toc/?locale=en');
+  });
+});
+
+describe('file links in labels', () => {
+  it.each([
+    ['yes', { type: 'boolean', labelTrue: '[terms]({_file.toc})' }],
+    [
+      'comment box',
+      {
+        type: 'radiogroup',
+        choices: [1],
+        showCommentArea: true,
+        commentText: '[terms]({_file.toc})',
+      },
+    ],
+  ])('are found in a %s label', (_, element) => {
+    const model = new SurveyModel({
+      elements: [{ name: 'q', keepAsProof: true, ...element }],
+    });
+    prepareEventSurvey(model, { ...fakeEventData(), id: 'event-1' });
+
+    expect(linkedFileSlots(proofShownTexts(model), 'event-1', ['toc'])).toEqual(
+      ['toc'],
+    );
   });
 });
 
