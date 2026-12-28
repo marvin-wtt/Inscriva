@@ -57,8 +57,9 @@ monorepo with four packages:
 
 - Node.js `>=24`
 - npm 10+
-- MySQL >= 8.0.1 or MariaDB >= 10.6 (for the backend) — see
-  [Local Services](#local-services) for a Docker setup
+- PostgreSQL >= 15 (for the backend) — see
+  [Local Services](#local-services) for a Docker setup. Moving an install
+  from MySQL / MariaDB: [Moving to PostgreSQL](docs/src/self-hosting/postgres.md)
 - Redis 7 — optional, only required with `REALTIME_DRIVER=redis`
 
 ## Getting Started
@@ -69,7 +70,7 @@ monorepo with four packages:
    npm install
    ```
 
-2. **Start the local services** — MariaDB, MailDev, PhpMyAdmin and Redis (see
+2. **Start the local services** — PostgreSQL, MailDev and Redis (see
    [Local Services](#local-services)):
 
    ```bash
@@ -113,13 +114,12 @@ monorepo with four packages:
 
 | Service    | Port                    | Notes                            |
 | ---------- | ----------------------- | -------------------------------- |
-| MariaDB    | 3306                    | Dev database                     |
+| PostgreSQL | 5432                    | Dev database                     |
 | MailDev    | 1080 (web), 1025 (SMTP) | Catches outgoing emails          |
-| PhpMyAdmin | 8080                    | Database GUI                     |
 | Redis      | 6379                    | Optional — for several instances |
 
 The backend's integration tests and the e2e suite use a separate database on
-port 3307:
+port 5433:
 
 ```bash
 docker compose -f backend/docker-compose.yml --profile test up -d

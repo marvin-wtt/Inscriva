@@ -571,12 +571,9 @@ export class FileService extends BaseService {
    * Duplicates the file models without model relationship so that they can be attached to a new model by another request
    */
   async duplicateFiles(files: File[], sessionId: string) {
-    // CreateManyAndReturn is currently not supported for MySQL
-    return this.prisma.$transaction(
-      files.map((file) =>
-        this.prisma.file.create({ data: this.sharedCopyData(file, sessionId) }),
-      ),
-    );
+    return this.prisma.file.createManyAndReturn({
+      data: files.map((file) => this.sharedCopyData(file, sessionId)),
+    });
   }
 
   /**

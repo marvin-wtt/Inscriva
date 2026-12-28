@@ -34,9 +34,9 @@ describe('errorConverter', () => {
     ['P2024', undefined],
     ['P2028', undefined],
     ['P2034', undefined],
-    ['P2039', '45028'],
-    ['P2039', '1205'],
-    ['P2010', '1213'],
+    ['P2039', '53300'],
+    ['P2039', '55P03'],
+    ['P2010', '40P01'],
   ])('answers the transient %s (%s) with 503 as a fault', (code, errno) => {
     const error = convert(known(code, errno));
 

@@ -1,0 +1,155 @@
+# Plan: PostgreSQL and Prisma 8
+
+Status: proposed, 2026-12-28. Based on `main` at `328f3994c` (after v1.12.0).
+
+## Decisions
+
+1. **Two projects, in this order: PostgreSQL on Prisma 7, then Prisma 8.** Prisma 8 is
+   generally available for PostgreSQL only; MariaDB is Early Access. Prisma 7 is supported until
+   2028-06-22, so nothing forces both into one release, and a cutover that changes only the
+   database is easier to check and to undo.
+2. **Reuse `refactor/postgresql`, on a new branch from `main`.** Squash-merge it instead of
+   continuing on it or rewriting it.
+3. **Regenerate its init migration and schema** from today's `main`. Those two are out of date.
+
+### Why reuse the branch
+
+It is 410 commits behind, but a trial merge conflicts in only 26 files, and most of those are
+docs, config and the `EmailSchema` imports. What it contains is the hard part, and still applies:
+
+- the import script (`import-mysql.ts`): one transaction, dry run, shape and row count checks
+- lowercased emails, `mode: 'insensitive'`, null ordering, UTC sessions
+- structural JSON comparison, since `jsonb` does not keep key order
+- locking instead of `Serializable` for registrations and privacy notices
+- CI, Compose, test reset and the cutover guide
+
+The branch's own history (23 commits, 9 of them merges) is not worth keeping.
+
+## Part A: PostgreSQL on Prisma 7
+
+### A1. Port the branch
+
+- [x] Branch `refactor/postgres` from `main`, then `git merge --squash origin/refactor/postgresql`
+- [x] Resolve the conflicts. For deleted MySQL migrations, keep the deletion
+- [x] `schema.prisma`: start from `main`'s and convert it
+  - `DateTime` → `Timestamp`, unsigned ints → `Integer`/`SmallInt`, long texts → `Text`, drop `@db.Json`
+  - drop the `map: "…_foreign"` names on `@@index`: they equal the foreign key names, which
+    Prisma 8 rejects
+- [x] Delete all MySQL migrations and generate one new `init`
+- [x] Remove `turndown`, `@types/turndown`, and the tests and `tsconfig.test.json` entries of deleted migrations
+
+### A2. Convert what `main` added since
+
+The branch has never seen this code, and most of it merges without a conflict:
+
+| Where                                             | Change                                                                                          |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `internal-field.definitions.ts`                   | `LOCK IN SHARE MODE` → `FOR SHARE`                                                              |
+| `registration.service.ts`, internal field values  | `JSON_CONTAINS*` / `JSON_REMOVE` → `jsonb` operators; `jsonPath()` changes with them            |
+| `registration.service.ts`, create                 | Recheck the branch's lock-based version: `main` now also copies proof files in that transaction |
+| `core/database/errors.ts`                         | MariaDB error numbers → SQLSTATE (`40001`, `40P01`, `55P03`, `53300`)                           |
+| `database.client.ts`                              | Keep `main`'s metrics and slow query log, swap only the adapter                                 |
+| `data-migrations/runner.ts`                       | `DATABASE()` and backticks; empty the baseline list                                             |
+| Newer email inputs                                | `EmailSchema` wherever an address is stored for lookup, not for contact or reply-to addresses   |
+| `database-metrics.test.ts`, error middleware test | `SLEEP` → `pg_sleep`, new error codes                                                           |
+
+Then audit three things that fail silently:
+
+- [ ] **Case**: MariaDB compared and sorted all text ignoring case. Check every `@unique` text
+      column, `contains` filter and `orderBy` on names, not only emails
+- [x] **Nulls**: PostgreSQL sorts them last ascending; check each `orderBy` on a nullable column
+- [x] **Failed statements**: PostgreSQL aborts the whole transaction, so a unique violation
+      caught _inside_ one no longer recovers. Check each `P2002`/`P2003` catch
+
+### A3. Importer
+
+Pinned to v1.13.0, assuming that is the release that ships the migrations on `main`. Tested with
+seeded data from `main`: all 59 tables, dry run and import.
+
+- [ ] Pin it to the last MariaDB release: its last schema migration and all its data migrations.
+      Do this last, since any migration merged to `main` meanwhile changes the pin
+- [x] Recheck the list of email columns against the new tables
+- [ ] Check in the source: zero dates and `\u0000` in JSON, which PostgreSQL refuses
+
+### A4. Docs and tooling
+
+- [x] `docs/src/self-hosting/*` (backup, configuration, Coolify, installation), `compose.yaml`,
+      `compose.example.yaml`, `CONTRIBUTING.md`, the `CLAUDE.md` files, `verify`, `prisma-migration` skill
+- [x] Publish the upgrade guide in `docs/src/self-hosting/`, since other installs need it too
+
+### A5. Verify
+
+- [ ] Build, typecheck, lint, unit tests; integration and E2E in CI
+- [ ] `prisma migrate diff` from migrations to schema is empty
+- [ ] Concurrent registrations for the last free place, and two workers polling the queue
+- [ ] **Full import of a restored production backup**, timed, then a check of events,
+      registrations, finances and files. This is the gate for merging
+
+### A6. Cutover
+
+1. Release a last MariaDB version from `main`, deploy it, and hold migrations from then on
+2. Merge as a breaking change (2.0.0). The image contains the importer
+3. Stop the app, back up, migrate the empty PostgreSQL database, dry run, import, start
+4. Rollback: point `DATABASE_URL` and `TAG` back at MariaDB. Anything written since is lost, so
+   check thoroughly before reopening
+5. Two to four weeks later: remove `mariadb`, the importer and `db:import-mysql`, and delete the old database
+
+## Part B: Prisma 8
+
+This is a rewrite of the data layer, not a version bump. `PrismaClient`, `findMany({ where, include })`
+and the `P2002` codes no longer exist.
+
+| Size on `main` today      | Files | Lines with model calls |
+| ------------------------- | ----- | ---------------------- |
+| `backend/src`             | 62    | 574                    |
+| `backend/tests`           | 65    | 643                    |
+| Seeders, factories, tools | 44    | 88                     |
+
+### What stands in the way
+
+- **Shared transactions.** Prisma 7 and 8 can run side by side on one database, but through
+  separate clients. `transactional()` lets every service join the caller's open transaction, and 38
+  files open one. A service on Prisma 8 cannot join a Prisma 7 transaction, so services that share
+  one must move together. That rules out going purely module by module.
+- **Typed JSON.** The 36 `/// ![…]` annotations are lost: the emitted contract does not contain
+  them, and the docs describe no replacement. Without one, JSON reads need casts or parsing.
+- **Parallel queries in a transaction** are refused while a multi-statement write runs. `FileService` and
+  `PayoutService` use `Promise.all` on a transaction.
+- **No filters inside JSON**: event countries and the audit log's `subjectId` become raw SQL.
+- **`@db.Date` reads as a string**: `dateOfBirth` and the date of one other model.
+- **Error codes** become SQLSTATE; `errors.ts` already holds most of that, so move the remaining
+  direct `P20xx` checks there during part A.
+- **Data migrations**: Prisma 8 has its own migration format, so `runner.ts` and the
+  `prisma-migration` skill need a new design.
+
+### Steps
+
+- [ ] **B1. Spike, then decide.** Set up both versions (`prisma7` next to `prisma`) and port one module
+      that shares no transactions. Settle typed JSON, a transaction shared by both clients, and
+      query metrics through middleware. If the first two have no clean answer, stay on Prisma 7
+      and look again in a few months
+- [ ] **B2. Prepare on Prisma 7**: list which services share transactions, and hide row and
+      `Prisma.*Include` types from code outside the services
+- [ ] **B3. Port** group by group: independent modules, then newsletters and organizations, then
+      registrations, files and finances together, and the queue
+- [ ] **B4. Hand over migrations** (`prisma db sign` on every database), once no more Prisma 7
+      migrations are planned
+- [ ] **Rename `backend/prisma` to `backend/database`**, together with B4: the folder also holds
+      seeders, factories and scripts, and Prisma 8 moves the config and migrations anyway. Update
+      the package scripts, `knip.json`, the migration guard hook, skills, docs and test imports. If
+      Prisma 8 is postponed after B1, do it as its own PR after the PostgreSQL cutover
+- [ ] **B5. Remove Prisma 7**, its adapter and `prisma-json-types-generator`
+
+Until B1, keep `prisma` on `^7`: `latest` on npm is now 8.
+
+## What was checked
+
+- Trial merge of the branch into `main`: 26 conflicts
+- `main`'s schema, converted by script: Prisma 7 generates a PostgreSQL init from it (59 tables, 28
+  enums), and Prisma 8.0.1 emits a contract from it once the index names above are dropped
+- **Not checked**: nothing ran against a PostgreSQL server, and no query was ported to Prisma 8
+
+Sources: [release status](https://www.prisma.io/docs/orm/release-status),
+[coming from Prisma 7](https://www.prisma.io/docs/orm/coming-from-prisma-orm-7),
+[side-by-side guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql-incremental),
+[transactions](https://www.prisma.io/docs/orm/fundamentals/transactions)

@@ -20,12 +20,9 @@ export class InternalFieldDefinitions extends BaseService {
   /**
    * Holds the event's fields as they are until the transaction ends, so no
    * value is written to a field being archived, changed or deleted. Take it
-   * before locking a registration: a deletion locks in that order too. Reads
-   * nothing: a transaction's first read decides what all later ones see, so
-   * every lock comes before it.
+   * before locking a registration: a deletion locks in that order too.
    */
   async lockShared(tx: PrismaTransaction, eventId: string): Promise<void> {
-    // MariaDB knows no `FOR SHARE`.
-    await tx.$queryRaw`SELECT id FROM internal_fields WHERE event_id = ${eventId} LOCK IN SHARE MODE`;
+    await tx.$queryRaw`SELECT id FROM internal_fields WHERE event_id = ${eventId} FOR SHARE`;
   }
 }

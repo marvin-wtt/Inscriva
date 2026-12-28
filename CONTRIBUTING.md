@@ -76,7 +76,7 @@ npm run dev --workspace backend
 npm run dev --workspace frontend
 ```
 
-The Docker services include MariaDB, Redis, MailDev and phpMyAdmin.
+The Docker services include PostgreSQL, Redis and MailDev.
 
 Outgoing development emails can be viewed at
 <http://localhost:1080>.

@@ -24,11 +24,11 @@ the backend at runtime, so the published image works for every deployment.
 
 ## Database
 
-| Variable           | Default | Description                                                                  |
-| ------------------ | ------- | ---------------------------------------------------------------------------- |
-| **`DATABASE_URL`** |         | `mysql://user:password@host:3306/database`, MySQL ≥ 8.0.1 or MariaDB ≥ 10.6. |
+| Variable           | Default | Description                                                       |
+| ------------------ | ------- | ----------------------------------------------------------------- |
+| **`DATABASE_URL`** |         | `postgresql://user:password@host:5432/database`, PostgreSQL ≥ 15. |
 
-`DB_PASSWORD` is read only by the example Compose file, to create the MariaDB
+`DB_PASSWORD` is read only by the example Compose file, to create the PostgreSQL
 user.
 
 ## Secrets

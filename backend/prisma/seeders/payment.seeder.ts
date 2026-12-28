@@ -2,7 +2,8 @@ import moment from 'moment';
 import type { PrismaClient } from '#generated/prisma/client.js';
 import { BaseSeeder } from './BaseSeeder';
 import type { PaymentOptionKind } from '@inscriva/common/entities';
-import { missingPaymentTemplates } from '../migrations/20261224120000_payment_requests/migration';
+import general from '#app/event/presets/general/messageTemplates';
+import { localeForCountry } from '@inscriva/common/locales';
 import { EVENT_IDS, USER_IDS } from './ids';
 
 /**
@@ -30,6 +31,39 @@ const ROTATION: FeeScenario[] = [
   'adjusted',
   'cancelled',
 ];
+
+const PAYMENT_TRIGGERS = ['payment_requested', 'payment_reminder'] as const;
+
+/** The payment emails the event's groups have no template for yet. */
+function missingPaymentTemplates(event: {
+  id: string;
+  countries: string[];
+  messageTemplates: { trigger: string; group: string | null }[];
+}) {
+  return PAYMENT_TRIGGERS.flatMap((trigger) =>
+    event.countries
+      .filter(
+        (group) =>
+          // One without a group is every group's.
+          !event.messageTemplates.some(
+            (template) =>
+              template.trigger === trigger &&
+              (template.group === null || template.group === group),
+          ),
+      )
+      .map((group) => {
+        const locale = localeForCountry(group);
+
+        return {
+          eventId: event.id,
+          trigger,
+          group,
+          subject: general[trigger].subject[locale],
+          body: general[trigger].body[locale],
+        };
+      }),
+  );
+}
 
 class PaymentSeeder extends BaseSeeder {
   name(): string {

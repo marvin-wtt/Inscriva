@@ -12,7 +12,7 @@ if yours differ.
 
 ## 1. Create the database
 
-In your project, create a **MariaDB** resource (or MySQL ≥ 8.0.1), then start
+In your project, create a **PostgreSQL** resource (15 or newer), then start
 it. Copy its **Internal URL** from the database's _General_ settings: the app
 uses it as `DATABASE_URL`.
 
