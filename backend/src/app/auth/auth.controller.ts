@@ -21,7 +21,7 @@ import { BaseController } from '#core/base/BaseController';
 import { inject, injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators';
 import { secureCookieOptions } from '#core/auth/cookie';
-import { SESSION_COOKIE } from '#app/auth/auth.cookies';
+import { SESSION_COOKIE } from '#app/session/session.cookie';
 import { SessionService } from '#app/session/session.service';
 import { RecoveryCodeService } from '#app/recoveryCode/recovery-code.service';
 import { simulatePasswordMatch } from '#core/encryption';

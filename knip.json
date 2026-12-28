@@ -12,7 +12,8 @@
       "entry": [
         "src/entry.cjs",
         "src/views/emails/*.vue",
-        "prisma/migrations/*/migration.ts"
+        "prisma/migrations/*/migration.ts",
+        "prisma/seeders/e2e/server.ts"
       ],
       "project": ["src/**/*.{ts,vue}", "prisma/**/*.ts", "scripts/**/*.mjs"],
       "ignoreDependencies": ["reflect-metadata", "@inscriva/web"]
@@ -33,6 +34,8 @@
       "vitest": false
     },
     "e2e": {},
-    "docs": {}
+    "docs": {
+      "ignoreDependencies": ["mermaid", "@mermaid-js/layout-elk"]
+    }
   }
 }

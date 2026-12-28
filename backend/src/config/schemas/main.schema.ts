@@ -34,6 +34,10 @@ export const MainEnvSchema = z.object({
     .stringbool()
     .default(false)
     .describe('Disable IP rate limiting. Opt-in override for e2e tests.'),
+  MAINTENANCE_MODE: z
+    .stringbool()
+    .default(false)
+    .describe('Answer every API request with 503.'),
   TRUST_PROXY: z
     .string()
     .default('loopback, linklocal, uniquelocal')

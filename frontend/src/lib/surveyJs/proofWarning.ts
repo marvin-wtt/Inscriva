@@ -24,7 +24,7 @@ export function proofWarningOf(question: Question): ProofWarning | null {
     : null;
 }
 
-export const PROOF_WARNING_CLASS = 'proof-warning';
+const PROOF_WARNING_CLASS = 'proof-warning';
 
 /**
  * Warns under the "Keep as proof" switch when a sensitive answer would not be

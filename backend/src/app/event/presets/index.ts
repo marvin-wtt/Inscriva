@@ -128,7 +128,7 @@ export function defaultSettingsForPreset(preset: EventPreset) {
  * groups — or left out when those share one. Filled in once: from then on the
  * form is its author's, and a group added later changes no question.
  */
-export function withGroupLanguages(
+function withGroupLanguages(
   form: Record<string, unknown>,
   countries: string[],
 ): Record<string, unknown> {

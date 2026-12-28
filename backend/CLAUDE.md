@@ -12,6 +12,17 @@ routing/permission hooks. `modules.ts` lists them separately: core modules boot
 before every `AppModule` and shut down after them, so a feature can rely on
 them throughout its own teardown.
 
+**Core never imports from app** (ESLint enforces it for `src/core`, `src/utils`
+and `src/config`). Where core needs something a feature owns, the feature
+registers it: a scope resolver (`registerScopeResolvers()`), the passport
+strategies (`SessionModule.configure()`). What belongs where:
+
+- **core**: a mechanism several features use, knowing none of their rules. It may
+  own the table it runs on (`Job`, `ScheduledJobRun`, `AdminAccessGrant`)
+- **app**: anything with domain rules or its own endpoints, even over a core
+  mechanism (`#app/queue`, `#app/captcha`), however many modules import it
+  (`#app/audit`, `#app/featurePause`)
+
 ## Dependency Injection (InversifyJS)
 
 - Services must be decorated with `@injectable()`

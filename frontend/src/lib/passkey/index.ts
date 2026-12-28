@@ -47,11 +47,3 @@ export function isPasskeyCeremonyCancelled(error: unknown): boolean {
     (error.name === 'NotAllowedError' || error.name === 'AbortError')
   );
 }
-
-/** The browser already holds a passkey for this account. */
-export function isPasskeyAlreadyRegistered(error: unknown): boolean {
-  return (
-    error instanceof WebAuthnError &&
-    error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED'
-  );
-}

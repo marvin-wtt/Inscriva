@@ -93,7 +93,7 @@ export async function renderShell(
 }
 
 /** The deployment settings the SPA reads from its shell. */
-export function publicConfig(): PublicConfig {
+function publicConfig(): PublicConfig {
   return { surveyJsLicenseKey: config.surveyJsLicenseKey };
 }
 

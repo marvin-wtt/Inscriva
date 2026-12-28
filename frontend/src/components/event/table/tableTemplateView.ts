@@ -145,7 +145,7 @@ export type CardField =
  * The list an array column reads from: its path up to the first `.*`, e.g.
  * `data.emergency_contacts.*`. A purged column has none: it shows one cell.
  */
-export function listOf(column: CTableColumnTemplate): string | null {
+function listOf(column: CTableColumnTemplate): string | null {
   if (!column.isArray || column.purged) {
     return null;
   }

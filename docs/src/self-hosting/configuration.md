@@ -19,6 +19,7 @@ the backend at runtime, so the published image works for every deployment.
 | `APP_PORT`             | `8000`                             | Port the app listens on. The example Compose file sets `3000`.                                                |
 | `TRUST_PROXY`          | `loopback, linklocal, uniquelocal` | Proxies whose `X-Forwarded-For` is trusted. See [Reverse proxy](./reverse-proxy#trusted-proxies-trust-proxy). |
 | `LOG_LEVEL`            | `info`                             | `error`, `warn`, `info`, `debug` or `trace`.                                                                  |
+| `MAINTENANCE_MODE`     | `false`                            | `true` answers every API request with 503. See [Administration](./administration).                            |
 | `SURVEYJS_LICENSE_KEY` |                                    | [Form editor license](./form-editor-license), required in production.                                         |
 
 ## Database

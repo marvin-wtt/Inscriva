@@ -79,7 +79,7 @@ function formatDate(
 }
 
 /** A recorded payment, with what was still open right after it. */
-export interface PaymentMessageData {
+interface PaymentMessageData {
   /** Minor units, like `outstanding`. */
   amount: number;
   currency: string;

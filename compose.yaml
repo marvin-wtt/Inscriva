@@ -27,7 +27,7 @@ services:
       migrate:
         condition: service_completed_successfully
     # Every setting the app reads is passed through: one left out here would
-    # be dropped without an error. Empty values count as unset; see
+    # be dropped without an error (tests/unit/config/compose.test.ts checks). Empty values count as unset; see
     # backend/.env.example for what each one does.
     environment:
       NODE_ENV: production
@@ -46,6 +46,7 @@ services:
       APP_NAME: ${APP_NAME:-}
       TRUST_PROXY: ${TRUST_PROXY:-}
       LOG_LEVEL: ${LOG_LEVEL:-}
+      MAINTENANCE_MODE: ${MAINTENANCE_MODE:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
       ERROR_TRACKING_DRIVERS: ${ERROR_TRACKING_DRIVERS:-}
       METRICS_ENABLED: ${METRICS_ENABLED:-}
@@ -103,6 +104,9 @@ services:
       DEEPL_API_KEY: ${DEEPL_API_KEY:-}
       DEEPL_API_URL: ${DEEPL_API_URL:-}
       GOOGLE_TRANSLATE_API_KEY: ${GOOGLE_TRANSLATE_API_KEY:-}
+      RECEIPT_SCAN_DRIVER: ${RECEIPT_SCAN_DRIVER:-}
+      AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT: ${AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT:-}
+      AZURE_DOCUMENT_INTELLIGENCE_KEY: ${AZURE_DOCUMENT_INTELLIGENCE_KEY:-}
       CAPTCHA_DRIVER: ${CAPTCHA_DRIVER:-}
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}

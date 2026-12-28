@@ -18,7 +18,7 @@ import { useChoreStore } from '@/stores/chore-store';
 
 export type OnboardingGroup = 'registration' | 'event';
 
-export type OnboardingStatus = 'open' | 'done' | 'skipped' | 'loading';
+type OnboardingStatus = 'open' | 'done' | 'skipped' | 'loading';
 
 // Once registration is open, its setup steps are past.
 const GROUP_PHASES: Record<OnboardingGroup, readonly EventPhase[]> = {
@@ -40,7 +40,7 @@ interface OnboardingItemDefinition {
   detect?: ScopePermission<'event'>;
 }
 
-export const ONBOARDING_ITEMS = [
+const ONBOARDING_ITEMS = [
   {
     key: 'tools',
     group: 'registration',
@@ -132,7 +132,7 @@ export const ONBOARDING_ITEMS = [
 
 type ItemOf = (typeof ONBOARDING_ITEMS)[number];
 
-export type OnboardingItemKey = ItemOf['key'];
+type OnboardingItemKey = ItemOf['key'];
 
 type DetectedKey = Extract<ItemOf, { detect: string }>['key'];
 
