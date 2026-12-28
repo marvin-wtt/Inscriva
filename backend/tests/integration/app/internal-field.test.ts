@@ -325,6 +325,21 @@ describe('data migration: internal_fields', () => {
     expect(setting.data).toEqual({ sensitivityReviewPending: true });
   });
 
+  it('should convert older conditions, also without any field', async () => {
+    const { connect } = await eventWith();
+    const template = await TableTemplateFactory.create({
+      ...connect,
+      data: { ...columns('data.name'), filter: '$data.name notempty' },
+    });
+
+    await prisma.$transaction((tx) => up(tx));
+
+    const { data } = await prisma.tableTemplate.findUniqueOrThrow({
+      where: { id: template.id },
+    });
+    expect(data).toMatchObject({ filter: '{data.name} notempty' });
+  });
+
   it('should rename what no key can be', async () => {
     const { event, connect } = await eventWith();
     const template = await TableTemplateFactory.create({

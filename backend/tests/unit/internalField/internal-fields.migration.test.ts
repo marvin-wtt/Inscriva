@@ -4,6 +4,7 @@ import {
   renameInEmail,
   renameInTable,
   storedValues,
+  withoutLegacyVariables,
 } from '../../../prisma/migrations/20261224120000_internal_fields/migration.js';
 
 const table = (order: number, columns: object[]) => ({ order, columns });
@@ -135,6 +136,25 @@ describe('internal fields migration', () => {
         { field: 'data.bus.seat' },
       ],
     });
+  });
+
+  it('writes conditions in the older syntax as the app reads them', () => {
+    const converted = withoutLegacyVariables({
+      title: 'Costs $5',
+      filter: "$customData.bus.seat = '4' and {status} = 'ACCEPTED'",
+      columns: [{ field: 'data.a', label: '$a', showIf: '$data.a == true' }],
+    });
+
+    expect(converted).toEqual({
+      title: 'Costs $5',
+      filter: "{customData.bus.seat} = '4' and {status} = 'ACCEPTED'",
+      columns: [{ field: 'data.a', label: '$a', showIf: '{data.a} == true' }],
+    });
+    // A renamed field in it is then found too.
+    expect(renameInTable(converted, renamed)).toMatchObject({
+      filter: "{customData.bus_seat} = '4' and {status} = 'ACCEPTED'",
+    });
+    expect(withoutLegacyVariables({ title: 'x' })).toEqual({ title: 'x' });
   });
 
   it('points placeholders in emails to the new keys', () => {

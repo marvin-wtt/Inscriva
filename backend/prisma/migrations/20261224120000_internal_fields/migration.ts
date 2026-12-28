@@ -149,6 +149,43 @@ export function fieldsOf(
   });
 }
 
+/** The table or column with its conditions rewritten. */
+const mapExpressions = (
+  record: JsonRecord,
+  names: readonly string[],
+  rewrite: (expression: string) => string,
+): JsonRecord => ({
+  ...record,
+  ...Object.fromEntries(
+    names.flatMap((name) => {
+      const value = record[name];
+      return typeof value === 'string' ? [[name, rewrite(value)]] : [];
+    }),
+  ),
+});
+
+/**
+ * The table with its conditions naming values as `{name}`. The app no longer
+ * reads the older `$name`, which would match nothing without a word.
+ */
+export function withoutLegacyVariables(table: JsonRecord): JsonRecord {
+  const rewrite = (expression: string) =>
+    expression.replace(/(?<![\w{])\$([A-Za-z]\w*(?:\.\w+)*)/g, '{$1}');
+
+  return {
+    ...mapExpressions(table, ['filter'], rewrite),
+    ...(Array.isArray(table.columns)
+      ? {
+          columns: table.columns.map((column: unknown) =>
+            isRecord(column)
+              ? mapExpressions(column, ['showIf', 'hideIf'], rewrite)
+              : column,
+          ),
+        }
+      : {}),
+  };
+}
+
 /** The table with its columns and conditions reading the fields' new keys. */
 export function renameInTable(
   table: JsonRecord,
@@ -160,26 +197,16 @@ export function renameInTable(
       return [prefix + name, prefix + key];
     }),
   );
-  const expression = (value: unknown) =>
-    typeof value === 'string'
-      ? value.replace(/\{([^{}]+)\}/g, (match, path: string) => {
-          const to = paths.get(path.trim());
-          return to === undefined ? match : `{${to}}`;
-        })
-      : value;
-  const withExpressions = (record: JsonRecord, names: string[]) => ({
-    ...record,
-    ...Object.fromEntries(
-      names
-        .filter((name) => name in record)
-        .map((name) => [name, expression(record[name])]),
-    ),
-  });
+  const rewrite = (expression: string) =>
+    expression.replace(/\{([^{}]+)\}/g, (match, path: string) => {
+      const to = paths.get(path.trim());
+      return to === undefined ? match : `{${to}}`;
+    });
 
   return {
-    ...withExpressions(table, ['filter']),
+    ...mapExpressions(table, ['filter'], rewrite),
     columns: columnsOf(table).map((column) => ({
-      ...withExpressions(column, ['showIf', 'hideIf']),
+      ...mapExpressions(column, ['showIf', 'hideIf'], rewrite),
       field:
         (typeof column.field === 'string' && paths.get(column.field)) ||
         column.field,
@@ -259,11 +286,22 @@ export async function up(tx: Prisma.TransactionClient): Promise<void> {
   const events = await tx.event.findMany({ select: { id: true } });
 
   for (const { id: eventId } of events) {
-    const templates = await tx.tableTemplate.findMany({
+    const stored = await tx.tableTemplate.findMany({
       where: { eventId },
       select: { id: true, data: true },
       orderBy: { id: 'asc' },
     });
+    const templates: { id: string; data: JsonRecord }[] = [];
+    for (const { id, data: before } of stored) {
+      const data = withoutLegacyVariables(before);
+      if (JSON.stringify(data) !== JSON.stringify(before)) {
+        await tx.tableTemplate.update({
+          where: { id },
+          data: { data: data as Prisma.InputJsonObject },
+        });
+      }
+      templates.push({ id, data });
+    }
     const names = new Set<string>();
     await eachRegistration(tx, eventId, ({ customData }) => {
       Object.keys(storedValues(customData)).forEach((name) => names.add(name));
