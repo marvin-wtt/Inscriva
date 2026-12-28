@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Prisma, type PrismaClient } from '#generated/prisma/client';
+import type { PrismaClient } from '#generated/prisma/client';
 import {
   type PrismaTransaction,
   transactional,
@@ -110,23 +110,19 @@ describe('DatabaseQueue', () => {
     }
   });
 
-  it('should not try forever to save an outcome the data refuses', async () => {
+  it('should give up saving an outcome that never goes through', async () => {
     const poll = createQueue();
     job.updateMany.mockImplementation(({ where }: { where: object }) =>
       'id' in where
-        ? Promise.reject(
-            new Prisma.PrismaClientKnownRequestError('Too long', {
-              code: 'P2000',
-              clientVersion: 'test',
-            }),
-          )
+        ? Promise.reject(new Error('Refused'))
         : Promise.resolve({ count: 0 }),
     );
-    queue.process(() => Promise.reject(new Error('boom')));
+    queue.process(() => Promise.resolve());
 
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(poll).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
 
-    expect(outcomes()).toHaveLength(1);
     expect(poll.mock.calls.length).toBeGreaterThan(1);
   });
 
@@ -140,10 +136,8 @@ describe('DatabaseQueue', () => {
     ).mockResolvedValue();
     await vi.advanceTimersByTimeAsync(1_000);
 
-    const closed = queue.close();
-    await vi.advanceTimersByTimeAsync(30_000);
-
-    await expect(closed).resolves.toBeUndefined();
+    // Without advancing the timers: closing must not wait for a backoff.
+    await expect(queue.close()).resolves.toBeUndefined();
   });
 
   it.each([

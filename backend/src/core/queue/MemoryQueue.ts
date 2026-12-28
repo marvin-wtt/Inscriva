@@ -26,7 +26,6 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
 
   // worker loop
   private tickTimer: NodeJS.Timeout | null = null;
-  private repeatTimer: NodeJS.Timeout | null = null;
   private closed = false;
 
   // simple rate limiting window
@@ -185,7 +184,6 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
 
     this.closed = true;
     this.stopTick();
-    this.stopRepeat();
     this.handler = null;
   }
 
@@ -204,9 +202,6 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
     this.tickTimer ??= setInterval(() => {
       void this.tick();
     }, 50);
-
-    // optional repeat support (interval only)
-    this.startRepeatIfConfigured();
   }
 
   private stopTick(): void {
@@ -214,52 +209,6 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
       clearInterval(this.tickTimer);
       this.tickTimer = null;
     }
-  }
-
-  private stopRepeat(): void {
-    if (this.repeatTimer) {
-      clearInterval(this.repeatTimer);
-      this.repeatTimer = null;
-    }
-  }
-
-  private startRepeatIfConfigured(): void {
-    const rep = this.options.repeat;
-    if (!rep) {
-      return;
-    }
-
-    if ('cron' in rep) {
-      throw new Error(
-        'MemoryQueue: options.repeat.cron is not supported without a cron parser.',
-      );
-    }
-
-    if (this.repeatTimer) {
-      return;
-    }
-
-    const interval = Math.max(1, rep.interval);
-    const limit = rep.limit;
-
-    let created = 0;
-
-    this.repeatTimer = setInterval(() => {
-      if (this.closed) {
-        return;
-      }
-
-      if (typeof limit === 'number' && created >= limit) {
-        this.stopRepeat();
-        return;
-      }
-
-      created++;
-
-      // Repeat does not define what to enqueue, so we enqueue a conventional "repeat" job.
-      // You can handle it in your worker by checking job.name === '__repeat__'.
-      void this.add('__repeat__' as N, undefined as unknown as P);
-    }, interval);
   }
 
   private async tick(): Promise<void> {

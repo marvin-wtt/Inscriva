@@ -12,11 +12,11 @@ import {
 } from '#core/queue/Queue';
 import logger from '#core/logger';
 import { Prisma } from '#generated/prisma/client.js';
-import { isRejectedByData } from '#core/database/errors';
 import {
   currentTransaction,
   type PrismaTransaction,
 } from '#core/database/transaction';
+import { describeError } from '#utils/errors';
 
 const MAX_ERROR_LENGTH = 10_000;
 
@@ -29,7 +29,6 @@ const MAX_ERROR_LENGTH = 10_000;
  * crashed worker, and the job is up for its next attempt. `attempts` tells the
  * claims apart, so a worker that lost its job can't touch it any more.
  */
-
 export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   public readonly type = 'database';
 
@@ -46,6 +45,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   private minErrorBackoffMs = 1000;
   private maxErrorBackoffMs = 30000;
   private maxSettleBackoffMs = 5000;
+  private maxSettleMs = 5 * 60_000;
 
   public constructor(queue: string, options?: Partial<QueueOptions>) {
     super(queue, options);
@@ -63,7 +63,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
       .then(() => this.workerLoop())
       .catch((error: unknown) => {
         logger.error(
-          `Fatal for queue ${this.queue} crashed: ${errorMessage(error)}`,
+          `Fatal for queue ${this.queue} crashed: ${describeError(error)}`,
         );
       });
   }
@@ -178,7 +178,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
       }
 
       try {
-        await this.checkStalled();
+        await this.handleStalled();
 
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
         if (!this.running) {
@@ -207,7 +207,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
             : Math.min(this.maxErrorBackoffMs, errorSleepMs * 2);
 
         logger.error(
-          `Worker for queue '${this.queue}' encountered an error: ${errorMessage(error)}`,
+          `Worker for queue '${this.queue}' encountered an error: ${describeError(error)}`,
         );
         await this.sleep(errorSleepMs);
       }
@@ -221,48 +221,39 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
       throw new Error('No handler defined for the queue');
     }
 
-    const stopRenewing = this.keepReserved(job);
+    const renewal = setInterval(() => void this.renew(job), this.renewInterval);
     try {
-      let outcome: { error: unknown } | null = null;
+      let save = () => this.complete(job);
       try {
         await this.handler(job);
       } catch (error) {
-        outcome = { error };
+        save = () => this.release(job, error);
       }
 
       // Apart from the handler: a job that ran must not run again only because
       // its outcome could not be saved.
-      await this.settle(job, () =>
-        outcome ? this.release(job, outcome.error) : this.complete(job),
-      );
+      await this.settle(job, save);
     } finally {
-      stopRenewing();
+      clearInterval(renewal);
     }
-  }
-
-  /** Renews the job's reservation until the returned function is called. */
-  private keepReserved(job: QueuedJob<P>): () => void {
-    const timer = setInterval(() => {
-      prisma.job
-        .updateMany({
-          where: this.reservation(job),
-          data: { reservedAt: new Date() },
-        })
-        .catch((error: unknown) => {
-          // The next renewal may succeed in time.
-          logger.warn(
-            `Failed to renew the reservation of job ${job.id} in queue '${this.queue}': ${errorMessage(error)}`,
-          );
-        });
-    }, this.renewInterval);
-
-    return () => {
-      clearInterval(timer);
-    };
   }
 
   private get renewInterval(): number {
     return this.options.stalledInterval / 3;
+  }
+
+  private async renew(job: QueuedJob<P>): Promise<void> {
+    try {
+      await prisma.job.updateMany({
+        where: this.reservation(job),
+        data: { reservedAt: new Date() },
+      });
+    } catch (error) {
+      // The next renewal may succeed in time.
+      logger.warn(
+        `Failed to renew the reservation of job ${job.id} in queue '${this.queue}': ${describeError(error)}`,
+      );
+    }
   }
 
   /** Matches the job only while this worker's attempt holds it. */
@@ -276,13 +267,14 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   }
 
   /**
-   * Saves a job's outcome, trying again until the database takes it. Given up
-   * on shutdown, or when the data itself is refused, the job counts as crashed.
+   * Saves a job's outcome, trying again while the database is unavailable.
+   * Given up on shutdown or after `maxSettleMs`, the job counts as crashed.
    */
   private async settle(
     job: QueuedJob<P>,
     save: () => Promise<boolean>,
   ): Promise<void> {
+    const giveUpAt = Date.now() + this.maxSettleMs;
     let backoffMs = this.minSleepMs;
 
     for (;;) {
@@ -294,11 +286,11 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
         }
         return;
       } catch (error) {
-        if (this.closed || isRejectedByData(error)) {
+        if (this.closed || Date.now() >= giveUpAt) {
           throw error;
         }
         logger.warn(
-          `Failed to save the outcome of job ${job.id} in queue '${this.queue}', trying again: ${errorMessage(error)}`,
+          `Failed to save the outcome of job ${job.id} in queue '${this.queue}', trying again: ${describeError(error)}`,
         );
       }
 
@@ -308,7 +300,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   }
 
   private sleep(ms: number) {
-    if (ms <= 0) {
+    if (ms <= 0 || this.closed) {
       return Promise.resolve();
     }
     return new Promise<void>((resolve) => {
@@ -442,24 +434,18 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
     });
   }
 
-  private async checkStalled(): Promise<void> {
+  /** Puts jobs of crashed workers back, or fails those out of attempts. */
+  private async handleStalled(): Promise<void> {
     const now = Date.now();
     if (now - this.stalledCheckedAt < this.renewInterval) {
       return;
     }
 
-    await this.handleStalled();
-    this.stalledCheckedAt = now;
-  }
-
-  /** Puts jobs of crashed workers back, or fails those out of attempts. */
-  private async handleStalled(): Promise<void> {
     const stalled = {
       queue: this.queue,
       status: 'RUNNING',
-      reservedAt: { lt: new Date(Date.now() - this.options.stalledInterval) },
+      reservedAt: { lt: new Date(now - this.options.stalledInterval) },
     } satisfies Prisma.JobWhereInput;
-    const now = new Date();
     const error = 'The worker stopped while running the job';
 
     const failed = await prisma.job.updateMany({
@@ -469,7 +455,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
         reservedAt: null,
         runAt: null,
         error,
-        finishedAt: now,
+        finishedAt: new Date(),
       },
     });
     if (failed.count > 0) {
@@ -480,13 +466,20 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
 
     const released = await prisma.job.updateMany({
       where: { ...stalled, attempts: { lt: this.options.maxAttempts } },
-      data: { status: 'PENDING', reservedAt: null, runAt: now, error },
+      data: {
+        status: 'PENDING',
+        reservedAt: null,
+        runAt: new Date(),
+        error,
+      },
     });
     if (released.count > 0) {
       logger.warn(
         `${released.count.toString()} stalled job(s) in queue '${this.queue}' will run again`,
       );
     }
+
+    this.stalledCheckedAt = now;
   }
 
   /** Whether the job was still this worker's to complete. */
@@ -518,7 +511,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
       data: {
         status: final ? 'FAILED' : 'PENDING',
         reservedAt: null,
-        error: errorOrNull(error)?.slice(0, MAX_ERROR_LENGTH),
+        error: describeError(error).slice(0, MAX_ERROR_LENGTH),
         runAt: final ? null : this.retryTime(job.attempt),
         finishedAt: final ? new Date() : null,
       },
@@ -652,42 +645,6 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
     if (this.closed) {
       throw new Error(`Queue '${this.queue}' is closed`);
     }
-  }
-}
-
-function errorMessage(e: unknown): string {
-  if (e instanceof Error) {
-    return e.message;
-  }
-
-  if (typeof e === 'string') {
-    return e;
-  }
-
-  try {
-    return JSON.stringify(e);
-  } catch {
-    return String(e);
-  }
-}
-
-function errorOrNull(error: unknown): string | null {
-  if (error == null) {
-    return null;
-  }
-
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  if (typeof error === 'string') {
-    return error;
-  }
-
-  try {
-    return JSON.stringify(error);
-  } catch {
-    return 'Error object could not be serialized';
   }
 }
 

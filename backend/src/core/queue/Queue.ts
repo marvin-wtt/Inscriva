@@ -56,7 +56,8 @@ export interface QueueOptions {
   /**
    * How long a running job may go without a sign of life, in milliseconds,
    * before it counts as crashed. Not a limit on its run time: the worker
-   * renews its reservation while the job runs.
+   * renews its reservation while the job runs. Leaves room for instances
+   * whose clocks differ.
    */
   stalledInterval: number;
   /** Redis only; the database driver counts a crash as an attempt. */
@@ -67,14 +68,6 @@ export interface QueueOptions {
     max: number;
     duration: number; // in milliseconds
   };
-  repeat?: (
-    | {
-        cron: string; // Cron expression
-      }
-    | {
-        interval: number; // Interval in milliseconds
-      }
-  ) & { limit?: number };
 }
 
 export interface JobOptions {
@@ -120,7 +113,7 @@ export interface QueueJobCounts {
 export abstract class Queue<P, R = void, N extends string = string> {
   protected readonly options: QueueOptions = {
     maxAttempts: 5,
-    stalledInterval: 30_000,
+    stalledInterval: 2 * 60_000,
     maxStalledCount: 1,
     retryDelay: 5000,
     retryDelayType: 'exponential',
