@@ -401,4 +401,5 @@ in the service is small enough for a fix of its own; step 1 then builds on it.
 - Several files or options per field.
 - Changing many participants at once ("all arrived"): the most likely next wish, and easier with typed fields.
 - Sensitive internal fields in the dashboard's health summary.
-- Encryption at rest of `data` and `customData`.
+- Encryption at rest of `data` and `customData`: decided against for now, see `privacy.md`, section 6, "Encryption of
+  database fields".
