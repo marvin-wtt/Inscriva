@@ -53,24 +53,24 @@ through your reverse proxy. Set `METRICS_TOKEN` (16+ characters) to require
 
 Besides the standard Node.js process metrics (`process_*`, `nodejs_*`):
 
-| Metric                                    | Type      | Labels                                                                                                    |
-| ----------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| `inscriva_build_info`                     | gauge     | `version`; always `1`                                                                                     |
-| `http_server_request_duration_seconds`    | histogram | `http_request_method`, `http_route`, `http_response_status_code`                                          |
-| `http_server_active_requests`             | gauge     | —                                                                                                         |
-| `inscriva_health_checks_total`            | counter   | `outcome`: `passed`, `failed`                                                                             |
-| `db_client_operation_duration_seconds`    | histogram | `db_operation_name`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `COMMIT`, `ROLLBACK`, `other`                |
-| `inscriva_registrations_created_total`    | counter   | `status`: `accepted`, `pending`, `waitlisted`                                                             |
-| `inscriva_queue_jobs`                     | gauge     | `queue`, `queue_driver`: `database`, `redis`, `memory`; `state`: `pending`, `delayed`, `active`, `failed` |
-| `inscriva_queue_collection_errors_total`  | counter   | `queue`                                                                                                   |
-| `inscriva_queue_job_attempts_total`       | counter   | `queue`, `outcome`: `completed`, `retried`, `failed`                                                      |
-| `inscriva_queue_job_wait_time_seconds`    | histogram | `queue`                                                                                                   |
-| `inscriva_queue_job_duration_seconds`     | histogram | `queue`                                                                                                   |
-| `inscriva_mail_sent_total`                | counter   | `type`, `outcome`: `sent`, `partial`, `failed`                                                            |
-| `inscriva_mail_recipients_rejected_total` | counter   | `type`                                                                                                    |
-| `inscriva_scheduler_runs_total`           | counter   | `job`, `outcome`: `completed`, `failed`, `overlapped`                                                     |
-| `inscriva_realtime_subscribers`           | gauge     | —                                                                                                         |
-| `inscriva_realtime_events_total`          | counter   | `outcome`: `published`, `failed`                                                                          |
+| Metric                                    | Type      | Labels                                                                                     |
+| ----------------------------------------- | --------- | ------------------------------------------------------------------------------------------ |
+| `inscriva_build_info`                     | gauge     | `version`; always `1`                                                                      |
+| `http_server_request_duration_seconds`    | histogram | `http_request_method`, `http_route`, `http_response_status_code`                           |
+| `http_server_active_requests`             | gauge     | —                                                                                          |
+| `inscriva_health_checks_total`            | counter   | `outcome`: `passed`, `failed`                                                              |
+| `db_client_operation_duration_seconds`    | histogram | `db_operation_name`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `COMMIT`, `ROLLBACK`, `other` |
+| `inscriva_registrations_created_total`    | counter   | `status`: `accepted`, `pending`, `waitlisted`                                              |
+| `inscriva_queue_jobs`                     | gauge     | `queue`; `state`: `pending`, `delayed`, `active`, `failed`                                 |
+| `inscriva_queue_collection_errors_total`  | counter   | `queue`                                                                                    |
+| `inscriva_queue_job_attempts_total`       | counter   | `queue`, `outcome`: `completed`, `retried`, `failed`                                       |
+| `inscriva_queue_job_wait_time_seconds`    | histogram | `queue`                                                                                    |
+| `inscriva_queue_job_duration_seconds`     | histogram | `queue`                                                                                    |
+| `inscriva_mail_sent_total`                | counter   | `type`, `outcome`: `sent`, `partial`, `failed`                                             |
+| `inscriva_mail_recipients_rejected_total` | counter   | `type`                                                                                     |
+| `inscriva_scheduler_runs_total`           | counter   | `job`, `outcome`: `completed`, `failed`, `overlapped`                                      |
+| `inscriva_realtime_subscribers`           | gauge     | —                                                                                          |
+| `inscriva_realtime_events_total`          | counter   | `outcome`: `published`, `failed`                                                           |
 
 `queue`, `type` and `job` are names fixed in the code (`mail`, a mail type,
 a scheduled job), never anything a user enters. No label carries an id, an
@@ -104,8 +104,7 @@ statements is in none of them.
 
 **Queues.** `inscriva_queue_job_wait_time_seconds` runs from when a job became
 due (enqueued, or its delay or retry backoff over) to when an attempt started;
-a delay is not waiting. With the Redis driver it covers first attempts only:
-BullMQ keeps no due time for a retry. The rate-limited `mail` queue waits by
+a delay is not waiting. The rate-limited `mail` queue waits by
 design during bulk sends. A queue whose job counts can't be read within three
 seconds has no `inscriva_queue_jobs` series in that scrape, rather than a
 stale or zero count, and `inscriva_queue_collection_errors_total` goes up.
@@ -131,9 +130,7 @@ Starting points for alerts:
 - alert: InscrivaMailFailing
   expr: sum(increase(inscriva_mail_sent_total{outcome="failed"}[15m])) > 0
 - alert: InscrivaFailedJobsGrowing
-  expr: |
-    max by (queue) (delta(inscriva_queue_jobs{state="failed",queue_driver!="memory"}[30m])) > 0
-      or sum by (queue) (delta(inscriva_queue_jobs{state="failed",queue_driver="memory"}[30m])) > 0
+  expr: max by (queue) (delta(inscriva_queue_jobs{state="failed"}[30m])) > 0
 - alert: InscrivaQueueUnreadable
   expr: sum by (queue) (increase(inscriva_queue_collection_errors_total[10m])) > 0
 ```
@@ -141,13 +138,11 @@ Starting points for alerts:
 With several instances, scrape each one directly (Prometheus' Docker service
 discovery, or one target per replica), not through the load balancer. Every
 value is per instance, so `sum` across instances is right, except
-`inscriva_queue_jobs` for a shared `queue_driver` (`database`, `redis`): it is
-read from the shared store, so every instance reports the same totals. Count
-those once:
+`inscriva_queue_jobs`: it is read from the database, so every instance reports
+the same totals. Count those once:
 
 ```promql
-max by (queue, state) (inscriva_queue_jobs{queue_driver!="memory"})
-  or sum by (queue, state) (inscriva_queue_jobs{queue_driver="memory"})
+max by (queue, state) (inscriva_queue_jobs)
 ```
 
 `sum by (version) (inscriva_build_info)` shows how many instances run each

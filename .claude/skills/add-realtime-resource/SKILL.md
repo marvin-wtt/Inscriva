@@ -56,7 +56,6 @@ ordering, and reload-on-reconnect.
 
 ## Driver
 
-`REALTIME_DRIVER` (`redis` / `memory`) defaults to `redis` only when
-`QUEUE_DRIVER=redis`. A multi-instance deploy on any other queue driver must set
-`REALTIME_DRIVER=redis` explicitly, or clients on one instance miss the other's
+`REALTIME_DRIVER` is `memory` by default. A multi-instance deploy must set
+`REALTIME_DRIVER=redis`, or clients on one instance miss the other's
 events.

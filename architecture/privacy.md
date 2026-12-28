@@ -1088,14 +1088,12 @@ verification:
 - **[implemented]** Queued mail jobs carry the full registration snapshot, so they
   must not outlive the mail. Each queue has a `retention: { completed, failed }`
   (`QueueOptions`, default 30 and 90 days) and prunes its own jobs
-  (`Queue.prune()`): the database and memory queues delete rows, the Redis queue
-  maps it to BullMQ's `removeOnComplete`/`removeOnFail` (`age`) — before, BullMQ
-  kept finished jobs forever — and sweeps with `clean()`. `QueueService` only
+  (`Queue.prune()`). `QueueService` only
   delegates to `QueueManager.prune()`; the daily `queue-job-cleanup` (04:45) is
   enough for retentions measured in days, and one measured in hours would need it
   to run more often. With the database driver it also prunes finished jobs under
   queue names nothing registers any more (renamed or removed queues), by the
-  default retention; with Redis, renaming a queue must clean its old jobs.
+  default retention.
 - **[implemented]** The mail queue deletes a job as soon as it completes —
   `MessageDelivery` already records the send — and removes terminally failed jobs
   after 14 days (`mail.service.ts`). They are not retried automatically; only an

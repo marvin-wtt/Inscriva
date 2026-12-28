@@ -24,8 +24,7 @@ const jobWait = metrics.histogram<'queue'>({
   name: 'inscriva.queue.job.wait_time',
   description:
     'How long job attempts waited between becoming due (enqueued, or their ' +
-    'delay or retry backoff over) and starting on this instance. The redis ' +
-    'driver reports first attempts only.',
+    'delay or retry backoff over) and starting on this instance.',
   unit: 's',
   labels: ['queue'],
   buckets: [0.1, 0.5, 1, 2.5, 5, 10, 30, 60, 300, 900, 1800, 3600],
@@ -53,22 +52,19 @@ export interface QueueOptions {
   maxAttempts: number;
   retryDelay: number; // milliseconds
   retryDelayType: 'fixed' | 'exponential';
-  stalledInterval: number; // milliseconds
-  maxStalledCount: number;
+  /**
+   * How long a running job may go without a sign of life, in milliseconds,
+   * before it counts as crashed. Not a limit on its run time: the worker
+   * renews its reservation while the job runs. Leaves room for instances
+   * whose clocks differ.
+   */
+  stalledInterval: number;
   // Payloads may hold personal data; keep them no longer than needed.
   retention: QueueRetention;
   limit?: {
     max: number;
     duration: number; // in milliseconds
   };
-  repeat?: (
-    | {
-        cron: string; // Cron expression
-      }
-    | {
-        interval: number; // Interval in milliseconds
-      }
-  ) & { limit?: number };
 }
 
 export interface JobOptions {
@@ -114,8 +110,7 @@ export interface QueueJobCounts {
 export abstract class Queue<P, R = void, N extends string = string> {
   protected readonly options: QueueOptions = {
     maxAttempts: 5,
-    stalledInterval: 30_1000,
-    maxStalledCount: 1,
+    stalledInterval: 2 * 60_000,
     retryDelay: 5000,
     retryDelayType: 'exponential',
     retention: DEFAULT_RETENTION,
@@ -196,8 +191,6 @@ export abstract class Queue<P, R = void, N extends string = string> {
       }
     });
   }
-
-  public abstract get type(): string;
 
   public abstract all(status?: JobStatus): Promise<Job<P>[]>;
 

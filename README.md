@@ -59,7 +59,7 @@ monorepo with four packages:
 - npm 10+
 - MySQL >= 8.0.1 or MariaDB >= 10.6 (for the backend) — see
   [Local Services](#local-services) for a Docker setup
-- Redis 7 — optional, only required when the backend uses `QUEUE_DRIVER=redis`
+- Redis 7 — optional, only required with `REALTIME_DRIVER=redis`
 
 ## Getting Started
 
@@ -111,12 +111,12 @@ monorepo with four packages:
 
 `backend/docker-compose.yml` provisions the services the backend depends on:
 
-| Service    | Port                    | Notes                                    |
-| ---------- | ----------------------- | ---------------------------------------- |
-| MariaDB    | 3306                    | Dev database                             |
-| MailDev    | 1080 (web), 1025 (SMTP) | Catches outgoing emails                  |
-| PhpMyAdmin | 8080                    | Database GUI                             |
-| Redis      | 6379                    | Optional — only for `QUEUE_DRIVER=redis` |
+| Service    | Port                    | Notes                            |
+| ---------- | ----------------------- | -------------------------------- |
+| MariaDB    | 3306                    | Dev database                     |
+| MailDev    | 1080 (web), 1025 (SMTP) | Catches outgoing emails          |
+| PhpMyAdmin | 8080                    | Database GUI                     |
+| Redis      | 6379                    | Optional — for several instances |
 
 The backend's integration tests and the e2e suite use a separate database on
 port 3307:

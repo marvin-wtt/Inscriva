@@ -133,9 +133,9 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "code",
-                        "expr": "max by (queue,state,queue_driver) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\",queue_driver=~\"database|redis\",state=\"failed\"}) or sum by (queue,state,queue_driver) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\",queue_driver=\"memory\",state=\"failed\"})",
+                        "expr": "max by (queue,state) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\",state=\"failed\"})",
                         "instant": true,
-                        "legendFormat": "{{queue}} / {{queue_driver}}",
+                        "legendFormat": "{{queue}}",
                         "range": false
                       },
                       "version": "v0"
@@ -220,9 +220,9 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "code",
-                        "expr": "max by (queue,state,queue_driver) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\",queue_driver=~\"database|redis\"}) or sum by (queue,state,queue_driver) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\",queue_driver=\"memory\"})",
+                        "expr": "max by (queue,state) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\"})",
                         "instant": false,
-                        "legendFormat": "{{queue}} / {{state}} / {{queue_driver}}",
+                        "legendFormat": "{{queue}} / {{state}}",
                         "range": true
                       },
                       "version": "v0"
@@ -2089,9 +2089,9 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "code",
-                        "expr": "max by (queue,state,queue_driver) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\",queue_driver=~\"database|redis\",state=\"pending\"}) or sum by (queue,state,queue_driver) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\",queue_driver=\"memory\",state=\"pending\"})",
+                        "expr": "max by (queue,state) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\",state=\"pending\"})",
                         "instant": true,
-                        "legendFormat": "{{queue}} / {{queue_driver}}",
+                        "legendFormat": "{{queue}}",
                         "range": false
                       },
                       "version": "v0"

@@ -5,8 +5,8 @@ export const RealtimeEnvSchema = z.object({
     .enum(['redis', 'memory'])
     .readonly()
     .describe(
-      'The realtime event bus driver. Defaults to redis when the queue driver ' +
-        'is redis (multi-instance deployment), memory otherwise.',
+      'The realtime event bus driver. Several instances need redis, or a ' +
+        'change reaches only the clients of the instance that made it.',
     )
-    .optional(),
+    .default('memory'),
 });

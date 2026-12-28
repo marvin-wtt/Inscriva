@@ -6,8 +6,7 @@ const MAX_LOGGED_BODY_LENGTH = 1000;
 /**
  * Base class for machine-translation providers. Concrete providers pull their
  * own credentials from `config.translation.<name>` (see `#config/index`)
- * rather than receiving them through the constructor, mirroring how queue
- * drivers self-configure (`#core/queue`).
+ * rather than receiving them through the constructor.
  */
 export abstract class TranslationProvider {
   public abstract readonly name: string;

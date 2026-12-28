@@ -36,8 +36,6 @@ class TestQueueManager extends QueueManager {
 }
 
 class TestQueue<P, R, N extends string> extends Queue<P, R, N> {
-  public readonly type = 'test';
-
   private handler: ((job: QueuedJob<P>) => Promise<R>) | null = null;
   private closed = false;
 

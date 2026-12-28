@@ -1,6 +1,6 @@
 // First setup file of the integration suite: points this worker at its own
-// database, Redis database and storage directories before anything reads the
-// environment (`#config/environment` validates it once, on first import).
+// database and storage directories before anything reads the environment
+// (`#config/environment` validates it once, on first import).
 //
 // Setup files run again for every test file, and with `isolate: false` the
 // process — and its environment — outlives them, so this must be idempotent:
@@ -21,6 +21,5 @@ if (!baseUrl) {
 }
 
 process.env.DATABASE_URL = workerDatabaseUrl(baseUrl, workerId);
-process.env.REDIS_DB = String(workerId);
 process.env.TMP_DIR = workerStorageDir('tmp');
 process.env.UPLOAD_DIR = workerStorageDir('uploads');

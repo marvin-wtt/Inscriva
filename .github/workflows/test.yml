@@ -177,16 +177,6 @@ jobs:
         ports:
           - 3306:3306
 
-      redis:
-        image: redis:7
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 6379:6379
-
     env:
       APP_PORT: 3000
       APP_URL: http://localhost:3000
@@ -204,8 +194,6 @@ jobs:
       EMAIL_FROM: noreply@yourapp.com
       EMAIL_REPLY_TO: noreply@yourapp.com
       EMAIL_ADMIN: admin@yourapp.com
-      REDIS_HOST: localhost
-      REDIS_PORT: 6379
 
     steps:
       - name: Checkout code

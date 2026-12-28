@@ -32,9 +32,6 @@ export class RealtimeService {
   private readonly bus: RealtimeBus;
 
   public constructor(@Config() config: AppConfig) {
-    // `config.realtime.driver` defaults to redis when the queue driver is
-    // redis (multi-instance deployment) and memory otherwise; REALTIME_DRIVER
-    // overrides (e.g. multi-instance with the database queue driver).
     this.bus =
       config.realtime.driver === 'redis'
         ? new RedisRealtimeBus()

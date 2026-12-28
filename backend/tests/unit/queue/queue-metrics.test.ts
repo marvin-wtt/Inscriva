@@ -2,27 +2,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { metrics } from '#core/metrics/metrics.registry';
 import { PrometheusMetricsBackend } from '#core/metrics/prometheus.backend';
 import { QueueManager } from '#core/queue/QueueManager';
-import type { AppConfig } from '#config/index';
+import { DatabaseQueue } from '#core/queue/DatabaseQueue';
 
 vi.mock('#core/logger', () => ({
   default: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
-// Shared drivers, unused here; they would load config and the database.
-vi.mock('#core/queue/DatabaseQueue', () => ({ DatabaseQueue: class {} }));
-vi.mock('#core/queue/RedisQueue', () => ({ RedisQueue: class {} }));
+vi.mock('#core/database/database.client', () => ({
+  default: {
+    job: {
+      count: () => Promise.resolve(0),
+      updateMany: () => Promise.resolve({ count: 1 }),
+    },
+  },
+}));
 
 let manager: QueueManager;
 
 beforeEach(() => {
   metrics.configure(new PrometheusMetricsBackend());
-  manager = new QueueManager({
-    queue: { driver: 'memory' },
-  } as unknown as AppConfig);
+  manager = new QueueManager();
 });
 
 afterEach(async () => {
-  vi.useRealTimers();
   await manager.close();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   metrics.configure(undefined);
 });
 
@@ -35,25 +39,25 @@ async function sample(prefix: string): Promise<number | undefined> {
 describe('queue metrics', () => {
   it('measures the wait before a job starts apart from its run time', async () => {
     vi.useFakeTimers();
-    const queue = manager.create<null>('test');
-    queue.process(() => new Promise((resolve) => setTimeout(resolve, 200)));
-
-    // Due at once, but nothing takes it for a second.
-    await queue.pause();
-    await queue.add('waits', null);
-    await vi.advanceTimersByTimeAsync(1000);
-    await queue.resume();
-    await vi.advanceTimersByTimeAsync(1000);
-    // Started the moment its delay ran out: a delay is not waiting.
-    await queue.add('delayed', null, { delay: 1000 });
-    await vi.advanceTimersByTimeAsync(2000);
+    vi.spyOn(DatabaseQueue.prototype, 'poll')
+      .mockResolvedValue(null)
+      .mockResolvedValueOnce({
+        id: 'job-1',
+        name: 'waits',
+        payload: null,
+        attempt: 1,
+        readyAt: new Date(Date.now() - 1000),
+      });
+    manager
+      .create<null>('test')
+      .process(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    await vi.advanceTimersByTimeAsync(500);
 
     const wait = 'inscriva_queue_job_wait_time_seconds';
     const run = 'inscriva_queue_job_duration_seconds';
-    expect(await sample(`${wait}_count{queue="test"}`)).toBe(2);
-    // The queue picks up jobs every 50 ms: 1000 ms paused, then 50 ms.
-    expect(await sample(`${wait}_sum{queue="test"}`)).toBeCloseTo(1.05);
-    expect(await sample(`${run}_sum{queue="test"}`)).toBeCloseTo(0.4);
+    expect(await sample(`${wait}_count{queue="test"}`)).toBe(1);
+    expect(await sample(`${wait}_sum{queue="test"}`)).toBeCloseTo(1);
+    expect(await sample(`${run}_sum{queue="test"}`)).toBeCloseTo(0.2);
   });
 
   it('reports a queue it cannot read as an error, not as a count', async () => {
@@ -64,7 +68,7 @@ describe('queue metrics', () => {
     const { body } = await metrics.exposition();
 
     expect(body).toContain(
-      'inscriva_queue_jobs{queue="fine",queue_driver="memory",state="pending"} 0',
+      'inscriva_queue_jobs{queue="fine",state="pending"} 0',
     );
     expect(body).not.toContain('inscriva_queue_jobs{queue="broken"');
     expect(
