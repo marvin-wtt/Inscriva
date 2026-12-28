@@ -14,17 +14,6 @@ export function useMessageTemplateService() {
     return response?.data?.data;
   }
 
-  async function fetchMessageTemplate(
-    eventId: string,
-    templateId: string,
-  ): Promise<MessageTemplate> {
-    const response = await api.get(
-      `events/${eventId}/message-templates/${templateId}/`,
-    );
-
-    return response?.data?.data;
-  }
-
   async function createMessageTemplate(
     eventId: string,
     data: MessageTemplateCreateData,
@@ -59,7 +48,6 @@ export function useMessageTemplateService() {
 
   return {
     fetchMessageTemplates,
-    fetchMessageTemplate,
     createMessageTemplate,
     updateMessageTemplate,
     deleteMessageTemplate,

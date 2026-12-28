@@ -2,7 +2,6 @@ import { defineStore } from 'pinia';
 import { useAPIService } from '@/services/APIService';
 import type {
   Registration,
-  RegistrationCreateData,
   RegistrationDeleteQuery,
   RegistrationUpdateData,
   RegistrationUpdateQuery,
@@ -71,14 +70,6 @@ export const useRegistrationsStore = defineStore('registrations', () => {
     return registrations.load(eventId);
   }
 
-  // A public registration through the form; reported by the form itself.
-  async function storeData(
-    eventId: string,
-    registration: RegistrationCreateData,
-  ): Promise<void> {
-    await api.createRegistration(eventId, registration);
-  }
-
   async function updateData(
     registrationId: string,
     updateData: RegistrationUpdateData,
@@ -143,7 +134,6 @@ export const useRegistrationsStore = defineStore('registrations', () => {
     reset: registrations.reset,
     invalidate: registrations.invalidate,
     fetchData,
-    storeData,
     updateData,
     updateInternalValues,
     deleteData,

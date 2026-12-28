@@ -115,58 +115,43 @@ function can(...permissions: Tail<Parameters<typeof canFor>>): boolean {
 action:
   archive: 'Archive'
   unarchive: 'Unarchive'
-  create: 'Create new'
   delete: 'Delete'
   edit: 'Edit'
-  enable: 'Enable'
   share: 'Share'
-  disable: 'Disable'
 </i18n>
 
 <i18n lang="yaml" locale="de">
 action:
   archive: 'Archivieren'
   unarchive: 'Wiederherstellen'
-  create: 'Neu erstellen'
   delete: 'Löschen'
   edit: 'Bearbeiten'
-  enable: 'Aktivieren'
   share: 'Teilen'
-  disable: 'Deaktivieren'
 </i18n>
 
 <i18n lang="yaml" locale="fr">
 action:
   archive: 'Archiver'
   unarchive: 'Désarchiver'
-  create: 'Créer'
   delete: 'Supprimer'
   edit: 'Éditer'
-  enable: 'Activer'
   share: 'Partager'
-  disable: 'Désactiver'
 </i18n>
 
 <i18n lang="yaml" locale="pl">
 action:
   archive: 'Archiwizuj'
   unarchive: 'Przywróć z archiwum'
-  create: 'Utwórz nowe'
   delete: 'Usuń'
   edit: 'Edytuj'
-  enable: 'Aktywuj'
   share: 'Udostępnij'
-  disable: 'Dezaktywuj'
 </i18n>
 
 <i18n lang="yaml" locale="cs">
 action:
   archive: 'Archivovat'
   unarchive: 'Obnovit z archivu'
-  create: 'Vytvořit nový'
   delete: 'Smazat'
   edit: 'Upravit'
-  enable: 'Aktivovat'
   share: 'Sdílet'
-  disable: 'Deaktivovat'
 </i18n>

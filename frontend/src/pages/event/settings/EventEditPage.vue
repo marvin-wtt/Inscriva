@@ -520,7 +520,6 @@ async function onSubmit() {
 
 <i18n lang="yaml" locale="en">
 title:
-  create: 'Create new event'
   edit: 'Edit event'
 
 subtitle: 'Edit the general details of this event.'
@@ -597,7 +596,6 @@ confirmation_mode:
 action:
   reset: 'Discard changes'
   submit:
-    create: 'Create'
     edit: 'Save'
 registrationHint: 'Leave both times empty to keep registration closed. Without an opening time, it opens right away.'
 registrationPurged: 'Registration data of this event was deleted, so its registration stays closed.'
@@ -605,7 +603,6 @@ registrationPurged: 'Registration data of this event was deleted, so its registr
 
 <i18n lang="yaml" locale="de">
 title:
-  create: 'Neue Veranstaltung erstellen'
   edit: 'Veranstaltung bearbeiten'
 
 subtitle: 'Bearbeite die allgemeinen Angaben dieser Veranstaltung.'
@@ -682,7 +679,6 @@ confirmation_mode:
 action:
   reset: 'Änderungen verwerfen'
   submit:
-    create: 'Erstellen'
     edit: 'Speichern'
 registrationHint: 'Ohne Öffnungs- und Schließzeitpunkt bleibt die Anmeldung geschlossen. Ohne Öffnungszeitpunkt öffnet sie sofort.'
 registrationPurged: 'Die Anmeldedaten dieser Veranstaltung wurden gelöscht, deshalb bleibt die Anmeldung geschlossen.'
@@ -690,7 +686,6 @@ registrationPurged: 'Die Anmeldedaten dieser Veranstaltung wurden gelöscht, des
 
 <i18n lang="yaml" locale="fr">
 title:
-  create: 'Créer un nouvel événement'
   edit: "Modifier l'événement"
 
 subtitle: 'Modifiez les informations générales de cet événement.'
@@ -770,7 +765,6 @@ confirmation_mode:
 action:
   reset: 'Annuler les modifications'
   submit:
-    create: 'Créer'
     edit: 'Sauver'
 registrationHint: "Sans heure d'ouverture ni de clôture, les inscriptions restent fermées. Sans heure d'ouverture, elles ouvrent immédiatement."
 registrationPurged: 'Les données d’inscription de cet événement ont été supprimées, les inscriptions restent donc fermées.'
@@ -778,7 +772,6 @@ registrationPurged: 'Les données d’inscription de cet événement ont été s
 
 <i18n lang="yaml" locale="pl">
 title:
-  create: 'Utwórz nowe wydarzenie'
   edit: 'Edytuj wydarzenie'
 
 subtitle: 'Edytuj ogólne dane tego wydarzenia.'
@@ -855,7 +848,6 @@ confirmation_mode:
 action:
   reset: 'Odrzuć zmiany'
   submit:
-    create: 'Utwórz'
     edit: 'Zapisz'
 registrationHint: 'Bez czasu otwarcia i zamknięcia rejestracja pozostaje zamknięta. Bez czasu otwarcia otwiera się od razu.'
 registrationPurged: 'Dane zgłoszeń tego wydarzenia zostały usunięte, dlatego zgłoszenia pozostają zamknięte.'
@@ -863,7 +855,6 @@ registrationPurged: 'Dane zgłoszeń tego wydarzenia zostały usunięte, dlatego
 
 <i18n lang="yaml" locale="cs">
 title:
-  create: 'Vytvořit novou akci'
   edit: 'Upravit akci'
 
 subtitle: 'Upravte obecné údaje této akce.'
@@ -940,7 +931,6 @@ confirmation_mode:
 action:
   reset: 'Zahodit změny'
   submit:
-    create: 'Vytvořit'
     edit: 'Uložit'
 registrationHint: 'Bez času otevření i uzavření zůstane registrace zavřená. Bez času otevření se otevře okamžitě.'
 registrationPurged: 'Údaje z přihlášek této akce byly smazány, proto přihlašování zůstává uzavřené.'
