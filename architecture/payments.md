@@ -1,7 +1,8 @@
 # Payments: registration fees
 
-> Status: proposed, not implemented. Supersedes `feat/payments`, which is
-> ported from where it fits (see [Porting](#porting-from-featpayments)).
+> Status: phases 1 to 3 are implemented, with the open points listed under
+> [Implementation](#implementation-phase-1); providers (phase 4) are not.
+> Supersedes `feat/payments`, which is ported from where it fits (see [Porting](#porting-from-featpayments)).
 
 What each registration owes, what came in, and what went back. Payments are
 recorded by hand — a bank transfer seen on the statement, cash at check-in —

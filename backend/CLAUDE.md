@@ -26,9 +26,9 @@ strategies (`SessionModule.configure()`). What belongs where:
 ## Dependency Injection (InversifyJS)
 
 - Services must be decorated with `@injectable()`
-- Inject via constructor: `@inject(TYPES.ServiceName)`
+- Inject via constructor, by class: `@inject(UserService)`; the app config with `@Config()`
 - All bindings are singletons
-- Symbols defined in `src/container/types.ts`
+- Symbols, for what has no class, live in `src/core/ioc/types.ts`
 
 ## Request Flow
 

@@ -158,9 +158,6 @@ input:
     label: 'Locale'
     rule:
       required: 'Locale is required'
-  password:
-    label: 'Password'
-    required: 'Password is required'
   role:
     label: 'Role'
     option:
@@ -189,9 +186,6 @@ input:
     label: 'Sprache'
     rule:
       required: 'Sprache ist erforderlich'
-  password:
-    label: 'Passwort'
-    required: 'Passwort ist erforderlich'
   role:
     label: 'Rolle'
     option:
@@ -220,9 +214,6 @@ input:
     label: 'Langue'
     rule:
       required: 'La langue est requise'
-  password:
-    label: 'Mot de passe'
-    required: 'Le mot de passe est requis'
   role:
     label: 'Rôle'
     option:
@@ -251,9 +242,6 @@ input:
     label: 'Język'
     rule:
       required: 'Język jest wymagany'
-  password:
-    label: 'Hasło'
-    required: 'Hasło jest wymagane'
   role:
     label: 'Rola'
     option:
@@ -282,9 +270,6 @@ input:
     label: 'Jazyk'
     rule:
       required: 'Jazyk je povinný'
-  password:
-    label: 'Heslo'
-    required: 'Heslo je povinné'
   role:
     label: 'Role'
     option:

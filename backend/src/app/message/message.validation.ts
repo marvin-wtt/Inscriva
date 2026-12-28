@@ -43,13 +43,6 @@ const preview = z.object({
   }) satisfies ZodType<MessagePreviewData>,
 });
 
-const resend = z.object({
-  params: z.object({
-    eventId: z.ulid(),
-    messageId: z.ulid(),
-  }),
-});
-
 const destroy = z.object({
   params: z.object({
     eventId: z.ulid(),
@@ -69,7 +62,6 @@ export default {
   index,
   store,
   preview,
-  resend,
   destroy,
   duplicateAttachments,
 };

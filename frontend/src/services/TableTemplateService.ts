@@ -14,17 +14,6 @@ export function useTableTemplateService() {
     return response?.data?.data;
   }
 
-  async function fetchTableTemplate(
-    eventId: string,
-    templateId: string,
-  ): Promise<TableTemplate> {
-    const response = await api.get(
-      `events/${eventId}/table-templates/${templateId}/`,
-    );
-
-    return response?.data?.data;
-  }
-
   async function createTableTemplate(
     eventId: string,
     data: TableTemplateCreateData,
@@ -56,7 +45,6 @@ export function useTableTemplateService() {
 
   return {
     fetchTableTemplates,
-    fetchTableTemplate,
     createTableTemplate,
     updateTableTemplate,
     deleteTableTemplate,

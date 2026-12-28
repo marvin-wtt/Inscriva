@@ -151,14 +151,6 @@ export class MessageController extends BaseController {
     res.json({ data: preview });
   }
 
-  async resend(req: Request, res: Response) {
-    await req.validate(validator.resend);
-
-    // TODO Create and enqueue new delivery
-
-    res.sendStatus(httpStatus.NOT_IMPLEMENTED);
-  }
-
   async destroy(req: Request, res: Response) {
     await req.validate(validator.destroy);
     const message = req.modelOrFail('message');

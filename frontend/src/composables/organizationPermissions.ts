@@ -16,15 +16,14 @@ export function useOrganizationPermissions() {
   const { user } = storeToRefs(profileStore);
   const { data: organization } = storeToRefs(organizationDetailsStore);
 
-  const { can, canAny, canFor, cannot, canAccess } =
-    createScopePermissions<'organization'>({
-      isAdmin: (id) => !!profileStore.activeAdminAccess('organization', id),
-      granted: (organizationId) =>
-        (user.value?.organizationAccess ?? []).find(
-          (value) => value.organizationId === organizationId,
-        )?.permissions ?? [],
-      currentSubjectId: () => organization.value?.id,
-    });
+  const { can, canFor, canAccess } = createScopePermissions<'organization'>({
+    isAdmin: (id) => !!profileStore.activeAdminAccess('organization', id),
+    granted: (organizationId) =>
+      (user.value?.organizationAccess ?? []).find(
+        (value) => value.organizationId === organizationId,
+      )?.permissions ?? [],
+    currentSubjectId: () => organization.value?.id,
+  });
 
   /**
    * Organizations the user may create a event under. Drives the create-event
@@ -52,8 +51,6 @@ export function useOrganizationPermissions() {
   return {
     canOrg: can,
     canOrgFor: canFor,
-    canAnyOrg: canAny,
-    cannotOrg: cannot,
     canAccessOrg: canAccess,
     eventCreationOrganizationIds,
     newsletterCreationOrganizationIds,

@@ -8,12 +8,6 @@ import type {
 } from '@inscriva/common/entities';
 
 export function useUserService() {
-  async function fetchUsers(): Promise<User[]> {
-    const response = await api.get('users/');
-
-    return response?.data?.data;
-  }
-
   async function fetchUsersPaginated(
     query?: UserQuery,
   ): Promise<CursorPaginated<User>> {
@@ -23,12 +17,6 @@ export function useUserService() {
       data: response?.data?.data ?? [],
       meta: response?.data?.meta,
     };
-  }
-
-  async function fetchUser(id?: string): Promise<User> {
-    const response = await api.get(`users/${id}/`);
-
-    return response?.data?.data;
   }
 
   async function createUser(data: UserCreateData): Promise<User> {
@@ -54,9 +42,7 @@ export function useUserService() {
   }
 
   return {
-    fetchUsers,
     fetchUsersPaginated,
-    fetchUser,
     createUser,
     updateUser,
     deleteUser,

@@ -17,25 +17,20 @@ export function useNewsletterPermissions() {
 
   const { user } = storeToRefs(profileStore);
 
-  const { can, canAny, canFor, cannot, canAccess } =
-    createScopePermissions<'newsletter'>({
-      isAdmin: (id) => !!profileStore.activeAdminAccess('newsletter', id),
-      granted: (newsletterId) =>
-        (user.value?.newsletterAccess ?? []).find(
-          (value) => value.newsletterId === newsletterId,
-        )?.permissions ?? [],
-      currentSubjectId: () => {
-        const id = route.params.newsletterId;
+  const { can } = createScopePermissions<'newsletter'>({
+    isAdmin: (id) => !!profileStore.activeAdminAccess('newsletter', id),
+    granted: (newsletterId) =>
+      (user.value?.newsletterAccess ?? []).find(
+        (value) => value.newsletterId === newsletterId,
+      )?.permissions ?? [],
+    currentSubjectId: () => {
+      const id = route.params.newsletterId;
 
-        return Array.isArray(id) ? id[0] : id;
-      },
-    });
+      return Array.isArray(id) ? id[0] : id;
+    },
+  });
 
   return {
     canNewsletter: can,
-    canNewsletterFor: canFor,
-    canAnyNewsletter: canAny,
-    cannotNewsletter: cannot,
-    canAccessNewsletter: canAccess,
   };
 }

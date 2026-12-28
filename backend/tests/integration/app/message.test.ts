@@ -107,8 +107,6 @@ describe('/api/v1/events/:eventId/messages', () => {
     return { user, accessToken, event };
   };
 
-  describe.todo('POST /api/v1/events/:eventId/messages/:messageId/resend');
-
   describe('POST /api/v1/events/:eventId/messages/', () => {
     const assertMessages = async (
       messageId: string,

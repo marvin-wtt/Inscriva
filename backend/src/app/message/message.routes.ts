@@ -52,12 +52,6 @@ export class MessageRouter extends ModuleRouter {
       guard(hasEventPermission('event.messages.create')),
       controller(messageController, 'preview'),
     );
-    this.router.post(
-      '/:messageId/resend',
-      guard(hasEventPermission('event.messages.create')),
-      pausable('messages'),
-      controller(messageController, 'resend'),
-    );
     this.router.delete(
       '/:messageId',
       guard(hasEventPermission('event.messages.delete')),
