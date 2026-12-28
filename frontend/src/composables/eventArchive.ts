@@ -13,7 +13,7 @@ export type ArchiveWarning = 'ongoing' | 'upcoming' | 'registrationOpen';
  * manager, so an event that is still running drops out of sight for all of
  * them.
  */
-export function archiveWarningOf(event: Event): ArchiveWarning | null {
+function archiveWarningOf(event: Event): ArchiveWarning | null {
   const phase = phaseOf(event);
   if (phase !== 'ended') {
     return phase;

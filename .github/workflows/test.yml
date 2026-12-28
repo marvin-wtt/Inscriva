@@ -13,9 +13,11 @@ on:
       - synchronize
       - ready_for_review
 
-# Cancel superseded PR runs, but let every main-branch run finish.
+# Cancel superseded PR runs, but let every main-branch run finish: grouped by
+# commit, as a shared group would drop the waiting run when the next one queues,
+# and build-image.yml waits for the run of its commit.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -27,6 +29,49 @@ permissions:
 # commits' fsyncs cost nothing. The data is thrown away with the job anyway.
 
 jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install dependencies
+        uses: ./.github/actions/install-dependencies
+        with:
+          node-version: 24
+
+      - name: Build common
+        run: npm run build --workspace common
+
+      - name: Build backend
+        run: npm run build --workspace backend
+
+      - name: Run lint
+        run: npm run lint --workspaces --if-present
+
+      # Unused files, exports and dependencies (knip.json)
+      - name: Run knip
+        if: ${{ !cancelled() }}
+        run: npm run knip
+
+  format:
+    runs-on: ubuntu-24.04
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install dependencies
+        uses: ./.github/actions/install-dependencies
+        with:
+          node-version: 24
+
+      - name: Run format
+        run: npm run format:check --workspaces --if-present
+
   verify-migrations:
     runs-on: ubuntu-24.04
     if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
@@ -587,17 +632,35 @@ jobs:
   # The single required check for main. Skipped matrix jobs report under the
   # bare job name, never as "test-e2e (chromium, chromium)", so requiring the
   # matrix legs directly blocks every PR whose tests are skipped (release PRs).
+  #
+  # Skipped on drafts, which run no tests and can't be merged; marking the PR
+  # ready starts a new run. Otherwise every job must have succeeded: a skipped
+  # one is only fine on a release PR, which skips them all.
   tests-passed:
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     needs:
+      - lint
+      - format
       - verify-migrations
       - test-common
       - test-backend
+      - test-backend-email-visual
       - test-frontend
       - build-e2e
       - test-e2e
+      - test-e2e-visual
     runs-on: ubuntu-24.04
     steps:
-      - name: Fail if a required job failed
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
+      - name: Fail unless every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+          # From this repository only: anyone can name a fork's branch so.
+          RELEASE_PR: ${{ startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            if [[ "$result" == success ]]; then continue; fi
+            if [[ "$result" == skipped && "$RELEASE_PR" == true ]]; then continue; fi
+            echo "::error::A required job ended as '$result'"
+            exit 1
+          done

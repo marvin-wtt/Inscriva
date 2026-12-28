@@ -29,7 +29,7 @@ SvgRegistry.registerIcon(
  * What a question's note offers: a change made right away, or the setting to
  * change opened in the property grid.
  */
-export type DataCoverageFix =
+type DataCoverageFix =
   'require' | 'show' | 'untag' | 'condition' | 'entries' | 'retag';
 
 /** What was picked in the check's dialog. */

@@ -22,7 +22,40 @@ env:
   IMAGE_NAME: marvin-wtt/inscriva
 
 jobs:
+  # The tests of a commit on main run in test.yml. A release tag points at such
+  # a commit too, so either image is built only once that run has passed.
+  wait-for-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      checks: read
+
+    steps:
+      - name: Wait for the tests of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run=''
+          for _ in {1..20}; do
+            run=$(gh run list --workflow test.yml --event push --branch main \
+              --commit "$GITHUB_SHA" --limit 1 \
+              --json databaseId --jq '.[0].databaseId // empty') || true
+            if [[ -n "$run" ]]; then break; fi
+            sleep 15
+          done
+
+          if [[ -z "$run" ]]; then
+            echo "::error::No test run on main found for $GITHUB_SHA"
+            exit 1
+          fi
+
+          # After a rerun of failed tests, rerun this job too.
+          gh run watch "$run" --interval 30 --exit-status
+
   build:
+    needs: wait-for-tests
     runs-on: ubuntu-24.04
 
     steps:

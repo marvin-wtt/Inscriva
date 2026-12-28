@@ -12,7 +12,7 @@ import {
   shouldDeliver,
   shouldRefreshOn,
   type RealtimeSubscriber,
-} from '#app/realtime/realtime.stream';
+} from '#core/realtime/realtime.stream';
 import type { AppConfig } from '#config';
 
 const memoryConfig = {

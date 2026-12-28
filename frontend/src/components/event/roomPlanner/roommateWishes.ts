@@ -7,8 +7,7 @@ import { connectedGroups } from '@/utils/connectedGroups';
  * An impossible wish needs no attention, as nothing can be done about it;
  * an unmet one can still be fixed.
  */
-export const WISH_STATES = ['met', 'impossible', 'pending', 'unmet'] as const;
-export type WishState = (typeof WISH_STATES)[number];
+export type WishState = 'met' | 'impossible' | 'pending' | 'unmet';
 
 // Shape and color both change, so the state never depends on color alone.
 // Only a wish that moving people could meet asks for attention.
@@ -26,9 +25,9 @@ export const WISH_COLORS: Record<WishState, string> = {
 };
 
 /** Why a wish is impossible: the room filter that keeps the two apart. */
-export type WishConstraint = 'gender' | 'role';
+type WishConstraint = 'gender' | 'role';
 
-export interface Wish {
+interface Wish {
   from: Roommate;
   to: Roommate;
   state: WishState;
@@ -37,10 +36,10 @@ export interface Wish {
   mutual: boolean;
 }
 
-export type WishLink = 'wishes' | 'wishedBy' | 'mutual';
+type WishLink = 'wishes' | 'wishedBy' | 'mutual';
 
 /** People linked through wishes in either direction, gender and role permitting. */
-export interface WishGroup {
+interface WishGroup {
   /** Ordered by each group's first wish, so it stays put while beds change. */
   letter: string;
   members: Roommate[];

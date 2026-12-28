@@ -8,7 +8,7 @@ import { SecurityNoticeMessage } from '#app/auth/auth.messages';
 import { BaseController } from '#core/base/BaseController';
 import { assertRecentAuth } from '#core/auth/auth.middleware';
 import { inject, injectable } from 'inversify';
-import { SESSION_COOKIE } from '#app/auth/auth.cookies';
+import { SESSION_COOKIE } from '#app/session/session.cookie';
 import { secureCookieOptions } from '#core/auth/cookie';
 import ApiError from '#core/router/ApiError';
 import {

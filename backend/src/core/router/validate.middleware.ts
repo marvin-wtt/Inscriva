@@ -3,9 +3,7 @@ import { type ZodObject, type z, ZodError } from 'zod';
 import { fromError } from 'zod-validation-error';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
-import { FileService } from '#app/file/file.service';
-import logger from '#core/logger';
-import { resolve } from '#core/ioc/container';
+import { removeRequestFiles } from '#core/storage/tmp-files';
 
 export async function validateRequest<T extends ZodObject>(
   req: Request,
@@ -15,7 +13,7 @@ export async function validateRequest<T extends ZodObject>(
     // It is important to await here to catch the error
     return (await schema.readonly().parseAsync(req)) as Readonly<z.infer<T>>;
   } catch (err) {
-    handleFileError(req);
+    await removeRequestFiles(req);
 
     if (err instanceof ZodError) {
       const validationError = fromError(err);
@@ -41,35 +39,3 @@ function errorCode(err: ZodError): string | undefined {
 
   return undefined;
 }
-
-const handleFileError = (req: Request) => {
-  const files = extractRequestFiles(req);
-  const fileService = resolve(FileService);
-
-  // TODO Maybe await the promise
-  files.forEach((file) => {
-    fileService.deleteTempFile(file.filename).catch((reason: unknown) => {
-      logger.error(
-        `Failed to delete tmp file: ${file.filename}: ${String(reason)}`,
-      );
-    });
-  });
-};
-
-const extractRequestFiles = (req: Request): Express.Multer.File[] => {
-  const files: Express.Multer.File[] = [];
-
-  if (req.file) {
-    files.push(req.file);
-  }
-
-  if (req.files) {
-    if (Array.isArray(req.files)) {
-      files.push(...req.files);
-    } else {
-      files.push(...Object.values(req.files).flat());
-    }
-  }
-
-  return files;
-};

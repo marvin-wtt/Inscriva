@@ -24,7 +24,7 @@ export interface ConditionAttributes {
   operand?: string | null;
 }
 
-export interface ConditionLabels {
+interface ConditionLabels {
   if: string;
   unless: string;
   else: string;
@@ -125,7 +125,7 @@ export function conditionTestSource(attrs: ConditionAttributes) {
   );
 }
 
-export const OPERATOR_SIGNS: Record<ConditionOperator, string> = {
+const OPERATOR_SIGNS: Record<ConditionOperator, string> = {
   eq: '=',
   ne: '≠',
   gt: '>',

@@ -106,10 +106,10 @@ import { computed } from 'vue';
 import { useQuasar } from 'quasar';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 
-export type HeadlineTone =
+type HeadlineTone =
   'primary' | 'info' | 'warning' | 'refund' | 'positive' | 'error' | 'neutral';
 
-export interface HeadlineStat {
+interface HeadlineStat {
   key: string;
   label: string;
   /** Already formatted. */
@@ -122,7 +122,7 @@ export interface HeadlineStat {
 }
 
 /** A share of the bar; the first one is what the progress reads. */
-export interface HeadlineSegment {
+interface HeadlineSegment {
   key: string;
   value: number;
   tone: HeadlineTone;
