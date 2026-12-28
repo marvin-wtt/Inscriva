@@ -1,6 +1,6 @@
 # Finances: expenses, payouts and balances
 
-> Status: proposed, not implemented. Supersedes the `feat/expenses` attempt.
+> Status: implemented. Supersedes the `feat/expenses` attempt.
 
 What an event spent, who paid for it, and who is still owed money, so the
 bookkeeping after an event takes an evening instead of a weekend. It is not
@@ -8,8 +8,8 @@ accounting software: no double-entry, no VAT, no tax reports. It produces
 exports a treasurer's real tool takes from there.
 
 Income has a tab of its own (see [Income](#income)): manual income such as
-grants and donations, plus — once `feat/payments` lands — the registration
-fees it collects, read from its ledger as one source. Platform billing (`EventBill`, `Invoice`) is unrelated, hence the name
+grants and donations, plus the registration fees, read from the
+[payments](payments.md) ledger as one source. Platform billing (`EventBill`, `Invoice`) is unrelated, hence the name
 "Finances", never "billing".
 
 ## Money
