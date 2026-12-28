@@ -101,7 +101,6 @@
     "archiver": "^8.0.0",
     "argon2": "^0.45.2",
     "bcryptjs": "^3.0.3",
-    "bullmq": "^6.7.4",
     "compression": "^1.8.1",
     "content-disposition": "^3.0.0",
     "cookie-parser": "^1.4.7",

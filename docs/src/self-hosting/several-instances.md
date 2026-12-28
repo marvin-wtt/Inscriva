@@ -23,18 +23,14 @@ volumes:
 
 ```ini
 REDIS_HOST=redis
-QUEUE_DRIVER=redis
+REALTIME_DRIVER=redis
 ```
 
 `REDIS_PORT`, `REDIS_USERNAME`, `REDIS_PASSWORD` and `REDIS_DB` connect to a
 Redis server elsewhere.
 
-**Live updates go through Redis**: `REALTIME_DRIVER=redis`, or
-`QUEUE_DRIVER=redis`, which implies it. Otherwise a change reaches only the
-browsers connected to the instance that made it.
-
-**The queue is shared**: `QUEUE_DRIVER` is `database` (the default) or
-`redis`, never `memory`.
+**Live updates go through Redis**: `REALTIME_DRIVER=redis`. Otherwise a
+change reaches only the browsers connected to the instance that made it.
 
 **Files are shared.** Replicas on one host can share the `storage` volume.
 Instances on several hosts need [S3 storage](./storage#s3-compatible-storage).
@@ -51,8 +47,8 @@ service), not in every instance.
 own setup token, see
 [Installation](./installation#_6-create-the-first-administrator).
 
-These need nothing: scheduled jobs (each run is claimed in the database by
-exactly one instance), sessions (no sticky sessions required) and live-update
+These need nothing: background and scheduled jobs (each is claimed in the
+database by exactly one instance), sessions (no sticky sessions required) and live-update
 streams, which reconnect to any instance.
 
 ## Replicas with Compose

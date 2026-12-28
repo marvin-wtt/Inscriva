@@ -44,7 +44,7 @@ All done.
    second factor wherever one is required — the administrator guard and the
    default requirement ([auth security](auth-security.md), D).
 3. **Challenges live in the database, not Redis.** `REDIS_HOST` is optional and
-   queues/realtime are driver-based, so login must not depend on Redis. Challenges
+   realtime is driver-based, so login must not depend on Redis. Challenges
    are single-use with a 5-minute TTL; a croner job purges expired rows. A signed
    JWT (like the TOTP partial-auth token) is not enough: it cannot be consumed, so
    it could be replayed.

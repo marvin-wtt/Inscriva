@@ -4,20 +4,16 @@ import type {
   QueueJobCounts,
   QueueOptions,
 } from '#core/queue/Queue';
-import { RedisQueue } from '#core/queue/RedisQueue';
 import { DatabaseQueue } from '#core/queue/DatabaseQueue';
-import { MemoryQueue } from '#core/queue/MemoryQueue';
-import type { AppConfig } from '#config/index';
 import logger from '#core/logger';
 import { injectable } from 'inversify';
-import { Config } from '#core/ioc/decorators';
 import { metrics } from '#core/metrics/metrics.registry';
 import type { Observation } from '#core/metrics/metrics.types';
 import { withTimeout } from '#utils/promiseUtils';
 
 const JOB_STATES = ['pending', 'delayed', 'active', 'failed'] as const;
 
-type JobCountLabels = 'queue' | 'queue_driver' | 'state';
+type JobCountLabels = 'queue' | 'state';
 
 // Well within Prometheus' default 10 s scrape timeout: a store that hangs
 // must not take every other metric of the scrape down with it.
@@ -37,16 +33,15 @@ const collectionErrors = metrics.counter<'queue'>({
 export class QueueManager {
   protected queues: Record<string, Queue<unknown, unknown>> = {};
 
-  public constructor(@Config() private readonly config: AppConfig) {
+  public constructor() {
     metrics.observableGauge<JobCountLabels>(
       {
         name: 'inscriva.queue.jobs',
         description:
-          'Jobs waiting or running, by state. A shared driver (database, ' +
-          'redis) is read from its store, so every instance reports the same ' +
-          'totals: aggregate those with max, and memory queues with sum.',
+          'Jobs waiting or running, by state. Read from the database, so ' +
+          'every instance reports the same totals: aggregate with max.',
         unit: '{job}',
-        labels: ['queue', 'queue_driver', 'state'],
+        labels: ['queue', 'state'],
       },
       () => this.jobCountObservations(),
     );
@@ -72,7 +67,7 @@ export class QueueManager {
         for (const state of JOB_STATES) {
           observations.push({
             value: counts[state],
-            labels: { queue: queue.name, queue_driver: queue.type, state },
+            labels: { queue: queue.name, state },
           });
         }
       }),
@@ -102,17 +97,14 @@ export class QueueManager {
   }
 
   /**
-   * Prunes every queue by its own retention. The database driver also prunes
-   * jobs left under names no queue registers any more; Redis keeps nothing
-   * past its retention (`removeOnComplete`/`removeOnFail`).
+   * Prunes every queue by its own retention, and jobs left under names no
+   * queue registers any more.
    */
   async prune(): Promise<PrunedJobs> {
     const results = await Promise.all(this.all().map((queue) => queue.prune()));
-    if (this.config.queue.driver === 'database') {
-      results.push(
-        await DatabaseQueue.pruneUnregistered(Object.keys(this.queues)),
-      );
-    }
+    results.push(
+      await DatabaseQueue.pruneUnregistered(Object.keys(this.queues)),
+    );
 
     return results.reduce(
       (sum, result) => ({
@@ -131,25 +123,11 @@ export class QueueManager {
       throw new Error(`Queue ${name} already exists.`);
     }
 
-    const queue = this.createImpl<P, R, N>(name, options);
+    const queue = new DatabaseQueue<P, R, N>(name, options);
     this.queues[name] = queue;
 
-    logger.info(`Created ${queue.type} queue: '${name}'`);
+    logger.info(`Created queue '${name}'`);
 
     return queue;
-  }
-
-  private createImpl<P, R, N extends string>(
-    queue: string,
-    options?: Partial<QueueOptions>,
-  ): Queue<P, R, N> {
-    if (this.config.queue.driver === 'redis') {
-      return new RedisQueue<P, R, N>(queue, options);
-    }
-    if (this.config.queue.driver === 'database') {
-      return new DatabaseQueue<P, R, N>(queue, options);
-    }
-
-    return new MemoryQueue<P, R, N>(queue, options);
   }
 }

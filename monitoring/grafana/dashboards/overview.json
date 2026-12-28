@@ -1588,7 +1588,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "code",
-                        "expr": "sum (max by (queue,state,queue_driver) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\",queue_driver=~\"database|redis\",state=\"failed\"}) or sum by (queue,state,queue_driver) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\",queue_driver=\"memory\",state=\"failed\"}))",
+                        "expr": "sum (max by (queue,state) (inscriva_queue_jobs{job=~\"${job:regex}\",instance=~\"${instance:regex}\",state=\"failed\"}))",
                         "instant": true,
                         "legendFormat": "",
                         "range": false

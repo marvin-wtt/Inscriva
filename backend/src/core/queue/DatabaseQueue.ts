@@ -30,8 +30,6 @@ const MAX_ERROR_LENGTH = 10_000;
  * claims apart, so a worker that lost its job can't touch it any more.
  */
 export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
-  public readonly type = 'database';
-
   private handler: ((job: QueuedJob<P>) => Promise<R>) | null = null;
   private sleepResolve: (() => void) | null = null;
   private running = false;

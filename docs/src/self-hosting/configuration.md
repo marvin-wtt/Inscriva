@@ -113,19 +113,18 @@ See [Storage](./storage).
 | `S3_FORCE_PATH_STYLE`     | `true`            | Address the bucket as `endpoint/bucket`.                                         |
 | `S3_OBJECT_PREFIX`        |                   | Prefix for every object key.                                                     |
 
-## Background jobs, Redis and live updates
+## Redis and live updates
 
 See [Several instances](./several-instances).
 
-| Variable          | Default                                          | Description                                                              |
-| ----------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
-| `QUEUE_DRIVER`    | `database`                                       | `database`, `redis` or `memory` (single instance, jobs lost on restart). |
-| `REALTIME_DRIVER` | `redis` with `QUEUE_DRIVER=redis`, else `memory` | How live updates reach other instances: `redis` or `memory`.             |
-| `REDIS_HOST`      |                                                  | Redis server. When set, rate limits are counted in Redis too.            |
-| `REDIS_PORT`      | `6379`                                           | Redis port.                                                              |
-| `REDIS_USERNAME`  | `default`                                        | Redis user.                                                              |
-| `REDIS_PASSWORD`  |                                                  | Redis password.                                                          |
-| `REDIS_DB`        | `0`                                              | Redis database number (0–15).                                            |
+| Variable          | Default   | Description                                                    |
+| ----------------- | --------- | -------------------------------------------------------------- |
+| `REALTIME_DRIVER` | `memory`  | `memory`, or `redis` to reach the browsers of other instances. |
+| `REDIS_HOST`      |           | Redis server. When set, rate limits are counted in Redis too.  |
+| `REDIS_PORT`      | `6379`    | Redis port.                                                    |
+| `REDIS_USERNAME`  | `default` | Redis user.                                                    |
+| `REDIS_PASSWORD`  |           | Redis password.                                                |
+| `REDIS_DB`        | `0`       | Redis database number (0–15).                                  |
 
 ## Optional features
 
