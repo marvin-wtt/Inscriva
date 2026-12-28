@@ -326,7 +326,7 @@
               (val: number) =>
                 (event?.minAge && val >= event.minAge) ||
                 t('validation.maxAge.min'),
-              (val: number) => val < 100 || t('validation.minAge.max'),
+              (val: number) => val < 100 || t('validation.maxAge.max'),
             ]"
             class="col-6 col-md-3"
             hide-bottom-space
