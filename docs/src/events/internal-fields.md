@@ -5,8 +5,7 @@ who needs a bus seat. Only your team sees them; participants never do.
 
 ## Add a field
 
-1. Open _Participants_ → **Edit Tables** → ⋮ → **Internal fields**, and choose
-   **New field**.
+1. Open _Event → Settings → Internal fields_ and choose **New field**.
 2. Give it a name and choose what to enter: a checkbox, text, a choice, a
    number, a date or a file.
 3. Choose **Add field**.

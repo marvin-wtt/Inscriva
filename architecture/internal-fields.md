@@ -34,14 +34,17 @@ to one list. German: _Interne Felder_.
 
 ### 3.1 Main path
 
-> _Participants_ → **Edit tables** → ⋮ → **Internal fields** → **New field** → name, type, _Add field_
+> _Settings_ → **Internal fields** → **New field** → name, type, _Add field_
 
 The field is then in every participant's details. A table shows it once it has a column for it, and the column dialog
 creates fields too (3.4).
 
-**Entry point.** The ⋮ menu of _Edit tables_, for those who may edit the event. Fields are set up once and rarely touched
-again, so a button of their own in the _Participants_ header took more room than it earned. The fields save at once, the
-tables only with _Ok_: the tables being edited drop the columns of a field deleted meanwhile.
+**Entry point.** A page of its own in the event's settings, after the registration form, for those who may edit the event.
+Fields belong to the event, not to a table, and are set up once: a button in the _Participants_ header took more room than
+it earned, and inside _Edit tables_ they would save at once in a dialog that saves only with _Ok_. Who can't view
+registrations, such as an organization's admin, still sets up fields; every field then counts as used.
+
+A field somebody else deletes while _Edit tables_ is open leaves the tables edited there too.
 
 **The list** — also explains the feature the first time:
 
@@ -224,8 +227,8 @@ table templates.
 ### frontend
 
 - `stores/internal-field-store.ts`, `services/InternalFieldService.ts` — like the template store.
+- `pages/event/settings/InternalFieldsPage.vue` — the list.
 - `components/event/internalFields/`
-  - `InternalFieldsDialog.vue` — the list;
   - `InternalFieldEditDialog.vue` — create and edit; returns the data, saves nothing itself;
   - `internalFieldTypes.ts` — icon and input component per type;
   - `inputs/` — one small input per type: value in, value out, no store access.
@@ -274,11 +277,14 @@ expressions and email templates (the old name stays as label):
 - names the database takes for the same: differing only in case, accents or trailing spaces, or one used for both a value
   and a file. Files are found by key, so two such fields would share them.
 
+It also rewrites conditions of tables in the older `$name` syntax to `{name}`, for every event: the app no longer reads the
+former.
+
 Nothing stops the migration: a self-hosted instance would have no app left to rename a field in.
 
 **After the update** migrated fields are unprotected until someone looks. The _Internal fields_ list shows a one-time note:
 _Do any of these hold health details or other sensitive information? Edit them and tick "Contains sensitive
-information"._ Until then a badge on _Edit tables_ and on its ⋮ menu leads there. Dismissed per event, for the whole team.
+information"._ Until then the dashboard's _Needs attention_ card and the settings entry lead there. Dismissed per event, for the whole team.
 
 ## 8. Documentation
 
@@ -293,7 +299,7 @@ Docs stay short and task-based. The word "custom field" disappears from them.
 >
 > ## Add a field
 >
-> 1. Open _Participants_ → **Edit Tables** → ⋮ → **Internal fields**, and choose **New field**.
+> 1. Open _Event → Settings → Internal fields_ and choose **New field**.
 > 2. Give it a name and choose what to enter: a checkbox, text, a choice, a number, a date or a file.
 > 3. Choose **Add field**.
 >

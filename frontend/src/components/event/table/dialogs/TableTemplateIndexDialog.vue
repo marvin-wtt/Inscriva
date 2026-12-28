@@ -62,9 +62,8 @@
             </div>
           </q-menu>
         </q-btn>
-        <!-- Rarely changed, so out of the way: the team's own fields, and the
-             generated table of every answer, which isn't a template of its
-             own. -->
+        <!-- Rarely changed, so out of the way: the generated table of every
+             answer, which isn't a template of its own. -->
         <q-btn
           icon="more_vert"
           flat
@@ -72,44 +71,9 @@
           dense
           data-test="table-templates-menu"
         >
-          <q-badge
-            v-if="review.isPending"
-            color="warning"
-            rounded
-            floating
-            data-test="internal-fields-review-badge"
-          />
           <q-tooltip>{{ t('action.more') }}</q-tooltip>
           <q-menu>
             <q-list style="max-width: 320px">
-              <q-item
-                v-if="can('event.edit')"
-                v-close-popup
-                clickable
-                data-test="internal-fields-open"
-                @click="openInternalFields"
-              >
-                <q-item-section>
-                  <q-item-label>{{ gt('internalFields.title') }}</q-item-label>
-                  <q-item-label caption>
-                    {{
-                      review.isPending
-                        ? gt('internalFields.review.hint')
-                        : gt('internalFields.subtitle')
-                    }}
-                  </q-item-label>
-                </q-item-section>
-                <q-item-section
-                  v-if="review.isPending"
-                  side
-                >
-                  <q-icon
-                    name="warning"
-                    color="warning"
-                    size="sm"
-                  />
-                </q-item-section>
-              </q-item>
               <q-item
                 tag="label"
                 :disable="!can('event.table_templates.edit')"
@@ -195,7 +159,6 @@ import type {
   TableTemplate,
 } from '@inscriva/common/entities';
 import TableTemplateEditDialog from '@/components/event/table/dialogs/TableTemplateEditDialog.vue';
-import InternalFieldsDialog from '@/components/event/internalFields/InternalFieldsDialog.vue';
 import SortableList from '@/components/common/SortableList.vue';
 import { computed, ref, toRaw, watch } from 'vue';
 import {
@@ -204,7 +167,6 @@ import {
   uncoveredQuestions,
 } from '@inscriva/common/form';
 import { storeToRefs } from 'pinia';
-import { useInternalFieldReviewStore } from '@/stores/internal-field-review-store';
 import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { usePermissions } from '@/composables/permissions';
 import { deepToRaw } from '@/utils/deepToRaw';
@@ -221,7 +183,6 @@ defineEmits([...useDialogPluginComponent.emits]);
 
 const quasar = useQuasar();
 const { t, locale } = useI18n();
-const { t: gt } = useI18n({ useScope: 'global' });
 const { to } = useObjectTranslation();
 const { can } = usePermissions();
 
@@ -230,8 +191,6 @@ const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
 
 // From the store: a column can bring a new field along while this is open.
 const { data: internalFields } = storeToRefs(useInternalFieldStore());
-
-const review = useInternalFieldReviewStore();
 
 const checker = computed(
   () =>
@@ -244,7 +203,7 @@ const checker = computed(
 
 const modifiedTemplates = ref<TableTemplate[]>(propTemplates());
 
-// Deleting a field takes its columns out of the saved tables at once. The
+// Somebody else deleting a field takes its columns out of the saved tables. The
 // tables edited here have to follow, or saving them would bring those back.
 watch(internalFields, (current, previous) => {
   if (!current || !previous) {
@@ -319,11 +278,6 @@ function propTemplates(): TableTemplate[] {
     .map(toRaw);
 
   return structuredClone(deepToRaw(val));
-}
-
-// Saves by itself, whatever becomes of the tables edited here.
-function openInternalFields() {
-  quasar.dialog({ component: InternalFieldsDialog, componentProps: { event } });
 }
 
 function addTemplate() {

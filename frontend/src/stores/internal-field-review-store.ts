@@ -10,7 +10,7 @@ import { useInternalFieldStore } from '@/stores/internal-field-store';
 
 /**
  * The one-time check of taken-over fields for sensitive information. A store,
- * as the badges leading to it and the dialog completing it must share one
+ * as the notices leading to it and the page completing it must share one
  * instance of the setting: a second one misses this tab's own writes.
  */
 export const useInternalFieldReviewStore = defineStore(
@@ -23,17 +23,18 @@ export const useInternalFieldReviewStore = defineStore(
       { sensitivityReviewPending: false },
     );
 
-    const isPending = computed<boolean>(
-      () =>
-        settings.sensitivityReviewPending &&
-        can('event.edit') &&
-        (fields.value ?? []).some((field) => !field.archivedAt),
+    /** The fields to look through. */
+    const pendingCount = computed<number>(() =>
+      settings.sensitivityReviewPending && can('event.edit')
+        ? (fields.value ?? []).filter((field) => !field.archivedAt).length
+        : 0,
     );
+    const isPending = computed<boolean>(() => pendingCount.value > 0);
 
     function complete() {
       settings.sensitivityReviewPending = false;
     }
 
-    return { isPending, complete };
+    return { isPending, pendingCount, complete };
   },
 );

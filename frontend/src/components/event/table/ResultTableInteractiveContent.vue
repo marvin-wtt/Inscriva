@@ -58,11 +58,11 @@
             round
           >
             <q-badge
-              v-if="attentionCount > 0"
+              v-if="brokenTemplateCount > 0"
               color="warning"
               rounded
               floating
-              :label="attentionCount"
+              :label="brokenTemplateCount"
               data-test="template-issues-badge"
             />
             <q-menu>
@@ -120,15 +120,9 @@
                     >
                       {{ t('template_issues', brokenTemplateCount) }}
                     </q-item-label>
-                    <q-item-label
-                      v-if="review.isPending"
-                      caption
-                    >
-                      {{ gt('internalFields.review.hint') }}
-                    </q-item-label>
                   </q-item-section>
                   <q-item-section
-                    v-if="attentionCount > 0"
+                    v-if="brokenTemplateCount > 0"
                     side
                   >
                     <q-icon
@@ -155,20 +149,17 @@
             @click="editTemplates"
           >
             <q-badge
-              v-if="attentionCount > 0"
+              v-if="brokenTemplateCount > 0"
               color="warning"
               rounded
               floating
-              :label="attentionCount"
+              :label="brokenTemplateCount"
               data-test="template-issues-badge"
             />
             <q-tooltip>
               <div>{{ t('action.edit_templates') }}</div>
               <div v-if="brokenTemplateCount > 0">
                 {{ t('template_issues', brokenTemplateCount) }}
-              </div>
-              <div v-if="review.isPending">
-                {{ gt('internalFields.review.hint') }}
               </div>
             </q-tooltip>
           </q-btn>
@@ -482,7 +473,6 @@ import type {
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { usePermissions } from '@/composables/permissions';
 import { TableTemplateReferenceChecker } from '@inscriva/common/form';
-import { useInternalFieldReviewStore } from '@/stores/internal-field-review-store';
 import { useTemplateStore } from '@/stores/template-store';
 import TableTemplateIndexDialog from '@/components/event/table/dialogs/TableTemplateIndexDialog.vue';
 import type { TableTemplateIndexResult } from '@/components/event/table/TableTemplateIndexResult';
@@ -519,7 +509,6 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
-const { t: gt } = useI18n({ useScope: 'global' });
 const quasar = useQuasar();
 const route = useRoute();
 const router = useRouter();
@@ -527,7 +516,6 @@ const { to } = useObjectTranslation();
 const { can } = usePermissions();
 
 const templateStore = useTemplateStore();
-const review = useInternalFieldReviewStore();
 // The one writer of the table settings in this tab (see `useTableSettings`).
 const { settings: tableSettings } = useTableSettings();
 const { exportRegistrationsToCsv } = useCsvExport();
@@ -622,13 +610,6 @@ const brokenTemplateCount = computed<number>(() => {
       referenceChecker.value.check(template).length > 0,
   ).length;
 });
-
-// What waits behind "Edit tables", the check of the internal fields included.
-const attentionCount = computed<number>(
-  () =>
-    brokenTemplateCount.value +
-    (canEditTemplates.value && review.isPending ? 1 : 0),
-);
 
 const countLabel = computed<string>(() => {
   const total = registrations.length;

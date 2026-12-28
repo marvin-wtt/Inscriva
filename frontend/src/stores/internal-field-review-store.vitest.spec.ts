@@ -22,13 +22,17 @@ describe('useInternalFieldReviewStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     can.mockReset().mockReturnValue(true);
-    fields.value = [{ id: 'f1', archivedAt: null }];
+    fields.value = [
+      { id: 'f1', archivedAt: null },
+      { id: 'f2', archivedAt: '2026-12-24T00:00:00.000Z' },
+    ];
     settings.sensitivityReviewPending = true;
   });
 
   it('is pending until completed', () => {
     const store = useInternalFieldReviewStore();
     expect(store.isPending).toBe(true);
+    expect(store.pendingCount).toBe(1);
 
     store.complete();
 

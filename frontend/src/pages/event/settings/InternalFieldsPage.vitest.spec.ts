@@ -2,18 +2,17 @@ import { installQuasarPlugin } from '@/../test/vitest/utils/quasar';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { reactive, ref } from 'vue';
-import { Dialog, QDialog } from 'quasar';
+import { Dialog } from 'quasar';
 import type * as Quasar from 'quasar';
 import type {
-  EventDetails,
   InternalField,
   Registration,
   TableTemplate,
 } from '@inscriva/common/entities';
 import ResponsiveMenu from '@/components/common/ResponsiveMenu.vue';
-import InternalFieldsDialog from './InternalFieldsDialog.vue';
+import InternalFieldsPage from './InternalFieldsPage.vue';
 
-installQuasarPlugin({ components: { QDialog }, plugins: { Dialog } });
+installQuasarPlugin({ plugins: { Dialog } });
 
 const can = vi.hoisted(() => vi.fn());
 const dialog = vi.hoisted(() => vi.fn());
@@ -21,20 +20,37 @@ const review = vi.hoisted(() => ({ value: {} }));
 const stores = vi.hoisted(() => ({
   fields: [] as InternalField[],
   templates: [] as TableTemplate[],
-  registrations: [] as Registration[],
+  registrations: [] as Registration[] | undefined,
 }));
 const createEntry = vi.hoisted(() => vi.fn());
 const updateEntry = vi.hoisted(() => vi.fn());
+const fetchRegistrations = vi.hoisted(() => vi.fn());
 
 vi.mock('@/stores/internal-field-store', () => ({
   useInternalFieldStore: () =>
-    reactive({ data: ref(stores.fields), createEntry, updateEntry }),
+    reactive({
+      data: ref(stores.fields),
+      error: ref(null),
+      fetchData: vi.fn(),
+      createEntry,
+      updateEntry,
+    }),
 }));
 vi.mock('@/stores/template-store', () => ({
-  useTemplateStore: () => reactive({ data: ref(stores.templates) }),
+  useTemplateStore: () =>
+    reactive({ data: ref(stores.templates), fetchData: vi.fn() }),
 }));
 vi.mock('@/stores/registration-store', () => ({
-  useRegistrationsStore: () => reactive({ data: ref(stores.registrations) }),
+  useRegistrationsStore: () =>
+    reactive({
+      data: ref(stores.registrations),
+      error: ref(null),
+      fetchData: fetchRegistrations,
+    }),
+}));
+vi.mock('@/stores/event-details-store', () => ({
+  useEventDetailsStore: () =>
+    reactive({ data: ref({ id: 'e1' }), error: ref(null), fetchData: vi.fn() }),
 }));
 
 vi.mock('quasar', async (original) => {
@@ -81,10 +97,7 @@ const list = {
 } as unknown as TableTemplate;
 
 async function open() {
-  const wrapper = mount(InternalFieldsDialog, {
-    props: { event: { id: 'e1' } as EventDetails },
-  });
-  wrapper.findComponent(QDialog).vm.show();
+  const wrapper = mount(InternalFieldsPage);
   await flushPromises();
 
   return wrapper;
@@ -100,12 +113,12 @@ function actions(wrapper: Awaited<ReturnType<typeof open>>, index: number) {
 const labels = (...args: Parameters<typeof actions>) =>
   actions(...args).map(({ label }) => label.replace(/.*\./, ''));
 
-describe('InternalFieldsDialog', () => {
+describe('InternalFieldsPage', () => {
   let confirmed: ((payload?: unknown) => void) | undefined;
 
   beforeEach(() => {
-    document.body.innerHTML = '';
     createEntry.mockReset().mockResolvedValue(field('bus'));
+    fetchRegistrations.mockReset();
     updateEntry.mockReset().mockResolvedValue(undefined);
     review.value = { isPending: false };
     can.mockReset().mockReturnValue(true);
@@ -136,6 +149,44 @@ describe('InternalFieldsDialog', () => {
     wrapper.unmount();
   });
 
+  it('counts a field as used without access to registrations', async () => {
+    can.mockImplementation((p: string) => p === 'event.edit');
+    stores.registrations = undefined;
+    const wrapper = await open();
+
+    expect(fetchRegistrations).not.toHaveBeenCalled();
+    expect(labels(wrapper, 1)).toEqual(['edit', 'archive']);
+    void actions(wrapper, 1)[0]!.onClick?.();
+    expect(dialog.mock.calls[0]![0].componentProps).toMatchObject({
+      event: { id: 'e1' },
+      used: true,
+    });
+    wrapper.unmount();
+  });
+
+  it('loads the registrations once the permissions arrive', async () => {
+    const permitted = ref(false);
+    can.mockImplementation(() => permitted.value);
+    const wrapper = await open();
+    expect(fetchRegistrations).not.toHaveBeenCalled();
+
+    permitted.value = true;
+    await flushPromises();
+
+    expect(fetchRegistrations).toHaveBeenCalledOnce();
+    expect(labels(wrapper, 1)).toEqual(['edit', 'delete']);
+    wrapper.unmount();
+  });
+
+  it('waits for the registrations before offering anything', async () => {
+    stores.registrations = undefined;
+    const wrapper = await open();
+
+    expect(fetchRegistrations).toHaveBeenCalled();
+    expect(wrapper.findAllComponents(ResponsiveMenu)).toHaveLength(0);
+    wrapper.unmount();
+  });
+
   it('archives only once confirmed', async () => {
     const wrapper = await open();
     void actions(wrapper, 0)[1]!.onClick?.();
@@ -153,9 +204,7 @@ describe('InternalFieldsDialog', () => {
 
   it('creates a field', async () => {
     const wrapper = await open();
-    document
-      .querySelector('[data-test="internal-field-new"]')!
-      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await wrapper.get('[data-test="internal-field-new"]').trigger('click');
     confirmed!({ type: 'TEXT' });
 
     expect(createEntry).toHaveBeenCalledExactlyOnceWith({ type: 'TEXT' });
@@ -169,15 +218,11 @@ describe('InternalFieldsDialog', () => {
     });
     review.value = state;
     const wrapper = await open();
-    const note = () =>
-      document.querySelector('[data-test="internal-fields-review"]');
+    const note = () => wrapper.find('[data-test="internal-fields-review"]');
 
-    note()!
-      .querySelector('button')!
-      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await flushPromises();
+    await note().get('button').trigger('click');
 
-    expect(note()).toBeNull();
+    expect(note().exists()).toBe(false);
     wrapper.unmount();
   });
 });

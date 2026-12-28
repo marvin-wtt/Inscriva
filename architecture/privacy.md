@@ -1104,6 +1104,29 @@ verification:
   and are not searched out when a registration is deleted (JSON payloads in two
   drivers). No further deletion or retry safeguards.
 
+### Encryption of database fields
+
+- **[accepted]** The app does not encrypt registration answers, health data
+  included, or IBANs in the database (decided 2026-12-28). Art. 32 requires
+  security appropriate to the risk and names encryption "as appropriate"; it does
+  not demand encrypted fields.
+  - **Instead.** The operator encrypts the disk and the backups
+    (`docs/src/self-hosting/`), which the app can neither enforce nor check. The
+    app contributes the mandatory second factor, access by role, the audit log,
+    encrypted uploads and the deletion deadlines. An instance without disk and
+    backup encryption is not covered by this decision.
+  - **Remaining risk.** An unencrypted dump, an SQL injection or direct database
+    access exposes the answers. Encrypted fields would reduce that, but not help
+    against a compromised app server or manager account.
+  - **Why not.** It needs key management and rotation, and a lost key loses the
+    answers. Names, birth dates and addresses are copied to their own columns,
+    `customData` is queried in SQL (`countInternalValues`), and mail jobs carry
+    whole registrations: each needs its own solution.
+  - **Revisit** after the move to PostgreSQL, or sooner if a third party hosts the
+    database, a DPIA or a customer requires it, or the instance grows to many
+    organizations. Then encrypt the whole `data` column rather than tagged answers
+    only: tags change, and untagged free text can hold health details too.
+
 ### Treasurer and payments
 
 - **[implemented]** `TREASURER` holds no registration permission. Nothing in

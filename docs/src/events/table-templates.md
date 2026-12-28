@@ -90,14 +90,17 @@ the form's conditions, written against the registration:
 | `{group}`              | The group's country code                       |
 | `{customData.<field>}` | An internal field, by its name for expressions |
 
-The name of an internal field is under _Edit Tables_ → ⋮ →
-_Internal fields_ → _Edit_ → _Advanced options_, ready to copy.
+The name of an internal field is under _Event → Settings →
+Internal fields_ → _Edit_ → _Advanced options_, ready to copy.
 
 Examples:
 
 - Only registrations that didn't allow swimming:
   `{data.permission_swim} == false`
 - Only the newsletter sign-ups: `{data.newsletter} == true`
+- Only those whose internal checkbox _Arrived_ isn't ticked:
+  `!{customData.arrived}`. A checkbox nobody has ticked is empty, so
+  `== false` doesn't find it.
 - Only the French group: `{group} == 'fr'`
 
 ## Broken references

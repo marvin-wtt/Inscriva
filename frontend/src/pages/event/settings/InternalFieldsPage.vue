@@ -1,52 +1,55 @@
 <template>
-  <responsive-dialog
-    ref="dialogRef"
-    @hide="onDialogHide"
+  <page-state-handler
+    padding
+    :loading
+    :error
+    class="row justify-center"
   >
-    <dialog-card
-      :title="t('internalFields.title')"
-      icon="fact_check"
-      :width="560"
-      no-form
-      @cancel="onDialogCancel"
-    >
-      <div class="column no-wrap q-gutter-y-md">
-        <div class="text-body2 text-on-surface-variant">
-          {{ t('internalFields.subtitle') }}
-          <a
-            :href="docsUrl('events/internal-fields')"
-            target="_blank"
-            rel="noopener"
-            class="text-primary"
-            >{{ t('internalFields.learnMore') }}</a
-          >
-          <div
-            v-if="active.length === 0"
-            class="q-mt-xs"
-          >
-            {{ t('internalFields.examples') }}
-          </div>
-        </div>
-
-        <q-banner
-          v-if="review.isPending"
-          rounded
-          class="review-note"
-          data-test="internal-fields-review"
+    <div class="column no-wrap col-12 col-sm-10 col-md-8 q-gutter-y-md">
+      <page-header
+        :title="t('internalFields.title')"
+        :subtitle="t('internalFields.subtitle')"
+      >
+        <a
+          :href="docsUrl('events/internal-fields')"
+          target="_blank"
+          rel="noopener"
+          class="text-body2 text-primary"
+          >{{ t('internalFields.learnMore') }}</a
         >
-          <template #avatar>
-            <q-icon name="health_and_safety" />
-          </template>
-          {{ t('internalFields.review.text') }}
-          <template #action>
-            <m-btn
-              :label="t('internalFields.review.done')"
-              text
-              @click="review.complete()"
-            />
-          </template>
-        </q-banner>
+        <template #actions>
+          <m-btn
+            :label="t('internalFields.new')"
+            icon="add"
+            color="primary"
+            data-test="internal-field-new"
+            @click="create"
+          />
+        </template>
+      </page-header>
 
+      <q-banner
+        v-if="review.isPending"
+        class="review-note rounded-lg"
+        data-test="internal-fields-review"
+      >
+        <template #avatar>
+          <q-icon name="health_and_safety" />
+        </template>
+        {{ t('internalFields.review.text') }}
+        <template #action>
+          <m-btn
+            :label="t('internalFields.review.done')"
+            text
+            @click="review.complete()"
+          />
+        </template>
+      </q-banner>
+
+      <q-card
+        flat
+        class="bg-surface-container rounded-xl"
+      >
         <q-list
           v-if="active.length > 0"
           separator
@@ -54,7 +57,7 @@
           <q-item
             v-for="field in active"
             :key="field.id"
-            class="q-px-none"
+            class="q-py-md"
             :data-test="`internal-field-${field.key}`"
           >
             <q-item-section avatar>
@@ -74,28 +77,33 @@
             </q-item-section>
           </q-item>
         </q-list>
+        <div
+          v-else
+          class="column items-center text-center text-body2 text-on-surface-variant q-pa-xl"
+        >
+          <q-icon
+            name="fact_check"
+            size="48px"
+            class="q-mb-md"
+          />
+          {{ t('internalFields.examples') }}
+        </div>
+      </q-card>
 
-        <m-btn
-          :label="t('internalFields.new')"
-          icon="add"
-          color="primary"
-          :text="active.length > 0"
-          class="self-start"
-          data-test="internal-field-new"
-          @click="create"
-        />
-
+      <q-card
+        v-if="archived.length > 0"
+        flat
+        class="bg-surface-container rounded-xl overflow-hidden"
+      >
         <q-expansion-item
-          v-if="archived.length > 0"
           :label="t('internalFields.showArchived', { count: archived.length })"
-          header-class="q-px-none text-on-surface-variant"
+          header-class="text-on-surface-variant"
           data-test="internal-fields-archived"
         >
           <q-list separator>
             <q-item
               v-for="field in archived"
               :key="field.id"
-              class="q-px-none"
             >
               <q-item-section class="text-on-surface-variant">
                 <q-item-label>{{ to(field.label) }}</q-item-label>
@@ -112,24 +120,23 @@
             </q-item>
           </q-list>
         </q-expansion-item>
-      </div>
-    </dialog-card>
-  </responsive-dialog>
+      </q-card>
+    </div>
+  </page-state-handler>
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
-import { useDialogPluginComponent, useQuasar } from 'quasar';
+import { useQuasar } from 'quasar';
 import type {
-  EventDetails,
   InternalField,
   InternalFieldCreateData,
 } from '@inscriva/common/entities';
 import ConfirmDialog from '@/components/common/dialogs/ConfirmDialog.vue';
-import DialogCard from '@/components/common/dialogs/DialogCard.vue';
-import ResponsiveDialog from '@/components/common/dialogs/ResponsiveDialog.vue';
+import PageHeader from '@/components/common/PageHeader.vue';
+import PageStateHandler from '@/components/common/PageStateHandler.vue';
 import ResponsiveMenu, {
   type ResponsiveMenuItem,
 } from '@/components/common/ResponsiveMenu.vue';
@@ -141,28 +148,66 @@ import {
 } from '@/composables/internalFieldUsage';
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { usePermissions } from '@/composables/permissions';
+import { useEventDetailsStore } from '@/stores/event-details-store';
 import { useInternalFieldReviewStore } from '@/stores/internal-field-review-store';
 import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { useRegistrationsStore } from '@/stores/registration-store';
+import { useTemplateStore } from '@/stores/template-store';
 import { docsUrl } from '@/utils/docsUrl';
-
-const { event } = defineProps<{
-  event: EventDetails;
-}>();
-
-defineEmits([...useDialogPluginComponent.emits]);
 
 const { t } = useI18n({ useScope: 'global' });
 const { to } = useObjectTranslation();
 const { can } = usePermissions();
 const quasar = useQuasar();
-const { dialogRef, onDialogHide, onDialogCancel } = useDialogPluginComponent();
 
+const eventStore = useEventDetailsStore();
+const { data: event, error: eventError } = storeToRefs(eventStore);
 const fieldStore = useInternalFieldStore();
-const { data: fields } = storeToRefs(fieldStore);
-const { data: registrations } = storeToRefs(useRegistrationsStore());
+const { data: fields, error: fieldsError } = storeToRefs(fieldStore);
+const registrationStore = useRegistrationsStore();
+const { data: registrations, error: registrationsError } =
+  storeToRefs(registrationStore);
+const templateStore = useTemplateStore();
 const review = useInternalFieldReviewStore();
 const usageOf = useInternalFieldUsage();
+
+// Where the fields are used. An organization's admin may see neither, and still
+// sets up fields: they then count as used.
+const canViewRegistrations = computed(() => can('event.registrations.view'));
+const canViewTemplates = computed(() => can('event.table_templates.view'));
+
+void eventStore.fetchData();
+void fieldStore.fetchData();
+// Watched, as on a direct link the permissions arrive after this page.
+watch(
+  canViewRegistrations,
+  (allowed) => {
+    if (allowed) {
+      void registrationStore.fetchData();
+    }
+  },
+  { immediate: true },
+);
+watch(
+  canViewTemplates,
+  (allowed) => {
+    if (allowed) {
+      void templateStore.fetchData();
+    }
+  },
+  { immediate: true },
+);
+
+const error = computed(() => eventError.value ?? fieldsError.value);
+const loading = computed<boolean>(
+  () =>
+    !error.value &&
+    (!event.value ||
+      !fields.value ||
+      (canViewRegistrations.value &&
+        !registrations.value &&
+        !registrationsError.value)),
+);
 
 const active = computed(() =>
   (fields.value ?? []).filter((field) => !field.archivedAt),
@@ -183,7 +228,7 @@ function caption(field: InternalField): string {
 
 function actionsFor(field: InternalField): ResponsiveMenuItem[] {
   // Keeping is the way out for a field in use, deleting for a typo.
-  const deletable = canDelete.value && usageOf(field).values === 0;
+  const deletable = canDelete.value && !usageOf(field).used;
 
   return [
     {
@@ -237,7 +282,7 @@ function create() {
     .dialog({
       component: InternalFieldEditDialog,
       componentProps: {
-        event,
+        event: event.value,
         hasRegistrations: !!registrations.value?.length,
       },
     })
@@ -247,15 +292,15 @@ function create() {
 }
 
 function edit(field: InternalField) {
-  const { values, options } = usageOf(field);
+  const { used, options } = usageOf(field);
 
   quasar
     .dialog({
       component: InternalFieldEditDialog,
       componentProps: {
-        event,
+        event: event.value,
         field,
-        used: values > 0,
+        used,
         usedOptions: options,
         hasRegistrations: !!registrations.value?.length,
       },

@@ -7,6 +7,8 @@ import { useTemplateStore } from '@/stores/template-store';
 export interface InternalFieldUsage {
   /** The lists with a column of it. */
   lists: TableTemplate[];
+  /** Whether registrations hold values; assumed when they aren't loaded. */
+  used: boolean;
   /** How many registrations hold a value. */
   values: number;
   /** The options they hold, for a choice. */
@@ -31,6 +33,7 @@ export function useInternalFieldUsage() {
       lists: (templates.value ?? []).filter((template) =>
         template.columns.some((column) => column.field === path),
       ),
+      used: !registrations.value || holding.length > 0,
       values: holding.length,
       options: [
         ...new Set(

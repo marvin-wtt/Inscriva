@@ -14,14 +14,10 @@ import TableTemplateIndexDialog from './TableTemplateIndexDialog.vue';
 installQuasarPlugin({ components: { QDialog }, plugins: { Dialog } });
 
 const can = vi.hoisted(() => vi.fn());
-const review = reactive({ isPending: false });
 const fields = ref<InternalField[]>([]);
 
 vi.mock('@/stores/internal-field-store', () => ({
   useInternalFieldStore: () => reactive({ data: fields }),
-}));
-vi.mock('@/stores/internal-field-review-store', () => ({
-  useInternalFieldReviewStore: () => review,
 }));
 vi.mock('@/composables/permissions', () => ({
   usePermissions: () => ({ can }),
@@ -60,53 +56,12 @@ async function open() {
   return wrapper;
 }
 
-async function openMenu() {
-  document
-    .querySelector('[data-test="table-templates-menu"]')!
-    .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  await flushPromises();
-}
-
-const entry = () =>
-  document.querySelector('[data-test="internal-fields-open"]');
-
 describe('TableTemplateIndexDialog', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     setActivePinia(createPinia());
     can.mockReset().mockReturnValue(true);
-    review.isPending = false;
     fields.value = [field('arrived'), field('bus')];
-  });
-
-  it('offers the internal fields to those who may edit the event', async () => {
-    const wrapper = await open();
-    await openMenu();
-    expect(entry()).not.toBeNull();
-    wrapper.unmount();
-  });
-
-  it('hides the internal fields from everyone else', async () => {
-    can.mockImplementation((permission: string) => permission !== 'event.edit');
-    const wrapper = await open();
-    await openMenu();
-    expect(
-      document.querySelector('[data-test="show-plain-template"]'),
-    ).not.toBeNull();
-    expect(entry()).toBeNull();
-    wrapper.unmount();
-  });
-
-  it('points to the fields while they wait for a check', async () => {
-    const badge = () =>
-      document.querySelector('[data-test="internal-fields-review-badge"]');
-    const wrapper = await open();
-    expect(badge()).toBeNull();
-
-    review.isPending = true;
-    await flushPromises();
-    expect(badge()).not.toBeNull();
-    wrapper.unmount();
   });
 
   it('does not bring back the column of a field deleted meanwhile', async () => {
