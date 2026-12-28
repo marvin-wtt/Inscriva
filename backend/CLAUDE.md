@@ -63,6 +63,8 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
   (`EmailSchema` in `#core/validation/helper`)
 - Prefer a row lock (`FOR UPDATE`/`FOR SHARE`) or advisory lock under `READ COMMITTED` over `Serializable`: in
   Postgres a conflicting serializable transaction fails (P2034) instead of waiting
+- Postgres has no gap locks: a delete or update that waited for another transaction doesn't see the rows that one
+  inserted. Before deleting child rows and inserting them anew, take `lockUntilCommit` (`#core/database/lock`)
 - Schema changes and migrations: root pitfall 3 and the `prisma-migration` skill
 
 ## Authentication

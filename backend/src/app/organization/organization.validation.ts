@@ -110,7 +110,7 @@ const events = z.object({
     .object({
       cursor: z.ulid(),
       limit: z.coerce.number().int().positive().max(100),
-      sortBy: z.enum(['name', 'startAt', 'endAt', 'createdAt']),
+      sortBy: z.enum(['startAt', 'endAt', 'createdAt']),
       sortType: z.enum(['asc', 'desc']),
     })
     .partial(),

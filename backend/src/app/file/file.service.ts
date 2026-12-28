@@ -6,6 +6,7 @@ import logger from '#core/logger';
 import { DiskStorage } from '#core/storage/disk.storage';
 import { StorageRegistry } from '#core/storage/storage.registry';
 import { BaseService } from '#core/base/BaseService';
+import { lockUntilCommit } from '#core/database/lock';
 import { extractKeyFromFieldName } from '#app/file/file.utils';
 import { fileNameExtension } from '#core/storage/tmp-files';
 import { isClientDisconnect } from '#utils/stream';
@@ -130,12 +131,17 @@ export class FileService extends BaseService {
       .getStorage(payload.storageLocation)
       .moveToStorage(payload);
 
-    await this.prisma.file.updateMany({
-      where: { name: payload.name },
-      data: {
-        uploadStatus: 'READY',
-        encryption: this.storageRegistry.getEncryptionFormat(),
-      },
+    await this.transaction(async (tx) => {
+      // First, on its own: a registration copying the file holds this lock, and
+      // only a statement begun after its commit sees the copy (`lockProofFiles`).
+      await tx.$queryRaw`SELECT id FROM files WHERE name = ${payload.name} FOR UPDATE`;
+      await tx.file.updateMany({
+        where: { name: payload.name },
+        data: {
+          uploadStatus: 'READY',
+          encryption: this.storageRegistry.getEncryptionFormat(),
+        },
+      });
     });
   }
 
@@ -258,6 +264,8 @@ export class FileService extends BaseService {
     sessionId: string,
     options?: { excludeFieldPrefix?: string },
   ) {
+    // Of two lists saved at once the later one wins, instead of both staying.
+    await lockUntilCommit(tx, `files:${ownerKey}:${ownerId}`);
     await this.detachFilesExcept(tx, ownerKey, ownerId, fileIds, options);
 
     return this.fileConnections(ownerKey, ownerId, fileIds, sessionId);
@@ -406,7 +414,8 @@ export class FileService extends BaseService {
     const files = await this.prisma.file.findMany({
       where: {
         [`${model.name}Id`]: model.id,
-        field: slot,
+        // As `isSameSlot`, which `pickSlotFile` then matches exactly by.
+        field: { equals: slot, mode: 'insensitive' },
       },
       orderBy: { createdAt: 'desc' },
     });

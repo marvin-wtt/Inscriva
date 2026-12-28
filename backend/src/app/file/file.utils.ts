@@ -18,7 +18,7 @@ export type SlotFile = Pick<
   | 'createdAt'
 >;
 
-/** Slot names ignore case, as the database's collation compares them. */
+/** Slot names ignore case. */
 export function isSameSlot(field: string | null, slot: string): boolean {
   return field?.toLowerCase() === slot.toLowerCase();
 }

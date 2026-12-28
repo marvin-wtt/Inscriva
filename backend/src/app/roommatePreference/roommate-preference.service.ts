@@ -1,4 +1,5 @@
 import { BaseService } from '#core/base/BaseService';
+import { lockUntilCommit } from '#core/database/lock';
 import { injectable } from 'inversify';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
@@ -39,6 +40,7 @@ export class RoommatePreferenceService extends BaseService {
         ? [null]
         : registrationIds;
 
+      await lockUntilCommit(tx, `roommate-preferences:${fromRegistrationId}`);
       await tx.roommatePreference.deleteMany({
         where: { fromRegistrationId },
       });

@@ -1,5 +1,7 @@
 import { isParticipant } from '@inscriva/common/domain/registration';
 import { BaseService } from '#core/base/BaseService';
+import { lockUntilCommit } from '#core/database/lock';
+import type { PrismaTransaction } from '#core/database/transaction';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { injectable } from 'inversify';
@@ -126,6 +128,7 @@ export class ChoreAssignmentService extends BaseService {
 
     return this.transaction(async (tx) => {
       if (members !== undefined) {
+        await lockMembers(tx, id);
         await tx.choreAssignmentMember.deleteMany({
           where: { choreAssignmentId: id },
         });
@@ -341,6 +344,7 @@ export class ChoreAssignmentService extends BaseService {
 
         // In place, so the duty keeps its id, note, counts and series.
         if (occurrence.replace) {
+          await lockMembers(tx, target.id);
           await tx.choreAssignmentMember.deleteMany({
             where: { choreAssignmentId: target.id },
           });
@@ -748,4 +752,9 @@ function normalizeMembers(members: ChoreAssignmentMemberData[]) {
 
 function occurrenceKey(date: string, slotId: string | null): string {
   return `${date}|${slotId ?? ''}`;
+}
+
+/** Before a duty's members are replaced. */
+function lockMembers(tx: PrismaTransaction, assignmentId: string) {
+  return lockUntilCommit(tx, `chore-members:${assignmentId}`);
 }

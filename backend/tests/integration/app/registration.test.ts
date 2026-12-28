@@ -974,6 +974,31 @@ describe('/api/v1/events/:eventId/registrations', () => {
         );
       });
 
+      it('should not overbook when the last places are taken at once', async () => {
+        const event = await EventFactory.create(
+          eventWithMaxParticipantsNational,
+        );
+
+        const responses = await Promise.all(
+          Array.from({ length: 12 }, (_, i) =>
+            request()
+              .post(`/api/v1/events/${event.id}/registrations`)
+              .send({ data: { first_name: `Jhon ${i}` } })
+              .expect(201),
+          ),
+        );
+
+        const statuses = responses.map(({ body }) => body.data.status);
+        expect(statuses.filter((s) => s === 'ACCEPTED')).toHaveLength(5);
+        expect(statuses.filter((s) => s === 'WAITLISTED')).toHaveLength(7);
+
+        const references = await prisma.registration.findMany({
+          where: { eventId: event.id },
+          distinct: ['paymentReference'],
+        });
+        expect(references).toHaveLength(12);
+      });
+
       it('should set waiting list for international events', async () => {
         const event = await EventFactory.create(
           eventWithMaxParticipantsInternational,

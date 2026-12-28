@@ -642,6 +642,9 @@ export class EventService extends BaseService {
 
   async deleteEventById(id: string) {
     await this.transaction(async (tx) => {
+      // First, so no payment or expense can be added while they are deleted.
+      await this.lockForUpdate(id);
+
       // Funds go with the event, but refuse to while records name them; the
       // cascades run in no order to rely on, so those records go first.
       const where = { eventId: id };

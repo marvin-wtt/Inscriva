@@ -61,6 +61,22 @@ Then audit three things that fail silently:
 - [x] **Failed statements**: PostgreSQL aborts the whole transaction, so a unique violation
       caught _inside_ one no longer recovers. Check each `P2002`/`P2003` catch
 
+### A2b. Concurrency review
+
+Every transaction was read against the ways PostgreSQL differs from MariaDB:
+
+| Difference                                 | Outcome                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------ |
+| Reads don't lock without `Serializable`    | Proof files are locked explicitly while a registration copies them             |
+| No gap locks: a waiting delete misses rows | `lockUntilCommit` where child rows are replaced; event deletion locks first    |
+| A waiting update misses rows, too          | A finished upload locks the file before it marks the copies                    |
+| Foreign keys take `KEY SHARE`              | Conflicts with `FOR UPDATE` as needed: purge and registration exclude another  |
+| Each statement has its own snapshot        | Capacity, counters and one-time tokens decide under a row lock or in one write |
+| An error aborts the transaction            | No unique or foreign key error is caught inside one                            |
+
+Not caused by the move, and still open: two requests at once can remove the last two directors of an
+event, the last two admins of an organization, or archive its last two funds.
+
 ### A3. Importer
 
 Pinned to v1.13.0, assuming that is the release that ships the migrations on `main`. Tested with

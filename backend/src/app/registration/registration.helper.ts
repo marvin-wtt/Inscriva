@@ -1,4 +1,4 @@
-import type { Event, File } from '#generated/prisma/client';
+import { type Event, type File, Prisma } from '#generated/prisma/client.js';
 import type { ProofFile } from '@inscriva/common/entities';
 import { formFileSlots, linkedFileSlots } from '@inscriva/common/form';
 import { eventGroup } from '@inscriva/common/domain/event';
@@ -82,10 +82,10 @@ export function linkedProofFiles<T extends File>(
 }
 
 /**
- * The proof files as they are now, to copy inside the Serializable create.
- * Its reads lock the rows, so until the copies are committed a deletion can't
- * drop the blob, nor a finishing upload miss them. One deleted since the event
- * was loaded refuses the submission.
+ * The proof files as they are now, to copy inside the create. The rows are
+ * locked, so until the copies are committed a deletion can't drop the blob, nor
+ * a finishing upload miss them. One deleted since the event was loaded refuses
+ * the submission.
  */
 export async function lockProofFiles(
   tx: PrismaTransaction,
@@ -95,9 +95,9 @@ export async function lockProofFiles(
     return new Map();
   }
 
-  const rows = await tx.file.findMany({
-    where: { id: { in: [...files.values()].map((file) => file.id) } },
-  });
+  const ids = [...files.values()].map((file) => file.id);
+  await tx.$queryRaw`SELECT id FROM files WHERE id IN (${Prisma.join(ids)}) FOR SHARE`;
+  const rows = await tx.file.findMany({ where: { id: { in: ids } } });
   const byId = new Map(rows.map((row) => [row.id, row]));
 
   return new Map(
