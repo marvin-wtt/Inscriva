@@ -29,6 +29,8 @@ export interface S3StorageOptions {
   tmpDir: string;
 }
 
+const UPLOAD_TIMEOUT_MS = 15 * 60_000;
+
 const S3_AUTH_ERROR_NAMES = new Set([
   'AccessDenied',
   'InvalidAccessKeyId',
@@ -170,6 +172,9 @@ export class S3Storage implements Storage {
           ContentLength: size,
           Body: sourceFileStream,
         }),
+        // The SDK has no time limit of its own, and a hanging upload would
+        // block the file queue until the next restart.
+        { abortSignal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS) },
       );
 
       await fse.remove(sourcePath);
