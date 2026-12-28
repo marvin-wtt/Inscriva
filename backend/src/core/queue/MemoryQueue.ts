@@ -11,11 +11,11 @@ import {
 
 type InternalJob<P> = Job<P> & {
   priority: number; // default 1
-  stalledCount: number;
   /** When it last became PENDING. */
   readyAt: Date;
 };
 
+// No stalled jobs here: they are gone with the process that ran them.
 export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
   public readonly type = 'memory';
 
@@ -49,7 +49,7 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
 
     return Promise.resolve(
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      filtered.map(({ priority, stalledCount, ...rest }) => rest),
+      filtered.map(({ priority, ...rest }) => rest),
     );
   }
 
@@ -164,7 +164,6 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
       error: null,
       attempts: 0,
       priority,
-      stalledCount: 0,
       readyAt: runAt ?? new Date(now),
     };
 
@@ -279,9 +278,6 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
       }
     }
 
-    // detect stalled jobs
-    this.detectAndHandleStalls(now);
-
     // respect global rate limit (per queue instance)
     if (!this.canRunAnotherJob(now)) {
       return;
@@ -318,7 +314,6 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
       next.finishedAt = new Date();
       next.error = null;
       next.reservedAt = null;
-      next.stalledCount = 0;
 
       this.pruneFinished();
     } catch (err) {
@@ -358,48 +353,6 @@ export class MemoryQueue<P, R, N extends string> extends Queue<P, R, N> {
     });
 
     return pending[0] ?? null;
-  }
-
-  private detectAndHandleStalls(now: number): void {
-    const interval = this.options.stalledInterval;
-
-    for (const job of this.jobs.values()) {
-      if (job.status !== 'RUNNING' || !job.reservedAt) {
-        continue;
-      }
-
-      const reservedAt = job.reservedAt.getTime();
-      if (now - reservedAt < interval) {
-        continue;
-      }
-
-      job.stalledCount += 1;
-
-      if (job.stalledCount > this.options.maxStalledCount) {
-        job.status = 'FAILED';
-        job.finishedAt = new Date();
-        job.error = 'Job stalled too often';
-        job.reservedAt = null;
-        this.pruneFinished();
-        continue;
-      }
-
-      // requeue as DELAYED (with retry delay) unless attempts exhausted
-      if (job.attempts >= this.options.maxAttempts) {
-        job.status = 'FAILED';
-        job.finishedAt = new Date();
-        job.error = 'Job stalled and max attempts reached';
-        job.reservedAt = null;
-        this.pruneFinished();
-        continue;
-      }
-
-      const delay = this.computeRetryDelayMs(job.attempts + 1);
-      job.status = 'DELAYED';
-      job.runAt = new Date(Date.now() + delay);
-      job.reservedAt = null;
-      job.error = 'Job stalled; requeued';
-    }
   }
 
   private canRunAnotherJob(now: number): boolean {

@@ -8,6 +8,7 @@ import { Container } from 'inversify';
 import { TYPES } from '#core/ioc/types';
 import { type JobContext, getJobContext } from '#core/context/jobContext';
 import { DatabaseQueue } from '#core/queue/DatabaseQueue';
+import { transactional } from '#core/database/transaction';
 import type { JobStatus } from '#generated/prisma/client.js';
 import moment from 'moment';
 import prisma from '../utils/prisma.js';
@@ -632,5 +633,124 @@ describe('DatabaseQueue.prune', () => {
     expect(await prisma.job.count({ where: { queue: 'renamed-away' } })).toBe(
       1,
     );
+  });
+});
+
+describe('DatabaseQueue reservations', () => {
+  const createJob = (
+    queue: string,
+    data: { attempts: number; reservedAt: Date },
+  ) =>
+    prisma.job.create({
+      data: { queue, name: 'test', status: 'RUNNING', payload: {}, ...data },
+    });
+  const longAgo = () => moment().subtract(1, 'hour').toDate();
+  const jobOf = (queue: string) =>
+    prisma.job.findFirstOrThrow({ where: { queue } });
+
+  it('should run the job of a crashed worker again', async () => {
+    const name = uniqueName('q-db-stalled');
+    await createJob(name, { attempts: 1, reservedAt: longAgo() });
+    const queue = new DatabaseQueue(name, DEFAULTS);
+    let runs = 0;
+
+    queue.process(async () => {
+      runs++;
+    });
+    await waitUntil(async () => (await jobOf(name)).status === 'COMPLETED', {
+      timeout: 5_000,
+    });
+
+    expect(runs).toBe(1);
+    expect((await jobOf(name)).attempts).toBe(2);
+    await queue.close();
+  });
+
+  it('should fail a job that crashed its worker on every attempt', async () => {
+    const name = uniqueName('q-db-crash');
+    await createJob(name, {
+      attempts: DEFAULTS.maxAttempts,
+      reservedAt: longAgo(),
+    });
+    const queue = new DatabaseQueue(name, DEFAULTS);
+    let runs = 0;
+
+    queue.process(async () => {
+      runs++;
+    });
+    await waitUntil(async () => (await jobOf(name)).status === 'FAILED', {
+      timeout: 5_000,
+    });
+
+    expect(runs).toBe(0);
+    expect(await jobOf(name)).toMatchObject({
+      reservedAt: null,
+      finishedAt: expect.any(Date),
+      error: expect.any(String),
+    });
+    await queue.close();
+  });
+
+  it('should not run a slow job a second time on another instance', async () => {
+    const name = uniqueName('q-db-slow');
+    const options = { ...DEFAULTS, stalledInterval: 1_000 };
+    const instances = [
+      new DatabaseQueue(name, options),
+      new DatabaseQueue(name, options),
+    ];
+    let runs = 0;
+    for (const instance of instances) {
+      instance.process(async () => {
+        runs++;
+        await wait(3_000);
+      });
+    }
+
+    await instances[0].add('test', {});
+    await waitUntil(async () => (await jobOf(name)).status === 'COMPLETED', {
+      timeout: 10_000,
+    });
+
+    expect(runs).toBe(1);
+    expect((await jobOf(name)).attempts).toBe(1);
+    await Promise.all(instances.map((instance) => instance.close()));
+  });
+
+  it('should leave a job alone that another worker took over', async () => {
+    const name = uniqueName('q-db-taken');
+    const queue = new DatabaseQueue(name, DEFAULTS);
+    let finished = false;
+    queue.process(async () => {
+      // Another worker holds the job by the time this one finishes.
+      await prisma.job.updateMany({
+        where: { queue: name },
+        data: { attempts: 2, reservedAt: moment().add(1, 'hour').toDate() },
+      });
+      finished = true;
+    });
+
+    await queue.add('test', {});
+    await waitUntil(() => finished, { timeout: 5_000 });
+    await queue.close();
+
+    expect(await jobOf(name)).toMatchObject({ status: 'RUNNING', attempts: 2 });
+  });
+
+  it('should add a job only when its transaction commits', async () => {
+    const name = uniqueName('q-db-tx');
+    const queue = new DatabaseQueue(name, DEFAULTS);
+
+    await expect(
+      transactional(prisma, async () => {
+        await queue.add('test', {});
+        await queue.addBulk([{ name: 'test', payload: {} }]);
+        throw new Error('rolled back');
+      }),
+    ).rejects.toThrow('rolled back');
+    expect(await queue.count()).toBe(0);
+
+    await transactional(prisma, () => queue.add('test', {}));
+    expect(await queue.count()).toBe(1);
+    await queue.close();
   });
 });

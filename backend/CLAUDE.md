@@ -155,6 +155,10 @@ Two distinct systems, both wired through the module lifecycle:
 - Inject `QueueManager` and call `queueManager.create<Payload, Result>('name', options)`
   in a service constructor, then `.process(handler)` to consume and `.add(name, payload, opts)`
   to enqueue. `QueueManager` keeps every queue as a singleton and closes them on shutdown.
+- Jobs are delivered **at least once**: one runs again if its worker crashes before
+  the outcome is saved, so write handlers to tolerate it. A crash counts as an attempt.
+- With the `database` driver, `.add()` inside `transactional()` joins the transaction:
+  the job exists only once it commits.
 - Admin queue inspection/retry lives in `src/app/queue/` (`/admin/queues` routes).
 
 **Recurring scheduler** (`src/core/scheduler/JobScheduler.ts`) — for cron-style

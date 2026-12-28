@@ -12,7 +12,23 @@ import {
 } from '#core/queue/Queue';
 import logger from '#core/logger';
 import { Prisma } from '#generated/prisma/client.js';
-import type { PrismaTransaction } from '#core/database/transaction';
+import { isRejectedByData } from '#core/database/errors';
+import {
+  currentTransaction,
+  type PrismaTransaction,
+} from '#core/database/transaction';
+
+const MAX_ERROR_LENGTH = 10_000;
+
+/**
+ * Jobs in the `jobs` table. A job is delivered at least once: it runs again
+ * when its worker crashes before the outcome is saved.
+ *
+ * A worker claims a job by setting `reservedAt` and renews it while the job
+ * runs. A reservation nobody renewed for `stalledInterval` belonged to a
+ * crashed worker, and the job is up for its next attempt. `attempts` tells the
+ * claims apart, so a worker that lost its job can't touch it any more.
+ */
 
 export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   public readonly type = 'database';
@@ -23,11 +39,13 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   private closed = false;
 
   private workerLoopPromise: Promise<void> | null = null;
+  private stalledCheckedAt = 0;
 
   private minSleepMs = 200;
   private maxSleepMs = 2000;
   private minErrorBackoffMs = 1000;
   private maxErrorBackoffMs = 30000;
+  private maxSettleBackoffMs = 5000;
 
   public constructor(queue: string, options?: Partial<QueueOptions>) {
     super(queue, options);
@@ -39,11 +57,15 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
     }
     this.running = true;
 
-    this.workerLoopPromise = this.workerLoop().catch((error: unknown) => {
-      logger.error(
-        `Fatal for queue ${this.queue} crashed: ${errorMessage(error)}`,
-      );
-    });
+    // A paused loop may still be finishing its job. Resumed by then, it simply
+    // carries on and the new one never starts; there is always only one.
+    this.workerLoopPromise = (this.workerLoopPromise ?? Promise.resolve())
+      .then(() => this.workerLoop())
+      .catch((error: unknown) => {
+        logger.error(
+          `Fatal for queue ${this.queue} crashed: ${errorMessage(error)}`,
+        );
+      });
   }
 
   public async close() {
@@ -86,6 +108,10 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
     }
   }
 
+  /**
+   * Inside `transactional()` the job is part of the transaction: it exists,
+   * and can run, only once that commits.
+   */
   public async add(name: N, payload: P, options?: JobOptions): Promise<void> {
     this.assertOpen();
 
@@ -93,7 +119,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
       ? new Date(Date.now() + options.delay)
       : new Date();
 
-    await prisma.job.create({
+    await this.db.job.create({
       data: {
         name,
         queue: this.queue,
@@ -118,7 +144,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
 
     const now = new Date();
 
-    await prisma.job.createMany({
+    await this.db.job.createMany({
       data: jobs.map((j) => ({
         name: j.name,
         queue: this.queue,
@@ -132,6 +158,10 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
     });
 
     this.wake();
+  }
+
+  private get db(): PrismaTransaction {
+    return currentTransaction() ?? prisma;
   }
 
   private async workerLoop() {
@@ -148,7 +178,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
       }
 
       try {
-        await this.handleStalled();
+        await this.checkStalled();
 
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
         if (!this.running) {
@@ -191,12 +221,89 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
       throw new Error('No handler defined for the queue');
     }
 
+    const stopRenewing = this.keepReserved(job);
     try {
-      await this.handler(job);
+      let outcome: { error: unknown } | null = null;
+      try {
+        await this.handler(job);
+      } catch (error) {
+        outcome = { error };
+      }
 
-      await this.complete(job.id);
-    } catch (err) {
-      await this.release(job.id, err);
+      // Apart from the handler: a job that ran must not run again only because
+      // its outcome could not be saved.
+      await this.settle(job, () =>
+        outcome ? this.release(job, outcome.error) : this.complete(job),
+      );
+    } finally {
+      stopRenewing();
+    }
+  }
+
+  /** Renews the job's reservation until the returned function is called. */
+  private keepReserved(job: QueuedJob<P>): () => void {
+    const timer = setInterval(() => {
+      prisma.job
+        .updateMany({
+          where: this.reservation(job),
+          data: { reservedAt: new Date() },
+        })
+        .catch((error: unknown) => {
+          // The next renewal may succeed in time.
+          logger.warn(
+            `Failed to renew the reservation of job ${job.id} in queue '${this.queue}': ${errorMessage(error)}`,
+          );
+        });
+    }, this.renewInterval);
+
+    return () => {
+      clearInterval(timer);
+    };
+  }
+
+  private get renewInterval(): number {
+    return this.options.stalledInterval / 3;
+  }
+
+  /** Matches the job only while this worker's attempt holds it. */
+  private reservation(job: QueuedJob<P>) {
+    return {
+      id: job.id,
+      queue: this.queue,
+      status: 'RUNNING',
+      attempts: job.attempt,
+    } satisfies Prisma.JobWhereInput;
+  }
+
+  /**
+   * Saves a job's outcome, trying again until the database takes it. Given up
+   * on shutdown, or when the data itself is refused, the job counts as crashed.
+   */
+  private async settle(
+    job: QueuedJob<P>,
+    save: () => Promise<boolean>,
+  ): Promise<void> {
+    let backoffMs = this.minSleepMs;
+
+    for (;;) {
+      try {
+        if (!(await save())) {
+          logger.warn(
+            `Job ${job.id} in queue '${this.queue}' was no longer reserved when it finished; it may run again`,
+          );
+        }
+        return;
+      } catch (error) {
+        if (this.closed || isRejectedByData(error)) {
+          throw error;
+        }
+        logger.warn(
+          `Failed to save the outcome of job ${job.id} in queue '${this.queue}', trying again: ${errorMessage(error)}`,
+        );
+      }
+
+      await this.sleep(backoffMs);
+      backoffMs = Math.min(this.maxSettleBackoffMs, backoffMs * 2);
     }
   }
 
@@ -335,85 +442,89 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
     });
   }
 
-  async handleStalled(): Promise<void> {
-    await prisma.job.updateMany({
-      where: {
-        queue: this.queue,
-        status: 'RUNNING',
-        reservedAt: { lt: new Date(Date.now() - this.options.stalledInterval) },
-      },
-      data: {
-        status: 'PENDING',
-        reservedAt: null,
-        runAt: new Date(),
-      },
-    });
-  }
-
-  async complete(id: string): Promise<void> {
-    if (this.options.retention.completed === 0) {
-      await prisma.job.delete({
-        where: { id, status: 'RUNNING', queue: this.queue },
-      });
+  private async checkStalled(): Promise<void> {
+    const now = Date.now();
+    if (now - this.stalledCheckedAt < this.renewInterval) {
       return;
     }
 
-    await prisma.job.update({
-      where: {
-        id,
-        status: 'RUNNING',
-        queue: this.queue,
-      },
-      data: {
-        status: 'COMPLETED',
-        reservedAt: null,
-        error: null,
-        finishedAt: new Date(),
-      },
-    });
+    await this.handleStalled();
+    this.stalledCheckedAt = now;
   }
 
-  async release(id: string, error: unknown): Promise<void> {
-    const job = await prisma.job.findUnique({
-      where: { id },
-      select: { attempts: true, queue: true },
+  /** Puts jobs of crashed workers back, or fails those out of attempts. */
+  private async handleStalled(): Promise<void> {
+    const stalled = {
+      queue: this.queue,
+      status: 'RUNNING',
+      reservedAt: { lt: new Date(Date.now() - this.options.stalledInterval) },
+    } satisfies Prisma.JobWhereInput;
+    const now = new Date();
+    const error = 'The worker stopped while running the job';
+
+    const failed = await prisma.job.updateMany({
+      where: { ...stalled, attempts: { gte: this.options.maxAttempts } },
+      data: {
+        status: 'FAILED',
+        reservedAt: null,
+        runAt: null,
+        error,
+        finishedAt: now,
+      },
     });
-
-    if (!job) {
-      throw new Error(`Failed to release job with id ${id}: Not found`);
-    }
-
-    if (job.queue !== this.queue) {
-      throw new Error(
-        `Failed to release job with id ${id}: Job is not in this queue`,
+    if (failed.count > 0) {
+      logger.error(
+        `${failed.count.toString()} stalled job(s) in queue '${this.queue}' failed: no attempts left`,
       );
     }
 
-    if (job.attempts >= this.options.maxAttempts) {
-      // If the job has reached the maximum number of attempts, mark it as failed
-      await prisma.job.update({
-        where: { id },
-        data: {
-          status: 'FAILED',
-          reservedAt: null,
-          runAt: null,
-          error: errorOrNull(error),
-          finishedAt: new Date(),
-        },
-      });
-      return;
+    const released = await prisma.job.updateMany({
+      where: { ...stalled, attempts: { lt: this.options.maxAttempts } },
+      data: { status: 'PENDING', reservedAt: null, runAt: now, error },
+    });
+    if (released.count > 0) {
+      logger.warn(
+        `${released.count.toString()} stalled job(s) in queue '${this.queue}' will run again`,
+      );
     }
+  }
 
-    await prisma.job.update({
-      where: { id },
+  /** Whether the job was still this worker's to complete. */
+  private async complete(job: QueuedJob<P>): Promise<boolean> {
+    const where = this.reservation(job);
+
+    const { count } =
+      this.options.retention.completed === 0
+        ? await prisma.job.deleteMany({ where })
+        : await prisma.job.updateMany({
+            where,
+            data: {
+              status: 'COMPLETED',
+              reservedAt: null,
+              error: null,
+              finishedAt: new Date(),
+            },
+          });
+
+    return count > 0;
+  }
+
+  /** Schedules the next attempt or fails the job; returns as `complete`. */
+  private async release(job: QueuedJob<P>, error: unknown): Promise<boolean> {
+    const final = job.attempt >= this.options.maxAttempts;
+
+    const { count } = await prisma.job.updateMany({
+      where: this.reservation(job),
       data: {
-        status: 'PENDING',
+        status: final ? 'FAILED' : 'PENDING',
         reservedAt: null,
-        error: errorOrNull(error),
-        runAt: this.retryTime(job.attempts),
-        finishedAt: null,
+        error: errorOrNull(error)?.slice(0, MAX_ERROR_LENGTH),
+        runAt: final ? null : this.retryTime(job.attempt),
+        finishedAt: final ? new Date() : null,
       },
     });
+
+    return count > 0;
   }
 
   protected retryTime(attempts: number): Date {
@@ -539,7 +650,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
 
   private assertOpen(): void {
     if (this.closed) {
-      throw new Error('MemoryQueue is closed');
+      throw new Error(`Queue '${this.queue}' is closed`);
     }
   }
 }

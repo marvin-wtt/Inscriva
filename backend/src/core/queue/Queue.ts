@@ -53,7 +53,13 @@ export interface QueueOptions {
   maxAttempts: number;
   retryDelay: number; // milliseconds
   retryDelayType: 'fixed' | 'exponential';
-  stalledInterval: number; // milliseconds
+  /**
+   * How long a running job may go without a sign of life, in milliseconds,
+   * before it counts as crashed. Not a limit on its run time: the worker
+   * renews its reservation while the job runs.
+   */
+  stalledInterval: number;
+  /** Redis only; the database driver counts a crash as an attempt. */
   maxStalledCount: number;
   // Payloads may hold personal data; keep them no longer than needed.
   retention: QueueRetention;
@@ -114,7 +120,7 @@ export interface QueueJobCounts {
 export abstract class Queue<P, R = void, N extends string = string> {
   protected readonly options: QueueOptions = {
     maxAttempts: 5,
-    stalledInterval: 30_1000,
+    stalledInterval: 30_000,
     maxStalledCount: 1,
     retryDelay: 5000,
     retryDelayType: 'exponential',
