@@ -31,8 +31,8 @@ stages (plus stage 1, which everything depends on). Otherwise run all of them.
 
 6. **Tests** — `npm run test --workspace common`,
    `npm run test --workspace frontend`, `npm run test --workspace backend`.
-   The backend suite includes integration tests, which need MariaDB on port 3307
-   and Redis. If they aren't up, say so and run `npm run test:unit --workspace backend`
+   The backend suite includes integration tests, which need MariaDB on port 3307.
+   If it isn't up, say so and run `npm run test:unit --workspace backend`
    instead — report clearly that integration tests were skipped, don't silently
    narrow the gate.
 

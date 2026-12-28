@@ -135,7 +135,7 @@ scripts) before finishing.
 ## Testing
 
 - **Unit tests** (backend): mock dependencies with `vitest-mock-extended`; no real I/O
-- **Integration tests** (backend): require MariaDB + Redis; migrations run automatically before the suite via `tests/integration/setup.ts`
+- **Integration tests** (backend): require MariaDB; migrations run automatically before the suite via `tests/integration/setup.ts`
 - **E2E** (Playwright): prefer `data-test` attributes for selectors (`page.getByTestId()`); use `support/maildev.ts` (
   MailDev REST API) for email assertions and `otplib` for TOTP code generation; suite runs `workers: 1` against a shared
   database, truncated/reseeded per test; desktop (Chromium/Firefox/WebKit) and mobile (Pixel 7/iPhone 14) device

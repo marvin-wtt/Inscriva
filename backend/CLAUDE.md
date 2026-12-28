@@ -149,15 +149,15 @@ Two distinct systems, both wired through the module lifecycle:
 **Async work queues** (`src/core/queue/`) — for deferred/retried unit-of-work jobs
 (e.g. sending mail, processing file uploads).
 
-- `Queue` is an abstract base with three interchangeable drivers selected by the
-  `QUEUE_DRIVER` env var: `database` (default, backed by the Prisma `Job` model),
-  `redis` (BullMQ), and `memory` (in-process, for tests).
+- `Queue` is the abstract base (job context, logging, metrics); `DatabaseQueue` runs
+  on the Prisma `Job` model. Integration tests swap in a `TestQueue` that runs each
+  job on `.add()` (`tests/integration/mocks/mockQueue.ts`).
 - Inject `QueueManager` and call `queueManager.create<Payload, Result>('name', options)`
   in a service constructor, then `.process(handler)` to consume and `.add(name, payload, opts)`
   to enqueue. `QueueManager` keeps every queue as a singleton and closes them on shutdown.
 - Jobs are delivered **at least once**: one runs again if its worker crashes before
   the outcome is saved, so write handlers to tolerate it. A crash counts as an attempt.
-- With the `database` driver, `.add()` inside `transactional()` joins the transaction:
+- `.add()` inside `transactional()` joins the transaction:
   the job exists only once it commits.
 - Admin queue inspection/retry lives in `src/app/queue/` (`/admin/queues` routes).
 
@@ -254,9 +254,8 @@ AsyncLocalStorage) and stamped onto `event.origin` by `RealtimeService` itself.
 Emits live exclusively in controllers, fire-and-forget (`void`) — never inject `RealtimeService`
 into services. To add realtime to a module, use the `add-realtime-resource` skill.
 
-Driver: `REALTIME_DRIVER` env (`redis`/`memory`); defaults to `redis` only when
-`QUEUE_DRIVER=redis`. Multi-instance deploys on other queue drivers must set
-`REALTIME_DRIVER=redis`.
+Driver: `REALTIME_DRIVER` env (`memory` by default, or `redis`). Multi-instance
+deploys must set `REALTIME_DRIVER=redis`.
 
 ## Link previews (Open Graph)
 

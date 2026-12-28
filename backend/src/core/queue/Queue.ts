@@ -24,8 +24,7 @@ const jobWait = metrics.histogram<'queue'>({
   name: 'inscriva.queue.job.wait_time',
   description:
     'How long job attempts waited between becoming due (enqueued, or their ' +
-    'delay or retry backoff over) and starting on this instance. The redis ' +
-    'driver reports first attempts only.',
+    'delay or retry backoff over) and starting on this instance.',
   unit: 's',
   labels: ['queue'],
   buckets: [0.1, 0.5, 1, 2.5, 5, 10, 30, 60, 300, 900, 1800, 3600],
@@ -60,8 +59,6 @@ export interface QueueOptions {
    * whose clocks differ.
    */
   stalledInterval: number;
-  /** Redis only; the database driver counts a crash as an attempt. */
-  maxStalledCount: number;
   // Payloads may hold personal data; keep them no longer than needed.
   retention: QueueRetention;
   limit?: {
@@ -114,7 +111,6 @@ export abstract class Queue<P, R = void, N extends string = string> {
   protected readonly options: QueueOptions = {
     maxAttempts: 5,
     stalledInterval: 2 * 60_000,
-    maxStalledCount: 1,
     retryDelay: 5000,
     retryDelayType: 'exponential',
     retention: DEFAULT_RETENTION,
@@ -195,8 +191,6 @@ export abstract class Queue<P, R = void, N extends string = string> {
       }
     });
   }
-
-  public abstract get type(): string;
 
   public abstract all(status?: JobStatus): Promise<Job<P>[]>;
 

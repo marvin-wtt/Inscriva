@@ -13,8 +13,8 @@ administration. Live updates are streamed to open clients over Server-Sent Event
 - **Express 5** — web framework
 - **Prisma ORM** — database access and migrations (MySQL / MariaDB)
 - **InversifyJS** — dependency injection
-- **Job queues** — driver-based (`database` or Redis-backed BullMQ), with a
-  croner scheduler for recurring jobs
+- **Job queues** — kept in the database, with a croner scheduler for
+  recurring jobs
 - **Passport.js** + JWT — authentication, with TOTP 2FA
 - **Zod** — schema validation
 - **Nodemailer** + **MJML** — email sending and templating
@@ -25,7 +25,7 @@ administration. Live updates are streamed to open clients over Server-Sent Event
 
 - Node.js `>=24`
 - MySQL >= 8.0.1 or MariaDB >= 10.6
-- Redis 7 — optional, only required when `QUEUE_DRIVER=redis`
+- Redis 7 — optional, only required with `REALTIME_DRIVER=redis`
 
 The easiest way to get the database, a dev mail server (and optionally Redis)
 running is the Docker Compose setup documented in the
@@ -59,7 +59,6 @@ include:
 - `SHADOW_DATABASE_URL` — shadow database used by Prisma migrations
 - `CSRF_SECRET`, `TOTP_RECOVERY_CODE_SECRET` — security secrets
   (generate fresh values with `npm run secrets:generate`)
-- `QUEUE_DRIVER` — queue backend (`database` or `redis`)
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USERNAME`, `SMTP_PASSWORD` —
   email server configuration; `SMTP_USERNAME` is the SMTP auth identity and may
   differ from `EMAIL_FROM`

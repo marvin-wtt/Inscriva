@@ -16,9 +16,8 @@ stays in exactly one place (the REST guards).
   the SSE handler drops events the subscriber may not see.
 - **Backplane.** SSE state is per-process; Redis pub/sub fans events across
   backend instances. The driver is selected by `REALTIME_DRIVER`
-  (`redis`/`memory`), defaulting to `redis` when `QUEUE_DRIVER=redis` and
-  `memory` otherwise. Multi-instance deployments that do **not** use the redis
-  queue driver must set `REALTIME_DRIVER=redis` explicitly.
+  (`memory` by default, or `redis`). Multi-instance deployments must set
+  `REALTIME_DRIVER=redis`.
 
 ## Stream model
 

@@ -282,15 +282,8 @@ const config = {
     db: env.REDIS_DB,
     username: env.REDIS_USERNAME,
   },
-  queue: {
-    driver: env.QUEUE_DRIVER,
-  },
   realtime: {
-    // A redis queue implies a multi-instance deployment, where realtime must
-    // fan out across processes too.
-    driver:
-      env.REALTIME_DRIVER ??
-      (env.QUEUE_DRIVER === 'redis' ? ('redis' as const) : ('memory' as const)),
+    driver: env.REALTIME_DRIVER,
   },
   translation: {
     driver: env.TRANSLATION_DRIVER,
