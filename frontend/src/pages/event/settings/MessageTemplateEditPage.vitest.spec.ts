@@ -81,6 +81,10 @@ vi.mock('@/composables/resource', () => ({
   }),
 }));
 
+vi.mock('@/composables/internalFields', () => ({
+  useInternalFields: () => ref([]),
+}));
+
 vi.mock('@/composables/permissions', () => ({
   usePermissions: () => ({ can: () => true }),
 }));

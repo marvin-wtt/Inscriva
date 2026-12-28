@@ -1,0 +1,96 @@
+export default {
+  title: 'Pola wewnętrzne',
+  subtitle:
+    'Notatki zespołu o każdym uczestniku. Uczestnicy nigdy ich nie widzą.',
+  learnMore: 'Dowiedz się więcej',
+  examples: 'Na przykład: Na miejscu, Zapłacono gotówką, Miejsce w autobusie',
+  new: 'Nowe pole',
+  more: 'Więcej akcji',
+  sensitive: 'Wrażliwe',
+  yes: 'Tak',
+  archived: 'Zarchiwizowane',
+  showArchived: 'Zarchiwizowane ({count})',
+  type: {
+    CHECKBOX: 'Pole wyboru',
+    TEXT: 'Tekst',
+    CHOICE: 'Lista opcji',
+    NUMBER: 'Liczba',
+    DATE: 'Data',
+    FILE: 'Plik',
+  },
+  typeHint: {
+    CHECKBOX: 'Tak lub nie',
+    TEXT: 'Notatka',
+    CHOICE: 'Jedna z kilku opcji',
+    NUMBER: 'Ilość lub numer miejsca',
+    DATE: 'Dzień',
+    FILE: 'Skan lub dokument',
+  },
+  action: {
+    edit: 'Edytuj',
+    archive: 'Archiwizuj',
+    restore: 'Przywróć',
+    delete: 'Usuń',
+    deleteForGood: 'Usuń na stałe',
+    cancel: 'Anuluj',
+    save: 'Zapisz',
+    add: 'Dodaj pole',
+    done: 'Gotowe',
+    clear: 'Wyczyść',
+    privacy: 'Ustawienia prywatności',
+  },
+  review: {
+    hint: 'Sprawdź, czy pola wewnętrzne zawierają dane wrażliwe',
+    text: 'Czy któreś z tych pól zawiera dane o zdrowiu lub inne dane wrażliwe? Edytuj je i zaznacz „Zawiera dane wrażliwe”.',
+    done: 'Sprawdzone',
+  },
+  form: {
+    newTitle: 'Nowe pole wewnętrzne',
+    editTitle: 'Edytuj pole wewnętrzne',
+    name: 'Nazwa',
+    nameRequired: 'Podaj nazwę pola',
+    type: 'Co chcesz wpisywać?',
+    typeLocked: 'Nie można już zmienić, ponieważ coś jest już wpisane.',
+    options: 'Opcje',
+    option: 'Opcja {number}',
+    optionRequired: 'Wpisz tekst lub usuń opcję',
+    optionUsed: 'W użyciu, można tylko zmienić nazwę',
+    addOption: 'Dodaj opcję',
+    removeOption: 'Usuń opcję',
+    sensitive: 'Zawiera dane wrażliwe',
+    sensitiveHint: 'Zdrowie, alergie, niepełnosprawność lub religia',
+    category: 'Jakiego rodzaju?',
+    categoryRequired: 'Wybierz, czego dotyczy',
+    consequence:
+      'Nigdy nie pojawia się w e-mailach. Usuwane razem z innymi danymi wrażliwymi.',
+    textHint: 'Nie zapisuj tu danych o zdrowiu bez zaznaczenia tej opcji.',
+    undeclared:
+      'Informacje o ochronie danych jeszcze o tym nie wspominają. Uzupełnij je, zanim zespół zacznie używać pola.',
+    undeclaredExisting:
+      'Osoby już zapisane nie zobaczą tej zmiany, więc poinformuj je osobno, na przykład w wiadomości.',
+    advanced: 'Opcje zaawansowane',
+    key: 'Nazwa w wyrażeniach i e-mailach',
+    copy: 'Kopiuj',
+    copied: 'Skopiowano',
+  },
+  untag: {
+    title: 'Już nie wrażliwe?',
+    message:
+      'Wpisane już dane tracą ochronę: mogą pojawić się w e-mailach i nie są usuwane razem z danymi wrażliwymi.',
+    ok: 'Usuń ochronę',
+  },
+  archive: {
+    title: 'Zarchiwizować „{name}”?',
+    lists:
+      'Zniknie z jednej listy: {lists}. | Zniknie z list ({count}): {lists}.',
+    kept: 'To, co zespół wpisał dla jednego uczestnika, zostaje zachowane. | To, co zespół wpisał dla uczestników ({count}), zostaje zachowane.',
+  },
+  remove: {
+    title: 'Usunąć „{name}”?',
+    lists:
+      'Jedna lista traci kolumnę: {lists}. | Listy tracą kolumnę ({count}): {lists}.',
+    values:
+      'To, co zespół wpisał dla jednego uczestnika, zostanie usunięte. | To, co zespół wpisał dla uczestników ({count}), zostanie usunięte.',
+    undo: 'Tego nie można cofnąć.',
+  },
+};

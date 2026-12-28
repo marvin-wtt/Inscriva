@@ -648,6 +648,11 @@ Applies to every form, not only the presets. Justified by Art. 9(1) (processing
 without a basis is prohibited) and Art. 7(1) (the controller must be able to
 demonstrate consent).
 
+Tagging also covers what the team notes itself: an internal field has the same
+`privacyCategory` (`architecture/internal-fields.md`, section 6). It asks the
+registrant for nothing, so it needs no consent question and never closes the
+registration; a category the notice leaves out is only a warning.
+
 **Tagging — two question properties, both set by the organizer**
 
 **[implemented]** `common/src/form/properties/privacy.ts` registers the properties;
@@ -1078,6 +1083,8 @@ verification:
     knows no question for them, and dropping unknown keys would need storage rules
     of the platform's own. The editor's confirmation covers this (section 5, "Form
     changes after registrations exist").
+  - **Internal fields.** `printedInternalValues()` leaves out sensitive ones, and
+    values without a field; the picker doesn't offer them.
 - **[implemented]** Queued mail jobs carry the full registration snapshot, so they
   must not outlive the mail. Each queue has a `retention: { completed, failed }`
   (`QueueOptions`, default 30 and 90 days) and prunes its own jobs
@@ -1096,6 +1103,29 @@ verification:
 - **[accepted]** Until then their payloads remain, registration snapshot included,
   and are not searched out when a registration is deleted (JSON payloads in two
   drivers). No further deletion or retry safeguards.
+
+### Encryption of database fields
+
+- **[accepted]** The app does not encrypt registration answers, health data
+  included, or IBANs in the database (decided 2026-12-28). Art. 32 requires
+  security appropriate to the risk and names encryption "as appropriate"; it does
+  not demand encrypted fields.
+  - **Instead.** The operator encrypts the disk and the backups
+    (`docs/src/self-hosting/`), which the app can neither enforce nor check. The
+    app contributes the mandatory second factor, access by role, the audit log,
+    encrypted uploads and the deletion deadlines. An instance without disk and
+    backup encryption is not covered by this decision.
+  - **Remaining risk.** An unencrypted dump, an SQL injection or direct database
+    access exposes the answers. Encrypted fields would reduce that, but not help
+    against a compromised app server or manager account.
+  - **Why not.** It needs key management and rotation, and a lost key loses the
+    answers. Names, birth dates and addresses are copied to their own columns,
+    `customData` is queried in SQL (`countInternalValues`), and mail jobs carry
+    whole registrations: each needs its own solution.
+  - **Revisit** after the move to PostgreSQL, or sooner if a third party hosts the
+    database, a DPIA or a customer requires it, or the instance grows to many
+    organizations. Then encrypt the whole `data` column rather than tagged answers
+    only: tags change, and untagged free text can hold health details too.
 
 ### Treasurer and payments
 
@@ -1257,6 +1287,7 @@ contract (Art. 17(3)(e)); a daily job removes them 3 years after the deletion.
   removed. Answers and uploads to a question removed from the form since stay
   with the registration until it is deleted — a form edit, often a rename or a
   slip, never deletes submitted data.
+  Sensitive internal fields are cleared the same way, file included.
   Consent answers stay as proof of what was agreed. It reads the current form's
   tags: answers to a question removed or untagged since are no longer treated as
   sensitive and fall under the general deadline, which "Delete all

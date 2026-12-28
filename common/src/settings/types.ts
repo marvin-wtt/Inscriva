@@ -128,3 +128,14 @@ export interface TableSettings {
    */
   showPlainTemplate: boolean;
 }
+
+/** Stored under `SETTING_KEYS.INTERNAL_FIELDS`, shared by the event's team. */
+export interface InternalFieldSettings {
+  /**
+   * Fields taken over from before they could be marked as sensitive, which
+   * nobody has looked through yet.
+   *
+   * @default false
+   */
+  sensitivityReviewPending: boolean;
+}

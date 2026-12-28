@@ -5,6 +5,7 @@ import ApiError from '#core/router/ApiError';
 import { AuditService } from '#app/audit/audit.service';
 import { RegistrationService } from '#app/registration/registration.service';
 import { EventService } from '#app/event/event.service';
+import { InternalFieldDefinitions } from '#app/internalField/internal-field.definitions';
 import { eventRegistrationStatus } from '#app/event/event.util';
 import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
 import type { EventWithFreePlaces } from '#app/event/event.types';
@@ -15,7 +16,10 @@ import type {
 } from '#generated/prisma/client.js';
 import { getRequestContext } from '#core/context/requestContext';
 import { batchesById } from '#core/database/batches';
-import { extractPrivacyTags, isSpecialCategory } from '@inscriva/common/form';
+import {
+  sensitiveInternalFields,
+  taggedSpecialCategories,
+} from '@inscriva/common/form';
 import {
   composePrivacyNotice,
   EVENT_RETENTION_DEADLINE_KINDS,
@@ -101,6 +105,8 @@ export class RetentionService extends BaseService {
     @inject(RegistrationService)
     private readonly registrationService: RegistrationService,
     @inject(EventService) private readonly eventService: EventService,
+    @inject(InternalFieldDefinitions)
+    private readonly internalFields: InternalFieldDefinitions,
   ) {
     super();
   }
@@ -157,7 +163,10 @@ export class RetentionService extends BaseService {
       event.id,
       event.organizationId,
     );
-    const periods = retentionPeriods(notice?.retention, asksSensitive(event));
+    const periods = retentionPeriods(
+      notice?.retention,
+      await this.asksSensitive(event),
+    );
 
     return {
       periods,
@@ -228,8 +237,8 @@ export class RetentionService extends BaseService {
   }
 
   /**
-   * Clears the answers to special-category questions in every registration
-   * and detaches files uploaded to them (the file cleanup removes those).
+   * Clears the answers to special-category questions and the sensitive
+   * internal fields in every registration, and detaches files uploaded to them (the file cleanup removes those).
    * A rerun finishes an interrupted run, and clears what was tagged since.
    */
   async purgeSensitiveData(event: EventWithFreePlaces): Promise<number> {
@@ -424,7 +433,7 @@ export class RetentionService extends BaseService {
         stamp.eventPrivacyNoticeVersionId,
       ]),
     );
-    const asks = asksSensitive(event);
+    const asks = await this.asksSensitive(event);
     const periods = stamps.map((stamp) =>
       retentionPeriods(
         composePrivacyNotice(
@@ -436,6 +445,17 @@ export class RetentionService extends BaseService {
     );
 
     return promisedDeadlines(periods, eventEndDate(event));
+  }
+
+  /** Whether the form asks for sensitive data, or the team notes any. */
+  private async asksSensitive(
+    event: Pick<Event, 'id' | 'form'>,
+  ): Promise<boolean> {
+    return (
+      taggedSpecialCategories(event.form).length > 0 ||
+      sensitiveInternalFields(await this.internalFields.ofEvent(event.id))
+        .length > 0
+    );
   }
 
   /** Resolves every stamped version in one query, as a lookup by id. */
@@ -475,11 +495,4 @@ function eventEndDate(event: Pick<Event, 'endAt'>): string {
 /** `endAt` is a UTC carrier of local digits; this is the real moment it ends. */
 function eventEndInstant(event: Pick<Event, 'endAt' | 'timezone'>): Date {
   return zonedInstant(utcCarrierToNaiveDateTime(event.endAt), event.timezone);
-}
-
-/** A form without special-category questions holds no sensitive data. */
-function asksSensitive(event: Pick<Event, 'form'>): boolean {
-  return extractPrivacyTags(event.form).tagged.some((tag) =>
-    isSpecialCategory(tag.category),
-  );
 }

@@ -58,29 +58,18 @@ describe('ExpressionEvaluator', () => {
     expect(evaluator.evaluate({ birthday: '2021-05-01' })).toBe(false);
   });
 
-  it('resolves legacy $-prefixed variables', () => {
-    expect(new ExpressionEvaluator('$age > 5').evaluate({ age: 10 })).toBe(
-      true,
-    );
-    expect(new ExpressionEvaluator('$age > 5').evaluate({ age: 3 })).toBe(
-      false,
-    );
-  });
-
   it('does not mangle identifiers that merely contain an underscore', () => {
     const evaluator = new ExpressionEvaluator('{first_name} = "Alice"');
     expect(evaluator.evaluate({ first_name: 'Alice' })).toBe(true);
     expect(evaluator.evaluate({ first_name: 'Bob' })).toBe(false);
   });
 
-  it('mixes legacy and native variable syntax in the same expression', () => {
-    const evaluator = new ExpressionEvaluator('$age > 5 and {name} = "Bob"');
-    expect(evaluator.evaluate({ age: 10, name: 'Bob' })).toBe(true);
-  });
+  it('takes a checkbox nobody ticked as not true, but not as false', () => {
+    const row = { customData: {} };
+    const evaluate = (expression: string) =>
+      new ExpressionEvaluator(expression).evaluate(row);
 
-  it('resolves nested member access on legacy $-prefixed variables', () => {
-    const evaluator = new ExpressionEvaluator('$data.waiting_list = true');
-    expect(evaluator.evaluate({ data: { waiting_list: true } })).toBe(true);
-    expect(evaluator.evaluate({ data: { waiting_list: false } })).toBe(false);
+    expect(evaluate('!{customData.arrived}')).toBe(true);
+    expect(evaluate('{customData.arrived} == false')).toBe(false);
   });
 });

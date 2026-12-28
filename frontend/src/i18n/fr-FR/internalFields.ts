@@ -1,0 +1,96 @@
+export default {
+  title: 'Champs internes',
+  subtitle:
+    'Les notes de ton équipe sur chaque participant. Les participants ne les voient jamais.',
+  learnMore: 'En savoir plus',
+  examples: 'Par exemple : Arrivé, Payé en espèces, Place dans le bus',
+  new: 'Nouveau champ',
+  more: 'Plus d’actions',
+  sensitive: 'Sensible',
+  yes: 'Oui',
+  archived: 'Archivés',
+  showArchived: 'Archivés ({count})',
+  type: {
+    CHECKBOX: 'Case à cocher',
+    TEXT: 'Texte',
+    CHOICE: 'Choix',
+    NUMBER: 'Nombre',
+    DATE: 'Date',
+    FILE: 'Fichier',
+  },
+  typeHint: {
+    CHECKBOX: 'Oui ou non',
+    TEXT: 'Une note',
+    CHOICE: 'Une option parmi plusieurs',
+    NUMBER: 'Une quantité ou une place',
+    DATE: 'Un jour',
+    FILE: 'Un scan ou un document',
+  },
+  action: {
+    edit: 'Modifier',
+    archive: 'Archiver',
+    restore: 'Restaurer',
+    delete: 'Supprimer',
+    deleteForGood: 'Supprimer définitivement',
+    cancel: 'Annuler',
+    save: 'Enregistrer',
+    add: 'Ajouter le champ',
+    done: 'Terminé',
+    clear: 'Effacer',
+    privacy: 'Paramètres de confidentialité',
+  },
+  review: {
+    hint: 'Vérifie si les champs internes contiennent des données sensibles',
+    text: 'L’un de ces champs contient-il des données de santé ou d’autres données sensibles ? Modifie-le et coche « Contient des données sensibles ».',
+    done: 'Vérifié',
+  },
+  form: {
+    newTitle: 'Nouveau champ interne',
+    editTitle: 'Modifier le champ interne',
+    name: 'Nom',
+    nameRequired: 'Donne un nom au champ',
+    type: 'Que veux-tu saisir ?',
+    typeLocked: 'Ne peut plus être modifié, car des données sont déjà saisies.',
+    options: 'Options',
+    option: 'Option {number}',
+    optionRequired: 'Saisis un texte ou supprime l’option',
+    optionUsed: 'Utilisée : elle peut seulement être renommée',
+    addOption: 'Ajouter une option',
+    removeOption: 'Supprimer l’option',
+    sensitive: 'Contient des données sensibles',
+    sensitiveHint: 'Santé, allergies, handicap ou religion',
+    category: 'De quel type ?',
+    categoryRequired: 'Choisis de quoi il s’agit',
+    consequence:
+      'N’apparaît jamais dans les e-mails. Supprimé avec les autres données sensibles.',
+    textHint: 'N’y note pas de données de santé sans cocher cette case.',
+    undeclared:
+      'Les informations sur la protection des données ne le mentionnent pas encore. Complète-les avant que ton équipe utilise le champ.',
+    undeclaredExisting:
+      'Les personnes déjà inscrites ne voient pas la modification : informe-les séparément, par exemple par message.',
+    advanced: 'Options avancées',
+    key: 'Nom dans les expressions et les e-mails',
+    copy: 'Copier',
+    copied: 'Copié',
+  },
+  untag: {
+    title: 'Plus sensible ?',
+    message:
+      'Les données déjà saisies perdent leur protection : elles peuvent apparaître dans les e-mails et ne sont pas supprimées avec les données sensibles.',
+    ok: 'Retirer la protection',
+  },
+  archive: {
+    title: 'Archiver « {name} » ?',
+    lists:
+      'Il disparaît d’une liste : {lists}. | Il disparaît de {count} listes : {lists}.',
+    kept: 'Ce que ton équipe a saisi pour un participant est conservé. | Ce que ton équipe a saisi pour {count} participants est conservé.',
+  },
+  remove: {
+    title: 'Supprimer « {name} » ?',
+    lists:
+      'Une liste perd la colonne : {lists}. | {count} listes perdent la colonne : {lists}.',
+    values:
+      'Ce que ton équipe a saisi pour un participant est supprimé. | Ce que ton équipe a saisi pour {count} participants est supprimé.',
+    undo: 'Cette action est irréversible.',
+  },
+};

@@ -1,5 +1,6 @@
 import { computed, type Ref, ref, watch } from 'vue';
 import { valueAtPath } from '@inscriva/common/form';
+import { useInternalValueText } from '@/composables/internalValueText';
 import { useRegistrationHelper } from '@/composables/registrationHelper';
 import {
   templateColumns,
@@ -112,10 +113,10 @@ export function sortRows(
   }
 
   const dir = pagination.descending ? -1 : 1;
+  const compare = column.sort ?? compareSortValues;
 
   return [...rows].sort(
-    (a, b) =>
-      dir * compareSortValues(fieldValue(column, a), fieldValue(column, b)),
+    (a, b) => dir * compare(fieldValue(column, a), fieldValue(column, b)),
   );
 }
 
@@ -126,6 +127,21 @@ export function useResultTableModel(
   const registrationAccessor = useRegistrationHelper();
   const { visibleTemplates, findTemplate, defaultTemplate } =
     useTableTemplateList(input);
+
+  const internalText = useInternalValueText();
+
+  // A choice stores a key, which says nothing about its label's order.
+  function sortedByLabel(column: CTableColumnTemplate): CTableColumnTemplate {
+    const { internalField: field } = column;
+
+    return field?.type === 'CHOICE'
+      ? {
+          ...column,
+          sort: (a, b) =>
+            compareSortValues(internalText(field, a), internalText(field, b)),
+        }
+      : column;
+  }
 
   const pagination = ref<Pagination>({
     rowsPerPage: 0,
@@ -202,23 +218,38 @@ export function useResultTableModel(
     // Free-text search across the values of the visible template columns
     const search = searchFilter.value?.trim().toLowerCase() ?? '';
     if (search.length > 0) {
-      const fields = template.value.columns
-        .filter((column) => !column.purged)
-        .map((column) => column.field);
+      const searched = template.value.columns.filter(
+        (column) => !column.purged,
+      );
       r = r.filter((row) =>
-        fields.some((field) => {
-          const value =
-            typeof field === 'function' ? field(row) : valueAtPath(field, row);
-          return matchesSearch(value, search);
+        searched.some((column) => {
+          const value = fieldValue(column, row);
+          return matchesSearch(
+            // As the cell shows it: a choice by its label, say.
+            column.internalField
+              ? internalText(column.internalField, value)
+              : value,
+            search,
+          );
         }),
       );
     }
 
-    return sortRows(r, template.value.columns, pagination.value);
+    return sortRows(
+      r,
+      template.value.columns.map(sortedByLabel),
+      pagination.value,
+    );
   });
 
   const columns = computed<CTableColumnTemplate[]>(() =>
-    templateColumns(template.value, groups.value.length > 1),
+    templateColumns(
+      {
+        ...template.value,
+        columns: template.value.columns.map(sortedByLabel),
+      },
+      groups.value.length > 1,
+    ),
   );
 
   const renderers = computed(() => templateRenderers(columns.value));

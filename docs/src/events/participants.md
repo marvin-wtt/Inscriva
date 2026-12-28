@@ -43,7 +43,10 @@ template, so you can look up one person's contacts, allergies or room without
 switching tables. On a phone, tapping a row opens the details on the template
 you're looking at.
 
-There, columns that sit next to each other and read the same repeated
+The overview also lists all [internal fields](./internal-fields), to fill in
+right there.
+
+In a template, columns that sit next to each other and read the same repeated
 question, such as an emergency contact's name and phone number, are shown
 entry by entry: each name next to its number.
 
@@ -61,13 +64,11 @@ address.
 
 Entries you aren't allowed to see are left out, and the history says so.
 
-## Custom fields
+## Internal fields
 
-Some templates have columns staff fill in directly in the table, such as
-_Paid in cash_, _Arrived_ or a note. They're **custom fields**: they belong to
-the registration, but not to the form, so registrants never see them. Click
-the cell to edit it; it saves when you leave it. A custom field can also hold a
-file, such as a signed consent form scanned on arrival.
+Your team's own notes, such as _Arrived_ or _Paid in cash_, are filled in
+directly in the table and never shown to registrants. See
+[Internal fields](./internal-fields).
 
 ## Printing and exporting
 

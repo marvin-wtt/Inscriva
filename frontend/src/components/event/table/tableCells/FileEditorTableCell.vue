@@ -92,9 +92,9 @@ import { useI18n } from 'vue-i18n';
 import type { TableCellProps } from '@/components/event/table/tableCells/TableCellProps';
 import FileTableCell from '@/components/event/table/tableCells/FileTableCell.vue';
 import { useAPIService } from '@/services/APIService';
-import { useRegistrationsStore } from '@/stores/registration-store';
+import type { InternalField } from '@inscriva/common/entities';
+import { useInternalFieldValue } from '@/composables/internalFieldValue';
 import { useObjectTranslation } from '@/composables/objectTranslation';
-import { usePermissions } from '@/composables/permissions';
 import { formatPersonName } from '@/utils/formatters';
 
 const {
@@ -107,14 +107,12 @@ const {
 const api = useAPIService();
 const quasar = useQuasar();
 const { t } = useI18n();
-const { can } = usePermissions();
-const registrationsStore = useRegistrationsStore();
 
 const filePicker = ref<QFile>();
 const pickedFile = ref<File | null>(null);
 const loading = ref<boolean>(false);
 
-// The cell value is the file id from the registration's `customFiles.<slot>`
+// The cell value is the file id from the registration's `customFiles.<key>`
 // record.
 const fileId = computed<string | null>(() => {
   return typeof cellProps.value === 'string' && cellProps.value.length > 0
@@ -122,13 +120,13 @@ const fileId = computed<string | null>(() => {
     : null;
 });
 
-const slotName = computed<string | undefined>(() => {
-  const fieldName = getStringValue(cellProps.col, 'fieldName');
-
-  return fieldName?.startsWith('customFiles.')
-    ? fieldName.substring('customFiles.'.length)
-    : fieldName;
-});
+const { editable: writable, save } = useInternalFieldValue(() => ({
+  registrationId: cellProps.row.id,
+  // Attached by the template list; none when the column's field is gone.
+  field: (cellProps.col as { internalField?: InternalField }).internalField,
+  event,
+}));
+const editable = computed<boolean>(() => !printing && writable.value);
 
 const { to } = useObjectTranslation();
 
@@ -145,18 +143,6 @@ const registrationName = computed<string>(() => {
     .join(' ');
 
   return formatPersonName(fullName);
-});
-
-const registrationId = computed<string | undefined>(() =>
-  getStringValue(cellProps.row, 'id'),
-);
-
-const editable = computed<boolean>(() => {
-  if (printing || !registrationId.value || !slotName.value) {
-    return false;
-  }
-
-  return can('event.registrations.edit');
 });
 
 const size = computed<string>(() => {
@@ -261,27 +247,6 @@ function confirmRemove() {
         loading.value = false;
       });
     });
-}
-
-async function save(fileId: string | null): Promise<void> {
-  if (!registrationId.value || !slotName.value) {
-    return;
-  }
-
-  // Per-slot update; the backend detaches the replaced / removed file.
-  await registrationsStore.updateData(registrationId.value, {
-    customFiles: { [slotName.value]: fileId },
-  });
-}
-
-function getStringValue(obj: object, key: string): string | undefined {
-  const data = obj as Record<string, unknown>;
-
-  if (data[key] != null && key in data && typeof data[key] === 'string') {
-    return data[key];
-  }
-
-  return undefined;
 }
 </script>
 

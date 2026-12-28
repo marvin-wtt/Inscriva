@@ -26,6 +26,7 @@ function makeCtx(overrides: Partial<CsvFormatContext> = {}): CsvFormatContext {
     translateCountry: (country) => country,
     getFormSelectOptions: () => undefined,
     purgedLabel: 'Deleted',
+    yesLabel: 'Yes',
     ...overrides,
   };
 }

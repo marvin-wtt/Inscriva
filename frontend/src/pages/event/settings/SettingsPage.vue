@@ -71,6 +71,7 @@
               :to="{ name: item.routeName }"
               v-ripple
               clickable
+              :data-test="`settings-${item.name}`"
               class="settings-tile bg-surface-container rounded-lg q-py-md"
             >
               <q-item-section avatar>
@@ -86,8 +87,20 @@
                   {{ item.label }}
                 </q-item-label>
                 <q-item-label caption>
-                  {{ item.description }}
+                  {{ item.notice ?? item.description }}
                 </q-item-label>
+              </q-item-section>
+
+              <q-item-section
+                v-if="item.notice"
+                side
+              >
+                <q-icon
+                  name="warning"
+                  color="warning"
+                  size="sm"
+                  :data-test="`settings-notice-${item.name}`"
+                />
               </q-item-section>
             </q-item>
           </div>
@@ -105,12 +118,17 @@ import { useI18n } from 'vue-i18n';
 import { useEventRouteAccess } from '@/composables/permissions';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { storeToRefs } from 'pinia';
+import { useInternalFieldReviewStore } from '@/stores/internal-field-review-store';
+import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { useProfileStore } from '@/stores/profile-store';
 import OwningOrganizationChip from '@/components/common/OwningOrganizationChip.vue';
 
 const { t } = useI18n();
+const { t: gt } = useI18n({ useScope: 'global' });
 const { canAccessRoute } = useEventRouteAccess();
 const profileStore = useProfileStore();
+const review = useInternalFieldReviewStore();
+void useInternalFieldStore().fetchData();
 const { data: event, error: eventError } = storeToRefs(useEventDetailsStore());
 
 // The items depend on permissions (profile and event). The layout starts the
@@ -127,6 +145,8 @@ interface SettingsItem {
   description: string;
   icon: string;
   routeName: string;
+  /** Something to do there, shown in place of the description. */
+  notice?: string | undefined;
 }
 
 interface SettingsGroup {
@@ -152,6 +172,10 @@ const allGroups = computed<SettingsGroup[]>(() => [
     items: [
       item('edit', 'edit'),
       item('form', 'feed'),
+      {
+        ...item('internal-fields', 'fact_check'),
+        notice: review.isPending ? gt('internalFields.review.hint') : undefined,
+      },
       item('payments', 'payments'),
       item('navigation', 'visibility'),
     ],
@@ -223,6 +247,9 @@ edit:
 form:
   label: 'Registration Form'
   description: 'Design and customize the registration form and theme.'
+internal-fields:
+  label: 'Internal fields'
+  description: "Your team's own notes about each participant. Participants never see them."
 payments:
   label: 'Payments'
   description: 'Bank details, payment requests and reminders.'
@@ -262,6 +289,9 @@ edit:
 form:
   label: 'Anmeldeformular'
   description: 'Gestalte und passe das Anmeldeformular und das Design an.'
+internal-fields:
+  label: 'Interne Felder'
+  description: 'Notizen deines Teams zu jeder Person. Teilnehmende sehen sie nie.'
 payments:
   label: 'Zahlungen'
   description: 'Bankverbindung, Zahlungsaufforderungen und Erinnerungen.'
@@ -301,6 +331,9 @@ edit:
 form:
   label: "Formulaire d'inscription"
   description: "Concevez et personnalisez le formulaire d'inscription et le thème."
+internal-fields:
+  label: 'Champs internes'
+  description: 'Les notes de votre équipe sur chaque participant. Les participants ne les voient jamais.'
 payments:
   label: 'Paiements'
   description: 'Coordonnées bancaires, demandes de paiement et rappels.'
@@ -340,6 +373,9 @@ edit:
 form:
   label: 'Formularz rejestracyjny'
   description: 'Zaprojektuj i dostosuj formularz rejestracyjny i motyw.'
+internal-fields:
+  label: 'Pola wewnętrzne'
+  description: 'Notatki zespołu o każdym uczestniku. Uczestnicy nigdy ich nie widzą.'
 payments:
   label: 'Płatności'
   description: 'Dane bankowe, prośby o płatność i przypomnienia.'
@@ -379,6 +415,9 @@ edit:
 form:
   label: 'Registrační formulář'
   description: 'Navrhněte a přizpůsobte registrační formulář a vzhled.'
+internal-fields:
+  label: 'Interní pole'
+  description: 'Poznámky vašeho týmu ke každému účastníkovi. Účastníci je nikdy neuvidí.'
 payments:
   label: 'Platby'
   description: 'Bankovní spojení, výzvy k platbě a upomínky.'

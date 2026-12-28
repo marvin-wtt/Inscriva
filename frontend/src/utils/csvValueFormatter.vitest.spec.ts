@@ -65,6 +65,7 @@ function makeContext(
     translateCountry: (country) => country.toUpperCase(),
     getFormSelectOptions: () => undefined,
     purgedLabel: 'Deleted',
+    yesLabel: 'Yes',
     ...overrides,
   };
 }

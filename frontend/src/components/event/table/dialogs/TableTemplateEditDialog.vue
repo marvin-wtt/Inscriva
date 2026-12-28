@@ -292,8 +292,11 @@ import { deepToRaw } from '@/utils/deepToRaw';
 interface Props {
   template: TableTemplate;
   event: EventDetails;
-  /** Shared down the dialogs, built once from the form and registrations. */
-  checker: TableTemplateReferenceChecker;
+  /**
+   * Shared down the dialogs. A getter, as a dialog's props are a snapshot and a
+   * field created in one of them has to be known to all.
+   */
+  getChecker: () => TableTemplateReferenceChecker;
 }
 
 const props = defineProps<Props>();
@@ -398,7 +401,7 @@ const columnMessages = computed(
     new Map(
       template.columns.map((column) => [
         toRaw(column),
-        props.checker.checkColumn(column).map(issueMessage),
+        props.getChecker().checkColumn(column).map(issueMessage),
       ]),
     ),
 );
@@ -408,7 +411,7 @@ function messagesOf(column: TableColumnTemplate): string[] {
 }
 
 const sortByIssue = computed<string | undefined>(() =>
-  props.checker.checkSort(template).map(issueMessage).at(0),
+  props.getChecker().checkSort(template).map(issueMessage).at(0),
 );
 
 const cardStyle = computed<CSSStyleValue>(() => {
@@ -440,7 +443,7 @@ function addColumn(): void {
       componentProps: {
         column: column,
         event: props.event,
-        checker: props.checker,
+        getChecker: props.getChecker,
       },
     })
     .onOk((payload: TableColumnTemplate) => {
@@ -473,7 +476,7 @@ function editColumn(column: TableColumnTemplate): void {
           ...column,
         },
         event: props.event,
-        checker: props.checker,
+        getChecker: props.getChecker,
       },
     })
     .onOk((payload: TableColumnTemplate) => {

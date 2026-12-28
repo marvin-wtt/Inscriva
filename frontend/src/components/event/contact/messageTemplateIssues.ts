@@ -25,6 +25,10 @@ export function useMessageTemplateIssueMessage() {
         return t('messageTemplates.issue.variable', { path: issue.path });
       case 'field/unknown':
         return t('messageTemplates.issue.field', { field: issue.field });
+      case 'internalField/unknown':
+        return t('messageTemplates.issue.internalField', {
+          field: issue.field,
+        });
       case 'field/sensitive':
         return t('messageTemplates.issue.sensitive', { field: issue.field });
       case 'value/unknown':

@@ -1,4 +1,5 @@
 import type {
+  InternalField,
   Registration,
   TableColumnTemplate,
   TableTemplate,
@@ -14,6 +15,10 @@ export interface CTableColumnTemplate extends Omit<
   fieldName: string;
   /** Its answers were deleted (architecture/privacy.md, 8): not sortable or searchable. */
   purged?: boolean;
+  /** The internal field it shows; none if it is missing or another column. */
+  internalField?: InternalField;
+  /** Compares two of its values, if not by the values themselves. */
+  sort?: (a: unknown, b: unknown) => number;
 }
 export interface CTableTemplate extends Omit<TableTemplate, 'columns'> {
   columns: CTableColumnTemplate[];

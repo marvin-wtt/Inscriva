@@ -345,6 +345,13 @@ const routes: RouteRecordRaw[] = [
                       import('@/pages/event/settings/FormEditPage.vue'),
                   },
                   {
+                    path: 'internal-fields',
+                    name: 'management.event.settings.internal-fields',
+                    meta: { eventPermission: 'event.edit' },
+                    component: () =>
+                      import('@/pages/event/settings/InternalFieldsPage.vue'),
+                  },
+                  {
                     path: 'navigation',
                     name: 'management.event.settings.navigation',
                     meta: { eventPermission: 'event.edit' },

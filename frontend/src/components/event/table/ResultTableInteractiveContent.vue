@@ -101,6 +101,7 @@
                   v-if="canEditTemplates"
                   v-close-popup
                   clickable
+                  data-test="table-templates-open"
                   @click="editTemplates"
                 >
                   <q-item-section avatar>
@@ -144,6 +145,7 @@
             class="header-action-btn"
             flat
             round
+            data-test="table-templates-open"
             @click="editTemplates"
           >
             <q-badge
@@ -463,6 +465,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import type {
   EventDetails,
+  InternalField,
   TableTemplate,
   TableColumnTemplate,
   Registration,
@@ -492,12 +495,14 @@ import { computed, nextTick, ref, toRef } from 'vue';
 // Only mounted by `ResultTableInteractive` once everything has loaded: the
 // table model resolves its initial state (selected template, sort) from these
 // props at setup, so they must be complete by then.
-const { questions, registrations, templates, event } = defineProps<{
-  questions: TableColumnTemplate[];
-  registrations: Registration[];
-  templates: TableTemplate[];
-  event: EventDetails;
-}>();
+const { questions, registrations, templates, internalFields, event } =
+  defineProps<{
+    questions: TableColumnTemplate[];
+    registrations: Registration[];
+    templates: TableTemplate[];
+    internalFields: InternalField[];
+    event: EventDetails;
+  }>();
 
 const emit = defineEmits<{
   (e: 'export', selection: PrintTablesSelection): void;
@@ -530,6 +535,7 @@ const {
     questions: toRef(() => questions),
     registrations: toRef(() => registrations),
     templates: toRef(() => templates),
+    internalFields: toRef(() => internalFields),
     event: toRef(() => event),
     phase: computed(() => eventPhaseOf(event)),
     showPlainTemplate: toRef(() => tableSettings.showPlainTemplate),
@@ -589,7 +595,7 @@ const canEditTemplates = computed<boolean>(() => {
 // Without registrations: the count only needs whether a template has issues,
 // and live registration updates shouldn't re-check every template.
 const referenceChecker = computed(
-  () => new TableTemplateReferenceChecker(event.form),
+  () => new TableTemplateReferenceChecker(event.form, internalFields),
 );
 
 // Templates with broken references (fields, values or the sort column).

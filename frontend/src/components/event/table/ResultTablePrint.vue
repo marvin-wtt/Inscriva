@@ -72,6 +72,7 @@ import { useObjectTranslation } from '@/composables/objectTranslation';
 
 import type {
   EventDetails,
+  InternalField,
   TableTemplate,
   TableColumnTemplate,
   Registration,
@@ -85,15 +86,23 @@ import { toRef } from 'vue';
 import { WRAP_CELL_CLASS_NAME } from '@/pages/print/pageOrientation';
 import { useI18n } from 'vue-i18n';
 
-const { questions, registrations, template, event, title, groups } =
-  defineProps<{
-    questions: TableColumnTemplate[];
-    registrations: Registration[];
-    template: TableTemplate;
-    event: EventDetails;
-    title?: string | undefined;
-    groups?: string[] | undefined;
-  }>();
+const {
+  questions,
+  registrations,
+  template,
+  internalFields,
+  event,
+  title,
+  groups,
+} = defineProps<{
+  questions: TableColumnTemplate[];
+  registrations: Registration[];
+  template: TableTemplate;
+  internalFields: InternalField[];
+  event: EventDetails;
+  title?: string | undefined;
+  groups?: string[] | undefined;
+}>();
 
 const { t } = useI18n();
 const { to } = useObjectTranslation();
@@ -104,6 +113,7 @@ const { pagination, rows, columns, renderers, groupFilter } =
       questions: toRef(() => questions),
       registrations: toRef(() => registrations),
       templates: toRef(() => [template]),
+      internalFields: toRef(() => internalFields),
       event: toRef(() => event),
     },
     { initialTemplateId: template.id },

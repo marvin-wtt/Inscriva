@@ -3,6 +3,7 @@ import moment from 'moment';
 import {
   EventFactory,
   FileFactory,
+  InternalFieldFactory,
   OrganizationFactory,
   PrivacyNoticeFactory,
   RegistrationFactory,
@@ -393,6 +394,57 @@ describe('retention workflow', () => {
         passport: passport.id,
         removed_upload: removed.id,
       });
+    });
+
+    it('should clear sensitive internal fields, although the form asks nothing', async () => {
+      const { event, registration, token } = await eventDue(-1, {
+        form: { pages: [{ elements: [{ type: 'text', name: 'name' }] }] },
+      });
+      const field = { event: { connect: { id: event.id } } };
+      const sensitive = { ...field, privacyCategory: 'health' };
+      await InternalFieldFactory.create({ ...sensitive, key: 'meds' });
+      await InternalFieldFactory.create({
+        ...sensitive,
+        key: 'scan',
+        type: 'FILE',
+      });
+      await InternalFieldFactory.create({ ...field, key: 'bus' });
+      await prisma.registration.update({
+        where: { id: registration.id },
+        data: { customData: { meds: 'Insulin', bus: 'North' } },
+      });
+      const file = await FileFactory.create({
+        registration: { connect: { id: registration.id } },
+        field: 'custom:scan',
+      });
+
+      await request()
+        .post(`/api/v1/events/${event.id}/retention/sensitive/purge`)
+        .send({ confirm: true })
+        .auth(token, { type: 'bearer' })
+        .expect(204);
+
+      const stored = await prisma.registration.findUniqueOrThrow({
+        where: { id: registration.id },
+        include: { files: true },
+      });
+      expect(stored.customData).toEqual({ bus: 'North' });
+      expect(stored.files).toEqual([]);
+      expect(
+        await prisma.file.findUnique({ where: { id: file.id } }),
+      ).not.toBeNull();
+
+      const url = `/api/v1/events/${event.id}/registrations/${registration.id}`;
+      await request()
+        .patch(url)
+        .send({ customData: { meds: 'Insulin' } })
+        .auth(token, { type: 'bearer' })
+        .expect(409);
+      await request()
+        .patch(url)
+        .send({ customData: { bus: 'South' } })
+        .auth(token, { type: 'bearer' })
+        .expect(200);
     });
 
     it('should clear the column copy of a sensitive answer', async () => {

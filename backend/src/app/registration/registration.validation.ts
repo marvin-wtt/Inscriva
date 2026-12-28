@@ -118,10 +118,8 @@ const update = (event: EventWithRelations) =>
       .object({
         data: RegistrationDataSchema,
         customData: z.record(z.string(), z.unknown()),
-        customFiles: z.record(
-          z.string().regex(/^[^\s.]+$/),
-          z.ulid().nullable(),
-        ),
+        // Keys and values are checked against the event's internal fields.
+        customFiles: z.record(z.string(), z.ulid().nullable()),
         status: z.enum(['PENDING', 'WAITLISTED', 'ACCEPTED']).optional(),
         confirmProofMismatch: z.boolean(),
         // A manager moving the registration; the answers stay as given.

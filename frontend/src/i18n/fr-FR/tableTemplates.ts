@@ -3,6 +3,7 @@ export default {
     field: 'Le formulaire n’a pas de champ « {field} »',
     fieldInUse:
       'Le formulaire n’a plus le champ « {field} », mais une inscription a encore une valeur | Le formulaire n’a plus le champ « {field} », mais {count} inscriptions ont encore une valeur',
+    internalField: 'Il n’existe pas de champ interne pour « {field} »',
     value: 'Aucun choix de « {field} » n’a la valeur « {value} »',
     valueInUse:
       'Aucun choix de « {field} » n’a plus la valeur « {value} », mais une inscription l’a encore | Aucun choix de « {field} » n’a plus la valeur « {value} », mais {count} inscriptions l’ont encore',

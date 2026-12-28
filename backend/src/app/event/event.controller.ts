@@ -12,6 +12,7 @@ import { MessageTemplateService } from '#app/messageTemplate/message-template.se
 import { SettingService } from '#app/setting/setting.service';
 import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
 import { RealtimeService } from '#core/realtime/RealtimeService';
+import { InternalFieldDefinitions } from '#app/internalField/internal-field.definitions';
 import { FinanceCategoryService } from '#app/financeCategory/finance-category.service';
 import { FinanceFundService } from '#app/financeFund/finance-fund.service';
 import ApiError from '#core/router/ApiError';
@@ -27,6 +28,8 @@ export class EventController extends BaseController {
     private readonly registrationService: RegistrationService,
     @inject(TableTemplateService)
     private readonly tableTemplateService: TableTemplateService,
+    @inject(InternalFieldDefinitions)
+    private readonly internalFieldDefinitions: InternalFieldDefinitions,
     @inject(MessageTemplateService)
     private readonly messageTemplateService: MessageTemplateService,
     @inject(SettingService)
@@ -178,6 +181,7 @@ export class EventController extends BaseController {
     const [
       files,
       tableTemplates,
+      internalFields,
       messageTemplates,
       settings,
       financeCategories,
@@ -189,6 +193,8 @@ export class EventController extends BaseController {
         id: referenceEventId,
       }),
       this.tableTemplateService.queryTemplates(referenceEventId),
+      // Archived ones too: the copied templates still have their columns.
+      this.internalFieldDefinitions.ofEvent(referenceEventId),
       // A pause belongs to the reference event; the copy sends from the start.
       this.messageTemplateService
         .queryMessageTemplates(referenceEventId)
@@ -213,6 +219,7 @@ export class EventController extends BaseController {
         ),
       files,
       tableTemplates,
+      internalFields,
       messageTemplates,
       settings,
       financeCategories,

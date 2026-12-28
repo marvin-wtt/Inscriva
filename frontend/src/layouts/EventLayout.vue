@@ -63,7 +63,11 @@
 
     <q-page-container class="event-page-container">
       <router-view v-slot="{ Component }">
-        <transition name="fade">
+        <!-- One page at a time, as in GeneralLayout. -->
+        <transition
+          name="fade"
+          mode="out-in"
+        >
           <component :is="Component" />
         </transition>
       </router-view>

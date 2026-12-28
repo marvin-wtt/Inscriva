@@ -7,10 +7,15 @@ import {
   RegistrationFactory,
   UserFactory,
   EventManagerFactory,
+  InternalFieldFactory,
   MessageDeliveryFactory,
   MessageTemplateFactory,
 } from '../../../prisma/factories/index.js';
-import { Event, Prisma } from '#generated/prisma/client.js';
+import {
+  Event,
+  type InternalFieldType,
+  Prisma,
+} from '#generated/prisma/client.js';
 import { ulid } from 'ulidx';
 import crypto from 'crypto';
 import {
@@ -2162,9 +2167,34 @@ describe('/api/v1/events/:eventId/registrations', () => {
       });
     });
 
-    describe('custom data', () => {
-      it('should respond with `200` status code when custom data is present', async () => {
-        const { event, accessToken } = await createEventWithManagerAndToken(
+    /** An event with the fields the tests below fill in. */
+    const createEventWithInternalFields = async (
+      ...args: Parameters<typeof createEventWithManagerAndToken>
+    ) => {
+      const result = await createEventWithManagerAndToken(...args);
+      const types = {
+        someKey: 'TEXT',
+        anotherKey: 'NUMBER',
+        ...Object.fromEntries(
+          ['a', 'b', 'c', 'd', 'e'].map((key) => [key, 'TEXT']),
+        ),
+        consent_form: 'FILE',
+        payment_receipt: 'FILE',
+      } as Record<string, InternalFieldType>;
+      for (const [key, type] of Object.entries(types)) {
+        await InternalFieldFactory.create({
+          event: { connect: { id: result.event.id } },
+          key,
+          type,
+        });
+      }
+
+      return result;
+    };
+
+    describe('internal field values', () => {
+      it('should respond with `200` status code when internal values is present', async () => {
+        const { event, accessToken } = await createEventWithInternalFields(
           undefined,
           'DIRECTOR',
         );
@@ -2189,8 +2219,8 @@ describe('/api/v1/events/:eventId/registrations', () => {
         });
       });
 
-      it('should respond with `200` status code and keep the other custom fields', async () => {
-        const { event, accessToken } = await createEventWithManagerAndToken(
+      it('should respond with `200` status code and keep the other internal fields', async () => {
+        const { event, accessToken } = await createEventWithInternalFields(
           undefined,
           'DIRECTOR',
         );
@@ -2227,8 +2257,8 @@ describe('/api/v1/events/:eventId/registrations', () => {
         });
       });
 
-      it('should remove a custom field set to null', async () => {
-        const { event, accessToken } = await createEventWithManagerAndToken(
+      it('should remove an internal field set to null', async () => {
+        const { event, accessToken } = await createEventWithInternalFields(
           undefined,
           'DIRECTOR',
         );
@@ -2246,7 +2276,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
       });
 
       it('should keep every field when several are edited at once', async () => {
-        const { event, accessToken } = await createEventWithManagerAndToken(
+        const { event, accessToken } = await createEventWithInternalFields(
           undefined,
           'DIRECTOR',
         );
@@ -2273,20 +2303,55 @@ describe('/api/v1/events/:eventId/registrations', () => {
         );
       });
 
-      it('should respond with `400` status code when custom data is invalid', async () => {
-        const { event, accessToken } = await createEventWithManagerAndToken(
+      it('should respond with `400` status code when internal values is invalid', async () => {
+        const { event, accessToken } = await createEventWithInternalFields(
           undefined,
           'DIRECTOR',
         );
         const registration = await createRegistration(event);
 
-        const customData = 'Invalid custom data';
+        const customData = 'Invalid internal values';
 
         await request()
           .patch(`/api/v1/events/${event.id}/registrations/${registration.id}`)
           .send({
             customData,
           })
+          .auth(accessToken, { type: 'bearer' })
+          .expect(400);
+      });
+
+      it.each([
+        ['an unknown field', { unknown: 'x' }],
+        ['a value of another type', { anotherKey: 'x' }],
+        ['a file slot', { consent_form: ulid() }],
+      ])(
+        'should respond with `400` status code for %s',
+        async (_name, customData) => {
+          const { event, accessToken } = await createEventWithInternalFields();
+          const registration = await createRegistration(event);
+
+          await request()
+            .patch(
+              `/api/v1/events/${event.id}/registrations/${registration.id}`,
+            )
+            .send({ customData })
+            .auth(accessToken, { type: 'bearer' })
+            .expect(400);
+        },
+      );
+
+      it('should respond with `400` status code when the field is archived', async () => {
+        const { event, accessToken } = await createEventWithInternalFields();
+        await prisma.internalField.updateMany({
+          where: { eventId: event.id, key: 'someKey' },
+          data: { archivedAt: new Date() },
+        });
+        const registration = await createRegistration(event);
+
+        await request()
+          .patch(`/api/v1/events/${event.id}/registrations/${registration.id}`)
+          .send({ customData: { someKey: 'x' } })
           .auth(accessToken, { type: 'bearer' })
           .expect(400);
       });
@@ -2300,7 +2365,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
       it('should attach a temp file of the same session to a slot', async () => {
         const sessionId = crypto.randomUUID();
-        const { event, accessToken } = await createEventWithManagerAndToken();
+        const { event, accessToken } = await createEventWithInternalFields();
         const registration = await createRegistration(event);
 
         const file = await FileFactory.create({
@@ -2332,7 +2397,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
       it('should detach the previous file when the slot is replaced', async () => {
         const sessionId = crypto.randomUUID();
-        const { event, accessToken } = await createEventWithManagerAndToken();
+        const { event, accessToken } = await createEventWithInternalFields();
         const registration = await createRegistration(event);
 
         const oldFile = await FileFactory.create({
@@ -2374,7 +2439,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
       });
 
       it('should detach the file when the slot is cleared', async () => {
-        const { event, accessToken } = await createEventWithManagerAndToken();
+        const { event, accessToken } = await createEventWithInternalFields();
         const registration = await createRegistration(event);
 
         const file = await FileFactory.create({
@@ -2403,7 +2468,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
       });
 
       it('should keep the file when the slot is re-assigned to it', async () => {
-        const { event, accessToken } = await createEventWithManagerAndToken();
+        const { event, accessToken } = await createEventWithInternalFields();
         const registration = await createRegistration(event);
 
         const file = await FileFactory.create({
@@ -2434,7 +2499,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
       });
 
       it('should only change the mentioned slots', async () => {
-        const { event, accessToken } = await createEventWithManagerAndToken();
+        const { event, accessToken } = await createEventWithInternalFields();
         const registration = await createRegistration(event);
 
         const otherFile = await FileFactory.create({
@@ -2476,7 +2541,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
       it('should respond with `400` status code when the session id does not match', async () => {
         const sessionId = crypto.randomUUID();
-        const { event, accessToken } = await createEventWithManagerAndToken();
+        const { event, accessToken } = await createEventWithInternalFields();
         const registration = await createRegistration(event);
 
         const file = await FileFactory.create({
@@ -2502,7 +2567,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
       });
 
       it('should respond with `400` status code when the file does not exist', async () => {
-        const { event, accessToken } = await createEventWithManagerAndToken();
+        const { event, accessToken } = await createEventWithInternalFields();
         const registration = await createRegistration(event);
 
         await request()
@@ -2517,7 +2582,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
       });
 
       it('should respond with `400` status code when a form file is referenced', async () => {
-        const { event, accessToken } = await createEventWithManagerAndToken(
+        const { event, accessToken } = await createEventWithInternalFields(
           eventWithFileOptional,
         );
         const formFile = await FileFactory.create({
@@ -2557,7 +2622,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
       ])(
         'should respond with `400` status code for %s',
         async (_name, customFiles) => {
-          const { event, accessToken } = await createEventWithManagerAndToken();
+          const { event, accessToken } = await createEventWithInternalFields();
           const registration = await createRegistration(event);
 
           await request()
@@ -2572,7 +2637,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
       it('should keep custom files when form data is updated', async () => {
         const sessionId = crypto.randomUUID();
-        const { event, accessToken } = await createEventWithManagerAndToken(
+        const { event, accessToken } = await createEventWithInternalFields(
           eventWithFileOptional,
         );
         const registration = await createRegistration(event, {
@@ -2607,7 +2672,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
       it('should keep form files when custom files are updated', async () => {
         const sessionId = crypto.randomUUID();
-        const { event, accessToken } = await createEventWithManagerAndToken(
+        const { event, accessToken } = await createEventWithInternalFields(
           eventWithFileOptional,
         );
         const formFile = await FileFactory.create({
@@ -2644,7 +2709,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
       });
 
       it('should include the file slots in the show response', async () => {
-        const { event, accessToken } = await createEventWithManagerAndToken();
+        const { event, accessToken } = await createEventWithInternalFields();
         const registration = await createRegistration(event);
 
         const file = await FileFactory.create({
