@@ -74,3 +74,5 @@ holds the setup link. See
   in Coolify, and the uploads in the `storage` volume (or your S3 bucket) as in
   [Backups](./backups). Keep a copy of your environment variables, above all
   `STORAGE_ENCRYPTION_KEYS`.
+- **Encrypt the server's disk and wherever the backups are stored**: the
+  database and its dumps hold registrations in plain text.

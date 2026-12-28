@@ -3,6 +3,7 @@ export default {
     field: 'Formularz nie ma pola „{field}”',
     fieldInUse:
       'Formularz nie ma już pola „{field}”, ale jedno zgłoszenie nadal ma wartość | Formularz nie ma już pola „{field}”, ale zgłoszenia nadal mają wartość (liczba: {count})',
+    internalField: 'Nie ma pola wewnętrznego dla „{field}”',
     value: 'Żadna opcja pola „{field}” nie ma wartości „{value}”',
     valueInUse:
       'Żadna opcja pola „{field}” nie ma już wartości „{value}”, ale jedno zgłoszenie nadal ją ma | Żadna opcja pola „{field}” nie ma już wartości „{value}”, ale zgłoszenia nadal ją mają (liczba: {count})',

@@ -140,7 +140,11 @@ who verifies organizations and manages the instance.
   administrator address. If nothing arrives, see [Email](./email#troubleshooting).
 - **Add the [form editor license](./form-editor-license)**: production use of
   the form editor requires a SurveyJS Creator license.
-- **Set up [backups](./backups)** of the database, the uploads and `.env`.
+- **Check that the server's disk is encrypted**: the app encrypts uploads, but
+  registrations, health details included, are plain text in the database. Ask
+  your hosting provider, or encrypt the disk yourself, for example with LUKS.
+- **Set up [encrypted backups](./backups)** of the database, the uploads and
+  `.env`.
 - **Consider [bot protection](./optional-features#bot-protection)** if
   registrations or sign-up are public.
 - **Fill in the legal pages** (imprint, privacy policy) in the administration

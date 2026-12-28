@@ -24,8 +24,9 @@ The periods are set in the organization's privacy notice, not per event.
 Two actions, each possible **once the event has ended and registration has
 closed**, before or after the deadline:
 
-- **Delete sensitive data** clears every answer in a sensitive category, and
-  files uploaded to those questions, in all registrations. Everything else
+- **Delete sensitive data** clears every answer in a sensitive category,
+  every [internal field](./internal-fields#sensitive-information)
+  marked as sensitive, and the files in both, in all registrations. Everything else
   stays, and consent answers stay as proof of what was agreed.
 - **Delete all registrations** deletes every registration of the event.
 

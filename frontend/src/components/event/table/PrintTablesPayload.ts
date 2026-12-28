@@ -1,5 +1,6 @@
 import type {
   EventDetails,
+  InternalField,
   Registration,
   TableColumnTemplate,
   TableTemplate,
@@ -12,6 +13,7 @@ export interface PrintTablesPayload {
   questions: TableColumnTemplate[];
   registrations: Registration[];
   event: EventDetails;
+  internalFields: InternalField[];
 
   templates: TableTemplate[];
   // Empty prints every group.

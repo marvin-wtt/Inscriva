@@ -1,4 +1,8 @@
-import type { Event, Registration } from '#generated/prisma/client.js';
+import type {
+  Event,
+  InternalField,
+  Registration,
+} from '#generated/prisma/client.js';
 import type {
   PaymentOption,
   RegistrationMessageContext,
@@ -41,6 +45,11 @@ import { renderTemplate, TemplateError } from '#core/mail/templating';
 import { renderEmailLinks } from '#core/mail/links';
 import { RegistrationMessage } from './base.mail.js';
 import { RegistrationForm } from '../registration.form.js';
+import {
+  printedInternalValues,
+  type PrintedInternalValues,
+} from './internal-values.js';
+import { InternalFieldDefinitions } from '#app/internalField/internal-field.definitions';
 import type { RenderableMessage } from './renderable-message.js';
 import type {
   RegistrationMessageProps,
@@ -125,6 +134,9 @@ export interface RegistrationTemplatePayload {
   email: string;
   changes?: RegistrationChange[];
   payment?: PaymentMessageData;
+  // The event's internal fields; absent on jobs queued before them, which then
+  // print none.
+  internalFields?: InternalField[];
   paymentDue?: PaymentDueMessageData;
   // Groups this send's per-address deliveries; absent on jobs queued before it.
   batchId?: string;
@@ -326,6 +338,15 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
   }
 
   private mailAnswers?: MailAnswers;
+  private mailInternalValues?: PrintedInternalValues;
+
+  private internalValues(): PrintedInternalValues {
+    return (this.mailInternalValues ??= printedInternalValues(
+      this.payload.internalFields ?? [],
+      this.payload.registration.customData,
+      { language: this.contact().locale, locale: this.locale() },
+    ));
+  }
 
   /**
    * The answers a template may print, as shown in the template's language:
@@ -383,6 +404,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
     const country = (code: string | null) =>
       code ? countryName(code, contact.locale) : null;
     const answers = this.answers();
+    const internal = this.internalValues();
     const displayedRole =
       typeof answers.role === 'string' && answers.role ? answers.role : null;
 
@@ -424,7 +446,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
           emails: registration.emails ?? [],
           phoneNumbers: registration.phoneNumbers ?? [],
         },
-        customData: registration.customData ?? {},
+        customData: internal.printed,
         changes,
         status: registration.status,
         ...this.quotedPrice(event),
@@ -436,6 +458,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
           role: registration.role,
           group: registration.group,
           data: answers.stored,
+          customData: internal.stored,
         },
         createdAt: formatDate(
           registration.createdAt,
@@ -597,6 +620,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
     event: Event,
     registration: Registration,
     message: RenderableMessage,
+    internalFields: InternalField[],
     extras: RegistrationMessageExtras = {},
   ): RegistrationTemplatePayload[] | null {
     const emails = Array.from(new Set(registration.emails));
@@ -612,6 +636,7 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
       registration,
       message,
       email,
+      internalFields,
       ...extras,
       batchId,
     }));
@@ -624,9 +649,18 @@ export class RegistrationTemplateMessage extends RegistrationMessage<Registratio
     message: RenderableMessage,
     extras: RegistrationMessageExtras = {},
   ): Promise<void> {
+    const internalFields = await resolve(InternalFieldDefinitions).ofEvent(
+      event.id,
+    );
     const payloads = registrations.flatMap(
       (registration) =>
-        this.prepareForRegistration(event, registration, message, extras) ?? [],
+        this.prepareForRegistration(
+          event,
+          registration,
+          message,
+          internalFields,
+          extras,
+        ) ?? [],
     );
 
     await this.enqueueBulk(payloads);

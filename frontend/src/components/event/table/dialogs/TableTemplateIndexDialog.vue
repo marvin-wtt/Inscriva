@@ -160,11 +160,14 @@ import type {
 } from '@inscriva/common/entities';
 import TableTemplateEditDialog from '@/components/event/table/dialogs/TableTemplateEditDialog.vue';
 import SortableList from '@/components/common/SortableList.vue';
-import { computed, ref, toRaw } from 'vue';
+import { computed, ref, toRaw, watch } from 'vue';
 import {
+  internalFieldPath,
   TableTemplateReferenceChecker,
   uncoveredQuestions,
 } from '@inscriva/common/form';
+import { storeToRefs } from 'pinia';
+import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { usePermissions } from '@/composables/permissions';
 import { deepToRaw } from '@/utils/deepToRaw';
 import type { TableTemplateIndexResult } from '@/components/event/table/TableTemplateIndexResult';
@@ -186,11 +189,45 @@ const { can } = usePermissions();
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
 
+// From the store: a column can bring a new field along while this is open.
+const { data: internalFields } = storeToRefs(useInternalFieldStore());
+
 const checker = computed(
-  () => new TableTemplateReferenceChecker(event.form, registrations),
+  () =>
+    new TableTemplateReferenceChecker(
+      event.form,
+      internalFields.value ?? [],
+      registrations,
+    ),
 );
 
 const modifiedTemplates = ref<TableTemplate[]>(propTemplates());
+
+// Somebody else deleting a field takes its columns out of the saved tables. The
+// tables edited here have to follow, or saving them would bring those back.
+watch(internalFields, (current, previous) => {
+  if (!current || !previous) {
+    return;
+  }
+  const ids = new Set(current.map(({ id }) => id));
+  const deleted = new Set(
+    previous.filter(({ id }) => !ids.has(id)).map(internalFieldPath),
+  );
+  if (deleted.size === 0) {
+    return;
+  }
+
+  for (const template of modifiedTemplates.value) {
+    const columns = template.columns.filter(({ field }) => !deleted.has(field));
+    if (columns.length === template.columns.length) {
+      continue;
+    }
+    template.columns = columns;
+    if (!columns.some(({ name }) => name === template.sortBy)) {
+      template.sortBy = null;
+    }
+  }
+});
 
 const showPlain = ref<boolean>(showPlainTemplate);
 
@@ -285,7 +322,7 @@ function addTemplate() {
       componentProps: {
         template,
         event,
-        checker: checker.value,
+        getChecker: () => checker.value,
       },
     })
     .onOk((payload) => {
@@ -300,7 +337,7 @@ function editTemplate(template: TableTemplate) {
       componentProps: {
         template,
         event,
-        checker: checker.value,
+        getChecker: () => checker.value,
       },
       persistent: true,
     })

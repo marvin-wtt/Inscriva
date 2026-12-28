@@ -20,7 +20,8 @@ export type FeaturePreviewVariant =
   | 'consent'
   | 'coverage'
   | 'retention'
-  | 'directory';
+  | 'directory'
+  | 'internal_fields';
 
 export interface LandingFeature {
   /** i18n key below `feature.` and the value used as the DOM/test id. */
@@ -80,7 +81,7 @@ export const LANDING_FEATURES: LandingFeature[] = [
     icon: 'table_view',
     category: 'registration',
     preview: 'table',
-    points: 7,
+    points: 6,
     featured: true,
   },
   {
@@ -90,6 +91,13 @@ export const LANDING_FEATURES: LandingFeature[] = [
     preview: 'email',
     points: 5,
     featured: true,
+  },
+  {
+    id: 'internal_fields',
+    icon: 'fact_check',
+    category: 'registration',
+    preview: 'internal_fields',
+    points: 4,
   },
   {
     id: 'program',

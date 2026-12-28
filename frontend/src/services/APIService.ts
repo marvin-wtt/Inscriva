@@ -2,6 +2,7 @@ import { useAuthService } from '@/services/AuthService';
 import { useEventService } from '@/services/EventService';
 import { useRegistrationService } from '@/services/RegistrationService';
 import { useTableTemplateService } from '@/services/TableTemplateService';
+import { useInternalFieldService } from '@/services/InternalFieldService';
 import { useEventSettingService } from '@/services/EventSettingService';
 import { useUserService } from '@/services/UserService';
 import { useRoomService } from '@/services/RoomService';
@@ -53,6 +54,7 @@ export function useAPIService() {
     ...useEventManagerService(),
     ...useRegistrationService(),
     ...useTableTemplateService(),
+    ...useInternalFieldService(),
     ...useEventSettingService(),
     ...useRoomService(),
     ...useRoommatePreferenceService(),

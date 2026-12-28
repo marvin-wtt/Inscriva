@@ -15,6 +15,7 @@ import newsletter from './newsletter';
 import newsletterSubscriber from './newsletter-subscriber';
 import newsletterMessage from './newsletter-message';
 import newsletterManager from './newsletter-manager';
+import internalField from './internal-field';
 import task from './task';
 import note from './note';
 import chore from './chore';
@@ -49,6 +50,7 @@ export default {
   newsletterSubscriber,
   newsletterMessage,
   newsletterManager,
+  internalField,
   task,
   note,
   chore,

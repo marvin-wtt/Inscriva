@@ -7,10 +7,12 @@ import {
   type Pagination,
 } from '@/components/event/table/useResultTableModel';
 import { LOCAL_TEMPLATE_PENDING } from '@/components/event/table/localTableTemplates';
+import { internalValueText } from '@/utils/internalFieldValue';
 import type { CTableColumnTemplate } from '@/types/CTableTemplate';
 import type {
   EventDetails,
   EventPhase,
+  InternalField,
   Registration,
   TableColumnTemplate,
   TableTemplate,
@@ -20,6 +22,15 @@ import type {
 // under test never calls into it.
 vi.mock('@/composables/registrationHelper', () => ({
   useRegistrationHelper: () => ({}),
+}));
+
+vi.mock('@/composables/internalValueText', () => ({
+  useInternalValueText: () => (field: InternalField, value: unknown) =>
+    internalValueText(field, value, {
+      translate: (label) => (label as { default: string }).default,
+      yesLabel: 'Yes',
+      date: (date) => date,
+    }),
 }));
 
 function makePagination(overrides: Partial<Pagination> = {}): Pagination {
@@ -146,6 +157,7 @@ describe('useResultTableModel template selection', () => {
     const input = {
       questions: ref<TableColumnTemplate[]>([]),
       registrations: ref<Registration[]>([]),
+      internalFields: ref<InternalField[]>([]),
       templates: ref<TableTemplate[]>(storedTemplates),
       event: ref({ countries: [] } as unknown as EventDetails),
     };
@@ -263,6 +275,7 @@ describe('useResultTableModel group column', () => {
     const model = useResultTableModel({
       questions: ref<TableColumnTemplate[]>([]),
       registrations: ref<Registration[]>([]),
+      internalFields: ref<InternalField[]>([]),
       templates: ref([
         { id: 'a', title: 'A', columns, order: 1, actions: false },
       ] as unknown as TableTemplate[]),
@@ -302,6 +315,7 @@ describe('useResultTableModel phases', () => {
     return useResultTableModel({
       questions: ref<TableColumnTemplate[]>([]),
       registrations: ref<Registration[]>([]),
+      internalFields: ref<InternalField[]>([]),
       templates: ref(stored),
       event: ref({ countries: [] } as unknown as EventDetails),
       phase: ref(phase),
@@ -344,6 +358,7 @@ describe('useResultTableModel phases', () => {
       {
         questions: ref<TableColumnTemplate[]>([]),
         registrations: ref<Registration[]>([]),
+        internalFields: ref<InternalField[]>([]),
         templates: ref(templates),
         event: ref({ countries: [] } as unknown as EventDetails),
         phase: ref<EventPhase>('running'),
@@ -369,6 +384,7 @@ describe('useResultTableModel plain template', () => {
       {
         questions: ref<TableColumnTemplate[]>([]),
         registrations: ref<Registration[]>([]),
+        internalFields: ref<InternalField[]>([]),
         templates: ref(templates),
         event: ref({ countries: [] } as unknown as EventDetails),
         showPlainTemplate: ref(showPlainTemplate),
@@ -438,6 +454,7 @@ describe('useResultTableModel purged columns', () => {
     const model = useResultTableModel({
       questions: ref<TableColumnTemplate[]>([]),
       registrations: ref(registrations),
+      internalFields: ref<InternalField[]>([]),
       templates: ref([
         {
           id: 'a',
@@ -495,5 +512,70 @@ describe('useResultTableModel purged columns', () => {
 
     model.searchFilter.value = 'nuts';
     expect(model.rows.value).toEqual([]);
+  });
+});
+
+describe('useResultTableModel internal fields', () => {
+  const internal = (key: string, overrides: Partial<InternalField>) =>
+    ({
+      id: key,
+      key,
+      options: null,
+      archivedAt: null,
+      ...overrides,
+    }) as InternalField;
+
+  function build() {
+    return useResultTableModel({
+      questions: ref<TableColumnTemplate[]>([]),
+      registrations: ref([
+        { id: '1', customData: { paid: 'a' } },
+        { id: '2', customData: { paid: 'b', arrived: true } },
+      ] as unknown as Registration[]),
+      internalFields: ref<InternalField[]>([
+        internal('paid', {
+          type: 'CHOICE',
+          options: [
+            { value: 'a', label: { default: 'Transfer' } },
+            { value: 'b', label: { default: 'In cash' } },
+          ],
+        }),
+        internal('arrived', { type: 'CHECKBOX' }),
+      ]),
+      templates: ref([
+        {
+          id: 't',
+          title: 'T',
+          order: 1,
+          actions: false,
+          sortBy: 'paid',
+          columns: [
+            { name: 'paid', field: 'customData.paid', label: 'Paid' },
+            { name: 'arrived', field: 'customData.arrived', label: 'Arrived' },
+          ],
+        },
+      ] as unknown as TableTemplate[]),
+      event: ref({ countries: [] } as unknown as EventDetails),
+    });
+  }
+
+  const ids = (model: ReturnType<typeof build>) =>
+    model.rows.value.map(({ id }) => id);
+
+  it('finds what the cells show', () => {
+    const model = build();
+    model.searchFilter.value = 'in cash';
+    expect(ids(model)).toEqual(['2']);
+    model.searchFilter.value = 'yes';
+    expect(ids(model)).toEqual(['2']);
+    model.searchFilter.value = 'true';
+    expect(ids(model)).toEqual([]);
+  });
+
+  it('sorts choices by label, in the table as in the export', () => {
+    const model = build();
+
+    expect(ids(model)).toEqual(['2', '1']);
+    expect(model.columns.value[0]!.sort?.('b', 'a')).toBeLessThan(0);
   });
 });

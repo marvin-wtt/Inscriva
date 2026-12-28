@@ -117,22 +117,72 @@
             </template>
           </q-select>
 
-          <q-input
+          <q-select
             v-else
             v-model="data.field"
-            :label="t('field.field.label')"
-            :rules="customFieldRules"
+            :label="gt('internalFields.title')"
+            :options="internalFieldOptions"
+            emit-value
+            map-options
+            :rules="[(val: string) => !!val || t('field.field.rules.required')]"
             hide-bottom-space
             outlined
             rounded
-          />
+            data-test="column-internal-field"
+          >
+            <template
+              v-if="can('event.edit')"
+              #after-options
+            >
+              <q-item
+                v-close-popup
+                clickable
+                class="text-primary"
+                data-test="column-new-internal-field"
+                @click="createInternalField"
+              >
+                <q-item-section avatar>
+                  <q-icon name="add" />
+                </q-item-section>
+                <q-item-section>{{ gt('internalFields.new') }}</q-item-section>
+              </q-item>
+            </template>
+            <template
+              v-if="can('event.edit') && internalFieldOptions.length === 0"
+              #no-option
+            >
+              <q-item
+                v-close-popup
+                clickable
+                class="text-primary"
+                data-test="column-new-internal-field"
+                @click="createInternalField"
+              >
+                <q-item-section avatar>
+                  <q-icon name="add" />
+                </q-item-section>
+                <q-item-section>{{ gt('internalFields.new') }}</q-item-section>
+              </q-item>
+            </template>
+            <template
+              v-if="fieldWarnings.length > 0"
+              #hint
+            >
+              <column-warnings
+                :messages="fieldWarnings"
+                data-test="column-field-warning"
+              />
+            </template>
+          </q-select>
 
+          <!-- An internal field's type decides how it shows. -->
           <q-select
+            v-if="data.source !== 'custom'"
             v-model="data.renderAs"
             :label="t('field.renderAs.label')"
             :hint="t('field.renderAs.hint')"
             :options="renderAsOptions"
-            :clearable="data.source !== 'custom'"
+            clearable
             emit-value
             map-options
             outlined
@@ -273,7 +323,12 @@
 </template>
 
 <script lang="ts" setup>
-import { type QSelectOption, useDialogPluginComponent } from 'quasar';
+import {
+  type QSelectOption,
+  useDialogPluginComponent,
+  useQuasar,
+} from 'quasar';
+import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import {
   type Component,
@@ -287,6 +342,7 @@ import {
   TABLE_COMPUTED_FIELDS,
   TABLE_META_FIELDS,
   type EventDetails,
+  type InternalFieldCreateData,
   type TableColumnTemplate,
 } from '@inscriva/common/entities';
 import TranslatedInput from '@/components/common/inputs/TranslatedInput.vue';
@@ -295,44 +351,48 @@ import ComponentRegistry from '@/components/event/table/ComponentRegistry';
 import ToggleItem from '@/components/common/ToggleItem.vue';
 import {
   extractFormFields,
+  internalFieldAt,
+  internalFieldPath,
+  isInternalFieldPath,
   type TableTemplateReferenceChecker,
 } from '@inscriva/common/form';
 import type { PartialBy } from '@/types';
 import ColumnWarnings from '@/components/event/table/dialogs/ColumnWarnings.vue';
 import { useTableTemplateIssueMessage } from '@/components/event/table/tableTemplateIssues';
 import { deepToRaw } from '@/utils/deepToRaw';
+import InternalFieldEditDialog from '@/components/event/internalFields/InternalFieldEditDialog.vue';
+import { internalFieldRenderer } from '@/components/event/internalFields/internalFieldColumn';
+import { usePermissions } from '@/composables/permissions';
+import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { FormSelectCache } from '@/components/event/table/tableCells/FormSelectCache';
 
-const { event, column, checker } = defineProps<{
+const { event, column, getChecker } = defineProps<{
   column: TableColumnTemplate;
   event: EventDetails;
   /** Shared with the template dialog, which knows the registrations. */
-  checker: TableTemplateReferenceChecker;
+  getChecker: () => TableTemplateReferenceChecker;
 }>();
 
 defineEmits([...useDialogPluginComponent.emits]);
 
 // eslint-disable-next-line @typescript-eslint/unbound-method
 const { t, te } = useI18n();
+const { t: gt } = useI18n({ useScope: 'global' });
+const quasar = useQuasar();
+const { can } = usePermissions();
+const internalFieldStore = useInternalFieldStore();
+const { data: internalFields } = storeToRefs(internalFieldStore);
 const { to } = useObjectTranslation();
 
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
 
-type PrefixedSource = Exclude<
-  TableColumnTemplate['source'],
-  'meta' | undefined
->;
+type PrefixedSource = 'form' | 'computed';
 
 const FIELD_MAP: Record<PrefixedSource, string> = {
   form: 'data',
   computed: 'computedData',
-  custom: 'customData',
 } as const;
-
-// Custom file columns read from the registration's file-slot record instead
-// of customData.
-const CUSTOM_FILES_FIELD_PREFIX = 'customFiles';
 
 // Meta columns are unprefixed — they sit at the top level of the row — so
 // they are matched by exact field name when guessing an existing column's
@@ -360,7 +420,7 @@ const data = reactive<PartialBy<TableColumnTemplate, 'name'>>({
 });
 
 function getFieldSource(): TableColumnTemplate['source'] {
-  if (column.field.startsWith(`${CUSTOM_FILES_FIELD_PREFIX}.`)) {
+  if (isInternalFieldPath(column.field)) {
     return 'custom';
   }
 
@@ -379,8 +439,9 @@ function getFieldSource(): TableColumnTemplate['source'] {
 }
 
 function removeFieldPrefix(): string {
-  const prefix = [...Object.values(FIELD_MAP), CUSTOM_FILES_FIELD_PREFIX].find(
-    (p) => column.field.startsWith(`${p}.`),
+  // An internal field keeps its whole path: the picker chooses among those.
+  const prefix = Object.values(FIELD_MAP).find((p) =>
+    column.field.startsWith(`${p}.`),
   );
   return prefix ? column.field.slice(`${prefix}.`.length) : column.field;
 }
@@ -397,9 +458,9 @@ watchEffect(() => {
 
 watch(
   () => data.source,
-  (source) => {
+  () => {
     data.field = '';
-    data.renderAs = source === 'custom' ? 'editor' : 'default';
+    data.renderAs = 'default';
     fieldFilterOptions.value = fieldOptions.value;
   },
 );
@@ -426,6 +487,14 @@ watch(
         group: 'country_flag',
         room: 'room',
       });
+      return;
+    }
+
+    if (data.source === 'custom') {
+      const internalField = internalFieldAt(internalFields.value ?? [], field);
+      if (internalField) {
+        data.renderAs = internalFieldRenderer(internalField);
+      }
       return;
     }
 
@@ -464,19 +533,6 @@ const alignOptions = computed<QSelectOption[]>(() => {
   ];
 });
 
-const customFieldRules = computed(() => {
-  const rules = [(val: string) => !!val || t('field.field.rules.required')];
-
-  // File slot names must stay addressable as flat `files.<slot>` paths.
-  if (data.renderAs === 'file_editor') {
-    rules.push(
-      (val: string) => !val.includes('.') || t('field.field.rules.no_dots'),
-    );
-  }
-
-  return rules;
-});
-
 const customOptionsComponent = computed<Component | undefined>(() => {
   if (!data.renderAs) {
     return undefined;
@@ -486,14 +542,6 @@ const customOptionsComponent = computed<Component | undefined>(() => {
 });
 
 const renderAsOptions = computed<QSelectOption[]>(() => {
-  // Custom fields are staff-entered: plain text or an uploaded file.
-  if (data.source === 'custom') {
-    return [
-      { label: t('cellType.text'), value: 'editor' },
-      { label: t('cellType.file'), value: 'file_editor' },
-    ];
-  }
-
   return Array.from(ComponentRegistry.all().entries(), ([key, value]) => {
     const options = value.options;
     if (options.internal) {
@@ -527,12 +575,39 @@ const sourceOptions = computed<QSelectOption[]>(() => {
       value: 'meta',
     },
     {
-      label: t('field.source.options.custom.label'),
+      label: gt('internalFields.title'),
       description: t('field.source.options.custom.description'),
       value: 'custom',
     },
   ];
 });
+
+// Archived ones aren't offered, except to the column that has one.
+const internalFieldOptions = computed<QSelectOption[]>(() =>
+  (internalFields.value ?? [])
+    .map((field) => ({
+      archived: !!field.archivedAt,
+      label: to(field.label),
+      value: internalFieldPath(field),
+    }))
+    .filter(({ archived, value }) => !archived || value === data.field),
+);
+
+function createInternalField() {
+  quasar
+    .dialog({ component: InternalFieldEditDialog, componentProps: { event } })
+    .onOk((created: InternalFieldCreateData) => {
+      internalFieldStore
+        .createEntry(created)
+        .then((field) => {
+          data.field = internalFieldPath(field);
+          data.label = field.label;
+          data.align = field.type === 'CHECKBOX' ? 'center' : 'left';
+        })
+        // Reported by the store.
+        .catch(() => undefined);
+    });
+}
 
 const fieldOptions = computed<QSelectOption[]>(() => {
   if (data.source === 'computed') {
@@ -578,14 +653,11 @@ function fieldFilterFn(val: string, update: (a: () => void) => void) {
 }
 
 function updateFieldPath(): string {
-  if (!data.source || data.source === 'meta') {
+  if (!data.source || data.source === 'meta' || data.source === 'custom') {
     return data.field;
   }
 
-  const prefix =
-    data.source === 'custom' && data.renderAs === 'file_editor'
-      ? CUSTOM_FILES_FIELD_PREFIX
-      : FIELD_MAP[data.source];
+  const prefix = FIELD_MAP[data.source];
   if (
     !prefix ||
     data.field.length === 0 ||
@@ -600,7 +672,7 @@ function updateFieldPath(): string {
 const issueMessage = useTableTemplateIssueMessage();
 
 const issues = computed(() =>
-  checker.checkColumn({
+  getChecker().checkColumn({
     ...data,
     name: data.name ?? '',
     field: updateFieldPath(),
@@ -644,15 +716,15 @@ advanced:
 
 field:
   name:
-    label: 'Name'
+    label: 'Technical name'
     hint: 'A unique name to identify the column (some_name)'
     rules:
       no_spaces: 'Use underscores instead of spaces'
   label:
-    label: 'Label'
+    label: 'Heading'
     hint: ''
     rules:
-      required: 'Label must not be empty'
+      required: 'Heading must not be empty'
   source:
     label: 'Source'
     options:
@@ -666,14 +738,12 @@ field:
         label: 'Registration Info'
         description: 'General registration fields, e.g. status or room'
       custom:
-        label: 'Custom Field'
         description: 'Manually entered by staff, e.g. notes'
   field:
     label: 'Field'
     hint: 'Name of corresponding form field'
     rules:
       required: 'Field must not be empty'
-      no_dots: 'File field names must not contain dots'
     options:
       createdAt: 'Creation date'
       group: 'Group'
@@ -757,15 +827,15 @@ advanced:
 
 field:
   name:
-    label: 'Name'
+    label: 'Technischer Name'
     hint: 'Ein eindeutiger Name zur Identifizierung (some_name)'
     rules:
       no_spaces: 'Unterstriche statt Leerzeichen verwenden'
   label:
-    label: 'Label'
+    label: 'Überschrift'
     hint: ''
     rules:
-      required: 'Label darf nicht leer sein'
+      required: 'Überschrift darf nicht leer sein'
   source:
     label: 'Quelle'
     options:
@@ -779,14 +849,12 @@ field:
         label: 'Anmeldungsinfos'
         description: 'Allgemeine Felder, z. B. Status oder Raum'
       custom:
-        label: 'Benutzerdefiniertes Feld'
         description: 'Manuell vom Team eingetragen, z. B. Notizen'
   field:
     label: 'Feld'
     hint: 'Name des entsprechenden Formularfelds'
     rules:
       required: 'Feld darf nicht leer sein'
-      no_dots: 'Dateifeld-Namen dürfen keine Punkte enthalten'
     options:
       createdAt: 'Erstellungsdatum'
       group: 'Gruppe'
@@ -870,15 +938,15 @@ advanced:
 
 field:
   name:
-    label: 'Nom'
+    label: 'Nom technique'
     hint: 'Un nom unique pour identifier la colonne (some_name)'
     rules:
       no_spaces: "Utiliser des traits de soulignement au lieu d'espaces"
   label:
-    label: 'Libellé'
+    label: 'En-tête'
     hint: ''
     rules:
-      required: 'Le libellé ne doit pas être vide'
+      required: "L'en-tête ne doit pas être vide"
   source:
     label: 'Source'
     options:
@@ -892,14 +960,12 @@ field:
         label: 'Infos inscription'
         description: 'Champs généraux, ex. statut ou chambre'
       custom:
-        label: 'Champ personnalisé'
         description: "Saisi manuellement par l'équipe, ex. notes"
   field:
     label: 'Champ'
     hint: 'Nom du champ de formulaire correspondant'
     rules:
       required: 'Le champ ne doit pas être vide'
-      no_dots: 'Les noms de champs de fichier ne doivent pas contenir de points'
     options:
       createdAt: 'Date de création'
       group: 'Groupe'
@@ -983,15 +1049,15 @@ advanced:
 
 field:
   name:
-    label: 'Nazwa'
+    label: 'Nazwa techniczna'
     hint: 'Unikalna nazwa identyfikacyjna (np. some_name)'
     rules:
       no_spaces: 'Użyj podkreśleń zamiast spacji'
   label:
-    label: 'Etykieta'
+    label: 'Nagłówek'
     hint: ''
     rules:
-      required: 'Etykieta nie może być pusta'
+      required: 'Nagłówek nie może być pusty'
   source:
     label: 'Źródło'
     options:
@@ -1005,14 +1071,12 @@ field:
         label: 'Dane rejestracji'
         description: 'Ogólne pola, np. status lub pokój'
       custom:
-        label: 'Niestandardowe pole'
         description: 'Ręcznie wprowadzone przez personel, np. notatki'
   field:
     label: 'Pole'
     hint: 'Nazwa odpowiedniego pola formularza'
     rules:
       required: 'Pole nie może być puste'
-      no_dots: 'Nazwy pól plików nie mogą zawierać kropek'
     options:
       createdAt: 'Data utworzenia'
       group: 'Grupa'
@@ -1096,15 +1160,15 @@ advanced:
 
 field:
   name:
-    label: 'Název'
+    label: 'Technický název'
     hint: 'Jedinečný název pro identifikaci (např. some_name)'
     rules:
       no_spaces: 'Použijte podtržítka místo mezer'
   label:
-    label: 'Popisek'
+    label: 'Záhlaví'
     hint: ''
     rules:
-      required: 'Popisek nesmí být prázdný'
+      required: 'Záhlaví nesmí být prázdné'
   source:
     label: 'Zdroj'
     options:
@@ -1118,14 +1182,12 @@ field:
         label: 'Informace o registraci'
         description: 'Obecná pole, např. stav nebo pokoj'
       custom:
-        label: 'Vlastní pole'
         description: 'Ručně zadaná týmem, např. poznámky'
   field:
     label: 'Pole'
     hint: 'Název odpovídajícího pole ve formuláři'
     rules:
       required: 'Pole nesmí být prázdné'
-      no_dots: 'Názvy souborových polí nesmí obsahovat tečky'
     options:
       createdAt: 'Datum vytvoření'
       group: 'Skupina'

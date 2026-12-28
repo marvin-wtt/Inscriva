@@ -192,7 +192,12 @@
         v-else
         v-slot="{ Component }"
       >
-        <transition name="fade">
+        <!-- One page at a time: side by side, the new one starts below the old
+             and jumps up when that is gone, away from a click on it. -->
+        <transition
+          name="fade"
+          mode="out-in"
+        >
           <!-- Remounts the page when administrator access starts or ends. -->
           <slot
             :component="Component"

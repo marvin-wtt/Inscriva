@@ -79,6 +79,8 @@ import { useEventFilesStore } from '@/stores/event-files-store';
 import { useEventStatistics } from '@/composables/eventStatistics';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useFeeStore } from '@/stores/fee-store';
+import { useInternalFieldReviewStore } from '@/stores/internal-field-review-store';
+import { useInternalFieldStore } from '@/stores/internal-field-store';
 import {
   type FeeFilter,
   isOwing,
@@ -121,11 +123,14 @@ const {
 }>();
 
 const { t } = useI18n();
+const { t: gt } = useI18n({ useScope: 'global' });
 const router = useRouter();
 const eventDetailsStore = useEventDetailsStore();
 const eventFilesStore = useEventFilesStore();
 const financeStore = useFinanceStore();
 const feeStore = useFeeStore();
+const review = useInternalFieldReviewStore();
+void useInternalFieldStore().fetchData();
 const stats = useEventStatistics();
 const helper = useRegistrationHelper();
 const { can } = usePermissions();
@@ -232,6 +237,14 @@ const items = computed<AttentionItem[]>(() => {
       count: uncollectedContacts.value,
       icon: 'fact_check',
       route: 'management.event.settings.form',
+      shown: can('event.edit'),
+    },
+    {
+      key: 'internalFields',
+      label: gt('internalFields.review.hint'),
+      count: review.pendingCount,
+      icon: 'health_and_safety',
+      route: 'management.event.settings.internal-fields',
       shown: can('event.edit'),
     },
     {

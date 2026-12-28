@@ -1,5 +1,6 @@
 import { type Question, SurveyModel } from 'survey-core';
 import {
+  type InternalField,
   TABLE_COMPUTED_FIELDS,
   TABLE_META_FIELDS,
   type Registration,
@@ -15,6 +16,7 @@ import {
   storedValues,
 } from './fields.js';
 import { valuesAtPath } from './answerPaths.js';
+import { internalFieldPath, isInternalFieldPath } from './internalFields.js';
 
 /** `registrations` counts those that still hold the field or value. */
 export type TableTemplateIssue =
@@ -35,8 +37,6 @@ export type TableTemplateIssue =
 
 const FORM_PREFIX = 'data.';
 const COMPUTED_PREFIX = 'computedData.';
-// Staff-entered: the column itself defines the field.
-const FREE_PREFIXES = ['customData.', 'customFiles.'];
 
 // Everything a row has, beyond what the column picker offers.
 const ROW_FIELDS = [
@@ -66,8 +66,8 @@ function mappedValues(column: TableColumnTemplate): string[] {
 }
 
 /**
- * Finds table template references the event's form can't satisfy: fields it
- * doesn't store and icon-mapped values none of its choices store. Expressions
+ * Finds table template references the event can't satisfy: fields neither its
+ * form nor its internal fields have and icon-mapped values none of its choices store. Expressions
  * (`filter`, `showIf`, `hideIf`) aren't checked. With registrations given, an
  * issue counts those that still hold the field or value from an older form.
  */
@@ -76,15 +76,18 @@ export class TableTemplateReferenceChecker {
   private readonly questions: ReadonlyMap<string, readonly Question[]>;
   private readonly computedFields = pathSet(COMPUTED_FIELDS);
   private readonly rowFields = new Set<string>(ROW_FIELDS);
+  private readonly internalPaths: ReadonlySet<string>;
   private readonly usage = new Map<string, number>();
 
   constructor(
     form: object,
+    internalFields: readonly Pick<InternalField, 'key' | 'type'>[],
     private readonly registrations: readonly object[] = [],
   ) {
     const model = new SurveyModel(form);
     this.questions = fieldQuestions(model);
     this.formFields = storedPaths(model, this.questions);
+    this.internalPaths = new Set(internalFields.map(internalFieldPath));
   }
 
   check(template: Pick<TableTemplate, 'columns' | 'sortBy'>) {
@@ -107,7 +110,7 @@ export class TableTemplateReferenceChecker {
 
   checkColumn(column: TableColumnTemplate): TableTemplateIssue[] {
     const { name, field } = column;
-    if (!field || FREE_PREFIXES.some((prefix) => field.startsWith(prefix))) {
+    if (!field) {
       return [];
     }
 
@@ -140,6 +143,10 @@ export class TableTemplateReferenceChecker {
   }
 
   private knowsField(field: string): boolean {
+    if (isInternalFieldPath(field)) {
+      return this.internalPaths.has(field);
+    }
+
     const [known, path] = field.startsWith(FORM_PREFIX)
       ? [this.formFields, field.slice(FORM_PREFIX.length)]
       : field.startsWith(COMPUTED_PREFIX)

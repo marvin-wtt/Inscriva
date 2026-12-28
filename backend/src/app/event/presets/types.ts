@@ -1,3 +1,4 @@
+import type { InternalFieldSeed } from '#app/internalField/internal-field.service';
 import type { AppLocale } from '@inscriva/common/locales';
 import type {
   HideableNavigationItem,
@@ -25,9 +26,16 @@ export type PresetMessageTemplates = Record<
   PresetMessageTemplate
 >;
 
+/** A field the preset's tables show; the same labels as their columns. */
+export type PresetInternalField = Pick<
+  InternalFieldSeed,
+  'key' | 'label' | 'type'
+>;
+
 export interface EventPreset {
   form: Record<string, unknown>;
   tableTemplates: Record<string, unknown>[];
+  internalFields?: PresetInternalField[];
   messageTemplates: PresetMessageTemplates;
   themes: Record<string, unknown>;
   settings?: Partial<

@@ -81,6 +81,7 @@ function payload(): PrintTablesPayload {
     locale: 'en',
     timestamp: '2026-01-01T00:00:00Z',
     questions: [],
+    internalFields: [],
     registrations: [registration('Alice'), registration('Bob')],
     event: {
       id: 'event',

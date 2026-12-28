@@ -12,7 +12,13 @@ describe('ResultTableInteractive', () => {
 
   function mountShell(props: { loading: boolean; event?: EventDetails }) {
     return mount(ResultTableInteractive, {
-      props: { questions: [], registrations: [], templates: [], ...props },
+      props: {
+        questions: [],
+        registrations: [],
+        templates: [],
+        internalFields: [],
+        ...props,
+      },
       attrs: { class: 'absolute fit' },
       global: {
         stubs: {

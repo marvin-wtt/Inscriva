@@ -201,6 +201,25 @@
             </div>
           </section>
 
+          <section
+            v-if="event && internalSections.length > 0"
+            class="area-wide"
+            data-test="registration-internal-fields"
+          >
+            <template
+              v-for="section in internalSections"
+              :key="section.title"
+            >
+              <div class="section-title">{{ section.title }}</div>
+              <registration-template-card
+                class="internal-card"
+                :registration
+                :template="section.template"
+                :event
+              />
+            </template>
+          </section>
+
           <!-- Wide: one column beside contact. Narrow: its children join the
                grid, and history moves to the end. -->
           <div class="area-side side-column">
@@ -471,6 +490,8 @@ import FilterChip from '@/components/common/FilterChip.vue';
 import ResponsiveMenu from '@/components/common/ResponsiveMenu.vue';
 import HorizontalScroller from '@/components/common/HorizontalScroller.vue';
 import RegistrationTemplateCard from '@/components/event/table/RegistrationTemplateCard.vue';
+import { hasInternalValue } from '@inscriva/common/form';
+import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { useTemplateStore } from '@/stores/template-store';
 import { useTableSettings } from '@/composables/tableSettings';
 import { eventPhaseOf } from '@/composables/eventPhase';
@@ -488,6 +509,7 @@ const quasar = useQuasar();
 const sheet = computed<boolean>(() => quasar.screen.lt.sm);
 // eslint-disable-next-line @typescript-eslint/unbound-method
 const { t, te, d, locale } = useI18n();
+const { t: gt } = useI18n({ useScope: 'global' });
 const { to } = useObjectTranslation();
 const registrationHelper = useRegistrationHelper();
 const { dialogRef, onDialogHide, onDialogCancel } = useDialogPluginComponent();
@@ -527,13 +549,21 @@ void templateStore.fetchData();
 // Read only: the registrations table writes the table settings.
 const { settings: tableSettings } = useTableSettings();
 
-const { visibleTemplates, findTemplate } = useTableTemplateList({
-  questions: computed(() => formQuestionColumns(event.value?.form)),
-  templates: computed(() => storedTemplates.value ?? []),
-  event,
-  phase: computed(() => (event.value ? eventPhaseOf(event.value) : undefined)),
-  showPlainTemplate: toRef(() => tableSettings.showPlainTemplate),
-});
+const internalFieldStore = useInternalFieldStore();
+const { data: internalFields } = storeToRefs(internalFieldStore);
+void internalFieldStore.fetchData();
+
+const { visibleTemplates, findTemplate, internalFieldsTemplate } =
+  useTableTemplateList({
+    questions: computed(() => formQuestionColumns(event.value?.form)),
+    templates: computed(() => storedTemplates.value ?? []),
+    internalFields: computed(() => internalFields.value ?? []),
+    event,
+    phase: computed(() =>
+      event.value ? eventPhaseOf(event.value) : undefined,
+    ),
+    showPlainTemplate: toRef(() => tableSettings.showPlainTemplate),
+  });
 
 // Only the tables the registration appears in. The one it was opened from
 // stays even when hidden (a dashboard link, the plain table turned off), as in
@@ -765,9 +795,40 @@ const isBilingual = computed<boolean>(
   () => !!registration.value && languageSkills.bilingual(registration.value),
 );
 
+// All of them, also those in no list; archived ones only where something was
+// entered, read-only.
+const internalSections = computed<
+  { title: string; template: CTableTemplate }[]
+>(() => {
+  const value = registration.value;
+  if (!value) {
+    return [];
+  }
+  const fields = internalFields.value ?? [];
+
+  return [
+    {
+      title: gt('internalFields.title'),
+      fields: fields.filter((field) => !field.archivedAt),
+    },
+    {
+      title: gt('internalFields.archived'),
+      fields: fields.filter(
+        (field) => field.archivedAt && hasInternalValue(field, value),
+      ),
+    },
+  ]
+    .filter(({ fields }) => fields.length > 0)
+    .map(({ title, fields }) => ({
+      title,
+      template: internalFieldsTemplate(fields),
+    }));
+});
+
 const hasDetails = computed<boolean>(
   () =>
     personalRows.value.length > 0 ||
+    internalSections.value.length > 0 ||
     languages.value.length > 0 ||
     !!emails.value?.length ||
     phoneNumbers.value.length > 0 ||
@@ -1148,6 +1209,11 @@ empty: 'Pro tuto registraci nejsou k dispozici žádné podrobnosti'
   grid-auto-flow: row dense;
   align-items: start;
   gap: 20px;
+}
+
+/* The body brings the padding. */
+.details-grid .internal-card {
+  padding: 0;
 }
 
 .side-column {

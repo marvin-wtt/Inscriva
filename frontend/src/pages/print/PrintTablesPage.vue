@@ -65,6 +65,7 @@
             :questions="payload.questions"
             :registrations="payload.registrations"
             :event="payload.event"
+            :internal-fields="payload.internalFields"
             :groups="payload.groups"
             :template
           />

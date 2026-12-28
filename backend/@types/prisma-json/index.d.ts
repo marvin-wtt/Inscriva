@@ -13,6 +13,9 @@ declare global {
 
     type LanguageSkills = import('@inscriva/common/entities').LanguageSkills;
 
+    type InternalFieldOptions =
+      import('@inscriva/common/entities').InternalFieldOption[];
+
     type PrivacyNoticeContent =
       import('@inscriva/common/privacy').PrivacyNoticeContent;
     type PrivacyNoticeAddendum =

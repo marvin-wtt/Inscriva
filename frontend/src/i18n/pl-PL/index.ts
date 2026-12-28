@@ -3,6 +3,7 @@ import audit from './audit';
 import privacy from './privacy';
 import messageTemplates from './messageTemplates';
 import tableTemplates from './tableTemplates';
+import internalFields from './internalFields';
 import tasks from './tasks';
 import finance from './finance';
 
@@ -14,6 +15,7 @@ export default {
   privacy,
   messageTemplates,
   tableTemplates,
+  internalFields,
   tasks,
   finance,
   eventArchive: {

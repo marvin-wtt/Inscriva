@@ -11,6 +11,7 @@
     :questions
     :registrations
     :templates
+    :internal-fields
     :event
     @export="(selection) => emit('export', selection)"
   />
@@ -19,6 +20,7 @@
 <script lang="ts" setup>
 import type {
   EventDetails,
+  InternalField,
   TableTemplate,
   TableColumnTemplate,
   Registration,
@@ -32,13 +34,15 @@ import type { PrintTablesSelection } from '@/components/event/table/PrintTablesP
 // resolves the selected template and sort once, at setup — so it is mounted
 // only once its data is complete, never fed placeholders while loading. Keep
 // data-derived state out of this shell.
-const { questions, registrations, templates, event, loading } = defineProps<{
-  questions: TableColumnTemplate[];
-  registrations: Registration[];
-  templates: TableTemplate[];
-  event?: EventDetails | undefined;
-  loading?: boolean;
-}>();
+const { questions, registrations, templates, internalFields, event, loading } =
+  defineProps<{
+    questions: TableColumnTemplate[];
+    registrations: Registration[];
+    templates: TableTemplate[];
+    internalFields: InternalField[];
+    event?: EventDetails | undefined;
+    loading?: boolean;
+  }>();
 
 const emit = defineEmits<{
   (e: 'export', selection: PrintTablesSelection): void;
