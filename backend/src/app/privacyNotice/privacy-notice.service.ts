@@ -442,7 +442,10 @@ export class PrivacyNoticeService extends BaseService {
           },
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        retryOnConflict: true,
+      },
     );
   }
 

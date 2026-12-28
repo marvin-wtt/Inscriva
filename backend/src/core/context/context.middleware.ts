@@ -7,7 +7,7 @@ import {
 } from '#core/context/requestContext';
 import { ulid } from '#utils/ulid';
 
-export const REQUEST_ID_HEADER = 'X-Request-Id';
+const REQUEST_ID_HEADER = 'X-Request-Id';
 
 // A proxy's id is adopted so its access log and ours correlate. Restricted to
 // a token-like shape: the value lands in every log line and a response header.

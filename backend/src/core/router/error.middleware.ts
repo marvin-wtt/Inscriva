@@ -4,6 +4,10 @@ import httpStatus from 'http-status';
 import config from '#config/index';
 import logger from '#core/logger';
 import ApiError from '#core/router/ApiError';
+import {
+  isRejectedByData,
+  isTransientDatabaseError,
+} from '#core/database/errors';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -19,23 +23,29 @@ const statusToString = (statusCode: number): string => {
 const getCode = (err: unknown): string | undefined =>
   isObject(err) && typeof err.code === 'string' ? err.code : undefined;
 
-// Known-request codes for a missing table/column — a missing migration or a
-// schema drift, never anything the client did.
-const SCHEMA_MISMATCH_CODES = new Set(['P2021', 'P2022']);
-
 // Prisma failures that indicate a bug or infrastructure problem rather than a
-// faulty request. Their details must not leak to the client.
+// faulty request. Their details must not leak to the client. A known code counts
+// too unless it names something the request can cause.
 const isInternalPrismaError = (err: unknown): boolean =>
   err instanceof Prisma.PrismaClientUnknownRequestError ||
   err instanceof Prisma.PrismaClientValidationError ||
   err instanceof Prisma.PrismaClientRustPanicError ||
   err instanceof Prisma.PrismaClientInitializationError ||
   (err instanceof Prisma.PrismaClientKnownRequestError &&
-    SCHEMA_MISMATCH_CODES.has(err.code));
+    !isRejectedByData(err));
 
 const toApiError = (err: unknown): ApiError => {
   if (err instanceof ApiError) {
     return err;
+  }
+
+  // Before the internal errors, so the client learns that a retry can help.
+  if (isTransientDatabaseError(err)) {
+    return new ApiError(
+      httpStatus.SERVICE_UNAVAILABLE,
+      statusToString(httpStatus.SERVICE_UNAVAILABLE),
+      { cause: err },
+    );
   }
 
   if (isInternalPrismaError(err)) {

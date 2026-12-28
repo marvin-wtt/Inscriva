@@ -22,6 +22,9 @@ stages (plus stage 1, which everything depends on). Otherwise run all of them.
 4. **Lint** — `npm run lint --workspaces --if-present`.
    (The frontend's `lint` includes `i18n:check`, which gates locale completeness.)
 
+   Then `npm run knip` for unused files, exports and dependencies. It needs the
+   generated Prisma client (`npx prisma generate` in `backend/`).
+
 5. **Format** — `npm run format:check --workspaces --if-present`.
    On failure, run `npm run format --workspaces --if-present` rather than
    hand-editing whitespace, then re-check.

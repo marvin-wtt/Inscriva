@@ -44,14 +44,14 @@ export interface LanguageLevelSegment {
 }
 
 /** How many answered each level for a language, weakest first. */
-export interface LanguageLevels {
+interface LanguageLevels {
   language: string;
   name: string;
   segments: LanguageLevelSegment[];
 }
 
 /** A language's levels, once per group. */
-export interface LanguageLevelsByGroup {
+interface LanguageLevelsByGroup {
   language: string;
   name: string;
   /** Everyone answering, for the language's heading. */
