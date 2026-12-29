@@ -4,10 +4,11 @@ Status: proposed, 2026-12-28. Based on `main` at `328f3994c` (after v1.12.0).
 
 ## Decisions
 
-1. **Two projects, in this order: PostgreSQL on Prisma 7, then Prisma 8.** Prisma 8 is
-   generally available for PostgreSQL only; MariaDB is Early Access. Prisma 7 is supported until
-   2028-06-22, so nothing forces both into one release, and a cutover that changes only the
-   database is easier to check and to undo.
+1. **PostgreSQL first, then Prisma 8, both released together as 2.0.** Each is its own PR into `v2`, so
+   PostgreSQL is tested on Prisma 7 before the queries change. One release means one break for every
+   install, and no install ever runs PostgreSQL on Prisma 7, so there is no migration history to hand
+   over. The price: a fault after the cutover can come from either change, and `main` must stay quiet
+   meanwhile, as each query changed there is rewritten by hand for `v2`.
 2. **Reuse `refactor/postgresql`, on a new branch from `main`.** Squash-merge it instead of
    continuing on it or rewriting it.
 3. **Regenerate its init migration and schema** from today's `main`. Those two are out of date.
@@ -105,14 +106,9 @@ seeded data from `main`: all 59 tables, dry run and import.
 - [ ] **Full import of a restored production backup**, timed, then a check of events,
       registrations, finances and files. This is the gate for merging
 
-### A6. Cutover
+### A6. Merge
 
-1. Release a last MariaDB version from `main`, deploy it, and hold migrations from then on
-2. Merge as a breaking change (2.0.0). The image contains the importer
-3. Stop the app, back up, migrate the empty PostgreSQL database, dry run, import, start
-4. Rollback: point `DATABASE_URL` and `TAG` back at MariaDB. Anything written since is lost, so
-   check thoroughly before reopening
-5. Two to four weeks later: remove `mariadb`, the importer and `db:import-mysql`, and delete the old database
+Merge into `v2` once A5 is done. The cutover follows part B, see [Release](#release-20).
 
 ## Part B: Prisma 8
 
@@ -127,10 +123,8 @@ and the `P2002` codes no longer exist.
 
 ### What stands in the way
 
-- **Shared transactions.** Prisma 7 and 8 can run side by side on one database, but through
-  separate clients. `transactional()` lets every service join the caller's open transaction, and 38
-  files open one. A service on Prisma 8 cannot join a Prisma 7 transaction, so services that share
-  one must move together. That rules out going purely module by module.
+- **Shared transactions.** Prisma 7 and 8 use separate clients, and `transactional()` lets every service
+  join the caller's open transaction; 38 files open one. That rules out going module by module.
 - **Typed JSON** needs a small extension of our own. The 36 `/// ![…]` annotations are comments that
   `prisma-json-types-generator` patches into the generated client, which Prisma 8 no longer has. See
   [Typed JSON](#typed-json).
@@ -167,26 +161,33 @@ interface to keep changing.
 
 ### Steps
 
-- [ ] **B1. Spike, then decide.** Set up both versions (`prisma7` next to `prisma`) and port one module
-      that shares no transactions. If the first two have no clean answer, stay on Prisma 7 and look
-      again in a few months. Settle, in this order:
-  - a transaction shared by both clients
-  - the typed JSON extension, within about a day, on one `Translatable` and one `PerGroup<number>`
-    column: create, read, `include`, and an empty migration diff against the existing `jsonb`
-  - query metrics through middleware
-- [ ] **B2. Prepare on Prisma 7**: list which services share transactions, and hide row and
-      `Prisma.*Include` types from code outside the services
-- [ ] **B3. Port** group by group: independent modules, then newsletters and organizations, then
-      registrations, files and finances together, and the queue
-- [ ] **B4. Hand over migrations** (`prisma db sign` on every database), once no more Prisma 7
-      migrations are planned
-- [ ] **Rename `backend/prisma` to `backend/database`**, together with B4: the folder also holds
-      seeders, factories and scripts, and Prisma 8 moves the config and migrations anyway. Update
-      the package scripts, `knip.json`, the migration guard hook, skills, docs and test imports. If
-      Prisma 8 is postponed after B1, do it as its own PR after the PostgreSQL cutover
-- [ ] **B5. Remove Prisma 7**, its adapter and `prisma-json-types-generator`
+Everything on one branch from `v2`, merged as one PR. No side-by-side phase: the two clients can't
+share a transaction.
+
+- [ ] **B1. Port one small module first**, with a `Translatable` column, a transaction, query metrics and
+      its tests. Settle the typed JSON extension here. If it goes badly, stop: 2.0 ships on Prisma 7
+- [ ] **B2. Settle the schema**: value objects, native lists and `jsonb` can still change freely, since
+      the importer fills a new database
+- [ ] **B3. Port** the other modules, the queue, seeders, factories and tests
+- [ ] **B4. New first migration** in Prisma 8's format, replacing the Prisma 7 ones. Carry over what the
+      schema doesn't show: the name collations. Redesign `runner.ts` and the `prisma-migration` skill
+- [ ] **B5. Port the importer**, which uses the Prisma client and reads the target's columns
+- [ ] **B6. Rename `backend/prisma` to `backend/database`**: the folder also holds seeders, factories and
+      scripts, and Prisma 8 moves the config and migrations anyway. Update the package scripts,
+      `knip.json`, the migration guard hook, skills, docs and test imports
+- [ ] **B7. Remove Prisma 7**, its adapter and `prisma-json-types-generator`
+- [ ] **B8. Repeat A5**, the production import above all: queries, schema and importer all changed
 
 Until B1, keep `prisma` on `^7`: `latest` on npm is now 8.
+
+## Release 2.0
+
+1. Hold migrations on `main` from the last MariaDB release on (v1.13.0); a new one changes the importer's pin
+2. Merge `v2` as a breaking change. The image contains the importer
+3. Stop the app, back up, migrate the empty PostgreSQL database, dry run, import, start
+4. Rollback: point `DATABASE_URL` and `TAG` back at MariaDB. Anything written since is lost, so
+   check thoroughly before reopening
+5. Two to four weeks later: remove `mariadb`, the importer and `db:import-mysql`, and delete the old database
 
 ## What was checked
 
