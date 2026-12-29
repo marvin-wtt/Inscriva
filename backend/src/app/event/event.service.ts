@@ -642,12 +642,12 @@ export class EventService extends BaseService {
   }
 
   async deleteEventById(id: string) {
-    // Retried: a registration or expense taking its number holds the finance row
-    // and waits for the event, while the cascade waits for the finance row.
     await this.transaction(
       async (tx) => {
-        // First, so no payment or expense can be added while they are deleted.
-        await this.lockForUpdate(id);
+        // The finance row, before the event: registrations and finance records
+        // need both, and most take this one first. Locking the event first
+        // would deadlock with them. Holding it also keeps new ones out.
+        await tx.$queryRaw`SELECT event_id FROM event_finances WHERE event_id = ${id} FOR UPDATE`;
 
         // Funds go with the event, but refuse to while records name them; the
         // cascades run in no order to rely on, so those records go first.
