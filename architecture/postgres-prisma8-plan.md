@@ -55,7 +55,7 @@ The branch has never seen this code, and most of it merges without a conflict:
 
 Then audit three things that fail silently:
 
-- [ ] **Case**: MariaDB compared and sorted all text ignoring case. Check every `@unique` text
+- [x] **Case**: MariaDB compared and sorted all text ignoring case. Check every `@unique` text
       column, `contains` filter and `orderBy` on names, not only emails
 - [x] **Nulls**: PostgreSQL sorts them last ascending; check each `orderBy` on a nullable column
 - [x] **Failed statements**: PostgreSQL aborts the whole transaction, so a unique violation
@@ -65,14 +65,14 @@ Then audit three things that fail silently:
 
 Every transaction was read against the ways PostgreSQL differs from MariaDB:
 
-| Difference                                 | Outcome                                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------------------ |
-| Reads don't lock without `Serializable`    | Proof files are locked explicitly while a registration copies them             |
-| No gap locks: a waiting delete misses rows | Event deletion locks the event first; replaced lists accept it, see below      |
-| A waiting update misses rows, too          | A finished upload locks the file before it marks the copies                    |
-| Foreign keys take `KEY SHARE`              | Conflicts with `FOR UPDATE` as needed: purge and registration exclude another  |
-| Each statement has its own snapshot        | Capacity, counters and one-time tokens decide under a row lock or in one write |
-| An error aborts the transaction            | No unique or foreign key error is caught inside one                            |
+| Difference                                 | Outcome                                                                         |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| Reads don't lock without `Serializable`    | Proof files are locked explicitly while a registration copies them              |
+| No gap locks: a waiting delete misses rows | Event deletion locks the finance row first; replaced lists accept it, see below |
+| A waiting update misses rows, too          | A finished upload locks the file before it marks the copies                     |
+| Foreign keys take `KEY SHARE`              | Conflicts with `FOR UPDATE` as needed: purge and registration exclude another   |
+| Each statement has its own snapshot        | Capacity, counters and one-time tokens decide under a row lock or in one write  |
+| An error aborts the transaction            | No unique or foreign key error is caught inside one                             |
 
 Accepted: two saves of one list within milliseconds (chore members, roommate preferences, attached
 files, recovery codes) can keep both lists. That is visible and easy to correct, and a lock would
@@ -86,7 +86,7 @@ event, the last two admins of an organization, or archive its last two funds.
 Pinned to v1.13.0, assuming that is the release that ships the migrations on `main`. Tested with
 seeded data from `main`: all 59 tables, dry run and import.
 
-- [ ] Pin it to the last MariaDB release: its last schema migration and all its data migrations.
+- [x] Pin it to the last MariaDB release: its last schema migration and all its data migrations.
       Do this last, since any migration merged to `main` meanwhile changes the pin
 - [x] Recheck the list of email columns against the new tables
 - [ ] Check in the source: zero dates and `\u0000` in JSON, which PostgreSQL refuses
@@ -100,8 +100,8 @@ seeded data from `main`: all 59 tables, dry run and import.
 ### A5. Verify
 
 - [ ] Build, typecheck, lint, unit tests; integration and E2E in CI
-- [ ] `prisma migrate diff` from migrations to schema is empty
-- [ ] Concurrent registrations for the last free place, and two workers polling the queue
+- [x] `prisma migrate diff` from migrations to schema is empty
+- [x] Concurrent registrations for the last free place, and two workers polling the queue
 - [ ] **Full import of a restored production backup**, timed, then a check of events,
       registrations, finances and files. This is the gate for merging
 
@@ -131,8 +131,9 @@ and the `P2002` codes no longer exist.
   separate clients. `transactional()` lets every service join the caller's open transaction, and 38
   files open one. A service on Prisma 8 cannot join a Prisma 7 transaction, so services that share
   one must move together. That rules out going purely module by module.
-- **Typed JSON.** The 36 `/// ![…]` annotations are lost: the emitted contract does not contain
-  them, and the docs describe no replacement. Without one, JSON reads need casts or parsing.
+- **Typed JSON** needs a small extension of our own. The 36 `/// ![…]` annotations are comments that
+  `prisma-json-types-generator` patches into the generated client, which Prisma 8 no longer has. See
+  [Typed JSON](#typed-json).
 - **Parallel queries in a transaction** are refused while a multi-statement write runs. `FileService` and
   `PayoutService` use `Promise.all` on a transaction.
 - **No filters inside JSON, nor list filters**: event countries and the audit log's `subjectId` become
@@ -145,12 +146,34 @@ and the `P2002` codes no longer exist.
 - **Data migrations**: Prisma 8 has its own migration format, so `runner.ts` and the
   `prisma-migration` skill need a new design.
 
+### Typed JSON
+
+Prisma 8 types JSON natively only through value objects (`type X { … }`): a fixed set of keys, with a
+CHECK that refuses any other. That rules out `Translatable`, `PerGroup<T>` and
+`Record<string, unknown>`, which are 27 of the 36 annotations. The five arrays could become native
+lists; the other four may fit in part.
+
+**Preferred: our own extension**, a folder in `backend/`, not a published package. It keeps the
+columns `jsonb`, the schema in PSL and the `PrismaJson` namespace, and types at compile time only, as
+today: `typed.Json("PrismaJson.Translatable")`. The cost is upkeep, since Prisma expects the extension
+interface to keep changing.
+
+| Alternative                             | Why not                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `prisma-orm-extension-typed-json` (MIT) | Does exactly this, but is pinned to `8.0.0-rc.5`. Use it if it has caught up, else start from its code |
+| `@prisma/orm-extension-arktype-json`    | Needs a TypeScript contract, which has no value objects on PostgreSQL; one bad row fails the query     |
+| `hstore`                                | Flat text maps only, values are `string \| null`, and every install must enable it                     |
+| Casts in the services                   | A wrong cast goes unnoticed                                                                            |
+
 ### Steps
 
 - [ ] **B1. Spike, then decide.** Set up both versions (`prisma7` next to `prisma`) and port one module
-      that shares no transactions. Settle typed JSON, a transaction shared by both clients, and
-      query metrics through middleware. If the first two have no clean answer, stay on Prisma 7
-      and look again in a few months
+      that shares no transactions. If the first two have no clean answer, stay on Prisma 7 and look
+      again in a few months. Settle, in this order:
+  - a transaction shared by both clients
+  - the typed JSON extension, within about a day, on one `Translatable` and one `PerGroup<number>`
+    column: create, read, `include`, and an empty migration diff against the existing `jsonb`
+  - query metrics through middleware
 - [ ] **B2. Prepare on Prisma 7**: list which services share transactions, and hide row and
       `Prisma.*Include` types from code outside the services
 - [ ] **B3. Port** group by group: independent modules, then newsletters and organizations, then
@@ -175,4 +198,7 @@ Until B1, keep `prisma` on `^7`: `latest` on npm is now 8.
 Sources: [release status](https://www.prisma.io/docs/orm/release-status),
 [coming from Prisma 7](https://www.prisma.io/docs/orm/coming-from-prisma-orm-7),
 [side-by-side guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql-incremental),
-[transactions](https://www.prisma.io/docs/orm/fundamentals/transactions)
+[transactions](https://www.prisma.io/docs/orm/fundamentals/transactions),
+[value objects](https://www.prisma.io/docs/orm/contract-authoring/psl-syntax#value-objects),
+[arktype-json](https://www.prisma.io/docs/orm/extensions/arktype-json),
+[typed-json](https://github.com/omar-dulaimi/prisma-orm-extension-typed-json)
