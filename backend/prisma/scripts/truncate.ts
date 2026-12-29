@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import type { PrismaClient } from '#generated/prisma/client.js';
+import { isTransactionConflict } from '#core/database/errors';
 import prisma from '../client.js';
 
 type RawClient = Pick<PrismaClient, '$queryRaw' | '$executeRawUnsafe'>;
@@ -30,7 +31,7 @@ async function tableList(client: RawClient): Promise<string> {
 /**
  * Empties every table in one TRUNCATE, which satisfies the foreign keys. A
  * running app can hold the same tables in another order (e.g. a queue poll),
- * so a deadlock (P2034) is retried rather than failing the reset.
+ * so a deadlock is retried rather than failing the reset.
  */
 export async function truncateTables(client: RawClient): Promise<void> {
   const tables = await tableList(client);
@@ -41,8 +42,7 @@ export async function truncateTables(client: RawClient): Promise<void> {
       await client.$executeRawUnsafe(`TRUNCATE TABLE ${tables} RESTRICT`);
       return;
     } catch (error) {
-      const code = (error as { code?: unknown }).code;
-      if (code !== 'P2034' || attempt >= 5) throw error;
+      if (!isTransactionConflict(error) || attempt >= 5) throw error;
       await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
     }
   }

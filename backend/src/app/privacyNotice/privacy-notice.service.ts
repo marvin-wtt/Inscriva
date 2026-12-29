@@ -419,13 +419,17 @@ export class PrivacyNoticeService extends BaseService {
     scopeId: string,
     content: PrivacyNoticeContent | PrivacyNoticeAddendum,
   ): Promise<PrivacyNoticeVersion> {
-    // Locked per notice: the version number is derived from the read, and
-    // `@@unique([scope, scopeId, version])` turns two concurrent publishes into
-    // a P2002 the author sees as a 500 — with no draft on the server to retry
-    // from. Serializable would fail the second publish instead of queueing it.
+    // Under a lock on the row the notice belongs to: the version number is
+    // derived from the read, and `@@unique([scope, scopeId, version])` turns two
+    // concurrent publishes into a P2002 the author sees as an error — with no
+    // draft on the server to retry from. Serializable would fail the second
+    // publish instead of queueing it.
     return this.transaction(async (tx) => {
-      const lockKey = `privacy-notice:${scope}:${scopeId}`;
-      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${lockKey}))`;
+      if (scope === 'EVENT') {
+        await tx.$queryRaw`SELECT id FROM events WHERE id = ${scopeId} FOR UPDATE`;
+      } else {
+        await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${scopeId} FOR UPDATE`;
+      }
       const latest = await this.latestVersion(scope, scopeId, tx);
 
       // jsonb reorders keys, so compare structurally; the round trip drops

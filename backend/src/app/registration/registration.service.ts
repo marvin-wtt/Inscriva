@@ -682,28 +682,31 @@ export class RegistrationService extends BaseService {
     });
   }
 
-  /**
-   * How many registrations of the event hold a value for the field, or that
-   * option of it.
-   */
-  async countInternalValues(
-    field: InternalFieldRow,
-    option?: string,
-  ): Promise<number> {
+  /** Whether any registration of the event holds a value or file for the field. */
+  async holdsInternalValues(field: InternalFieldRow): Promise<boolean> {
     if (field.type === 'FILE') {
-      return this.db.file.count({ where: internalFilesWhere(field) });
+      const files = await this.db.file.count({
+        where: internalFilesWhere(field),
+      });
+      return files > 0;
     }
 
-    const holds =
-      option === undefined
-        ? Prisma.sql`custom_data ? ${field.key}`
-        : // Matches the option alone and in a list.
-          Prisma.sql`custom_data -> ${field.key}::text @> to_jsonb(${option}::text)`;
-    const [{ count }] = await this.db.$queryRaw<[{ count: bigint }]>`
-      SELECT COUNT(*) AS count FROM registrations
-      WHERE event_id = ${field.eventId} AND ${holds}`;
+    return (await this.internalValues(field)).length > 0;
+  }
 
-    return Number(count);
+  /** The values the event's registrations hold for the field. */
+  async internalValues({
+    eventId,
+    key,
+  }: Pick<InternalFieldRow, 'eventId' | 'key'>): Promise<unknown[]> {
+    const registrations = await this.db.registration.findMany({
+      where: { eventId, customData: { not: Prisma.DbNull } },
+      select: { customData: true },
+    });
+
+    return registrations
+      .map(({ customData }) => customData?.[key])
+      .filter((value) => value !== undefined);
   }
 
   /**

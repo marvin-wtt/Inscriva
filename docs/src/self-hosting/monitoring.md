@@ -31,14 +31,14 @@ recreate the containers):
 ## Health check
 
 `GET /api/v1/health` answers `200` when the app can serve and `503` when the
-database or a queue store can't be reached within three seconds. The image's
+database can't be reached within three seconds. The image's
 `HEALTHCHECK` and uptime monitors use it. It is public, so it says only that:
 
 ```json
-{ "status": "ok", "checks": { "database": "ok", "queues": "ok" } }
+{ "status": "ok", "checks": { "database": "ok" } }
 ```
 
-Which queue failed, job counts and memory are in the metrics below.
+Job counts and memory are in the metrics below.
 
 ## Metrics
 

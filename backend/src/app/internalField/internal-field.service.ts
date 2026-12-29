@@ -59,8 +59,6 @@ export class InternalFieldService extends BaseService {
 
   async createField(eventId: string, data: InternalFieldCreateData) {
     return this.transaction(async (tx) => {
-      // Two fields of one name created at once must not get the same key.
-      await tx.$queryRaw`SELECT id FROM events WHERE id = ${eventId} FOR UPDATE`;
       const existing = await tx.internalField.findMany({
         where: { eventId },
         select: { key: true },
@@ -186,7 +184,7 @@ export class InternalFieldService extends BaseService {
   }
 
   private async assertUnused(field: InternalField, consequence: string) {
-    if ((await this.registrationService.countInternalValues(field)) > 0) {
+    if (await this.registrationService.holdsInternalValues(field)) {
       throw conflict(
         'INTERNAL_FIELD_IN_USE',
         `Registrations hold values of this field: ${consequence}.`,
@@ -200,16 +198,23 @@ export class InternalFieldService extends BaseService {
     next: InternalFieldOptionData[],
   ) {
     const kept = new Set(next.map(({ value }) => value));
-    for (const { value } of field.options ?? []) {
-      if (
-        !kept.has(value) &&
-        (await this.registrationService.countInternalValues(field, value)) > 0
-      ) {
-        throw conflict(
-          'INTERNAL_FIELD_OPTION_IN_USE',
-          `Registrations hold the option "${value}", so it cannot be removed.`,
-        );
-      }
+    const removed = (field.options ?? []).filter(
+      ({ value }) => !kept.has(value),
+    );
+    if (removed.length === 0) {
+      return;
+    }
+
+    // One option, or a list of them.
+    const used = new Set(
+      (await this.registrationService.internalValues(field)).flat(),
+    );
+    const inUse = removed.find(({ value }) => used.has(value));
+    if (inUse) {
+      throw conflict(
+        'INTERNAL_FIELD_OPTION_IN_USE',
+        `Registrations hold the option "${inUse.value}", so it cannot be removed.`,
+      );
     }
   }
 }

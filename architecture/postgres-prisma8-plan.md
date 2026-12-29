@@ -135,7 +135,10 @@ and the `P2002` codes no longer exist.
   them, and the docs describe no replacement. Without one, JSON reads need casts or parsing.
 - **Parallel queries in a transaction** are refused while a multi-statement write runs. `FileService` and
   `PayoutService` use `Promise.all` on a transaction.
-- **No filters inside JSON**: event countries and the audit log's `subjectId` become raw SQL.
+- **No filters inside JSON, nor list filters**: event countries and the audit log's `subjectId` become
+  raw SQL. The event name search, clearing an internal field and the connection checks stay raw.
+- **Row locks are built in**: the 13 raw `FOR UPDATE` / `FOR SHARE` queries become `forUpdate()` and
+  `forShare()`. They can't be combined with `include()`: lock first, then read.
 - **`@db.Date` reads as a string**: `dateOfBirth` and the date of one other model.
 - **Error codes** become SQLSTATE; `errors.ts` already holds most of that, so move the remaining
   direct `P20xx` checks there during part A.
