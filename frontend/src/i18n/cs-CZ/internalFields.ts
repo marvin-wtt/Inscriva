@@ -39,11 +39,6 @@ export default {
     clear: 'Vymazat',
     privacy: 'Nastavení ochrany údajů',
   },
-  review: {
-    hint: 'Zkontroluj, zda interní pole neobsahují citlivé údaje',
-    text: 'Obsahuje některé z těchto polí zdravotní nebo jiné citlivé údaje? Uprav ho a zaškrtni „Obsahuje citlivé údaje“.',
-    done: 'Zkontrolováno',
-  },
   form: {
     newTitle: 'Nové interní pole',
     editTitle: 'Upravit interní pole',

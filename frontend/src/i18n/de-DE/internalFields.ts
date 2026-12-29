@@ -38,11 +38,6 @@ export default {
     clear: 'Leeren',
     privacy: 'Datenschutz-Einstellungen',
   },
-  review: {
-    hint: 'Prüfe die internen Felder auf sensible Daten',
-    text: 'Enthält eines dieser Felder Gesundheitsangaben oder andere sensible Daten? Bearbeite es und setze den Haken bei „Enthält sensible Daten“.',
-    done: 'Geprüft',
-  },
   form: {
     newTitle: 'Neues internes Feld',
     editTitle: 'Internes Feld bearbeiten',
