@@ -29,8 +29,6 @@
     "deny": [
       "Read(./backend/.env)",
       "Read(./backend/.env.dev)",
-      "Read(./backend/.env.e2e)",
-      "Read(./backend/.env.test)",
       "Read(./frontend/.env)"
     ]
   },
