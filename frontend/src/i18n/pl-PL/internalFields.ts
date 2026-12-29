@@ -39,11 +39,6 @@ export default {
     clear: 'Wyczyść',
     privacy: 'Ustawienia prywatności',
   },
-  review: {
-    hint: 'Sprawdź, czy pola wewnętrzne zawierają dane wrażliwe',
-    text: 'Czy któreś z tych pól zawiera dane o zdrowiu lub inne dane wrażliwe? Edytuj je i zaznacz „Zawiera dane wrażliwe”.',
-    done: 'Sprawdzone',
-  },
   form: {
     newTitle: 'Nowe pole wewnętrzne',
     editTitle: 'Edytuj pole wewnętrzne',

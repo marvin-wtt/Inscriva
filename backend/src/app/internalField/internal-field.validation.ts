@@ -6,7 +6,6 @@ import {
   type InternalFieldUpdateData,
 } from '@inscriva/common/entities';
 import { SPECIAL_CATEGORY_DATA_KEYS } from '@inscriva/common/privacy';
-import type { InternalFieldSettings } from '@inscriva/common/settings';
 
 const LabelSchema = translatable(z.string().max(255));
 
@@ -60,9 +59,5 @@ const update = z.object({
 });
 
 const destroy = z.object({ params: fieldParams });
-
-export const InternalFieldSettingsValidation = z.object({
-  sensitivityReviewPending: z.boolean(),
-}) satisfies ZodType<InternalFieldSettings>;
 
 export default { index, store, update, destroy };

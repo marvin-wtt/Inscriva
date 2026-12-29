@@ -39,11 +39,6 @@ export default {
     clear: 'Effacer',
     privacy: 'Paramètres de confidentialité',
   },
-  review: {
-    hint: 'Vérifie si les champs internes contiennent des données sensibles',
-    text: 'L’un de ces champs contient-il des données de santé ou d’autres données sensibles ? Modifie-le et coche « Contient des données sensibles ».',
-    done: 'Vérifié',
-  },
   form: {
     newTitle: 'Nouveau champ interne',
     editTitle: 'Modifier le champ interne',
