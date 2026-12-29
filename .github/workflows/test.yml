@@ -11,7 +11,6 @@ on:
       - opened
       - reopened
       - synchronize
-      - ready_for_review
 
 # Cancel superseded PR runs, but let every main-branch run finish: grouped by
 # commit, as a shared group would drop the waiting run when the next one queues,
@@ -31,7 +30,7 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-24.04
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
 
     steps:
       - name: Checkout code
@@ -58,7 +57,7 @@ jobs:
 
   format:
     runs-on: ubuntu-24.04
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
 
     steps:
       - name: Checkout code
@@ -74,7 +73,7 @@ jobs:
 
   verify-migrations:
     runs-on: ubuntu-24.04
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
 
     services:
       # Dedicated shadow database for Prisma migration verification.
@@ -117,7 +116,7 @@ jobs:
 
   test-common:
     runs-on: ubuntu-24.04
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
 
     steps:
       - name: Checkout code
@@ -149,7 +148,7 @@ jobs:
   # pulling that image cost ~20s, and setup-node covers both versions.
   test-backend:
     runs-on: ubuntu-24.04
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
 
     strategy:
       # A failure on one Node.js version shouldn't cancel the other's run.
@@ -244,7 +243,7 @@ jobs:
   # caught a structural MJML error the old build-time `mjml` CLI used to.
   test-backend-email-visual:
     runs-on: ubuntu-24.04
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
 
     container:
       image: mcr.microsoft.com/playwright:v1.65.0-noble
@@ -291,7 +290,7 @@ jobs:
 
   test-frontend:
     runs-on: ubuntu-24.04
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
 
     steps:
       - name: Checkout code
@@ -330,7 +329,7 @@ jobs:
   # This avoids five identical builds without delaying the independent unit tests.
   build-e2e:
     runs-on: ubuntu-24.04
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
 
     env:
       APP_PORT: 3001
@@ -388,7 +387,7 @@ jobs:
   test-e2e:
     needs: build-e2e
     runs-on: ubuntu-24.04
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
 
     strategy:
       fail-fast: false
@@ -520,7 +519,7 @@ jobs:
   test-e2e-visual:
     needs: build-e2e
     runs-on: ubuntu-24.04
-    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && !startsWith(github.head_ref, 'release-please--')
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
 
     container:
       image: mcr.microsoft.com/playwright:v1.65.0-noble
@@ -620,11 +619,10 @@ jobs:
   # bare job name, never as "test-e2e (chromium, chromium)", so requiring the
   # matrix legs directly blocks every PR whose tests are skipped (release PRs).
   #
-  # Skipped on drafts, which run no tests and can't be merged; marking the PR
-  # ready starts a new run. Otherwise every job must have succeeded: a skipped
-  # one is only fine on a release PR, which skips them all.
+  # Every job must have succeeded: a skipped one is only fine on a release PR,
+  # which skips them all.
   tests-passed:
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: always()
     needs:
       - lint
       - format
