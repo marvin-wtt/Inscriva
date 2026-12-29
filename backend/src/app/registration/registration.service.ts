@@ -185,6 +185,7 @@ export class RegistrationService extends BaseService {
   async queryRegistrations(eventId: string) {
     return this.prisma.registration.findMany({
       where: { eventId },
+      orderBy: { id: 'asc' },
       include: this.registrationInclude,
     });
   }

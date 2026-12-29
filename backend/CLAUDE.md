@@ -67,6 +67,8 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
   Not `Serializable`: in Postgres the conflicting transaction fails (P2034) instead of waiting
 - Postgres has no gap locks: a statement that waited for another transaction doesn't see the rows that one inserted.
   Take the lock in a statement of its own first
+- Postgres creates no index for a foreign key: add `@@index` for each relation field no other index starts with
+- Rows come back in no fixed order, and an edit moves them: give every list an `orderBy`
 - Schema changes and migrations: root pitfall 3 and the `prisma-migration` skill
 
 ## Authentication

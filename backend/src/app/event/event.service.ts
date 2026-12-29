@@ -181,6 +181,7 @@ export class EventService extends BaseService {
         },
       },
       include: { ...this.eventResourceInclude() },
+      orderBy: { id: 'asc' },
     });
 
     return events.map((event) => withMediaFlags(enrichFreePlaces(event)));
@@ -641,29 +642,34 @@ export class EventService extends BaseService {
   }
 
   async deleteEventById(id: string) {
-    await this.transaction(async (tx) => {
-      // First, so no payment or expense can be added while they are deleted.
-      await this.lockForUpdate(id);
+    // Retried: a registration or expense taking its number holds the finance row
+    // and waits for the event, while the cascade waits for the finance row.
+    await this.transaction(
+      async (tx) => {
+        // First, so no payment or expense can be added while they are deleted.
+        await this.lockForUpdate(id);
 
-      // Funds go with the event, but refuse to while records name them; the
-      // cascades run in no order to rely on, so those records go first.
-      const where = { eventId: id };
-      await tx.financeFeeFund.deleteMany({ where });
-      await tx.fundTransfer.deleteMany({ where });
-      await tx.payment.deleteMany({ where });
-      await tx.payout.deleteMany({ where });
-      await tx.income.deleteMany({ where });
-      await tx.expense.deleteMany({ where });
-      // The FK nulls `eventId` on the event's audit rows; retention purges them later.
-      await tx.event.delete({ where: { id } });
-      await endAdminAccessTo('event', id);
+        // Funds go with the event, but refuse to while records name them; the
+        // cascades run in no order to rely on, so those records go first.
+        const where = { eventId: id };
+        await tx.financeFeeFund.deleteMany({ where });
+        await tx.fundTransfer.deleteMany({ where });
+        await tx.payment.deleteMany({ where });
+        await tx.payout.deleteMany({ where });
+        await tx.income.deleteMany({ where });
+        await tx.expense.deleteMany({ where });
+        // The FK nulls `eventId` on the event's audit rows; retention purges them later.
+        await tx.event.delete({ where: { id } });
+        await endAdminAccessTo('event', id);
 
-      await this.audit.record({
-        action: 'deleted',
-        entityType: eventAuditPolicy.entityType,
-        entityId: id,
-      });
-    });
+        await this.audit.record({
+          action: 'deleted',
+          entityType: eventAuditPolicy.entityType,
+          entityId: id,
+        });
+      },
+      { retryOnConflict: true },
+    );
   }
 }
 

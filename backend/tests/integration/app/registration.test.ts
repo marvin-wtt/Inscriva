@@ -999,6 +999,20 @@ describe('/api/v1/events/:eventId/registrations', () => {
         expect(references).toHaveLength(12);
       });
 
+      it('should store an answer without its NUL characters', async () => {
+        const event = await EventFactory.create(
+          eventWithMaxParticipantsNational,
+        );
+
+        await request()
+          .post(`/api/v1/events/${event.id}/registrations`)
+          .send({ data: { first_name: 'Jh\0on' } })
+          .expect(201);
+
+        const { data } = await prisma.registration.findFirstOrThrow();
+        expect(data).toMatchObject({ first_name: 'Jhon' });
+      });
+
       it('should set waiting list for international events', async () => {
         const event = await EventFactory.create(
           eventWithMaxParticipantsInternational,

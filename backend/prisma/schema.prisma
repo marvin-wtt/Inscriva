@@ -484,6 +484,7 @@ model Room {
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   beds  Bed[]
 
+  @@index([eventId])
   @@map("rooms")
 }
 
@@ -495,6 +496,7 @@ model Bed {
   room         Room          @relation(fields: [roomId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   registration Registration? @relation(fields: [registrationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
+  @@index([roomId])
   @@map("beds")
 }
 
@@ -618,6 +620,7 @@ model Token {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
   @@map("tokens")
 }
 
@@ -677,6 +680,12 @@ model File {
   @@index([payoutId])
   @@index([incomeId])
   @@index([fundTransferId])
+  @@index([eventId])
+  @@index([registrationId])
+  @@index([messageId])
+  @@index([messageDeliveryId])
+  @@index([messageTemplateId])
+  @@index([newsletterMessageId])
   @@map("files")
 }
 
@@ -1105,6 +1114,7 @@ model Message {
   attachments File[]
 
   @@index([sentByUserId])
+  @@index([eventId])
   @@map("messages")
 }
 
@@ -1140,6 +1150,9 @@ model MessageDelivery {
   registration Registration     @relation(fields: [registrationId], references: [id], onDelete: Cascade)
   attachments  File[]
 
+  @@index([messageId])
+  @@index([templateId])
+  @@index([registrationId])
   @@map("message_deliveries")
 }
 
@@ -1164,6 +1177,7 @@ model MessageTemplate {
   attachments File[]
 
   @@unique([group, trigger, eventId])
+  @@index([eventId])
   @@map("message_templates")
 }
 
@@ -1283,6 +1297,7 @@ model NewsletterMessage {
   attachments File[]
 
   @@index([newsletterId])
+  @@index([sentByUserId])
   @@map("newsletter_messages")
 }
 
@@ -1306,6 +1321,7 @@ model ProgramItem {
   plan        String  @default("both")
   event       Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
+  @@index([eventId])
   @@map("program_items")
 }
 
@@ -1624,5 +1640,6 @@ model EventRetentionState {
   postponedBy User? @relation("EventRetentionStatePostponedBy", fields: [postponedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@unique([eventId, kind])
+  @@index([postponedById])
   @@map("event_retention_states")
 }

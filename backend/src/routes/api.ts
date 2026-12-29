@@ -6,7 +6,7 @@ import extensions from '#core/router/extension.middleware';
 import { createRouter } from '#core/router/router';
 import { csrfProtection } from '#core/auth/csrf.middleware';
 import { sessionId } from '#core/auth/session.middleware';
-import convertEmptyStringsToNull from '#core/router/string.middleware';
+import normalizeRequest from '#core/router/string.middleware';
 
 const router = createRouter()
   // global rate‐limit & maintenance‐mode
@@ -29,6 +29,6 @@ const router = createRouter()
   .use(csrfProtection)
 
   // converters
-  .use(convertEmptyStringsToNull);
+  .use(normalizeRequest);
 
 export default router;

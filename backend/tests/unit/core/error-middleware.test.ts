@@ -45,6 +45,13 @@ describe('errorConverter', () => {
     expect(error.message).not.toContain('Database detail');
   });
 
+  it('answers a busy connection pool with 503 as a fault', () => {
+    const error = convert(new Error('timeout exceeded when trying to connect'));
+
+    expect(error.statusCode).toBe(503);
+    expect(error.isFault).toBe(true);
+  });
+
   it.each(['P2010', 'P2021', 'P2022', 'P2039'])(
     'answers any other known error, such as %s, with 500',
     (code) => {

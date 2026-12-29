@@ -20,6 +20,7 @@ export class OrganizationMemberService extends BaseService {
   async getMembers(organizationId: string) {
     return this.prisma.organizationMember.findMany({
       where: { organizationId },
+      orderBy: { id: 'asc' },
       include: { user: true, invitation: true },
     });
   }

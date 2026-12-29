@@ -15,6 +15,7 @@ export class TableTemplateService extends BaseService {
   async queryTemplates(eventId: string) {
     return this.prisma.tableTemplate.findMany({
       where: { eventId },
+      orderBy: { id: 'asc' },
     });
   }
 

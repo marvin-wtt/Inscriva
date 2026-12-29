@@ -134,6 +134,7 @@ export class EventManagerService extends BaseService {
   async getManagers(eventId: string) {
     return this.prisma.eventManager.findMany({
       where: { eventId },
+      orderBy: { id: 'asc' },
       include: {
         invitation: true,
         user: true,

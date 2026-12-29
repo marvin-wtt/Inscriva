@@ -1,5 +1,41 @@
-import { describe, expect, it } from 'vitest';
-import { emptyStringsToNull } from '#core/router/string.middleware';
+import type { Request, Response } from 'express';
+import { describe, expect, it, vi } from 'vitest';
+import normalizeRequest, {
+  emptyStringsToNull,
+  withoutNulCharacters,
+} from '#core/router/string.middleware';
+
+describe('withoutNulCharacters', () => {
+  it('should remove them from texts and keys at any depth', () => {
+    expect(
+      withoutNulCharacters({ 'k\0': ['a\0', { b: '\0' }], n: 1, x: null }),
+    ).toEqual({ k: ['a', { b: '' }], n: 1, x: null });
+  });
+
+  it('should pass a missing body through', () => {
+    expect(withoutNulCharacters(undefined)).toBeUndefined();
+  });
+});
+
+describe('normalizeRequest', () => {
+  const run = (originalUrl: string, body?: unknown) => {
+    const req = { originalUrl, body } as Request;
+    const next = vi.fn();
+    normalizeRequest(req, {} as Response, next);
+    expect(next).toHaveBeenCalledOnce();
+    return req.body as unknown;
+  };
+
+  it('should turn a text of only NUL characters into null', () => {
+    expect(run('/events', { a: '\0' })).toEqual({ a: null });
+  });
+
+  it('should refuse a NUL character in the URL', () => {
+    expect(() => run('/events?name=%00')).toThrow(
+      expect.objectContaining({ statusCode: 400 }),
+    );
+  });
+});
 
 describe('emptyStringsToNull', () => {
   it('should convert empty strings to null', () => {

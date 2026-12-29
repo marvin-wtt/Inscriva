@@ -40,7 +40,10 @@ import config from '#config/index';
 import { resolve } from '#core/ioc/container';
 import { SettingsRegistry } from '#app/setting/setting.registry';
 import { EVENT_COPY_PERMISSIONS } from '@inscriva/common/permissions';
-import { eventWithMaxParticipantsRolesInternational } from './fixtures/registration.fixtures.js';
+import {
+  eventWithMaxParticipantsNational,
+  eventWithMaxParticipantsRolesInternational,
+} from './fixtures/registration.fixtures.js';
 
 type PartialBy<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
 
@@ -2235,6 +2238,26 @@ describe('/api/v1/events', () => {
   });
 
   describe('DELETE /api/v1/events/:eventId', () => {
+    it('should delete the event while people register', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken(
+        eventWithMaxParticipantsNational,
+      );
+
+      const register = () =>
+        request()
+          .post(`/api/v1/events/${event.id}/registrations`)
+          .send({ data: { first_name: 'Jhon' } });
+      const [deletion] = await Promise.all([
+        request()
+          .delete(`/api/v1/events/${event.id}`)
+          .auth(accessToken, { type: 'bearer' }),
+        ...Array.from({ length: 8 }, register),
+      ]);
+
+      expect(deletion.status).toBe(204);
+      expect(await prisma.registration.count()).toBe(0);
+    });
+
     it.each([
       { role: 'DIRECTOR', expectedStatus: 204 },
       { role: 'COORDINATOR', expectedStatus: 403 },

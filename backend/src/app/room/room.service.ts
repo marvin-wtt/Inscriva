@@ -22,6 +22,7 @@ export class RoomService extends BaseService {
   async queryRooms(eventId: string) {
     return this.prisma.room.findMany({
       where: { eventId },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       include: withBeds,
     });
   }

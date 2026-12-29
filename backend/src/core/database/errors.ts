@@ -48,6 +48,9 @@ const TRANSIENT_STATES = new Set([
   '57P03', // server starting up
 ]);
 
+// The driver's pool gave no connection in time. Prisma passes its plain error on.
+const POOL_TIMEOUT_MESSAGE = 'timeout exceeded when trying to connect';
+
 /** The database's own error code (SQLSTATE), which the driver adapter keeps in `meta`. */
 function sqlState(
   error: Prisma.PrismaClientKnownRequestError,
@@ -69,6 +72,10 @@ export function isRejectedByData(error: unknown): boolean {
 
 /** The database was unavailable or overloaded; trying again can succeed. */
 export function isTransientDatabaseError(error: unknown): boolean {
+  if (error instanceof Error && error.message === POOL_TIMEOUT_MESSAGE) {
+    return true;
+  }
+
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     (TRANSIENT_CODES.has(error.code) ||

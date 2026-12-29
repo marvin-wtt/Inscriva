@@ -19,6 +19,9 @@ function confirmationExpiry(): Date {
   return new Date(Date.now() - CONFIRMATION_VALID_DAYS * 24 * 60 * 60 * 1000);
 }
 
+/** The columns are VARCHAR(255), and one longer value would fail the whole import. */
+const MAX_COLUMN_LENGTH = 255;
+
 @injectable()
 export class NewsletterSubscriberService extends BaseService {
   async getSubscriberById(newsletterId: string, id: string) {
@@ -143,15 +146,20 @@ export class NewsletterSubscriberService extends BaseService {
         continue;
       }
 
+      // Registrations hold names and addresses of any length.
       const name =
-        [registration.firstName, registration.lastName]
-          .filter(Boolean)
-          .join(' ') || null;
+        Array.from(
+          [registration.firstName, registration.lastName]
+            .filter(Boolean)
+            .join(' '),
+        )
+          .slice(0, MAX_COLUMN_LENGTH)
+          .join('') || null;
 
       // Registrations keep addresses as typed; subscribers are matched by
       // the normalized one.
       for (const email of uniqueLowerCase(emails)) {
-        if (!email || seen.has(email)) {
+        if (!email || email.length > MAX_COLUMN_LENGTH || seen.has(email)) {
           continue;
         }
         seen.add(email);

@@ -50,6 +50,12 @@ const SOURCE_DATA_MIGRATIONS = [
 const SKIPPED_TABLES = new Set(['_prisma_migrations', '_data_migrations']);
 
 /**
+ * The running app fills these by itself, in maintenance mode too. What it wrote
+ * is replaced by the source's rows.
+ */
+const SELF_FILLED_TABLES = ['job_rate_limits', 'scheduled_job_runs'];
+
+/**
  * Addresses the app looks people up by. MySQL compared them ignoring case,
  * Postgres doesn't, and the app now stores them lowercased.
  */
@@ -263,6 +269,9 @@ function assertSameShape(
 
 async function assertTargetEmpty(tables: string[]): Promise<void> {
   for (const table of tables) {
+    if (SELF_FILLED_TABLES.includes(table)) {
+      continue;
+    }
     const [{ count }] = await prisma.$queryRawUnsafe<{ count: bigint }[]>(
       `SELECT COUNT(*) AS count FROM ${quote(table)}`,
     );
@@ -274,8 +283,16 @@ async function assertTargetEmpty(tables: string[]): Promise<void> {
   }
 }
 
+/** Postgres stores no NUL character, neither in text nor escaped in jsonb. */
+function withoutNul(text: string, column: Column): string {
+  return column.typname === 'jsonb'
+    ? // An even number of backslashes before it are escaped ones of their own.
+      text.replace(/(?<!\\)((?:\\\\)*)\\u0000/g, '$1')
+    : text.replaceAll('\0', '');
+}
+
 /** Text for an explicit cast to the column's type. */
-function toParameter(value: unknown, column: Column): string | null {
+export function toParameter(value: unknown, column: Column): string | null {
   if (value === null || value === undefined) {
     return null;
   }
@@ -284,13 +301,15 @@ function toParameter(value: unknown, column: Column): string | null {
     return Number(value) !== 0 ? 'true' : 'false';
   }
   if (typeof value === 'string') {
-    return value;
+    return withoutNul(value, column);
   }
   if (typeof value === 'number' || typeof value === 'bigint') {
     return value.toString();
   }
   if (Buffer.isBuffer(value)) {
-    return value.toString('utf8');
+    return column.typname === 'bytea'
+      ? `\\x${value.toString('hex')}`
+      : withoutNul(value.toString('utf8'), column);
   }
 
   throw new Error(
@@ -413,6 +432,10 @@ async function importAll(
         await tx.$executeRawUnsafe(
           `ALTER TABLE ${fk.table_name} DROP CONSTRAINT ${quote(fk.name)}`,
         );
+      }
+
+      for (const table of SELF_FILLED_TABLES) {
+        await tx.$executeRawUnsafe(`DELETE FROM ${quote(table)}`);
       }
 
       for (const [table, columns] of tables) {

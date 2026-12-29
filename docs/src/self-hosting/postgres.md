@@ -11,14 +11,16 @@ PostgreSQL database in `DATABASE_URL`:
 
 - **Checks first.** The source must be at **v1.13.0** with every schema and data
   migration applied, and have exactly the target's tables and columns. The
-  target must be migrated and empty. Anything else stops it before a row moves.
+  target must be migrated and empty, apart from the rows a running app writes
+  by itself (scheduler runs, mail rate limit), which are replaced. Anything else stops it before a row moves.
 - **One transaction.** Foreign keys are dropped, all tables are copied, and the
   keys are re-added, which checks every row. Any failure rolls everything back
   and leaves the target empty.
 - **Same values.** Dates are read as the stored UTC strings and JSON as its text,
   the way the old MariaDB adapter read them. `TINYINT(1)` becomes `boolean`, and
   the `tokens` id sequence continues after the highest imported id. Each table's
-  row count is compared with the source.
+  row count is compared with the source. Only NUL characters are left out, which
+  PostgreSQL can't store.
 - **Emails lowercased.** MySQL compared addresses ignoring case; PostgreSQL
   doesn't, and the app now stores them lowercased. Users, invitations and
   newsletter subscribers are lowercased on import. The old unique indexes
