@@ -282,9 +282,8 @@ former.
 
 Nothing stops the migration: a self-hosted instance would have no app left to rename a field in.
 
-**After the update** migrated fields are unprotected until someone looks. The _Internal fields_ list shows a one-time note:
-_Do any of these hold health details or other sensitive information? Edit them and tick "Contains sensitive
-information"._ Until then the dashboard's _Needs attention_ card and the settings entry lead there. Dismissed per event, for the whole team.
+**After the update** migrated fields are unprotected until someone ticks _Contains sensitive information_; nothing in the app
+asks for it.
 
 ## 8. Documentation
 

@@ -39,11 +39,6 @@ export default {
     clear: 'Clear',
     privacy: 'Privacy settings',
   },
-  review: {
-    hint: 'Check the internal fields for sensitive information',
-    text: 'Do any of these hold health details or other sensitive information? Edit them and tick "Contains sensitive information".',
-    done: 'Checked',
-  },
   form: {
     newTitle: 'New internal field',
     editTitle: 'Edit internal field',

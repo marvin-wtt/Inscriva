@@ -16,7 +16,6 @@ installQuasarPlugin({ plugins: { Dialog } });
 
 const can = vi.hoisted(() => vi.fn());
 const dialog = vi.hoisted(() => vi.fn());
-const review = vi.hoisted(() => ({ value: {} }));
 const stores = vi.hoisted(() => ({
   fields: [] as InternalField[],
   templates: [] as TableTemplate[],
@@ -68,9 +67,6 @@ vi.mock('@/composables/objectTranslation', () => ({
     to: (value: { default: string }) => value.default,
   }),
 }));
-vi.mock('@/stores/internal-field-review-store', () => ({
-  useInternalFieldReviewStore: () => review.value,
-}));
 
 function field(
   key: string,
@@ -120,7 +116,6 @@ describe('InternalFieldsPage', () => {
     createEntry.mockReset().mockResolvedValue(field('bus'));
     fetchRegistrations.mockReset();
     updateEntry.mockReset().mockResolvedValue(undefined);
-    review.value = { isPending: false };
     can.mockReset().mockReturnValue(true);
     confirmed = undefined;
     dialog.mockReset().mockReturnValue({
@@ -208,21 +203,6 @@ describe('InternalFieldsPage', () => {
     confirmed!({ type: 'TEXT' });
 
     expect(createEntry).toHaveBeenCalledExactlyOnceWith({ type: 'TEXT' });
-    wrapper.unmount();
-  });
-
-  it('asks for a review of taken-over fields until it is done', async () => {
-    const state = reactive({
-      isPending: true,
-      complete: () => (state.isPending = false),
-    });
-    review.value = state;
-    const wrapper = await open();
-    const note = () => wrapper.find('[data-test="internal-fields-review"]');
-
-    await note().get('button').trigger('click');
-
-    expect(note().exists()).toBe(false);
     wrapper.unmount();
   });
 });

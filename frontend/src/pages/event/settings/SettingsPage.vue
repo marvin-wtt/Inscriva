@@ -87,20 +87,8 @@
                   {{ item.label }}
                 </q-item-label>
                 <q-item-label caption>
-                  {{ item.notice ?? item.description }}
+                  {{ item.description }}
                 </q-item-label>
-              </q-item-section>
-
-              <q-item-section
-                v-if="item.notice"
-                side
-              >
-                <q-icon
-                  name="warning"
-                  color="warning"
-                  size="sm"
-                  :data-test="`settings-notice-${item.name}`"
-                />
               </q-item-section>
             </q-item>
           </div>
@@ -118,17 +106,12 @@ import { useI18n } from 'vue-i18n';
 import { useEventRouteAccess } from '@/composables/permissions';
 import { useEventDetailsStore } from '@/stores/event-details-store';
 import { storeToRefs } from 'pinia';
-import { useInternalFieldReviewStore } from '@/stores/internal-field-review-store';
-import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { useProfileStore } from '@/stores/profile-store';
 import OwningOrganizationChip from '@/components/common/OwningOrganizationChip.vue';
 
 const { t } = useI18n();
-const { t: gt } = useI18n({ useScope: 'global' });
 const { canAccessRoute } = useEventRouteAccess();
 const profileStore = useProfileStore();
-const review = useInternalFieldReviewStore();
-void useInternalFieldStore().fetchData();
 const { data: event, error: eventError } = storeToRefs(useEventDetailsStore());
 
 // The items depend on permissions (profile and event). The layout starts the
@@ -145,8 +128,6 @@ interface SettingsItem {
   description: string;
   icon: string;
   routeName: string;
-  /** Something to do there, shown in place of the description. */
-  notice?: string | undefined;
 }
 
 interface SettingsGroup {
@@ -172,10 +153,7 @@ const allGroups = computed<SettingsGroup[]>(() => [
     items: [
       item('edit', 'edit'),
       item('form', 'feed'),
-      {
-        ...item('internal-fields', 'fact_check'),
-        notice: review.isPending ? gt('internalFields.review.hint') : undefined,
-      },
+      item('internal-fields', 'fact_check'),
       item('payments', 'payments'),
       item('navigation', 'visibility'),
     ],

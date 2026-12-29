@@ -28,24 +28,6 @@
         </template>
       </page-header>
 
-      <q-banner
-        v-if="review.isPending"
-        class="review-note rounded-lg"
-        data-test="internal-fields-review"
-      >
-        <template #avatar>
-          <q-icon name="health_and_safety" />
-        </template>
-        {{ t('internalFields.review.text') }}
-        <template #action>
-          <m-btn
-            :label="t('internalFields.review.done')"
-            text
-            @click="review.complete()"
-          />
-        </template>
-      </q-banner>
-
       <q-card
         flat
         class="bg-surface-container rounded-xl"
@@ -149,7 +131,6 @@ import {
 import { useObjectTranslation } from '@/composables/objectTranslation';
 import { usePermissions } from '@/composables/permissions';
 import { useEventDetailsStore } from '@/stores/event-details-store';
-import { useInternalFieldReviewStore } from '@/stores/internal-field-review-store';
 import { useInternalFieldStore } from '@/stores/internal-field-store';
 import { useRegistrationsStore } from '@/stores/registration-store';
 import { useTemplateStore } from '@/stores/template-store';
@@ -168,7 +149,6 @@ const registrationStore = useRegistrationsStore();
 const { data: registrations, error: registrationsError } =
   storeToRefs(registrationStore);
 const templateStore = useTemplateStore();
-const review = useInternalFieldReviewStore();
 const usageOf = useInternalFieldUsage();
 
 // Where the fields are used. An organization's admin may see neither, and still
@@ -359,10 +339,3 @@ function confirm(
   });
 }
 </script>
-
-<style scoped>
-.review-note {
-  background: var(--md3-tertiary-container);
-  color: var(--md3-on-tertiary-container);
-}
-</style>
