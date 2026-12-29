@@ -4,7 +4,6 @@ import { injectable } from 'inversify';
 import type { AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import { BaseService } from '#core/base/BaseService';
-import { lockUntilCommit } from '#core/database/lock';
 import { Config } from '#core/ioc/decorators';
 
 const RECOVERY_CODE_COUNT = 10;
@@ -37,19 +36,14 @@ export class RecoveryCodeService extends BaseService {
 
     const codes = Array.from({ length: RECOVERY_CODE_COUNT }, generateCode);
 
-    const replaced = await this.transaction(async (tx) => {
-      await lockUntilCommit(tx, `recovery-codes:${userId}`);
-      const previous = await tx.twoFactorRecoveryCode.deleteMany({
-        where: { userId },
-      });
-      await tx.twoFactorRecoveryCode.createMany({
+    const [previous] = await this.prisma.$transaction([
+      this.prisma.twoFactorRecoveryCode.deleteMany({ where: { userId } }),
+      this.prisma.twoFactorRecoveryCode.createMany({
         data: codes.map((code) => ({ userId, code: this.hash(code) })),
-      });
+      }),
+    ]);
 
-      return previous.count > 0;
-    });
-
-    return { codes, replaced };
+    return { codes, replaced: previous.count > 0 };
   }
 
   /** Uses up the code; false when it is unknown or was used before. */

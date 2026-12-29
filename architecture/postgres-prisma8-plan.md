@@ -68,11 +68,15 @@ Every transaction was read against the ways PostgreSQL differs from MariaDB:
 | Difference                                 | Outcome                                                                        |
 | ------------------------------------------ | ------------------------------------------------------------------------------ |
 | Reads don't lock without `Serializable`    | Proof files are locked explicitly while a registration copies them             |
-| No gap locks: a waiting delete misses rows | `lockUntilCommit` where child rows are replaced; event deletion locks first    |
+| No gap locks: a waiting delete misses rows | Event deletion locks the event first; replaced lists accept it, see below      |
 | A waiting update misses rows, too          | A finished upload locks the file before it marks the copies                    |
 | Foreign keys take `KEY SHARE`              | Conflicts with `FOR UPDATE` as needed: purge and registration exclude another  |
 | Each statement has its own snapshot        | Capacity, counters and one-time tokens decide under a row lock or in one write |
 | An error aborts the transaction            | No unique or foreign key error is caught inside one                            |
+
+Accepted: two saves of one list within milliseconds (chore members, roommate preferences, attached
+files, recovery codes) can keep both lists. That is visible and easy to correct, and a lock would
+only drop one of them silently.
 
 Not caused by the move, and still open: two requests at once can remove the last two directors of an
 event, the last two admins of an organization, or archive its last two funds.

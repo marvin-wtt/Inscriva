@@ -6,7 +6,6 @@ import logger from '#core/logger';
 import { DiskStorage } from '#core/storage/disk.storage';
 import { StorageRegistry } from '#core/storage/storage.registry';
 import { BaseService } from '#core/base/BaseService';
-import { lockUntilCommit } from '#core/database/lock';
 import { extractKeyFromFieldName } from '#app/file/file.utils';
 import { fileNameExtension } from '#core/storage/tmp-files';
 import { isClientDisconnect } from '#utils/stream';
@@ -264,8 +263,6 @@ export class FileService extends BaseService {
     sessionId: string,
     options?: { excludeFieldPrefix?: string },
   ) {
-    // Of two lists saved at once the later one wins, instead of both staying.
-    await lockUntilCommit(tx, `files:${ownerKey}:${ownerId}`);
     await this.detachFilesExcept(tx, ownerKey, ownerId, fileIds, options);
 
     return this.fileConnections(ownerKey, ownerId, fileIds, sessionId);

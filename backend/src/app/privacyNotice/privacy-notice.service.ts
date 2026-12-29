@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
 import { BaseService } from '#core/base/BaseService';
-import { lockUntilCommit } from '#core/database/lock';
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
@@ -425,7 +424,8 @@ export class PrivacyNoticeService extends BaseService {
     // a P2002 the author sees as a 500 — with no draft on the server to retry
     // from. Serializable would fail the second publish instead of queueing it.
     return this.transaction(async (tx) => {
-      await lockUntilCommit(tx, `privacy-notice:${scope}:${scopeId}`);
+      const lockKey = `privacy-notice:${scope}:${scopeId}`;
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${lockKey}))`;
       const latest = await this.latestVersion(scope, scopeId, tx);
 
       // jsonb reorders keys, so compare structurally; the round trip drops

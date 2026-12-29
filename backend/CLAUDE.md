@@ -61,10 +61,12 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
   structurally (`isDeepStrictEqual`), never as strings
 - Text comparisons are **case-sensitive**: filters use `mode: 'insensitive'`, and emails are stored lowercased
   (`EmailSchema` in `#core/validation/helper`)
-- Prefer a row lock (`FOR UPDATE`/`FOR SHARE`) or advisory lock under `READ COMMITTED` over `Serializable`: in
-  Postgres a conflicting serializable transaction fails (P2034) instead of waiting
-- Postgres has no gap locks: a delete or update that waited for another transaction doesn't see the rows that one
-  inserted. Before deleting child rows and inserting them anew, take `lockUntilCommit` (`#core/database/lock`)
+- Concurrent writes: lock only where a collision would leave something wrong that nobody notices (places, money, kept
+  proof). Prefer a unique constraint or one conditional write (`updateMany` with the expected state in `where`); a row
+  lock (`FOR UPDATE`/`FOR SHARE`) to read, decide, then write; an advisory lock only when there is no row to lock.
+  Not `Serializable`: in Postgres the conflicting transaction fails (P2034) instead of waiting
+- Postgres has no gap locks: a statement that waited for another transaction doesn't see the rows that one inserted.
+  Take the lock in a statement of its own first
 - Schema changes and migrations: root pitfall 3 and the `prisma-migration` skill
 
 ## Authentication
