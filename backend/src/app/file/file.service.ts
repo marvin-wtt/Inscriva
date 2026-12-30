@@ -162,6 +162,8 @@ export class FileService {
         ...file,
         ...NO_OWNER,
         id: undefined,
+        // Files from a queued job carry it as a string, which Prisma refuses.
+        createdAt: new Date(file.createdAt),
         [ownerKey]: ownerId,
       })),
     );

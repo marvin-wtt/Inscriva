@@ -102,13 +102,13 @@ export class RoomService {
     return ormTransaction(async () => {
       const updated = [];
       for (const { id, name, sortOrder } of rooms) {
-        updated.push(
-          found(
-            await roomsWithBeds()
-              .where({ id, eventId })
-              .updateFirst({ name, sortOrder }),
-          ),
-        );
+        const room = await roomsWithBeds()
+          .where({ id, eventId })
+          .updateFirst({ name, sortOrder });
+        if (!room) {
+          throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid room id');
+        }
+        updated.push(room);
       }
       return updated;
     });
