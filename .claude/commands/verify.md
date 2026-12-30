@@ -15,7 +15,8 @@ stages (plus stage 1, which everything depends on). Otherwise run all of them.
 
 2. **Migrations reproduce the schema** (only if `backend/prisma/` changed) —
    from `backend/`:
-   `npx prisma migrate diff --exit-code --from-migrations prisma/migrations --to-schema prisma/schema.prisma`
+   `npx prisma contract emit`, `npx prisma migration check`, then `npx prisma db migrate --dry-run`,
+   which fails when no migration leads to the current contract
 
 3. **Typecheck** — `npm run typecheck --workspaces --if-present`.
 
@@ -23,7 +24,7 @@ stages (plus stage 1, which everything depends on). Otherwise run all of them.
    (The frontend's `lint` includes `i18n:check`, which gates locale completeness.)
 
    Then `npm run knip` for unused files, exports and dependencies. It needs the
-   generated Prisma client (`npx prisma generate` in `backend/`).
+   generated Prisma clients (`npx prisma7 generate` and `npx prisma contract emit` in `backend/`).
 
 5. **Format** — `npm run format:check --workspaces --if-present`.
    On failure, run `npm run format --workspaces --if-present` rather than

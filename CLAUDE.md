@@ -114,7 +114,6 @@ is opened. Read the relevant one before changing that workspace:
 - **`architecture/*.md`** — the full designs (e.g. `organizations`, `live-updates-plan`,
   `country-groups`, `pricing`, `privacy`, `payments`, `finances`, `admin-access`)
 - **`docs/src/self-hosting/postgres.md`** — moving an install from MySQL / MariaDB (`db:import-mysql`)
-- **`backend/prisma/data-migrations/README.md`** — the data migration runner
 
 ### Skills
 
@@ -146,10 +145,8 @@ scripts) before finishing.
 
 1. **Build order**: always build `common` before `backend` or `frontend`
 2. **ULID keys**: all PKs are ULID strings — never integers
-3. **Prisma migrations**: use `prisma migrate dev`; never edit a migration that has already been applied. Hand-written
-   backfill SQL added with `--create-only` before the first apply is fine — and is the only option when a `NOT NULL`
-   column needs data, since `prisma/data-migrations/runner.ts` runs after _all_ schema migrations of a deploy (skill:
-   `prisma-migration`). The PostgreSQL `init` migration is the baseline; the MySQL history before it is gone, and old
+3. **Prisma migrations**: plan them with `prisma migration plan`; never edit one that has already been applied. A migration
+   changes the schema and its rows in one transaction (skill: `prisma-migration`). The PostgreSQL `init` migration is the baseline; the MySQL history before it is gone, and old
    installs move over with `db:import-mysql`
 4. **i18n**: add translation keys to all 5 locale files
 5. **Type imports**: use `import type` for type-only imports (ESLint enforced)

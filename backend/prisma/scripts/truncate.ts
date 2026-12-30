@@ -16,7 +16,6 @@ async function tableList(client: RawClient): Promise<string> {
     FROM information_schema.tables
     WHERE table_schema = 'public'
       AND table_type = 'BASE TABLE'
-      AND table_name <> '_prisma_migrations'
     ORDER BY table_name
   `;
 

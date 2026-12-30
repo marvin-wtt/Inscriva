@@ -9,6 +9,7 @@ export default definePrismaConfig({
   orm: defineConfig({
     contract: './prisma/contract.prisma',
     output: 'src/generated/prisma8',
+    migrations: { dir: 'prisma/migrations' },
     extensions: [typedJsonControl],
     db: { connection: process.env.DATABASE_URL },
   }),

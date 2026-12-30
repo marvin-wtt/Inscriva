@@ -137,8 +137,9 @@ and the `P2002` codes no longer exist.
 - **`@db.Date` reads as a string**: `dateOfBirth` and the date of one other model.
 - **Error codes** become SQLSTATE; `errors.ts` already holds most of that, so move the remaining
   direct `P20xx` checks there during part A.
-- **Data migrations**: Prisma 8 has its own migration format, so `runner.ts` and the
-  `prisma-migration` skill need a new design.
+- **Data migrations**: Prisma 8 has its own migration format, which changes rows
+  in the same transaction as the schema. `runner.ts` is gone; the `prisma-migration` skill describes
+  the new way.
 
 ### Typed JSON
 
@@ -185,10 +186,11 @@ share a transaction.
   - [x] Finance
   - [x] Events, registrations, files, internal fields, messages, table templates, retention
   - [x] Users, organizations, legal, admin access, audit, queue. `src` no longer queries with Prisma 7
-  - [ ] Run the integration tests as they are: still on Prisma 7, they check the port independently
+  - [x] Run the integration tests as they are: still on Prisma 7, they check the port independently
   - [ ] Seeders, factories, test helpers
-- [ ] **B4. New first migration** in Prisma 8's format, replacing the Prisma 7 ones. Carry over what the
-      schema doesn't show: the name collations. Redesign `runner.ts` and the `prisma-migration` skill
+- [x] **B4. New first migration** in Prisma 8's format, replacing the Prisma 7 ones. It builds the same
+      columns, constraints, indexes, enums and name collations. A migration can't run TypeScript over
+      rows, as `runner.ts` did: complex JSON changes need SQL
 - [ ] **B5. Port the importer**, which uses the Prisma client and reads the target's columns
 - [ ] **B6. Rename `backend/prisma` to `backend/database`**: the folder also holds seeders, factories and
       scripts, and Prisma 8 moves the config and migrations anyway. Update the package scripts,

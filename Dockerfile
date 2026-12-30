@@ -2,7 +2,7 @@
 
 # Production image: builds the monorepo and runs the backend, which also serves
 # the Quasar SPA and the user documentation (/docs). The same image runs
-# migrations (`prisma`/`tsx` are runtime deps); the migrate service in
+# migrations (`prisma` is a runtime dep); the migrate service in
 # compose.yaml just overrides the command.
 # Build context is the repository root.
 

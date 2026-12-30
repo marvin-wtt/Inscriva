@@ -78,7 +78,7 @@ jobs:
     if: ${{ !startsWith(github.head_ref, 'release-please--') }}
 
     services:
-      # Dedicated shadow database for Prisma migration verification.
+      # Empty database to run the migrations on.
       postgres:
         image: postgres:18-alpine
         env:
@@ -97,7 +97,6 @@ jobs:
 
     env:
       DATABASE_URL: postgresql://postgres:admin123@localhost:5432/postgres
-      SHADOW_DATABASE_URL: postgresql://postgres:admin123@localhost:5432/shadow_db
 
     steps:
       - name: Checkout code
@@ -110,10 +109,20 @@ jobs:
 
       - name: Verify migrations
         working-directory: backend
+        run: |
+          npx prisma contract emit
+          npx prisma migration check
+          npm run db:migrate
+          npx prisma db verify --strict
+
+      # The seeders and tests still use Prisma 7's schema.
+      - name: Verify the Prisma 7 schema
+        working-directory: backend
         run: >
           npx prisma7 migrate diff
+          --config prisma7.config.ts
           --exit-code
-          --from-migrations prisma/migrations
+          --from-config-datasource
           --to-schema prisma/schema.prisma
 
   test-common:

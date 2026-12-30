@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { Client } from 'pg';
 import { integrationWorkerCount, workerDatabaseUrl } from './workers.js';
 
 const backendRoot = path.resolve(import.meta.dirname, '..', '..');
@@ -21,42 +22,34 @@ export default async function setup(): Promise<void> {
     workerDatabaseUrl(baseUrl, i + 1),
   );
 
-  // `db execute` runs against the configured datasource, i.e. the base
-  // database, which only has to exist for the connection to open. One
-  // statement per call: Postgres runs a multi-statement script as one
-  // transaction, and DROP/CREATE DATABASE refuse to run inside one.
-  await Promise.all(
-    urls.map(async (url) => {
+  const client = new Client({ connectionString: baseUrl });
+  await client.connect();
+  try {
+    for (const url of urls) {
       const name = new URL(url).pathname.slice(1);
-      await prisma(
-        ['db', 'execute', '--stdin'],
-        baseUrl,
-        `DROP DATABASE IF EXISTS "${name}" WITH (FORCE);`,
-      );
-      await prisma(
-        ['db', 'execute', '--stdin'],
-        baseUrl,
-        `CREATE DATABASE "${name}";`,
-      );
-      await prisma(['migrate', 'deploy'], url);
-    }),
-  );
+      await client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+      await client.query(`CREATE DATABASE "${name}"`);
+    }
+  } finally {
+    await client.end();
+  }
+
+  await Promise.all(urls.map(migrate));
 }
 
-function prisma(args: string[], databaseUrl: string, stdin?: string) {
+function migrate(databaseUrl: string) {
   return new Promise<void>((resolve, reject) => {
-    // A shell, so `npx` still resolves to `npx.cmd` on Windows.
-    const child = spawn('npx', ['prisma7', ...args], {
+    // A shell, so `npm` still resolves to `npm.cmd` on Windows.
+    const child = spawn('npm run db:migrate', {
       cwd: backendRoot,
       env: { ...process.env, DATABASE_URL: databaseUrl },
       shell: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
 
     let output = '';
     child.stdout.on('data', (chunk) => (output += chunk));
     child.stderr.on('data', (chunk) => (output += chunk));
-    child.stdin.end(stdin ?? '');
 
     child.on('error', reject);
     child.on('close', (code) => {
@@ -67,9 +60,7 @@ function prisma(args: string[], databaseUrl: string, stdin?: string) {
 
       const database = new URL(databaseUrl).pathname.slice(1);
       reject(
-        new Error(
-          `prisma7 ${args.join(' ')} failed for ${database} (exit ${code}):\n${output}`,
-        ),
+        new Error(`Migrating ${database} failed (exit ${code}):\n${output}`),
       );
     });
   });

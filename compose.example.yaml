@@ -26,7 +26,7 @@ services:
       retries: 30
     restart: unless-stopped
 
-  # One-shot: applies schema + data migrations, then exits.
+  # One-shot: applies the database migrations, then exits.
   migrate:
     image: *image
     command: npm run migrate

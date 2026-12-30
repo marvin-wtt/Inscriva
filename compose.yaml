@@ -7,7 +7,7 @@ name: inscriva
 x-image: &image ghcr.io/marvin-wtt/inscriva:${TAG:-latest}
 
 services:
-  # One-shot: applies schema + data migrations, then exits.
+  # One-shot: applies the database migrations, then exits.
   migrate:
     image: *image
     pull_policy: always
