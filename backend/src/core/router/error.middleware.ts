@@ -5,6 +5,7 @@ import config from '#config/index';
 import logger from '#core/logger';
 import ApiError from '#core/router/ApiError';
 import {
+  isOrmError,
   isRejectedByData,
   isTransientDatabaseError,
 } from '#core/database/errors';
@@ -31,7 +32,7 @@ const isInternalPrismaError = (err: unknown): boolean =>
   err instanceof Prisma.PrismaClientValidationError ||
   err instanceof Prisma.PrismaClientRustPanicError ||
   err instanceof Prisma.PrismaClientInitializationError ||
-  (err instanceof Prisma.PrismaClientKnownRequestError &&
+  ((err instanceof Prisma.PrismaClientKnownRequestError || isOrmError(err)) &&
     !isRejectedByData(err));
 
 const toApiError = (err: unknown): ApiError => {
@@ -59,7 +60,7 @@ const toApiError = (err: unknown): ApiError => {
   // `findUniqueOrThrow` and friends throw a known request error (e.g. P2025)
   // when the request targets a missing record — a client error, not a server
   // fault. Map it to a client error without exposing the raw Prisma message.
-  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+  if (isRejectedByData(err)) {
     return new ApiError(
       httpStatus.BAD_REQUEST,
       statusToString(httpStatus.BAD_REQUEST),

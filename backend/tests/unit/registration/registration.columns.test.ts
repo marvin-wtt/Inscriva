@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { Prisma } from '#generated/prisma/client';
 import { computedRegistrationData } from '#app/registration/registration.columns';
 
 describe('computedRegistrationData', () => {
@@ -26,7 +25,7 @@ describe('computedRegistrationData', () => {
       city: 'Sometown',
       zipCode: '12345',
       country: 'de',
-      dateOfBirth: '2014-05-03T00:00:00.000Z',
+      dateOfBirth: '2014-05-03',
       emails: ['ann@example.com'],
       phoneNumbers: ['+49 151 23456789'],
       role: 'participant',
@@ -48,7 +47,7 @@ describe('computedRegistrationData', () => {
       phoneNumbers: [],
       role: null,
       gender: null,
-      languageSkills: Prisma.DbNull,
+      languageSkills: null,
     });
   });
 
@@ -68,7 +67,7 @@ describe('computedRegistrationData', () => {
       expect(
         computedRegistrationData({ language_skills: ['fluent'] })
           .languageSkills,
-      ).toBe(Prisma.DbNull);
+      ).toBeNull();
     });
   });
 

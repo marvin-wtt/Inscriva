@@ -1,7 +1,8 @@
-import { BaseService } from '#core/base/BaseService';
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
+import { models } from '#core/database/orm.client';
 import { getRequestContext } from '#core/context/requestContext';
 import { injectable } from 'inversify';
-import { type AuditLog, Prisma } from '#generated/prisma/client.js';
+import type { AuditLog } from '#generated/prisma/client.js';
 import type {
   AuditActor,
   AuditDetails,
@@ -43,18 +44,16 @@ export interface AuditLogView {
 }
 
 @injectable()
-export class AuditService extends BaseService {
+export class AuditService {
   // Runs in the caller's transaction, so the entry is atomic with the change.
   async record(input: AuditRecordInput): Promise<void> {
-    await this.db.auditLog.create({
-      data: {
-        action: input.action,
-        entityType: input.entityType,
-        entityId: input.entityId,
-        eventId: input.eventId ?? null,
-        actorId: this.resolveActorId(input.actorId),
-        details: input.details ?? Prisma.JsonNull,
-      },
+    await models().AuditLog.create({
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      eventId: input.eventId,
+      actorId: this.resolveActorId(input.actorId),
+      details: input.details,
     });
   }
 
@@ -106,8 +105,7 @@ export class AuditService extends BaseService {
   /**
    * Records an update as diffed by the entity's policy, skipping no-op edits.
    * Read `before` inside the same transaction as the write. That keeps the
-   * diff and the write atomic, but a plain read takes no lock under REPEATABLE
-   * READ: two concurrent saves can both diff against the same `before`.
+   * diff and the write atomic, but a plain read takes no lock: two concurrent saves can both diff against the same `before`.
    *
    * With `coalesceWithinMs`, an edit by the same actor is merged into the
    * entity's latest entry if that is younger than the window — an autosaving
@@ -149,10 +147,13 @@ export class AuditService extends BaseService {
       return false;
     }
 
-    const latest = await this.db.auditLog.findFirst({
-      where: { entityType: input.entityType, entityId: input.entityId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    });
+    const latest = await models()
+      .AuditLog.where({
+        entityType: input.entityType,
+        entityId: input.entityId,
+      })
+      .orderBy([(log) => log.createdAt.desc(), (log) => log.id.desc()])
+      .first();
     if (
       latest?.action !== input.action ||
       latest.actorId !== actorId ||
@@ -161,10 +162,9 @@ export class AuditService extends BaseService {
       return false;
     }
 
-    await this.db.auditLog.update({
-      where: { id: latest.id },
-      data: { details: mergeDetails(latest.details ?? {}, details) },
-    });
+    await models()
+      .AuditLog.where({ id: latest.id })
+      .updateAndCount({ details: mergeDetails(latest.details ?? {}, details) });
     return true;
   }
 
@@ -172,14 +172,14 @@ export class AuditService extends BaseService {
     eventId: string,
     registrationId: string,
   ): Promise<AuditLog[]> {
-    return this.prisma.auditLog.findMany({
-      where: {
+    return models()
+      .AuditLog.where({
         eventId,
         entityType: 'registration',
         entityId: registrationId,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+      })
+      .orderBy((log) => log.createdAt.desc())
+      .all();
   }
 
   // Newest first, cursor-paginated; `total` only on the first page.
@@ -202,30 +202,48 @@ export class AuditService extends BaseService {
   }> {
     const limit = options.limit ?? 50;
 
-    const where: Prisma.AuditLogWhereInput = {
-      eventId,
-      entityType: filter.entityType ? { in: filter.entityType } : undefined,
-      entityId: filter.entityId,
-      // An actor list already excludes system entries.
-      actorId: filter.actorId
-        ? { in: filter.actorId }
-        : filter.hideSystem
-          ? { not: null }
-          : undefined,
-      createdAt:
-        filter.from || filter.to
-          ? { gte: filter.from, lte: filter.to }
-          : undefined,
-    };
+    const { entityType, entityId, actorId, hideSystem, from, to } = filter;
+    const matching = models()
+      .AuditLog.where({ eventId })
+      .with(optionalFilters({ entityId }))
+      .with(
+        (logs) =>
+          entityType && logs.where((log) => log.entityType.in(entityType)),
+      )
+      .with((logs) =>
+        // An actor list already excludes system entries.
+        actorId
+          ? logs.where((log) => log.actorId.in(actorId))
+          : hideSystem === true && logs.where((log) => log.actorId.isNotNull()),
+      )
+      .with(
+        (logs) =>
+          from && logs.where((log) => log.createdAt.gte(new Date(from))),
+      )
+      .with(
+        (logs) => to && logs.where((log) => log.createdAt.lte(new Date(to))),
+      );
+    const after = options.cursor
+      ? await models().AuditLog.first({ id: options.cursor })
+      : undefined;
 
     const [items, total] = await Promise.all([
-      this.prisma.auditLog.findMany({
-        where,
-        take: limit + 1,
-        ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      }),
-      options.cursor ? undefined : this.prisma.auditLog.count({ where }),
+      after === null
+        ? []
+        : matching
+            .orderBy([(log) => log.createdAt.desc(), (log) => log.id.desc()])
+            .with(
+              (logs) =>
+                after &&
+                logs.cursor({ createdAt: after.createdAt, id: after.id }),
+            )
+            .limit(limit + 1)
+            .all(),
+      options.cursor
+        ? undefined
+        : matching
+            .aggregate((logs) => ({ count: logs.count() }))
+            .then(({ count }) => count),
     ]);
 
     const hasMore = items.length > limit;
@@ -236,12 +254,11 @@ export class AuditService extends BaseService {
   }
 
   async listActorsForEvent(eventId: string): Promise<AuditActor[]> {
-    // Not `distinct`: without the `nativeDistinct` preview, Prisma applies it
-    // in memory, reading every row.
-    const rows = await this.prisma.auditLog.groupBy({
-      by: ['actorId'],
-      where: { eventId, actorId: { not: null } },
-    });
+    const rows = await models()
+      .AuditLog.where({ eventId })
+      .where((log) => log.actorId.isNotNull())
+      .groupBy('actorId')
+      .aggregate((logs) => ({ count: logs.count() }));
     const ids = rows.flatMap((row) => (row.actorId ? [row.actorId] : []));
     const users = await this.resolveUsers(ids);
 
@@ -314,20 +331,20 @@ export class AuditService extends BaseService {
     if (unique.length === 0) {
       return new Map();
     }
-    const users = await this.prisma.user.findMany({
-      where: { id: { in: unique } },
-      select: { id: true, name: true },
-    });
+    const users = await models()
+      .User.select('id', 'name')
+      .where((user) => user.id.in(unique))
+      .all();
     const resolved = new Map<string, AuditActor>(
       users.map((user) => [user.id, user]),
     );
 
     const missing = unique.filter((id) => !resolved.has(id));
     if (missing.length > 0) {
-      const deleted = await this.prisma.auditDeletedUser.findMany({
-        where: { id: { in: missing } },
-        select: { id: true, name: true },
-      });
+      const deleted = await models()
+        .AuditDeletedUser.select('id', 'name')
+        .where((user) => user.id.in(missing))
+        .all();
       for (const user of deleted) {
         resolved.set(user.id, { ...user, deleted: true });
       }
@@ -341,21 +358,22 @@ export class AuditService extends BaseService {
    * names keeps nothing. The name is purged after the retention window.
    */
   async rememberDeletedUser(user: { id: string; name: string }): Promise<void> {
-    const referenced = await this.db.auditLog.findFirst({
-      where: {
-        OR: [
-          { actorId: user.id },
-          { details: { path: ['subjectId'], equals: user.id } },
-        ],
-      },
-      select: { id: true },
-    });
+    const referenced = await models()
+      .AuditLog.select('id')
+      .where((log, { fns }) =>
+        fns.or(
+          log.actorId.eq(user.id),
+          fns.raw`${log.details} ->> 'subjectId' = ${user.id}`.returns(
+            'pg/bool@1',
+          ),
+        ),
+      )
+      .first();
     if (!referenced) {
       return;
     }
 
-    await this.db.auditDeletedUser.upsert({
-      where: { id: user.id },
+    await models().AuditDeletedUser.upsert({
       create: { id: user.id, name: user.name },
       update: { name: user.name, deletedAt: new Date() },
     });
@@ -378,21 +396,17 @@ export class AuditService extends BaseService {
   async purgeExpiredAuditLogs(): Promise<number> {
     const cutoff = new Date(Date.now() - AUDIT_RETENTION_DAYS * DAY_MS);
 
-    const { count } = await this.prisma.auditLog.deleteMany({
-      where: {
-        eventId: null,
-        createdAt: { lt: cutoff },
-      },
-    });
-    return count;
+    return models()
+      .AuditLog.where({ eventId: null })
+      .where((log) => log.createdAt.lt(cutoff))
+      .deleteAndCount();
   }
 
   async purgeExpiredDeletedUsers(): Promise<number> {
     const cutoff = new Date(Date.now() - AUDIT_RETENTION_DAYS * DAY_MS);
 
-    const { count } = await this.prisma.auditDeletedUser.deleteMany({
-      where: { deletedAt: { lt: cutoff } },
-    });
-    return count;
+    return models()
+      .AuditDeletedUser.where((user) => user.deletedAt.lt(cutoff))
+      .deleteAndCount();
   }
 }

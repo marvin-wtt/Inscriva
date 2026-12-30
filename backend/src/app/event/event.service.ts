@@ -1,13 +1,28 @@
 import { participantsOnly } from '#app/registration/registration.capacity';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
-import type { Event, File, Prisma } from '#generated/prisma/client.js';
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import type {
+  Event,
+  EventSetting,
+  File,
+  MessageTemplate,
+  Organization,
+  TableTemplate,
+} from '#generated/prisma/client.js';
 import type { InternalFieldSeed } from '#app/internalField/internal-field.service';
-import type { FinanceCategoryCreateManyData } from '#app/financeCategory/finance-category.service';
+import type { FinanceCategorySeed } from '#app/financeCategory/finance-category.service';
 import { ulid } from '#utils/ulid';
-import { dbNullable } from '#core/database/json';
-import type { OptionalByKeys } from '#types/utils';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { isPast, sortable } from '#core/database/cursor';
+import { containing } from '#core/database/like';
+import {
+  type Condition,
+  type ModelFilter,
+  type ModelRow,
+  models,
+  ormTransaction,
+} from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import { FileService } from '#app/file/file.service.js';
 import { AuditService } from '#app/audit/audit.service';
@@ -20,34 +35,28 @@ import {
 import {
   calculateFreePlaces,
   eventRegistrationStatus,
-  type FreePlaces,
 } from '#app/event/event.util';
+import type { EventWithRelations } from '#app/event/event.types';
 import { isRetentionPurged } from '@inscriva/common/privacy';
 import { EVENT_LOGO_SLOT, EVENT_BANNER_SLOT } from '@inscriva/common/form';
 import { endAdminAccessTo } from '#core/permission/admin-access';
 
-type TableTemplateCreateData = OptionalByKeys<
-  Prisma.TableTemplateCreateManyEventInput,
-  'id'
->[];
-type MessageTemplateCreateData = (OptionalByKeys<
-  Prisma.MessageTemplateCreateManyEventInput,
-  'id'
-> & { attachments?: File[] })[];
-type FileCreateData = OptionalByKeys<Prisma.FileCreateManyEventInput, 'id'>[];
-type EventSettingCreateData = OptionalByKeys<
-  Prisma.EventSettingCreateManyEventInput,
-  'id'
->[];
+type MessageTemplateSeed = Pick<
+  MessageTemplate,
+  'trigger' | 'subject' | 'body'
+> &
+  Partial<
+    Pick<MessageTemplate, 'group' | 'priority' | 'replyTo' | 'paused'>
+  > & { attachments?: File[] };
 
 // The child records a new event starts with, cloned or from a preset.
 interface EventSeed {
-  tableTemplates?: TableTemplateCreateData;
+  tableTemplates?: Pick<TableTemplate, 'data'>[];
   internalFields?: InternalFieldSeed[];
-  messageTemplates?: MessageTemplateCreateData;
-  files?: FileCreateData;
-  settings?: EventSettingCreateData;
-  financeCategories?: FinanceCategoryCreateManyData;
+  messageTemplates?: MessageTemplateSeed[];
+  files?: File[];
+  settings?: Pick<EventSetting, 'key' | 'data'>[];
+  financeCategories?: FinanceCategorySeed;
   /** The reference's number prefixes; the counters always start fresh. */
   financePrefixes?: {
     payoutNumberPrefix: string;
@@ -89,11 +98,7 @@ export type EventUpdateData = Partial<
 
 type EventRegistrationStatusFilter = 'open' | 'upcoming' | 'closed';
 
-// A 1-character query LIKE-matches a large share of events (scanned via a
-// leading-wildcard, un-indexable raw query), turning `eventIdsMatchingName`
-// into a near-full-table scan whose `id IN (...)` result set is nearly as
-// large as the table itself. Below this length, skip the name filter
-// entirely rather than pay that cost for a query that isn't selective yet.
+// A shorter name filter would match, and read, a large share of all events.
 const MIN_NAME_FILTER_LENGTH = 2;
 // The form editor autosaves; edits closer together than this form one entry.
 const AUDIT_COALESCE_MS = 5 * 60 * 1000;
@@ -110,14 +115,37 @@ interface EventQueryArgs {
   organizationId?: string | undefined;
 }
 
+interface EventQueryOptions {
+  limit?: number;
+  cursor?: string;
+  sortBy?: EventSortColumn;
+  sortType?: 'asc' | 'desc';
+}
+
+type EventSortColumn =
+  'startAt' | 'endAt' | 'minAge' | 'maxAge' | 'listed' | 'createdAt';
+
+/** With what `EventResource` and registration validation need. */
+const events = () =>
+  models()
+    .Event.include('registrations', (registrations) =>
+      registrations.select('group').where(participantsOnly),
+    )
+    .include('organization')
+    // The slot files: the logo and banner, and the documents a form links to,
+    // which are part of its version.
+    .include('files', (files) =>
+      files
+        .where((file) => file.field.isNotNull())
+        .orderBy((file) => file.createdAt.desc()),
+    );
+
 @injectable()
-export class EventService extends BaseService {
+export class EventService {
   constructor(
     @inject(FileService) private readonly fileService: FileService,
     @inject(AuditService) private readonly audit: AuditService,
-  ) {
-    super();
-  }
+  ) {}
 
   /**
    * Locks the event row until the caller's transaction ends and reads it
@@ -125,18 +153,13 @@ export class EventService extends BaseService {
    * write before deciding on the registration status.
    */
   async lockForUpdate(id: string): Promise<Event> {
-    await this.db.$queryRaw`SELECT id FROM events WHERE id = ${id} FOR UPDATE`;
-
-    return this.db.event.findUniqueOrThrow({ where: { id } });
+    return found(await models().Event.where({ id }).forUpdate().first());
   }
 
   async getEventById(id: string) {
-    const event = await this.prisma.event.findFirst({
-      where: { id },
-      include: { ...this.eventResourceInclude() },
-    });
+    const event = await events().where({ id }).first();
 
-    return event === null ? null : withMediaFlags(enrichFreePlaces(event));
+    return event && loadedEvent(event);
   }
 
   /**
@@ -147,298 +170,117 @@ export class EventService extends BaseService {
    * `req.modelOrFail('event')`.
    */
   async isOrganizationVerified(eventId: string): Promise<boolean> {
-    const event = await this.prisma.event.findUnique({
-      where: { id: eventId },
-      select: { organization: { select: { verificationStatus: true } } },
-    });
+    const event = await models()
+      .Event.select('id')
+      .where({ id: eventId })
+      .where((row) => row.organization.some({ verificationStatus: 'VERIFIED' }))
+      .first();
 
-    return event?.organization.verificationStatus === 'VERIFIED';
+    return event !== null;
   }
 
   /** The public directory's events that still accept, or will accept, registrations. */
   async getSitemapEvents() {
     const now = new Date();
 
-    return this.prisma.event.findMany({
-      where: {
-        ...this.publicDirectoryWhere(),
-        endAt: { gte: now },
-        OR: [
-          this.eventStatusWhere('open', now),
-          this.eventStatusWhere('upcoming', now),
-        ],
-      },
-      select: { id: true, updatedAt: true },
-      orderBy: { startAt: 'asc' },
-    });
+    return models()
+      .Event.select('id', 'updatedAt')
+      .where(inPublicDirectory)
+      .where((event) => event.endAt.gte(now))
+      .where((event, { fns }) =>
+        fns.or(
+          hasStatus('open', now)(event),
+          hasStatus('upcoming', now)(event),
+        ),
+      )
+      .orderBy((event) => event.startAt.asc())
+      .all();
   }
 
   async getEventsByUserId(userId: string) {
-    const events = await this.prisma.event.findMany({
-      where: {
-        eventManager: {
-          some: { userId },
-        },
-      },
-      include: { ...this.eventResourceInclude() },
-      orderBy: { id: 'asc' },
-    });
+    const managed = await events()
+      .where((event) => event.eventManager.some({ userId }))
+      .orderBy((event) => event.id.asc())
+      .all();
 
-    return events.map((event) => withMediaFlags(enrichFreePlaces(event)));
-  }
-
-  private eventResourceInclude() {
-    return {
-      registrations: {
-        where: participantsOnly,
-        select: { group: true },
-      },
-      organization: {
-        select: { id: true, name: true, verificationStatus: true },
-      },
-      // The slot files: the logo and banner, and the documents a form links
-      // to, which are part of its version.
-      files: {
-        where: { field: { not: null } },
-        orderBy: { createdAt: 'desc' },
-      },
-    } satisfies Prisma.EventInclude;
-  }
-
-  /**
-   * Build the registration-status filter as date conditions on the
-   * registration window, mirroring `eventRegistrationStatus`. Without a window,
-   * `startAt` (local digits) is compared as UTC — off by the event's offset
-   * around its start, which is fine for a filter.
-   */
-  private eventStatusWhere(
-    status: EventRegistrationStatusFilter,
-    now: Date,
-  ): Prisma.EventWhereInput {
-    const noWindow = { registrationOpensAt: null, registrationClosesAt: null };
-
-    switch (status) {
-      case 'upcoming':
-        return {
-          OR: [
-            { ...noWindow, startAt: { gt: now } },
-            {
-              registrationOpensAt: { gt: now },
-              // Check for invariant where close is before open
-              OR: [
-                { registrationClosesAt: null },
-                { registrationClosesAt: { gt: now } },
-              ],
-            },
-          ],
-        };
-      case 'closed':
-        return {
-          OR: [
-            { ...noWindow, startAt: { lte: now } },
-            { registrationClosesAt: { lte: now } },
-          ],
-        };
-      case 'open':
-        return {
-          AND: [
-            {
-              OR: [
-                { registrationOpensAt: { not: null } },
-                { registrationClosesAt: { not: null } },
-              ],
-            },
-            {
-              OR: [
-                { registrationOpensAt: null },
-                { registrationOpensAt: { lte: now } },
-              ],
-            },
-            {
-              OR: [
-                { registrationClosesAt: null },
-                { registrationClosesAt: { gt: now } },
-              ],
-            },
-          ],
-        };
-    }
-  }
-
-  /**
-   * Resolve event ids whose translated `name` JSON contains the query in any
-   * locale. `null` means "don't filter by name".
-   */
-  private async eventIdsMatchingName(query?: string): Promise<string[] | null> {
-    const name = query?.trim();
-    if (!name || name.length < MIN_NAME_FILTER_LENGTH) {
-      return null;
-    }
-
-    const escaped = name
-      .replace(/\\/g, '\\\\')
-      .replace(/%/g, '\\%')
-      .replace(/_/g, '\\_');
-
-    // A name is a plain JSON string or a locale map; jsonb_each_text rejects
-    // scalars, and only CASE guarantees it is not reached for them.
-    const pattern = `%${escaped}%`;
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT id FROM events
-      WHERE CASE jsonb_typeof(name)
-        WHEN 'object' THEN EXISTS (
-          SELECT 1
-          FROM jsonb_each_text(name) AS translation
-          WHERE translation.value ILIKE ${pattern}
-        )
-        WHEN 'string' THEN name #>> '{}' ILIKE ${pattern}
-        ELSE FALSE
-      END
-    `;
-
-    return rows.map((row) => row.id);
-  }
-
-  /** Events the user currently manages, ignoring expired assignments. */
-  private eventManagerWhere(
-    userId: string | undefined,
-    now: Date,
-  ): Prisma.EventWhereInput | null {
-    if (!userId) {
-      return null;
-    }
-
-    return {
-      eventManager: {
-        some: {
-          userId,
-          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        },
-      },
-    };
-  }
-
-  private buildEventWhere(
-    filter: EventQueryArgs,
-    nameMatchIds: string[] | null,
-  ): Prisma.EventWhereInput {
-    const now = new Date();
-
-    // One AND of independent clauses, so none can overwrite another's `OR`.
-    // Prisma ignores `undefined` values, so unset filters need no guard.
-    const clauses = [
-      {
-        organizationId: filter.organizationId,
-        minAge: { lte: filter.age },
-        maxAge: { gte: filter.age },
-        startAt: { gte: filter.startAt },
-        endAt: { lte: filter.endAt },
-      },
-      filter.listed ? this.publicDirectoryWhere() : { listed: filter.listed },
-      filter.status ? this.eventStatusWhere(filter.status, now) : null,
-      this.eventManagerWhere(filter.managerUserId, now),
-      this.eventCountriesWhere(filter.country),
-      nameMatchIds ? { id: { in: nameMatchIds } } : null,
-    ];
-
-    return { AND: clauses.filter((clause) => clause !== null) };
-  }
-
-  private publicDirectoryWhere(): Prisma.EventWhereInput {
-    return {
-      listed: true,
-      // Only events run by a vetted organization, whatever their own flag.
-      organization: { verificationStatus: 'VERIFIED' },
-    };
-  }
-
-  /**
-   * `countries` is a JSON array column, so each code needs its own
-   * `array_contains`; several are OR-ed, matching a event that covers any of them.
-   * Returns `null` when nothing was asked for, so the caller can skip the clause.
-   */
-  private eventCountriesWhere(
-    country?: string | string[],
-  ): Prisma.EventWhereInput | null {
-    const codes = (Array.isArray(country) ? country : [country]).filter(
-      (code): code is string => code !== undefined,
-    );
-
-    if (codes.length === 0) {
-      return null;
-    }
-
-    return {
-      OR: codes.map((code) => ({ countries: { array_contains: code } })),
-    };
+    return managed.map(loadedEvent);
   }
 
   async queryEvents(
     filter: EventQueryArgs = {},
-    options: {
-      limit?: number;
-      cursor?: string;
-      sortBy?: string;
-      sortType?: 'asc' | 'desc';
-    } = {},
+    { limit = 25, cursor, ...sort }: EventQueryOptions = {},
   ) {
-    const limit = options.limit ?? 25;
-    const sortBy = options.sortBy ?? 'startAt';
-    const sortType = options.sortType ?? 'desc';
-
-    const nameMatchIds = await this.eventIdsMatchingName(filter.name);
-    const where = this.buildEventWhere(filter, nameMatchIds);
+    const { sortBy = 'startAt', sortType = 'desc' } = sort;
+    const matching = matchesFilter(filter);
+    const after = cursor
+      ? await models().Event.where({ id: cursor }).first()
+      : undefined;
 
     // Over-fetch by one to detect whether a further page exists. The `id`
     // tiebreaker keeps the cursor stable when the sort column has duplicates.
-    const items = await this.prisma.event.findMany({
-      where,
-      take: limit + 1,
-      ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
-      orderBy: [{ [sortBy]: sortType }, { id: sortType }],
-      include: { ...this.eventResourceInclude() },
-    });
+    const items =
+      after === null
+        ? []
+        : await events()
+            .where(matching)
+            .with(
+              (rows) =>
+                after &&
+                rows.where((event, { fns }) =>
+                  isPast(
+                    fns.raw,
+                    { value: event[sortBy], id: event.id },
+                    { value: after[sortBy], id: after.id },
+                    sortType,
+                  ),
+                ),
+            )
+            .orderBy([
+              (event, { fns }) => sortable(fns.raw, event[sortBy])[sortType](),
+              (event) => event.id[sortType](),
+            ])
+            .limit(limit + 1)
+            .all();
 
     const hasMore = items.length > limit;
     const page = hasMore ? items.slice(0, limit) : items;
     const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
     // Only pay for the count on the first (uncursored) request.
-    const total = options.cursor
-      ? undefined
-      : await this.prisma.event.count({ where });
+    const total = cursor ? undefined : await this.count(matching);
 
-    return {
-      events: page.map((event) => withMediaFlags(enrichFreePlaces(event))),
-      nextCursor,
-      limit,
-      total,
-    };
+    return { events: page.map(loadedEvent), nextCursor, limit, total };
   }
 
   async getOverviewCounts() {
     const now = new Date();
-    const [total, open, upcoming, closed] = await this.prisma.$transaction([
-      this.prisma.event.count(),
-      this.prisma.event.count({ where: this.eventStatusWhere('open', now) }),
-      this.prisma.event.count({
-        where: this.eventStatusWhere('upcoming', now),
-      }),
-      this.prisma.event.count({ where: this.eventStatusWhere('closed', now) }),
+    const [total, open, upcoming, closed] = await Promise.all([
+      this.count(),
+      this.count(hasStatus('open', now)),
+      this.count(hasStatus('upcoming', now)),
+      this.count(hasStatus('closed', now)),
     ]);
 
     return { total, open, upcoming, closed };
   }
 
+  private async count(filter?: EventFilter): Promise<number> {
+    const { count } = await models()
+      .Event.with((rows) => filter && rows.where(filter))
+      .aggregate((rows) => ({ count: rows.count() }));
+
+    return count;
+  }
+
   /** A reference event's number prefixes, for an event cloned from it. */
   async getFinancePrefixes(eventId: string) {
-    const finance = await this.prisma.eventFinance.findUnique({
-      where: { eventId },
-      select: {
-        payoutNumberPrefix: true,
-        incomeNumberPrefix: true,
-        transferNumberPrefix: true,
-      },
-    });
+    const finance = await models()
+      .EventFinance.select(
+        'payoutNumberPrefix',
+        'incomeNumberPrefix',
+        'transferNumberPrefix',
+      )
+      .where({ eventId })
+      .first();
 
     return finance ?? undefined;
   }
@@ -454,117 +296,102 @@ export class EventService extends BaseService {
       financePrefixes,
       financeFunds = defaultFinanceFunds(data.countries),
     } = seed;
-    const fileIds = files.map((f) => f.id).filter((f) => f != null);
+    const fileIds = files.map((file) => file.id);
     const fileIdMap = new Map<string, string>();
     const form = this.replaceFormFileUrls(data.form, fileIds, fileIdMap);
 
-    // Copy files from reference event with new id
-    const fileData = files.map((file) => ({
-      ...file,
-      // Use id from file map if present
-      id: file.id ? fileIdMap.get(file.id) : undefined,
-      // Override event id
-      eventId: undefined,
-      createdAt: undefined,
-    }));
+    const event = await ormTransaction(async () => {
+      const { id: eventId } = await models().Event.create({ ...data, form });
 
-    const messageTemplateData = messageTemplates.map((template) => ({
-      ...template,
-      attachments:
-        template.attachments && template.attachments.length > 0
-          ? this.fileService.getFileCreateManyInput(template.attachments)
-          : undefined,
-    }));
+      await models().EventManager.create({ eventId, userId, role: 'DIRECTOR' });
+      if (tableTemplates.length > 0) {
+        await models().TableTemplate.createAndCount(
+          tableTemplates.map((template) => ({ data: template.data, eventId })),
+        );
+      }
+      if (internalFields.length > 0) {
+        await models().InternalField.createAndCount(
+          internalFields.map((field) => ({
+            // Ids in order, as the fields are listed in it.
+            id: ulid(),
+            eventId,
+            key: field.key,
+            label: field.label,
+            type: field.type,
+            options: field.options,
+            privacyCategory: field.privacyCategory,
+            archivedAt: field.archivedAt,
+          })),
+        );
+      }
+      for (const template of messageTemplates) {
+        const { id } = await models().MessageTemplate.create({
+          eventId,
+          trigger: template.trigger,
+          group: template.group,
+          subject: template.subject,
+          body: template.body,
+          priority: template.priority,
+          replyTo: template.replyTo,
+          paused: template.paused,
+        });
+        await this.fileService.copyFilesTo(
+          'messageTemplateId',
+          id,
+          template.attachments ?? [],
+        );
+      }
+      if (files.length > 0) {
+        await models().File.createAndCount(
+          files.map((file) => ({
+            ...file,
+            // The id the form names it by, if it does.
+            id: fileIdMap.get(file.id),
+            eventId,
+            createdAt: undefined,
+          })),
+        );
+      }
+      if (settings.length > 0) {
+        await models().EventSetting.createAndCount(
+          settings.map(({ key, data: value }) => ({
+            key,
+            data: value,
+            eventId,
+          })),
+        );
+      }
+      if (financeCategories.length > 0) {
+        // The ids are new ones, generated up front so a category can name its
+        // group's new id in this same insert.
+        await models().FinanceCategory.createAndCount(
+          financeCategories.map((category) => ({ ...category, eventId })),
+        );
+      }
+      await models().EventFinance.create({
+        eventId,
+        referenceCode: await freeReferenceCode(),
+        ...financePrefixes,
+      });
+      if (financeFunds.funds.length > 0) {
+        await models().FinanceFund.createAndCount(
+          financeFunds.funds.map((fund) => ({ ...fund, eventId })),
+        );
+      }
+      // Last: fee defaults reference the funds.
+      if (financeFunds.feeFunds.length > 0) {
+        await models().FinanceFeeFund.createAndCount(
+          financeFunds.feeFunds.map((entry) => ({ ...entry, eventId })),
+        );
+      }
 
-    const event = await this.transaction(async (tx) => {
-      const created = await tx.event.create({
-        data: {
-          ...data,
-          location: dbNullable(data.location),
-          form,
-          eventManager: {
-            create: {
-              userId,
-              role: 'DIRECTOR',
-            },
-          },
-          tableTemplates: {
-            createMany: { data: this.stripIds(tableTemplates) },
-          },
-          internalFields: {
-            createMany: {
-              // Ids in order, as the fields are listed in it.
-              data: internalFields.map((field) => ({
-                id: ulid(),
-                key: field.key,
-                label: field.label,
-                type: field.type,
-                options: dbNullable(field.options),
-                privacyCategory: field.privacyCategory,
-                archivedAt: field.archivedAt,
-              })),
-            },
-          },
-          messageTemplates: {
-            createMany: { data: this.stripIds(messageTemplateData) },
-          },
-          files: { createMany: { data: fileData } },
-          eventSettings: {
-            createMany: { data: this.stripIds(settings) },
-          },
-          // Not stripped: the ids are new ones, generated up front so a
-          // category can name its group's new id in this same insert.
-          financeCategories: { createMany: { data: financeCategories } },
-          finance: {
-            create: {
-              referenceCode: await freeReferenceCode(tx),
-              ...financePrefixes,
-            },
-          },
-        },
-        include: { ...this.eventResourceInclude() },
-      });
-      // After the event: fee defaults reference the funds created here.
-      await tx.financeFund.createMany({
-        data: financeFunds.funds.map((fund) => ({
-          ...fund,
-          eventId: created.id,
-        })),
-      });
-      await tx.financeFeeFund.createMany({
-        data: financeFunds.feeFunds.map((entry) => ({
-          ...entry,
-          eventId: created.id,
-        })),
-      });
-
+      const created = found(await events().where({ id: eventId }).first());
       await this.audit.created(eventAuditPolicy, created);
 
       return created;
     });
 
-    return withMediaFlags({
-      ...event,
-      ...calculateFreePlaces(data.maxParticipants, []),
-    });
-  }
-
-  /**
-   * Removes the id and the event id of the relational data.
-   * These fields are replaced by prisma during insertion.
-   * @param data The create data
-   */
-  private stripIds<T extends object>(
-    data: T[],
-  ): (T & { id: undefined; eventId: undefined; createdAt: undefined })[] {
-    return data.map((value) => ({
-      ...value,
-      // Override id and event id
-      id: undefined,
-      eventId: undefined,
-      createdAt: undefined,
-      updatedAt: undefined,
-    }));
+    return loadedEvent(event);
   }
 
   private replaceFormFileUrls(
@@ -589,27 +416,21 @@ export class EventService extends BaseService {
   }
 
   async moveEventToOrganization(eventId: string, organizationId: string) {
-    return this.transaction(async (tx) => {
-      const before = await tx.event.findUniqueOrThrow({
-        where: { id: eventId },
-      });
+    return ormTransaction(async () => {
+      const before = found(await models().Event.where({ id: eventId }).first());
 
-      const updatedEvent = await tx.event.update({
-        where: { id: eventId },
-        data: {
-          organization: { connect: { id: organizationId } },
-        },
-        include: { ...this.eventResourceInclude() },
-      });
+      const updatedEvent = found(
+        await events().where({ id: eventId }).updateFirst({ organizationId }),
+      );
 
       await this.audit.updated(eventAuditPolicy, before, updatedEvent);
 
-      return withMediaFlags(enrichFreePlaces(updatedEvent));
+      return loadedEvent(updatedEvent);
     });
   }
 
   async updateEvent(event: Event, data: EventUpdateData) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       const before = await this.lockForUpdate(event.id);
 
       assertRegistrationStaysClosed(before, data);
@@ -623,43 +444,43 @@ export class EventService extends BaseService {
             ? (before.archivedAt ?? new Date())
             : null;
 
-      const updatedEvent = await tx.event.update({
-        where: { id: event.id },
-        data: {
-          ...fields,
-          location: dbNullable(fields.location),
-          archivedAt,
-        },
-        include: { ...this.eventResourceInclude() },
-      });
+      const updatedEvent = found(
+        await events()
+          .where({ id: event.id })
+          .updateFirst({ ...fields, archivedAt }),
+      );
 
       await this.audit.updated(eventAuditPolicy, before, updatedEvent, {
         coalesceWithinMs: AUDIT_COALESCE_MS,
       });
 
-      return withMediaFlags(enrichFreePlaces(updatedEvent));
+      return loadedEvent(updatedEvent);
     });
   }
 
   async deleteEventById(id: string) {
-    await this.transaction(
-      async (tx) => {
+    await ormTransaction(
+      async () => {
         // The finance row, before the event: registrations and finance records
         // need both, and most take this one first. Locking the event first
         // would deadlock with them. Holding it also keeps new ones out.
-        await tx.$queryRaw`SELECT event_id FROM event_finances WHERE event_id = ${id} FOR UPDATE`;
+        await models()
+          .EventFinance.select('eventId')
+          .where({ eventId: id })
+          .forUpdate()
+          .first();
 
         // Funds go with the event, but refuse to while records name them; the
         // cascades run in no order to rely on, so those records go first.
         const where = { eventId: id };
-        await tx.financeFeeFund.deleteMany({ where });
-        await tx.fundTransfer.deleteMany({ where });
-        await tx.payment.deleteMany({ where });
-        await tx.payout.deleteMany({ where });
-        await tx.income.deleteMany({ where });
-        await tx.expense.deleteMany({ where });
+        await models().FinanceFeeFund.where(where).deleteAndCount();
+        await models().FundTransfer.where(where).deleteAndCount();
+        await models().Payment.where(where).deleteAndCount();
+        await models().Payout.where(where).deleteAndCount();
+        await models().Income.where(where).deleteAndCount();
+        await models().Expense.where(where).deleteAndCount();
         // The FK nulls `eventId` on the event's audit rows; retention purges them later.
-        await tx.event.delete({ where: { id } });
+        found(await models().Event.where({ id }).deleteFirst());
         await endAdminAccessTo('event', id);
 
         await this.audit.record({
@@ -673,16 +494,124 @@ export class EventService extends BaseService {
   }
 }
 
-// Generic so whatever relations the caller included (the owning organization,
-// in particular) survive into the returned type.
-const enrichFreePlaces = <
-  T extends Event & { registrations: { group: string | null }[] },
->(
-  event: T,
-): T & FreePlaces => ({
-  ...event,
-  ...calculateFreePlaces(event.maxParticipants, event.registrations),
-});
+type EventRow = ModelRow<'Event'>;
+type EventFilter = ModelFilter<'Event'>;
+
+/** Only events run by a vetted organization, whatever their own flag. */
+function inPublicDirectory(event: EventRow): Condition {
+  return and(
+    event.listed.eq(true),
+    event.organization.some({ verificationStatus: 'VERIFIED' }),
+  );
+}
+
+/**
+ * The registration status as conditions on the registration window, mirroring
+ * `eventRegistrationStatus`. Without a window, `startAt` (local digits) is
+ * compared as UTC — off by the event's offset around its start, which is fine
+ * for a filter.
+ */
+function hasStatus(status: EventRegistrationStatusFilter, now: Date) {
+  return ({
+    startAt,
+    registrationOpensAt: opensAt,
+    registrationClosesAt: closesAt,
+  }: EventRow): Condition => {
+    const noWindow = and(opensAt.isNull(), closesAt.isNull());
+
+    switch (status) {
+      case 'upcoming':
+        return or(
+          and(noWindow, startAt.gt(now)),
+          // Check for invariant where close is before open
+          and(opensAt.gt(now), or(closesAt.isNull(), closesAt.gt(now))),
+        );
+      case 'closed':
+        return or(and(noWindow, startAt.lte(now)), closesAt.lte(now));
+      case 'open':
+        return and(
+          or(opensAt.isNotNull(), closesAt.isNotNull()),
+          or(opensAt.isNull(), opensAt.lte(now)),
+          or(closesAt.isNull(), closesAt.gt(now)),
+        );
+    }
+  };
+}
+
+function matchesFilter(filter: EventQueryArgs): EventFilter {
+  const now = new Date();
+  const { age, startAt, endAt, listed, status, organizationId } = filter;
+  const { managerUserId: userId } = filter;
+  const name = filter.name?.trim() ?? '';
+  const countries = [filter.country ?? []].flat();
+
+  return (event, { fns }) => {
+    const conditions: Condition[] = [];
+
+    if (organizationId !== undefined) {
+      conditions.push(event.organizationId.eq(organizationId));
+    }
+    if (age !== undefined) {
+      conditions.push(event.minAge.lte(age), event.maxAge.gte(age));
+    }
+    if (startAt !== undefined) {
+      conditions.push(event.startAt.gte(new Date(startAt)));
+    }
+    if (endAt !== undefined) {
+      conditions.push(event.endAt.lte(new Date(endAt)));
+    }
+    if (listed !== undefined) {
+      conditions.push(
+        listed ? inPublicDirectory(event) : event.listed.eq(false),
+      );
+    }
+    if (status) {
+      conditions.push(hasStatus(status, now)(event));
+    }
+    if (userId) {
+      // Events the user currently manages, ignoring expired assignments.
+      conditions.push(
+        event.eventManager.some((manager) =>
+          and(
+            manager.userId.eq(userId),
+            or(manager.expiresAt.isNull(), manager.expiresAt.gt(now)),
+          ),
+        ),
+      );
+    }
+    if (countries.length > 0) {
+      // A JSON array: each code on its own, matching an event with any of them.
+      conditions.push(
+        fns.or(
+          ...countries.map((code) =>
+            fns.raw`jsonb_exists(${event.countries}, ${code})`.returns(
+              'pg/bool@1',
+            ),
+          ),
+        ),
+      );
+    }
+    if (name.length >= MIN_NAME_FILTER_LENGTH) {
+      const pattern = containing(name);
+      // In any locale. A name is a plain JSON string or a locale map;
+      // jsonb_each_text rejects scalars, and only CASE guarantees it is not
+      // reached for them.
+      conditions.push(
+        fns.raw`CASE jsonb_typeof(${event.name})
+          WHEN 'object' THEN EXISTS (
+            SELECT 1
+            FROM jsonb_each_text(${event.name}) AS translation
+            WHERE translation.value ILIKE ${pattern}
+          )
+          WHEN 'string' THEN ${event.name} #>> '{}' ILIKE ${pattern}
+          ELSE FALSE
+        END`.returns('pg/bool@1'),
+      );
+    }
+
+    return fns.and(...conditions);
+  };
+}
 
 const publicReady = (files: File[], slot: string) =>
   files.some(
@@ -692,24 +621,31 @@ const publicReady = (files: File[], slot: string) =>
       file.accessLevel === 'public',
   );
 
-// The reserved slots collapse to whether each has a ready, public file;
-// `EventResource` addresses them by slot, not by id.
-const withMediaFlags = <T extends { files: File[] }>(
-  event: T,
-): Omit<T, 'files'> & {
-  hasLogo: boolean;
-  hasBanner: boolean;
-  slotFiles: File[];
-} => {
-  const { files, ...rest } = event;
+type LoadedEventRow = Event & {
+  registrations: { group: string | null }[];
+  organization: Organization;
+  files: File[];
+};
 
+/**
+ * The event as `EventResource` takes it: with its free places, and its reserved
+ * slots collapsed to whether each has a ready, public file, as the resource
+ * addresses them by slot, not by id.
+ */
+function loadedEvent({
+  files,
+  organization: { id, name, verificationStatus },
+  ...event
+}: LoadedEventRow): EventWithRelations {
   return {
-    ...rest,
+    ...event,
+    ...calculateFreePlaces(event.maxParticipants, event.registrations),
+    organization: { id, name, verificationStatus },
     hasLogo: publicReady(files, EVENT_LOGO_SLOT),
     hasBanner: publicReady(files, EVENT_BANNER_SLOT),
     slotFiles: files,
   };
-};
+}
 
 /**
  * After registration data was deleted the event never takes registrations

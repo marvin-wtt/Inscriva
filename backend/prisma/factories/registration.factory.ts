@@ -37,18 +37,15 @@ export const RegistrationFactory = {
 
   create: async (data: Partial<Prisma.RegistrationCreateInput> = {}) => {
     const eventId = data.event?.connect?.id;
-    if (data.paymentReference !== undefined || !eventId) {
-      return prisma.registration.create({
-        data: RegistrationFactory.build(data),
-      });
-    }
+    const paymentReference =
+      data.paymentReference ??
+      (eventId ? await nextPaymentReference(eventId) : undefined);
 
-    return prisma.$transaction(async (tx) => {
-      const paymentReference = await nextPaymentReference(tx, eventId);
-
-      return tx.registration.create({
-        data: RegistrationFactory.build({ ...data, paymentReference }),
-      });
+    return prisma.registration.create({
+      data: RegistrationFactory.build({
+        ...data,
+        ...(paymentReference ? { paymentReference } : {}),
+      }),
     });
   },
 };

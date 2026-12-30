@@ -1,191 +1,147 @@
-import { describe, expect, it, vi } from 'vitest';
-import { Prisma } from '#generated/prisma/client';
-import { MessageDeliveryService } from '#app/messageDelivery/message-delivery.service';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mock } from 'vitest-mock-extended';
+import { modelMock } from '../utils/orm-mock.js';
 import type { FileService } from '#app/file/file.service';
-import type { Registration } from '#generated/prisma/client';
+import type { Registration } from '#app/registration/registration.types';
+
+const deliveries = modelMock();
+
+vi.mock('#core/database/orm.client', () => ({
+  models: () => ({ MessageDelivery: deliveries }),
+  ormTransaction: (fn: () => Promise<unknown>) => fn(),
+}));
+
+const { MessageDeliveryService } =
+  await import('#app/messageDelivery/message-delivery.service');
 
 const registration = { id: 'registration-1' } as Registration;
+const content = { subject: 'Hi', body: 'Body', priority: 'normal' };
+// What Postgres reports for a row whose parent is gone.
+const parentGone = Object.assign(new Error('violates foreign key'), {
+  sqlState: '23503',
+});
 
-const notFoundError = new Prisma.PrismaClientKnownRequestError(
-  'An operation failed because it depends on one or more records that were required but not found.',
-  { code: 'P2025', clientVersion: 'test' },
-);
+const fileService = mock<FileService>();
+const service = new MessageDeliveryService(fileService);
 
-function createService() {
-  const prismaMock = {
-    messageDelivery: {
-      create: vi.fn(),
-      updateMany: vi.fn(),
-      findUnique: vi.fn(),
-      findUniqueOrThrow: vi.fn(),
-    },
-  };
-  const fileServiceMock = {
-    getFileCreateManyInput: vi
-      .fn()
-      .mockReturnValue({ createMany: { data: [] } }),
-  } as unknown as FileService;
-
-  const service = new MessageDeliveryService(fileServiceMock);
-  (service as unknown as { prisma: typeof prismaMock }).prisma = prismaMock;
-
-  return { service, prismaMock };
-}
+beforeEach(() => {
+  vi.clearAllMocks();
+  deliveries.create.mockReset();
+});
 
 describe('MessageDeliveryService.createDelivery', () => {
-  it('connects the delivery to the source message when it still exists', async () => {
-    const { service, prismaMock } = createService();
-    prismaMock.messageDelivery.create.mockResolvedValueOnce({
-      id: 'delivery-1',
-    });
+  it('links the delivery to its source while that exists', async () => {
+    deliveries.create.mockResolvedValueOnce({ id: 'delivery-1' });
 
     await service.createDelivery(
       registration,
       { kind: 'message', id: 'message-1', attachments: [] },
-      { subject: 'Hi', body: 'Body', priority: 'normal' },
+      content,
     );
 
-    expect(prismaMock.messageDelivery.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.messageDelivery.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          message: { connect: { id: 'message-1' } },
-        }),
-      }),
-    );
-  });
-
-  it('falls back to a null messageId when the source message was deleted in the meantime', async () => {
-    const { service, prismaMock } = createService();
-    prismaMock.messageDelivery.create
-      .mockRejectedValueOnce(notFoundError)
-      .mockResolvedValueOnce({ id: 'delivery-1' });
-
-    const result = await service.createDelivery(
-      registration,
-      { kind: 'message', id: 'deleted-message', attachments: [] },
-      { subject: 'Hi', body: 'Body', priority: 'normal' },
-    );
-
-    expect(result).toEqual({ id: 'delivery-1' });
-    expect(prismaMock.messageDelivery.create).toHaveBeenCalledTimes(2);
-    expect(prismaMock.messageDelivery.create).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        data: expect.objectContaining({
-          registrationId: registration.id,
-          messageId: null,
-          templateId: undefined,
-        }),
-      }),
+    expect(deliveries.create).toHaveBeenCalledExactlyOnceWith({
+      ...content,
+      registrationId: registration.id,
+      messageId: 'message-1',
+    });
+    expect(fileService.copyFilesTo).toHaveBeenCalledWith(
+      'messageDeliveryId',
+      'delivery-1',
+      [],
     );
   });
 
-  it('falls back to a null templateId when the source template was deleted in the meantime', async () => {
-    const { service, prismaMock } = createService();
-    prismaMock.messageDelivery.create
-      .mockRejectedValueOnce(notFoundError)
-      .mockResolvedValueOnce({ id: 'delivery-1' });
+  it.each([
+    ['message', 'messageId'],
+    ['template', 'templateId'],
+  ] as const)(
+    'keeps the delivery of a %s deleted in the meantime',
+    async (kind, field) => {
+      deliveries.create
+        .mockRejectedValueOnce(parentGone)
+        .mockResolvedValueOnce({ id: 'delivery-1' });
 
-    await service.createDelivery(
-      registration,
-      { kind: 'template', id: 'deleted-template', attachments: [] },
-      { subject: 'Hi', body: 'Body', priority: 'normal' },
-    );
+      const result = await service.createDelivery(
+        registration,
+        { kind, id: 'deleted', attachments: [] },
+        content,
+      );
 
-    expect(prismaMock.messageDelivery.create).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        data: expect.objectContaining({
-          templateId: null,
-          messageId: undefined,
-        }),
-      }),
-    );
-  });
+      expect(result).toEqual({ id: 'delivery-1' });
+      expect(deliveries.create).toHaveBeenCalledTimes(2);
+      expect(deliveries.create).toHaveBeenLastCalledWith({
+        ...content,
+        registrationId: registration.id,
+        [field]: null,
+      });
+    },
+  );
 
   it('re-throws errors unrelated to a missing parent record', async () => {
-    const { service, prismaMock } = createService();
     const otherError = new Error('connection lost');
-    prismaMock.messageDelivery.create.mockRejectedValueOnce(otherError);
+    deliveries.create.mockRejectedValueOnce(otherError);
 
     await expect(
       service.createDelivery(
         registration,
         { kind: 'message', id: 'message-1', attachments: [] },
-        { subject: 'Hi', body: 'Body', priority: 'normal' },
+        content,
       ),
     ).rejects.toThrow(otherError);
-    expect(prismaMock.messageDelivery.create).toHaveBeenCalledTimes(1);
+    expect(deliveries.create).toHaveBeenCalledOnce();
   });
 });
 
 describe('MessageDeliveryService.markBounced', () => {
   it('marks the delivery bounced when it exists and is not already bounced', async () => {
-    const { service, prismaMock } = createService();
-    prismaMock.messageDelivery.updateMany.mockResolvedValueOnce({ count: 1 });
-    prismaMock.messageDelivery.findUniqueOrThrow.mockResolvedValueOnce({
-      id: 'delivery-1',
-      bouncedAt: new Date(),
-    });
+    deliveries.updateAndCount.mockResolvedValueOnce(1);
+    deliveries.first.mockResolvedValueOnce({ id: 'delivery-1' });
 
     const result = await service.markBounced('delivery-1', 'rejected');
 
-    expect(prismaMock.messageDelivery.updateMany).toHaveBeenCalledWith({
-      where: { id: 'delivery-1', bouncedAt: null },
-      data: expect.objectContaining({ bounceReason: 'rejected' }),
+    expect(deliveries.where).toHaveBeenCalledWith({
+      id: 'delivery-1',
+      bouncedAt: null,
     });
-    expect(result).toEqual({ id: 'delivery-1', bouncedAt: expect.any(Date) });
+    expect(deliveries.updateAndCount).toHaveBeenCalledWith({
+      bouncedAt: expect.any(Date),
+      bounceReason: 'rejected',
+    });
+    expect(result).toEqual({ id: 'delivery-1' });
   });
 
-  it('is idempotent: returns null without a second write when already bounced', async () => {
-    const { service, prismaMock } = createService();
-    prismaMock.messageDelivery.updateMany.mockResolvedValueOnce({ count: 0 });
+  it('is idempotent: returns null when already bounced', async () => {
+    deliveries.updateAndCount.mockResolvedValueOnce(0);
 
-    const result = await service.markBounced('delivery-1', 'rejected');
-
-    expect(result).toBeNull();
-    expect(prismaMock.messageDelivery.findUniqueOrThrow).not.toHaveBeenCalled();
+    await expect(
+      service.markBounced('delivery-1', 'rejected'),
+    ).resolves.toBeNull();
+    expect(deliveries.first).not.toHaveBeenCalled();
   });
 });
 
 describe('MessageDeliveryService.markBouncedByCorrelationId', () => {
   it('returns null when no delivery matches the correlation id', async () => {
-    const { service, prismaMock } = createService();
-    prismaMock.messageDelivery.findUnique.mockResolvedValueOnce(null);
+    deliveries.first.mockResolvedValueOnce(null);
 
-    const result = await service.markBouncedByCorrelationId(
-      'unknown@example.com',
-      'DSN report: failed',
-    );
-
-    expect(result).toBeNull();
-    expect(prismaMock.messageDelivery.updateMany).not.toHaveBeenCalled();
+    await expect(
+      service.markBouncedByCorrelationId('unknown@example.com', 'failed'),
+    ).resolves.toBeNull();
+    expect(deliveries.updateAndCount).not.toHaveBeenCalled();
   });
 
   it('marks the matching delivery bounced', async () => {
-    const { service, prismaMock } = createService();
-    prismaMock.messageDelivery.findUnique.mockResolvedValueOnce({
-      id: 'delivery-1',
-    });
-    prismaMock.messageDelivery.updateMany.mockResolvedValueOnce({ count: 1 });
-    prismaMock.messageDelivery.findUniqueOrThrow.mockResolvedValueOnce({
-      id: 'delivery-1',
-      bouncedAt: new Date(),
-    });
+    deliveries.first.mockResolvedValue({ id: 'delivery-1' });
+    deliveries.updateAndCount.mockResolvedValueOnce(1);
 
     const result = await service.markBouncedByCorrelationId(
       'abc123@example.com',
-      'DSN report: failed',
+      'failed',
     );
 
-    expect(prismaMock.messageDelivery.findUnique).toHaveBeenCalledWith({
-      where: { bounceCorrelationId: 'abc123@example.com' },
+    expect(deliveries.where).toHaveBeenCalledWith({
+      bounceCorrelationId: 'abc123@example.com',
     });
-    expect(prismaMock.messageDelivery.updateMany).toHaveBeenCalledWith({
-      where: { id: 'delivery-1', bouncedAt: null },
-      data: expect.objectContaining({ bounceReason: 'DSN report: failed' }),
-    });
-    expect(result).toEqual({ id: 'delivery-1', bouncedAt: expect.any(Date) });
+    expect(result).toEqual({ id: 'delivery-1' });
   });
 });

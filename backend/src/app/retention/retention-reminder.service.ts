@@ -1,5 +1,5 @@
 import { inject, injectable } from 'inversify';
-import { BaseService } from '#core/base/BaseService';
+import { models } from '#core/database/orm.client';
 import logger from '#core/logger';
 import { EventManagerService } from '#app/eventManager/event-manager.service';
 import { currentDateInTimeZone, daysBetween } from '@inscriva/common/utils';
@@ -19,15 +19,13 @@ import {
  * and on the deadline itself. Deadlines whose data is deleted get nothing more.
  */
 @injectable()
-export class RetentionReminderService extends BaseService {
+export class RetentionReminderService {
   constructor(
     @inject(RetentionService)
     private readonly retentionService: RetentionService,
     @inject(EventManagerService)
     private readonly eventManagerService: EventManagerService,
-  ) {
-    super();
-  }
+  ) {}
 
   async run(now: Date = new Date()): Promise<void> {
     for await (const event of this.retentionService.eventsWithRegistrations()) {
@@ -102,19 +100,21 @@ export class RetentionReminderService extends BaseService {
     deadline: Deadline,
     stage: number,
   ): Promise<boolean> {
-    await this.prisma.eventRetentionState.createMany({
-      data: [{ eventId, kind: deadline.kind }],
-      skipDuplicates: true,
-    });
-    const { count } = await this.prisma.eventRetentionState.updateMany({
-      where: {
+    await models().EventRetentionState.createAll(
+      [{ eventId, kind: deadline.kind }],
+      { onConflict: 'skip' },
+    );
+    const count = await models()
+      .EventRetentionState.where({
         eventId,
         kind: deadline.kind,
         remindedFor: deadline.state?.remindedFor ?? null,
         remindedStage: deadline.state?.remindedStage ?? null,
-      },
-      data: { remindedFor: deadline.effectiveAt, remindedStage: stage },
-    });
+      })
+      .updateAndCount({
+        remindedFor: deadline.effectiveAt,
+        remindedStage: stage,
+      });
 
     return count > 0;
   }

@@ -1,8 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
 import { injectable } from 'inversify';
 import httpStatus from 'http-status';
-import { BaseService } from '#core/base/BaseService';
+import { models } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
+import type { LegalDocumentVersion } from '#generated/prisma/client.js';
 import {
   LEGAL_AGREEMENT_TYPES,
   LEGAL_DOCUMENT_TYPES,
@@ -13,38 +14,43 @@ import {
 const isAgreement = (type: LegalDocumentType) =>
   (LEGAL_AGREEMENT_TYPES as readonly LegalDocumentType[]).includes(type);
 
+/** Newest first. */
+const versions = (type: LegalDocumentType) =>
+  models()
+    .LegalDocumentVersion.where({ type })
+    .orderBy((version) => version.version.desc());
+
 /** Legal documents are append-only: the current text is the latest version. */
 @injectable()
-export class LegalService extends BaseService {
-  async getCurrent(type: LegalDocumentType) {
-    return this.db.legalDocumentVersion.findFirst({
-      where: { type },
-      orderBy: { version: 'desc' },
-    });
+export class LegalService {
+  async getCurrent(
+    type: LegalDocumentType,
+  ): Promise<LegalDocumentVersion | null> {
+    return versions(type).first();
   }
 
   /** The current version of every published type. */
   async getCurrentVersions(
     types: readonly LegalDocumentType[] = LEGAL_DOCUMENT_TYPES,
   ) {
-    const versions = await Promise.all(
-      types.map((type) => this.getCurrent(type)),
-    );
+    const current: LegalDocumentVersion[] = [];
+    // One by one: accepting the agreements asks in a transaction.
+    for (const type of types) {
+      const version = await this.getCurrent(type);
+      if (version) {
+        current.push(version);
+      }
+    }
 
-    return versions.filter((version) => version !== null);
+    return current;
   }
 
   async getVersion(type: LegalDocumentType, id: string) {
-    return this.prisma.legalDocumentVersion.findFirst({
-      where: { id, type },
-    });
+    return models().LegalDocumentVersion.where({ id, type }).first();
   }
 
   async listVersions(type: LegalDocumentType) {
-    return this.prisma.legalDocumentVersion.findMany({
-      where: { type },
-      orderBy: { version: 'desc' },
-    });
+    return versions(type).all();
   }
 
   /**
@@ -67,8 +73,10 @@ export class LegalService extends BaseService {
       return current;
     }
 
-    return this.prisma.legalDocumentVersion.create({
-      data: { type, version: (current?.version ?? 0) + 1, content },
+    return models().LegalDocumentVersion.create({
+      type,
+      version: (current?.version ?? 0) + 1,
+      content,
     });
   }
 

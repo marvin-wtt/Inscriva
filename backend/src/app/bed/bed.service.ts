@@ -1,35 +1,26 @@
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { injectable } from 'inversify';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
 
 @injectable()
-export class BedService extends BaseService {
+export class BedService {
   async getBedById(id: string, roomId: string) {
-    return this.prisma.bed.findFirst({
-      where: { id, roomId },
-    });
+    return models().Bed.where({ id, roomId }).first();
   }
 
   async createBed(roomId: string, registrationId?: string) {
-    return this.prisma.bed.create({
-      data: {
-        roomId,
-        registrationId,
-      },
-    });
+    return models().Bed.create({ roomId, registrationId });
   }
 
   async updateBedById(id: string, registrationId: string | null) {
-    return this.prisma.bed.update({
-      where: { id },
-      data: {
-        registrationId,
-      },
-      include: {
-        registration: true,
-      },
-    });
+    return found(
+      await models()
+        .Bed.where({ id })
+        .include('registration')
+        .updateFirst({ registrationId }),
+    );
   }
 
   /**
@@ -45,27 +36,21 @@ export class BedService extends BaseService {
       );
     }
 
-    return this.transaction(async (tx) => {
-      const bed = await tx.bed.findUniqueOrThrow({ where: { id: bedId } });
-      const other = await tx.bed.findFirst({
-        where: { id: otherBedId, room: { eventId } },
-      });
+    return ormTransaction(async () => {
+      const bed = found(await models().Bed.where({ id: bedId }).first());
+      const other = await models()
+        .Bed.where({ id: otherBedId })
+        .where((row) => row.room.some({ eventId }))
+        .first();
       if (!other) {
         throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid bed id');
       }
 
-      await tx.bed.update({
-        where: { id: bed.id },
-        data: { registrationId: null },
-      });
-      await tx.bed.update({
-        where: { id: other.id },
-        data: { registrationId: bed.registrationId },
-      });
-      await tx.bed.update({
-        where: { id: bed.id },
-        data: { registrationId: other.registrationId },
-      });
+      const assign = async (id: string, registrationId: string | null) =>
+        found(await models().Bed.where({ id }).updateFirst({ registrationId }));
+      await assign(bed.id, null);
+      await assign(other.id, bed.registrationId);
+      await assign(bed.id, other.registrationId);
 
       return other.roomId;
     });
@@ -73,13 +58,13 @@ export class BedService extends BaseService {
 
   // Occupied beds are kept; unassign the person first.
   async deleteBedById(id: string) {
-    const { count } = await this.prisma.bed.deleteMany({
-      where: { id, registrationId: null },
-    });
+    const count = await models()
+      .Bed.where({ id, registrationId: null })
+      .deleteAndCount();
     if (count > 0) {
       return;
     }
-    const bed = await this.prisma.bed.findUnique({ where: { id } });
+    const bed = await models().Bed.first({ id });
     if (bed) {
       throw new ApiError(
         httpStatus.CONFLICT,

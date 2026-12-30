@@ -1,9 +1,9 @@
-import { type Event, type File, Prisma } from '#generated/prisma/client.js';
+import type { Event, File } from '#generated/prisma/client.js';
 import type { ProofFile } from '@inscriva/common/entities';
 import { formFileSlots, linkedFileSlots } from '@inscriva/common/form';
 import { eventGroup } from '@inscriva/common/domain/event';
 import { pickSlotFile } from '#app/file/file.utils';
-import type { PrismaTransaction } from '#core/database/transaction';
+import { models } from '#core/database/orm.client';
 import { formChangedError } from './registration.displayed.js';
 
 /**
@@ -88,7 +88,6 @@ export function linkedProofFiles<T extends File>(
  * the submission.
  */
 export async function lockProofFiles(
-  tx: PrismaTransaction,
   files: Map<string, Pick<File, 'id'>>,
 ): Promise<Map<string, File>> {
   if (files.size === 0) {
@@ -96,9 +95,11 @@ export async function lockProofFiles(
   }
 
   const ids = [...files.values()].map((file) => file.id);
-  await tx.$queryRaw`SELECT id FROM files WHERE id IN (${Prisma.join(ids)}) FOR SHARE`;
-  const rows = await tx.file.findMany({ where: { id: { in: ids } } });
-  const byId = new Map(rows.map((row) => [row.id, row]));
+  const rows = await models()
+    .File.where((file) => file.id.in(ids))
+    .forShare()
+    .all();
+  const byId = new Map<string, File>(rows.map((row) => [row.id, row]));
 
   return new Map(
     [...files].map(([slot, { id }]) => {

@@ -53,24 +53,24 @@ through your reverse proxy. Set `METRICS_TOKEN` (16+ characters) to require
 
 Besides the standard Node.js process metrics (`process_*`, `nodejs_*`):
 
-| Metric                                    | Type      | Labels                                                                                     |
-| ----------------------------------------- | --------- | ------------------------------------------------------------------------------------------ |
-| `inscriva_build_info`                     | gauge     | `version`; always `1`                                                                      |
-| `http_server_request_duration_seconds`    | histogram | `http_request_method`, `http_route`, `http_response_status_code`                           |
-| `http_server_active_requests`             | gauge     | —                                                                                          |
-| `inscriva_health_checks_total`            | counter   | `outcome`: `passed`, `failed`                                                              |
-| `db_client_operation_duration_seconds`    | histogram | `db_operation_name`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `COMMIT`, `ROLLBACK`, `other` |
-| `inscriva_registrations_created_total`    | counter   | `status`: `accepted`, `pending`, `waitlisted`                                              |
-| `inscriva_queue_jobs`                     | gauge     | `queue`; `state`: `pending`, `delayed`, `active`, `failed`                                 |
-| `inscriva_queue_collection_errors_total`  | counter   | `queue`                                                                                    |
-| `inscriva_queue_job_attempts_total`       | counter   | `queue`, `outcome`: `completed`, `retried`, `failed`                                       |
-| `inscriva_queue_job_wait_time_seconds`    | histogram | `queue`                                                                                    |
-| `inscriva_queue_job_duration_seconds`     | histogram | `queue`                                                                                    |
-| `inscriva_mail_sent_total`                | counter   | `type`, `outcome`: `sent`, `partial`, `failed`                                             |
-| `inscriva_mail_recipients_rejected_total` | counter   | `type`                                                                                     |
-| `inscriva_scheduler_runs_total`           | counter   | `job`, `outcome`: `completed`, `failed`, `overlapped`                                      |
-| `inscriva_realtime_subscribers`           | gauge     | —                                                                                          |
-| `inscriva_realtime_events_total`          | counter   | `outcome`: `published`, `failed`                                                           |
+| Metric                                    | Type      | Labels                                                               |
+| ----------------------------------------- | --------- | -------------------------------------------------------------------- |
+| `inscriva_build_info`                     | gauge     | `version`; always `1`                                                |
+| `http_server_request_duration_seconds`    | histogram | `http_request_method`, `http_route`, `http_response_status_code`     |
+| `http_server_active_requests`             | gauge     | —                                                                    |
+| `inscriva_health_checks_total`            | counter   | `outcome`: `passed`, `failed`                                        |
+| `db_client_operation_duration_seconds`    | histogram | `db_operation_name`: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `other` |
+| `inscriva_registrations_created_total`    | counter   | `status`: `accepted`, `pending`, `waitlisted`                        |
+| `inscriva_queue_jobs`                     | gauge     | `queue`; `state`: `pending`, `delayed`, `active`, `failed`           |
+| `inscriva_queue_collection_errors_total`  | counter   | `queue`                                                              |
+| `inscriva_queue_job_attempts_total`       | counter   | `queue`, `outcome`: `completed`, `retried`, `failed`                 |
+| `inscriva_queue_job_wait_time_seconds`    | histogram | `queue`                                                              |
+| `inscriva_queue_job_duration_seconds`     | histogram | `queue`                                                              |
+| `inscriva_mail_sent_total`                | counter   | `type`, `outcome`: `sent`, `partial`, `failed`                       |
+| `inscriva_mail_recipients_rejected_total` | counter   | `type`                                                               |
+| `inscriva_scheduler_runs_total`           | counter   | `job`, `outcome`: `completed`, `failed`, `overlapped`                |
+| `inscriva_realtime_subscribers`           | gauge     | —                                                                    |
+| `inscriva_realtime_events_total`          | counter   | `outcome`: `published`, `failed`                                     |
 
 `queue`, `type` and `job` are names fixed in the code (`mail`, a mail type,
 a scheduled job), never anything a user enters. No label carries an id, an
@@ -96,11 +96,9 @@ diagnosis: its rate is however often your monitor polls, so alert on the
 monitor, not on this.
 
 **Database.** One observation per SQL statement the app sends, raw queries
-included, timed as the app sees it (network included). A single Prisma call
-can be several statements: a create is `INSERT`, a read-back `SELECT` and
-`COMMIT`, as Prisma wraps writes in a transaction. `BEGIN` is not recorded;
-`ROLLBACK` counts aborted transactions. Time a transaction sits open between
-statements is in none of them.
+included, timed as the app sees it (network included). `BEGIN`, `COMMIT` and
+`ROLLBACK` are not recorded, nor is the time a transaction sits open between
+statements.
 
 **Queues.** `inscriva_queue_job_wait_time_seconds` runs from when a job became
 due (enqueued, or its delay or retry backoff over) to when an attempt started;

@@ -1,6 +1,7 @@
 import { inject, injectable } from 'inversify';
 import type { FinanceFund } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models } from '#core/database/orm.client';
 import { FinanceFundService } from '#app/financeFund/finance-fund.service';
 import {
   defaultPaymentMethods,
@@ -45,13 +46,11 @@ interface OptionEvent {
  * group's fee fund. Never stored.
  */
 @injectable()
-export class PaymentOptionResolver extends BaseService {
+export class PaymentOptionResolver {
   constructor(
     @inject(FinanceFundService)
     private readonly fundService: FinanceFundService,
-  ) {
-    super();
-  }
+  ) {}
 
   /** Every group's fee fund, and the ways to pay the event offers. */
   async forEvent(event: OptionEvent): Promise<{
@@ -59,19 +58,16 @@ export class PaymentOptionResolver extends BaseService {
     methods: PaymentOptionKind[];
   }> {
     const codes = event.countries.length > 0 ? event.countries : [null];
-    const [groups, collection] = await Promise.all([
-      Promise.all(
-        codes.map(async (group) =>
-          groupOf(group, await this.feeFund(event.id, group)),
-        ),
-      ),
-      this.db.paymentCollection.findUnique({
-        where: { eventId: event.id },
-        select: { methods: true },
-      }),
-    ]);
-    const chosen = collection?.methods as
-      PaymentOptionKind[] | null | undefined;
+    // One by one: a caller's transaction has a single connection.
+    const groups: PaymentCollectionGroup[] = [];
+    for (const group of codes) {
+      groups.push(groupOf(group, await this.feeFund(event.id, group)));
+    }
+    const collection = await models()
+      .PaymentCollection.select('methods')
+      .where({ eventId: event.id })
+      .first();
+    const chosen = collection?.methods;
 
     return { groups, methods: chosen ?? defaultPaymentMethods(groups) };
   }
@@ -85,9 +81,10 @@ export class PaymentOptionResolver extends BaseService {
 
     const read = async (group: string | null) => {
       methods ??= this.forEvent(event).then((result) => result.methods);
+      const offered = await methods;
       const fund = await this.feeFund(event.id, group);
 
-      return paymentOptions(groupOf(group, fund).bankAccount, await methods);
+      return paymentOptions(groupOf(group, fund).bankAccount, offered);
     };
 
     return (group) => {
@@ -104,6 +101,6 @@ export class PaymentOptionResolver extends BaseService {
   private async feeFund(eventId: string, group: string | null) {
     const fundId = await this.fundService.feeFundId(eventId, group);
 
-    return this.db.financeFund.findUniqueOrThrow({ where: { id: fundId } });
+    return found(await models().FinanceFund.where({ id: fundId }).first());
   }
 }

@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { Event, Registration } from '#generated/prisma/client.js';
+import type { Event } from '#generated/prisma/client.js';
+import type { Registration } from '#app/registration/registration.types';
 import {
   RegistrationForm,
   type FormAnswer,

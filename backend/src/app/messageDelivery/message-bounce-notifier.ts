@@ -41,9 +41,9 @@ export async function processBounceResults(
  */
 async function notifyMessageBounced(delivery: MessageDelivery): Promise<void> {
   try {
-    const registration = await resolve(
-      RegistrationService,
-    ).getRegistrationWithEventById(delivery.registrationId);
+    const registration = await resolve(RegistrationService).findRegistration(
+      delivery.registrationId,
+    );
     if (!registration) {
       return;
     }

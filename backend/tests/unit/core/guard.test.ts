@@ -78,10 +78,7 @@ describe('guard', () => {
 
   it('asks an administrator with a passkey to confirm with it', async () => {
     const result = await runGuard(
-      fakeReq(
-        { role: 'ADMIN', twoFactor: null, _count: { passkeys: 1 } },
-        false,
-      ),
+      fakeReq({ role: 'ADMIN', twoFactor: null, passkeys: 1 }, false),
     );
 
     expect(result).toMatchObject({

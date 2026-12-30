@@ -69,7 +69,7 @@ console.log('🟢 - Database is ready!');
 
 if (
   run('npx', [
-    'prisma',
+    'prisma7',
     'db',
     'push',
     '--force-reset',

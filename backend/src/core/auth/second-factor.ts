@@ -9,16 +9,15 @@ import {
 // What the session strategy loads onto `req.user`
 export interface SecondFactorUser {
   twoFactor?: { confirmedAt: Date | null } | null;
-  _count?: { passkeys: number };
+  /** How many there are. */
+  passkeys?: number;
 }
 
 const requestUser = (req: Request): SecondFactorUser | undefined => req.user;
 
 /** Confirmed TOTP or at least one passkey. */
 export function hasSecondFactor(user: SecondFactorUser | undefined): boolean {
-  return (
-    user?.twoFactor?.confirmedAt != null || (user?._count?.passkeys ?? 0) > 0
-  );
+  return user?.twoFactor?.confirmedAt != null || (user?.passkeys ?? 0) > 0;
 }
 
 export function userHasSecondFactor(req: Request): boolean {

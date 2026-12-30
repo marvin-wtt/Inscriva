@@ -52,6 +52,16 @@ describe('errorConverter', () => {
     expect(error.isFault).toBe(true);
   });
 
+  it.each([
+    ['a refused connection', { kind: 'sql_connection', sqlState: undefined }],
+    ['a transaction timeout', { code: 'RUNTIME.TRANSACTION_TIMEOUT' }],
+  ])('answers %s with 503, also when wrapped', (_name, fields) => {
+    const cause = Object.assign(new Error('Database detail'), fields);
+
+    expect(convert(cause).statusCode).toBe(503);
+    expect(convert(new Error('Outer', { cause })).statusCode).toBe(503);
+  });
+
   it.each(['P2010', 'P2021', 'P2022', 'P2039'])(
     'answers any other known error, such as %s, with 500',
     (code) => {

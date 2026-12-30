@@ -1,15 +1,15 @@
-import { BaseService } from '#core/base/BaseService';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { injectable } from 'inversify';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
 
 @injectable()
-export class RoommatePreferenceService extends BaseService {
+export class RoommatePreferenceService {
   async queryPreferences(eventId: string) {
-    return this.prisma.roommatePreference.findMany({
-      where: { eventId },
-      orderBy: { id: 'asc' },
-    });
+    return models()
+      .RoommatePreference.where({ eventId })
+      .orderBy((preference) => preference.id.asc())
+      .all();
   }
 
   /**
@@ -27,10 +27,11 @@ export class RoommatePreferenceService extends BaseService {
   ) {
     const { registrationIds, nothingToLink, answersFingerprint = null } = data;
 
-    return this.transaction(async (tx) => {
-      const count = await tx.registration.count({
-        where: { eventId, id: { in: registrationIds } },
-      });
+    return ormTransaction(async () => {
+      const { count } = await models()
+        .Registration.where({ eventId })
+        .where((registration) => registration.id.in(registrationIds))
+        .aggregate((registration) => ({ count: registration.count() }));
       if (count !== registrationIds.length) {
         throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid registration id');
       }
@@ -39,22 +40,20 @@ export class RoommatePreferenceService extends BaseService {
         ? [null]
         : registrationIds;
 
-      await tx.roommatePreference.deleteMany({
-        where: { fromRegistrationId },
-      });
-      await tx.roommatePreference.createMany({
-        data: partners.map((toRegistrationId) => ({
-          eventId,
-          fromRegistrationId,
-          toRegistrationId,
-          answersFingerprint,
-        })),
-      });
+      const own = models().RoommatePreference.where({ fromRegistrationId });
+      await own.deleteAndCount();
+      if (partners.length > 0) {
+        await models().RoommatePreference.createAndCount(
+          partners.map((toRegistrationId) => ({
+            eventId,
+            fromRegistrationId,
+            toRegistrationId,
+            answersFingerprint,
+          })),
+        );
+      }
 
-      return tx.roommatePreference.findMany({
-        where: { fromRegistrationId },
-        orderBy: { id: 'asc' },
-      });
+      return own.orderBy((preference) => preference.id.asc()).all();
     });
   }
 }

@@ -1,13 +1,9 @@
 import httpStatus from 'http-status';
 import { inject, injectable } from 'inversify';
-import {
-  Prisma as PrismaValues,
-  type Event,
-  type InternalField,
-} from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import type { Event, InternalField } from '#generated/prisma/client';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
-import type { PrismaTransaction } from '#core/database/transaction';
 import { AuditService } from '#app/audit/audit.service';
 import { RegistrationService } from '#app/registration/registration.service';
 import { TableTemplateService } from '#app/tableTemplate/table-template.service';
@@ -42,41 +38,37 @@ const conflict = (code: string, message: string) =>
  * their part when a field goes.
  */
 @injectable()
-export class InternalFieldService extends BaseService {
+export class InternalFieldService {
   constructor(
     @inject(AuditService) private readonly audit: AuditService,
     @inject(RegistrationService)
     private readonly registrationService: RegistrationService,
     @inject(TableTemplateService)
     private readonly tableTemplateService: TableTemplateService,
-  ) {
-    super();
-  }
+  ) {}
 
   async getFieldById(eventId: string, id: string) {
-    return this.prisma.internalField.findFirst({ where: { id, eventId } });
+    return models().InternalField.where({ id, eventId }).first();
   }
 
   async createField(eventId: string, data: InternalFieldCreateData) {
-    return this.transaction(async (tx) => {
-      const existing = await tx.internalField.findMany({
-        where: { eventId },
-        select: { key: true },
-      });
+    return ormTransaction(async () => {
+      const existing = await models()
+        .InternalField.select('key')
+        .where({ eventId })
+        .all();
 
-      const field = await tx.internalField.create({
-        data: {
-          eventId,
-          key: uniqueKey(
-            data.label,
-            existing.map(({ key }) => key),
-            'field',
-          ),
-          label: data.label,
-          type: data.type,
-          options: storedOptions(data.type, data.options ?? null),
-          privacyCategory: data.privacyCategory ?? null,
-        },
+      const field = await models().InternalField.create({
+        eventId,
+        key: uniqueKey(
+          data.label,
+          existing.map(({ key }) => key),
+          'field',
+        ),
+        label: data.label,
+        type: data.type,
+        options: storedOptions(data.type, data.options ?? null),
+        privacyCategory: data.privacyCategory ?? null,
       });
       await this.audit.created(internalFieldAuditPolicy, field);
 
@@ -89,8 +81,8 @@ export class InternalFieldService extends BaseService {
     { id }: Pick<InternalField, 'id'>,
     data: InternalFieldUpdateData,
   ) {
-    return this.transaction(async (tx) => {
-      const field = await this.lockField(tx, id);
+    return ormTransaction(async () => {
+      const field = await this.lockField(id);
       const type = data.type ?? field.type;
       const options = data.options === undefined ? field.options : data.options;
       if (type === 'CHOICE' && !options?.length) {
@@ -114,24 +106,24 @@ export class InternalFieldService extends BaseService {
         );
       }
 
-      const after = await tx.internalField.update({
-        where: { id },
-        data: {
-          label: data.label,
-          type,
-          options: storedOptions(type, options),
-          privacyCategory: data.privacyCategory,
-          archivedAt:
-            data.archived === undefined
-              ? undefined
-              : data.archived
-                ? (field.archivedAt ?? new Date())
-                : null,
-        },
-      });
+      const after = found(
+        await models()
+          .InternalField.where({ id })
+          .updateFirst({
+            label: data.label,
+            type,
+            options: storedOptions(type, options),
+            privacyCategory: data.privacyCategory,
+            archivedAt:
+              data.archived === undefined
+                ? undefined
+                : data.archived
+                  ? (field.archivedAt ?? new Date())
+                  : null,
+          }),
+      );
       if (internalFieldPath(after) !== internalFieldPath(field)) {
         await this.tableTemplateService.moveColumns(
-          tx,
           field.eventId,
           internalFieldPath(field),
           internalFieldPath(after),
@@ -148,22 +140,18 @@ export class InternalFieldService extends BaseService {
    * has to be archived first, so nobody loses them with a single click.
    */
   async deleteField({ id }: Pick<InternalField, 'id'>): Promise<void> {
-    await this.transaction(async (tx) => {
-      const field = await this.lockField(tx, id);
+    await ormTransaction(async () => {
+      const field = await this.lockField(id);
       if (!field.archivedAt) {
         await this.assertUnused(field, 'archive it before deleting it');
       }
 
-      const count = await this.registrationService.clearInternalField(
-        tx,
-        field,
-      );
+      const count = await this.registrationService.clearInternalField(field);
       await this.tableTemplateService.removeColumns(
-        tx,
         field.eventId,
         internalFieldPath(field),
       );
-      await tx.internalField.delete({ where: { id } });
+      found(await models().InternalField.where({ id }).deleteFirst());
 
       await this.audit.deleted(internalFieldAuditPolicy, field, {
         details: { values: { count } },
@@ -172,10 +160,11 @@ export class InternalFieldService extends BaseService {
   }
 
   /** The field as it is now; writes of its values wait until this is done. */
-  private async lockField(tx: PrismaTransaction, id: string) {
-    await tx.$queryRaw`SELECT id FROM internal_fields WHERE id = ${id} FOR UPDATE`;
-
-    const field = await tx.internalField.findUnique({ where: { id } });
+  private async lockField(id: string) {
+    const field = await models()
+      .InternalField.where({ id })
+      .forUpdate()
+      .first();
     if (!field) {
       throw new ApiError(httpStatus.NOT_FOUND, 'Internal field not found.');
     }
@@ -225,7 +214,7 @@ function storedOptions(
   options: InternalFieldOptionData[] | null,
 ) {
   if (type !== 'CHOICE' || !options) {
-    return PrismaValues.DbNull;
+    return null;
   }
 
   const taken = options.flatMap(({ value }) => value ?? []);

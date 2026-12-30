@@ -1,5 +1,5 @@
 import { injectable } from 'inversify';
-import { BaseService } from '#core/base/BaseService';
+import { pingDatabase } from '#core/database/orm.client';
 import { metrics } from '#core/metrics/metrics.registry';
 import { withTimeout } from '#utils/promiseUtils';
 import config from '#config/index';
@@ -41,10 +41,10 @@ async function check(probe: () => Promise<unknown>): Promise<CheckResult> {
 }
 
 @injectable()
-export class HealthService extends BaseService {
+export class HealthService {
   async check(): Promise<HealthStatus> {
     // The queues are tables of the same database.
-    const database = await check(() => this.prisma.$queryRaw`SELECT 1`);
+    const database = await check(pingDatabase);
 
     const healthy = database === 'ok';
     healthChecks.add(1, { outcome: healthy ? 'passed' : 'failed' });

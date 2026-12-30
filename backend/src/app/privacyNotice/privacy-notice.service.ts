@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
@@ -39,14 +40,8 @@ import {
 import type { Translatable } from '@inscriva/common/entities';
 import { mapTranslatable } from '@inscriva/common/utils';
 import { LegalService } from '#app/legal/legal.service';
-import type { Prisma, PrivacyNoticeVersion } from '#generated/prisma/client.js';
+import type { PrivacyNoticeVersion } from '#generated/prisma/client.js';
 import type { PrivacyNoticeScope } from '#generated/prisma/enums';
-
-/** Lets the version lookups run either standalone or inside a publish transaction. */
-type PrivacyNoticeClient = Pick<
-  Prisma.TransactionClient,
-  'privacyNoticeVersion'
->;
 
 /**
  * Which notice versions a registration must be stamped with. All three may be
@@ -61,12 +56,10 @@ export interface PrivacyNoticeStamp {
 }
 
 @injectable()
-export class PrivacyNoticeService extends BaseService {
+export class PrivacyNoticeService {
   constructor(
     @inject(LegalService) private readonly legalService: LegalService,
-  ) {
-    super();
-  }
+  ) {}
 
   /**
    * The published notice, which is also what the editor loads. There is no
@@ -126,10 +119,12 @@ export class PrivacyNoticeService extends BaseService {
       return;
     }
     const framework = noticeFramework(content);
-    const organization = await this.prisma.organization.findUniqueOrThrow({
-      where: { id: organizationId },
-      select: { country: true },
-    });
+    const organization = found(
+      await models()
+        .Organization.select('country')
+        .where({ id: organizationId })
+        .first(),
+    );
     if (frameworksFor(organization.country).includes(framework)) {
       return;
     }
@@ -270,15 +265,12 @@ export class PrivacyNoticeService extends BaseService {
     eventId: string,
     organizationId: string,
   ): Promise<PublishedPrivacyNotice> {
-    const [organization, organizationVersion, eventVersion] = await Promise.all(
-      [
-        this.prisma.organization.findUniqueOrThrow({
-          where: { id: organizationId },
-        }),
-        this.latestVersion('ORGANIZATION', organizationId),
-        this.latestVersion('EVENT', eventId),
-      ],
-    );
+    const [row, organizationVersion, eventVersion] = await Promise.all([
+      models().Organization.first({ id: organizationId }),
+      this.latestVersion('ORGANIZATION', organizationId),
+      this.latestVersion('EVENT', eventId),
+    ]);
+    const organization = found(row);
 
     return {
       controller: {
@@ -424,13 +416,21 @@ export class PrivacyNoticeService extends BaseService {
     // concurrent publishes into a P2002 the author sees as an error — with no
     // draft on the server to retry from. Serializable would fail the second
     // publish instead of queueing it.
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       if (scope === 'EVENT') {
-        await tx.$queryRaw`SELECT id FROM events WHERE id = ${scopeId} FOR UPDATE`;
+        await models()
+          .Event.select('id')
+          .where({ id: scopeId })
+          .forUpdate()
+          .first();
       } else {
-        await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${scopeId} FOR UPDATE`;
+        await models()
+          .Organization.select('id')
+          .where({ id: scopeId })
+          .forUpdate()
+          .first();
       }
-      const latest = await this.latestVersion(scope, scopeId, tx);
+      const latest = await this.latestVersion(scope, scopeId);
 
       // jsonb reorders keys, so compare structurally; the round trip drops
       // `undefined` the way storing does.
@@ -441,13 +441,11 @@ export class PrivacyNoticeService extends BaseService {
         return latest;
       }
 
-      return tx.privacyNoticeVersion.create({
-        data: {
-          scope,
-          scopeId,
-          version: (latest?.version ?? 0) + 1,
-          content,
-        },
+      return models().PrivacyNoticeVersion.create({
+        scope,
+        scopeId,
+        version: (latest?.version ?? 0) + 1,
+        content,
       });
     });
   }
@@ -455,20 +453,19 @@ export class PrivacyNoticeService extends BaseService {
   private async latestVersion(
     scope: PrivacyNoticeScope,
     scopeId: string,
-    client: PrivacyNoticeClient = this.prisma,
-  ) {
-    return client.privacyNoticeVersion.findFirst({
-      where: { scope, scopeId },
-      orderBy: { version: 'desc' },
-    });
+  ): Promise<PrivacyNoticeVersion | null> {
+    return models()
+      .PrivacyNoticeVersion.where({ scope, scopeId })
+      .orderBy((version) => version.version.desc())
+      .first();
   }
 
   /** The locales an event is offered in, which its notice must be read in. */
   private async eventLocales(eventId: string): Promise<string[]> {
-    const event = await this.prisma.event.findUnique({
-      where: { id: eventId },
-      select: { countries: true },
-    });
+    const event = await models()
+      .Event.select('countries')
+      .where({ id: eventId })
+      .first();
 
     return event ? localesForCountries(event.countries) : [];
   }
@@ -478,10 +475,10 @@ export class PrivacyNoticeService extends BaseService {
    * is shown with each of them (Art. 12). None yet means any locale will do.
    */
   private async organizationLocales(organizationId: string): Promise<string[]> {
-    const events = await this.prisma.event.findMany({
-      where: { organizationId },
-      select: { countries: true },
-    });
+    const events = await models()
+      .Event.select('countries')
+      .where({ organizationId })
+      .all();
 
     return localesForCountries(events.flatMap((event) => event.countries));
   }

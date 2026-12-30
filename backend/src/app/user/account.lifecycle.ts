@@ -46,9 +46,10 @@ export class AccountLifecycle {
   }
 
   async deletionBlockers(userId: string): Promise<AccountDeletionBlocker[]> {
-    const lists = await Promise.all(
-      this.blockerSources.map((source) => source(userId)),
-    );
-    return lists.flat();
+    const blockers: AccountDeletionBlocker[] = [];
+    for (const source of this.blockerSources) {
+      blockers.push(...(await source(userId)));
+    }
+    return blockers;
   }
 }

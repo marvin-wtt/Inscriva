@@ -1,4 +1,4 @@
-import type { Registration } from '#generated/prisma/client.js';
+import type { Registration } from '#app/registration/registration.types';
 import { type MailableCtor, MailBase } from '#core/mail/mail.base';
 import type { AddressLike } from '#core/mail/mail.types';
 

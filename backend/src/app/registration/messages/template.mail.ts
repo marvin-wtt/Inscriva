@@ -1,8 +1,5 @@
-import type {
-  Event,
-  InternalField,
-  Registration,
-} from '#generated/prisma/client.js';
+import type { Event, InternalField } from '#generated/prisma/client.js';
+import type { Registration } from '#app/registration/registration.types';
 import type {
   PaymentOption,
   RegistrationMessageContext,

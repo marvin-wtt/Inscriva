@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import prisma from '#core/database/database.client';
+import { models } from '#core/database/orm.client';
+import prisma from '../utils/prisma.js';
 
 describe('database', () => {
   // PostgreSQL creates none for a foreign key; without one, deleting the
@@ -18,8 +19,16 @@ describe('database', () => {
   });
 
   it('gives up waiting for a lock', async () => {
-    const rows = await prisma.$queryRaw`SHOW lock_timeout`;
+    await prisma.jobRateLimit.create({
+      data: { queue: 'lock-timeout', tokens: 1, refilledAt: new Date() },
+    });
+    // Through the app's own client, whose connections set it.
+    const row = await models()
+      .JobRateLimit.where((_row, { fns }) =>
+        fns.raw`current_setting('lock_timeout') = '10s'`.returns('pg/bool@1'),
+      )
+      .aggregate((rows) => ({ count: rows.count() }));
 
-    expect(rows).toEqual([{ lock_timeout: '10s' }]);
+    expect(row).toEqual({ count: 1 });
   });
 });

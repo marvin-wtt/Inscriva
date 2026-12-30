@@ -1,8 +1,5 @@
-import {
-  PasskeyChallengeType,
-  type User,
-  type UserPasskey,
-} from '#generated/prisma/client.js';
+import { PasskeyChallengeType, type User } from '#generated/prisma/client.js';
+import type { Passkey } from './passkey.types.js';
 import {
   type AuthenticationResponseJSON,
   generateAuthenticationOptions,
@@ -16,7 +13,8 @@ import {
 import { type AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import { RecoveryCodeService } from '#app/recoveryCode/recovery-code.service';
 import { Config } from '#core/ioc/decorators.js';
@@ -30,22 +28,20 @@ const MAX_PASSKEYS_PER_USER = 20;
 const INVALID_PASSKEY = 'Invalid passkey';
 
 @injectable()
-export class PasskeyService extends BaseService {
+export class PasskeyService {
   constructor(
     @Config() private readonly config: AppConfig,
     @inject(RecoveryCodeService)
     private readonly recoveryCodeService: RecoveryCodeService,
-  ) {
-    super();
-  }
+  ) {}
 
   async generateRegistrationOptions(
     user: User,
   ): Promise<PublicKeyCredentialCreationOptionsJSON> {
-    const existing = await this.prisma.userPasskey.findMany({
-      where: { userId: user.id },
-      select: { credentialId: true, transports: true },
-    });
+    const existing = await models()
+      .UserPasskey.where({ userId: user.id })
+      .select('credentialId', 'transports')
+      .all();
 
     if (existing.length >= MAX_PASSKEYS_PER_USER) {
       throw new ApiError(httpStatus.CONFLICT, 'Passkey limit reached');
@@ -70,19 +66,11 @@ export class PasskeyService extends BaseService {
       },
     });
 
-    // Only the latest registration attempt per user stays valid.
-    await this.prisma.$transaction([
-      this.prisma.passkeyChallenge.deleteMany({
-        where: { userId: user.id, type: PasskeyChallengeType.REGISTRATION },
-      }),
-      this.prisma.passkeyChallenge.create({
-        data: {
-          ...this.challengeData(options.challenge),
-          type: PasskeyChallengeType.REGISTRATION,
-          userId: user.id,
-        },
-      }),
-    ]);
+    await this.replaceChallenge(
+      user.id,
+      PasskeyChallengeType.REGISTRATION,
+      options.challenge,
+    );
 
     return options;
   }
@@ -96,7 +84,7 @@ export class PasskeyService extends BaseService {
     response: RegistrationResponseJSON,
     name: string,
     automatic = false,
-  ): Promise<UserPasskey> {
+  ): Promise<Passkey> {
     const challenge = extractChallenge(response.response.clientDataJSON);
     if (
       !challenge ||
@@ -129,17 +117,15 @@ export class PasskeyService extends BaseService {
     const { credential, credentialDeviceType, credentialBackedUp } =
       verification.registrationInfo;
 
-    return this.prisma.userPasskey.create({
-      data: {
-        userId: user.id,
-        credentialId: credential.id,
-        publicKey: credential.publicKey,
-        counter: credential.counter,
-        transports: credential.transports,
-        deviceType: credentialDeviceType,
-        backedUp: credentialBackedUp,
-        name,
-      },
+    return models().UserPasskey.create({
+      userId: user.id,
+      credentialId: credential.id,
+      publicKey: credential.publicKey,
+      counter: credential.counter,
+      transports: credential.transports,
+      deviceType: credentialDeviceType,
+      backedUp: credentialBackedUp,
+      name,
     });
   }
 
@@ -159,12 +145,10 @@ export class PasskeyService extends BaseService {
 
     // Several may be open per browser, one per login tab. The rate limiter
     // and the expiry bound them, not the cookie, which a client can drop.
-    await this.prisma.passkeyChallenge.create({
-      data: {
-        ...this.challengeData(options.challenge),
-        type: PasskeyChallengeType.AUTHENTICATION,
-        sessionHash: hashSessionId(sessionId),
-      },
+    await models().PasskeyChallenge.create({
+      ...this.challengeData(options.challenge),
+      type: PasskeyChallengeType.AUTHENTICATION,
+      sessionHash: hashSessionId(sessionId),
     });
 
     return options;
@@ -190,10 +174,10 @@ export class PasskeyService extends BaseService {
       throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
     }
 
-    const passkey = await this.prisma.userPasskey.findUnique({
-      where: { credentialId: response.id },
-      include: { user: true },
-    });
+    const passkey = await models()
+      .UserPasskey.where({ credentialId: response.id })
+      .include('user')
+      .first();
 
     if (!passkey) {
       throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
@@ -211,10 +195,10 @@ export class PasskeyService extends BaseService {
   async generateConfirmationOptions(
     userId: string,
   ): Promise<PublicKeyCredentialRequestOptionsJSON> {
-    const passkeys = await this.prisma.userPasskey.findMany({
-      where: { userId },
-      select: { credentialId: true, transports: true },
-    });
+    const passkeys = await models()
+      .UserPasskey.where({ userId })
+      .select('credentialId', 'transports')
+      .all();
 
     if (passkeys.length === 0) {
       throw new ApiError(httpStatus.NOT_FOUND, 'No passkeys registered');
@@ -229,19 +213,11 @@ export class PasskeyService extends BaseService {
       })),
     });
 
-    // Only the latest confirmation attempt per user stays valid.
-    await this.prisma.$transaction([
-      this.prisma.passkeyChallenge.deleteMany({
-        where: { userId, type: PasskeyChallengeType.AUTHENTICATION },
-      }),
-      this.prisma.passkeyChallenge.create({
-        data: {
-          ...this.challengeData(options.challenge),
-          type: PasskeyChallengeType.AUTHENTICATION,
-          userId,
-        },
-      }),
-    ]);
+    await this.replaceChallenge(
+      userId,
+      PasskeyChallengeType.AUTHENTICATION,
+      options.challenge,
+    );
 
     return options;
   }
@@ -261,9 +237,9 @@ export class PasskeyService extends BaseService {
       throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
     }
 
-    const passkey = await this.prisma.userPasskey.findFirst({
-      where: { credentialId: response.id, userId },
-    });
+    const passkey = await models()
+      .UserPasskey.where({ credentialId: response.id, userId })
+      .first();
 
     if (!passkey) {
       throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
@@ -275,7 +251,7 @@ export class PasskeyService extends BaseService {
   private async verifyAssertion(
     response: AuthenticationResponseJSON,
     challenge: string,
-    passkey: UserPasskey,
+    passkey: Passkey,
   ): Promise<void> {
     if (!userHandleMatches(response, passkey.userId)) {
       throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
@@ -290,7 +266,7 @@ export class PasskeyService extends BaseService {
       expectedRPID: this.config.webauthn.rpId,
       credential: {
         id: passkey.credentialId,
-        publicKey: passkey.publicKey,
+        publicKey: new Uint8Array(passkey.publicKey),
         counter: passkey.counter,
         transports: passkey.transports ?? undefined,
       },
@@ -301,44 +277,50 @@ export class PasskeyService extends BaseService {
       throw new ApiError(httpStatus.UNAUTHORIZED, INVALID_PASSKEY);
     }
 
-    await this.prisma.userPasskey.update({
-      where: { id: passkey.id },
-      data: {
+    found(
+      await models().UserPasskey.where({ id: passkey.id }).updateFirst({
         counter: verification.authenticationInfo.newCounter,
         backedUp: verification.authenticationInfo.credentialBackedUp,
         lastUsedAt: new Date(),
-      },
-    });
+      }),
+    );
   }
 
   async hasPasskeys(userId: string): Promise<boolean> {
-    return (await this.prisma.userPasskey.count({ where: { userId } })) > 0;
+    const passkey = await models()
+      .UserPasskey.select('id')
+      .where({ userId })
+      .first();
+
+    return passkey !== null;
   }
 
-  async getPasskeysByUserId(userId: string): Promise<UserPasskey[]> {
-    return this.prisma.userPasskey.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'asc' },
-    });
+  async getPasskeysByUserId(userId: string): Promise<Passkey[]> {
+    return models()
+      .UserPasskey.where({ userId })
+      .orderBy((passkey) => passkey.createdAt.asc())
+      .all();
   }
 
   async renamePasskey(
     userId: string,
     passkeyId: string,
     name: string,
-  ): Promise<UserPasskey> {
-    await this.getPasskeyOrFail(userId, passkeyId);
+  ): Promise<Passkey> {
+    const passkey = await models()
+      .UserPasskey.where({ id: passkeyId, userId })
+      .updateFirst({ name });
+    if (!passkey) {
+      throw new ApiError(httpStatus.NOT_FOUND, 'Passkey not found');
+    }
 
-    return this.prisma.userPasskey.update({
-      where: { id: passkeyId },
-      data: { name },
-    });
+    return passkey;
   }
 
   async deletePasskey(userId: string, passkeyId: string): Promise<void> {
-    const { count } = await this.prisma.userPasskey.deleteMany({
-      where: { id: passkeyId, userId },
-    });
+    const count = await models()
+      .UserPasskey.where({ id: passkeyId, userId })
+      .deleteAndCount();
 
     if (count === 0) {
       throw new ApiError(httpStatus.NOT_FOUND, 'Passkey not found');
@@ -347,26 +329,25 @@ export class PasskeyService extends BaseService {
   }
 
   async purgeExpiredChallenges(): Promise<number> {
-    const { count } = await this.prisma.passkeyChallenge.deleteMany({
-      where: { expiresAt: { lt: new Date() } },
-    });
-
-    return count;
+    return models()
+      .PasskeyChallenge.where((challenge) => challenge.expiresAt.lt(new Date()))
+      .deleteAndCount();
   }
 
-  private async getPasskeyOrFail(
+  /** Only the user's latest attempt of a type stays valid. */
+  private async replaceChallenge(
     userId: string,
-    passkeyId: string,
-  ): Promise<UserPasskey> {
-    const passkey = await this.prisma.userPasskey.findFirst({
-      where: { id: passkeyId, userId },
+    type: PasskeyChallengeType,
+    challenge: string,
+  ): Promise<void> {
+    await ormTransaction(async () => {
+      await models().PasskeyChallenge.where({ userId, type }).deleteAndCount();
+      await models().PasskeyChallenge.create({
+        ...this.challengeData(challenge),
+        type,
+        userId,
+      });
     });
-
-    if (!passkey) {
-      throw new ApiError(httpStatus.NOT_FOUND, 'Passkey not found');
-    }
-
-    return passkey;
   }
 
   private challengeData(challenge: string) {
@@ -380,15 +361,14 @@ export class PasskeyService extends BaseService {
   // concurrent requests. Runs before verification for the same reason.
   private async consumeChallenge(
     challenge: string,
-    owner: {
-      type: PasskeyChallengeType;
-      userId: string | null;
-      sessionHash?: string;
-    },
+    owner:
+      | { type: PasskeyChallengeType; userId: string }
+      | { type: PasskeyChallengeType; userId: null; sessionHash: string },
   ): Promise<boolean> {
-    const { count } = await this.prisma.passkeyChallenge.deleteMany({
-      where: { challenge, ...owner, expiresAt: { gt: new Date() } },
-    });
+    const count = await models()
+      .PasskeyChallenge.where({ challenge, ...owner })
+      .where((row) => row.expiresAt.gt(new Date()))
+      .deleteAndCount();
 
     return count > 0;
   }

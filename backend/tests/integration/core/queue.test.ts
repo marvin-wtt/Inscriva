@@ -4,7 +4,7 @@ import { QueueManager } from '#core/queue/QueueManager';
 import { waitUntil, wait } from '../utils/wait.js';
 import { type JobContext, getJobContext } from '#core/context/jobContext';
 import { DatabaseQueue } from '#core/queue/DatabaseQueue';
-import { transactional } from '#core/database/transaction';
+import { ormTransaction } from '#core/database/orm.client';
 import type { JobStatus } from '#generated/prisma/client.js';
 import moment from 'moment';
 import prisma from '../utils/prisma.js';
@@ -697,7 +697,7 @@ describe('DatabaseQueue reservations', () => {
     const queue = new DatabaseQueue(name, DEFAULTS);
 
     await expect(
-      transactional(prisma, async () => {
+      ormTransaction(async () => {
         await queue.add('test', {});
         await queue.addBulk([{ name: 'test', payload: {} }]);
         throw new Error('rolled back');
@@ -705,7 +705,7 @@ describe('DatabaseQueue reservations', () => {
     ).rejects.toThrow('rolled back');
     expect(await queue.count()).toBe(0);
 
-    await transactional(prisma, () => queue.add('test', {}));
+    await ormTransaction(() => queue.add('test', {}));
     expect(await queue.count()).toBe(1);
     await queue.close();
   });

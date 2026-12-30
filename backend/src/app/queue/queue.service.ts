@@ -2,17 +2,14 @@ import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
 import { QueueManager } from '#core/queue/QueueManager';
 import type { PrunedJobs } from '#core/queue/Queue';
-import { BaseService } from '#core/base/BaseService';
 import ApiError from '#core/router/ApiError';
 import type { QueueInfo } from '@inscriva/common/entities';
 
 @injectable()
-export class QueueService extends BaseService {
+export class QueueService {
   constructor(
     @inject(QueueManager) private readonly queueManager: QueueManager,
-  ) {
-    super();
-  }
+  ) {}
 
   async listQueues(): Promise<QueueInfo[]> {
     return Promise.all(

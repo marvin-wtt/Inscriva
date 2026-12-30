@@ -15,7 +15,7 @@ export class FinanceCategoryResource extends JsonResource<
       caption: this.data.caption,
       position: this.data.position,
       archivedAt: this.data.archivedAt?.toISOString() ?? null,
-      recordCount: this.data._count.expenses + this.data._count.incomes,
+      recordCount: this.data.expenses + this.data.incomes,
     };
   }
 }

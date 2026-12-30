@@ -1,7 +1,7 @@
+import type { Registration } from '#app/registration/registration.types';
 import express from 'express';
 import type {
   User as UserModel,
-  Registration,
   InternalField,
   TableTemplate,
   Message,
@@ -45,7 +45,7 @@ declare global {
     interface Models {
       user?: UserModel & {
         twoFactor: { confirmedAt: Date | null } | null;
-        _count: { passkeys: number };
+        passkeys: number;
       };
       event?: EventWithRelations;
       registration?: Registration;

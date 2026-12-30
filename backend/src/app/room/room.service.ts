@@ -1,80 +1,67 @@
-import { BaseService } from '#core/base/BaseService';
 import { injectable } from 'inversify';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
-import type { PrismaTransaction } from '#core/database/transaction';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import type { RoomUpdateData, Translatable } from '@inscriva/common/entities';
 import { ulid } from '#utils/ulid';
 
 // Bed positions in the planner follow this order. Beds get monotonic ULIDs,
 // since the default generator doesn't order ids within one millisecond.
-const withBeds = { beds: { orderBy: { id: 'asc' } } } as const;
+const roomsWithBeds = () =>
+  models().Room.include('beds', (beds) => beds.orderBy((bed) => bed.id.asc()));
+
+const newBeds = (count: number) =>
+  Array.from({ length: count }, () => ({ id: ulid() }));
 
 @injectable()
-export class RoomService extends BaseService {
+export class RoomService {
   async getRoomById(eventId: string, id: string) {
-    return this.prisma.room.findFirst({
-      where: { id, eventId },
-      include: withBeds,
-    });
+    return roomsWithBeds().where({ id, eventId }).first();
   }
 
   async queryRooms(eventId: string) {
-    return this.prisma.room.findMany({
-      where: { eventId },
-      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-      include: withBeds,
-    });
+    return roomsWithBeds()
+      .where({ eventId })
+      .orderBy([(room) => room.sortOrder.asc(), (room) => room.id.asc()])
+      .all();
   }
 
   async createRoom(eventId: string, name: Translatable, capacity: number) {
-    return this.prisma.room.create({
-      data: {
-        name,
-        eventId,
-        beds: {
-          createMany: {
-            data: Array.from({ length: capacity }).map(() => ({ id: ulid() })),
-          },
-        },
-      },
-      include: withBeds,
+    return roomsWithBeds().create({
+      name,
+      eventId,
+      beds: (beds) => beds.create(newBeds(capacity)),
     });
   }
 
   async updateRoomById(roomId: string, data: RoomUpdateData) {
     const { capacity, ...fields } = data;
 
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       if (capacity !== undefined) {
-        await this.resizeRoom(tx, roomId, capacity);
+        await this.resizeRoom(roomId, capacity);
       }
 
-      return tx.room.update({
-        where: { id: roomId },
-        data: fields,
-        include: withBeds,
-      });
+      return found(
+        await roomsWithBeds().where({ id: roomId }).updateFirst(fields),
+      );
     });
   }
 
   // Grows with new beds, or shrinks by removing the last empty ones.
-  private async resizeRoom(
-    tx: PrismaTransaction,
-    roomId: string,
-    capacity: number,
-  ) {
-    const beds = await tx.bed.findMany({
-      where: { roomId },
-      orderBy: { id: 'asc' },
-      select: { id: true, registrationId: true },
-    });
+  private async resizeRoom(roomId: string, capacity: number) {
+    const beds = await models()
+      .Bed.select('id', 'registrationId')
+      .where({ roomId })
+      .orderBy((bed) => bed.id.asc())
+      .all();
     const diff = capacity - beds.length;
 
     if (diff > 0) {
-      await tx.bed.createMany({
-        data: Array.from({ length: diff }).map(() => ({ id: ulid(), roomId })),
-      });
+      await models().Bed.createAndCount(
+        newBeds(diff).map((bed) => ({ ...bed, roomId })),
+      );
       return;
     }
     if (diff === 0) {
@@ -95,9 +82,10 @@ export class RoomService extends BaseService {
     }
     // Re-checks occupancy under lock, so a bed assigned concurrently survives
     // and the whole resize rolls back.
-    const { count } = await tx.bed.deleteMany({
-      where: { id: { in: removeIds }, registrationId: null },
-    });
+    const count = await models()
+      .Bed.where((bed) => bed.id.in(removeIds))
+      .where((bed) => bed.registrationId.isNull())
+      .deleteAndCount();
     if (count < -diff) {
       throw conflict();
     }
@@ -111,21 +99,22 @@ export class RoomService extends BaseService {
       sortOrder?: number;
     }[],
   ) {
-    return this.prisma.$transaction(
-      rooms.map((room) =>
-        this.prisma.room.update({
-          where: { id: room.id, eventId },
-          data: {
-            name: room.name,
-            sortOrder: room.sortOrder,
-          },
-          include: withBeds,
-        }),
-      ),
-    );
+    return ormTransaction(async () => {
+      const updated = [];
+      for (const { id, name, sortOrder } of rooms) {
+        updated.push(
+          found(
+            await roomsWithBeds()
+              .where({ id, eventId })
+              .updateFirst({ name, sortOrder }),
+          ),
+        );
+      }
+      return updated;
+    });
   }
 
   async deleteRoomById(roomId: string) {
-    await this.prisma.room.delete({ where: { id: roomId } });
+    found(await models().Room.where({ id: roomId }).deleteFirst());
   }
 }

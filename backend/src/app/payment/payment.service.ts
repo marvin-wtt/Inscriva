@@ -1,8 +1,9 @@
 import httpStatus from 'http-status';
 import { inject, injectable } from 'inversify';
-import type { Payment, PaymentRefund, Prisma } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
-import type { PrismaTransaction } from '#core/database/transaction';
+import { and } from '@prisma/orm-postgres/orm-client';
+import type { Payment, PaymentRefund } from '#generated/prisma/client';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
 import { FinanceFundService } from '#app/financeFund/finance-fund.service';
 import { AuditService } from '#app/audit/audit.service';
@@ -25,14 +26,13 @@ import {
   type PaymentUpdateData,
 } from '@inscriva/common/entities';
 
-const paymentInclude = {
-  refunds: { orderBy: [{ refundedOn: 'asc' }, { id: 'asc' }] },
-} as const satisfies Prisma.PaymentInclude;
-
-const paymentOrder = [
-  { paidOn: 'asc' },
-  { id: 'asc' },
-] as const satisfies Prisma.PaymentOrderByWithRelationInput[];
+const payments = () =>
+  models().Payment.include('refunds', (refunds) =>
+    refunds.orderBy([
+      (refund) => refund.refundedOn.asc(),
+      (refund) => refund.id.asc(),
+    ]),
+  );
 
 export type PaymentWithRefunds = Payment & { refunds: PaymentRefund[] };
 
@@ -40,34 +40,58 @@ export type PaymentWithRefunds = Payment & { refunds: PaymentRefund[] };
  * What the fees view reads of a registration: an allowlist, never the
  * answers (architecture/payments.md, "Treasurer's view").
  */
-const feeSelect = {
-  id: true,
-  eventId: true,
-  firstName: true,
-  lastName: true,
-  emails: true,
-  status: true,
-  group: true,
-  createdAt: true,
-  quotedAmount: true,
-  currency: true,
-  amountDueOverride: true,
-  amountDueNote: true,
-  amountDueAdjustedAt: true,
-  paymentReference: true,
-  payments: { include: paymentInclude, orderBy: paymentOrder },
-  paymentRequests: { orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }] },
-  // The mails about requests, newest first, for whether the latest bounced.
-  deliveries: {
-    where: { template: { trigger: { in: PAYMENT_REQUEST_TRIGGERS } } },
-    orderBy: { createdAt: 'desc' },
-    select: { batchId: true, createdAt: true, bouncedAt: true },
-  },
-} as const satisfies Prisma.RegistrationSelect;
+const feeRegistrations = () =>
+  models()
+    .Registration.select(
+      'id',
+      'eventId',
+      'firstName',
+      'lastName',
+      'emails',
+      'status',
+      'group',
+      'createdAt',
+      'quotedAmount',
+      'currency',
+      'amountDueOverride',
+      'amountDueNote',
+      'amountDueAdjustedAt',
+      'paymentReference',
+    )
+    .include('payments', (rows) =>
+      rows
+        .include('refunds', (refunds) =>
+          refunds.orderBy([
+            (refund) => refund.refundedOn.asc(),
+            (refund) => refund.id.asc(),
+          ]),
+        )
+        .orderBy([
+          (payment) => payment.paidOn.asc(),
+          (payment) => payment.id.asc(),
+        ]),
+    )
+    .include('paymentRequests', (requests) =>
+      requests.orderBy([
+        (request) => request.requestedAt.asc(),
+        (request) => request.id.asc(),
+      ]),
+    )
+    // The mails about requests, newest first, for whether the latest bounced.
+    .include('deliveries', (deliveries) =>
+      deliveries
+        .select('batchId', 'createdAt', 'bouncedAt')
+        .where((delivery) =>
+          delivery.template.some((template) =>
+            template.trigger.in(PAYMENT_REQUEST_TRIGGERS),
+          ),
+        )
+        .orderBy((delivery) => delivery.createdAt.desc()),
+    );
 
-export type FeeRegistration = Prisma.RegistrationGetPayload<{
-  select: typeof feeSelect;
-}>;
+export type FeeRegistration = Awaited<
+  ReturnType<ReturnType<typeof feeRegistrations>['all']>
+>[number];
 
 /** A registration with the event values its fee needs. */
 export interface RegistrationFeeData {
@@ -85,24 +109,24 @@ export type FeeExportPayment = PaymentWithRefunds & {
 export const DEFAULT_RECORD_RETENTION_YEARS = 10;
 
 @injectable()
-export class PaymentService extends BaseService {
+export class PaymentService {
   constructor(
     @inject(AuditService) private readonly audit: AuditService,
     @inject(FinanceFundService)
     private readonly fundService: FinanceFundService,
-  ) {
-    super();
-  }
+  ) {}
 
   async queryRegistrationFees(event: {
     id: string;
     currency: string;
   }): Promise<RegistrationFeeData[]> {
-    const registrations = await this.prisma.registration.findMany({
-      where: { eventId: event.id },
-      select: feeSelect,
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    });
+    const registrations = await feeRegistrations()
+      .where({ eventId: event.id })
+      .orderBy([
+        (registration) => registration.createdAt.asc(),
+        (registration) => registration.id.asc(),
+      ])
+      .all();
 
     return registrations.map((registration) => ({
       id: registration.id,
@@ -113,21 +137,22 @@ export class PaymentService extends BaseService {
 
   /** Payments whose registration is gone, kept as the accounting record. */
   async queryOrphanedPayments(eventId: string) {
-    return this.prisma.payment.findMany({
-      where: { eventId, registrationId: null },
-      include: paymentInclude,
-      orderBy: paymentOrder,
-    });
+    return payments()
+      .where({ eventId, registrationId: null })
+      .orderBy([
+        (payment) => payment.paidOn.asc(),
+        (payment) => payment.id.asc(),
+      ])
+      .all();
   }
 
   async getRegistrationFee(
     event: { id: string; currency: string },
     registrationId: string,
   ): Promise<RegistrationFeeData | null> {
-    const registration = await this.prisma.registration.findFirst({
-      where: { id: registrationId, eventId: event.id },
-      select: feeSelect,
-    });
+    const registration = await feeRegistrations()
+      .where({ id: registrationId, eventId: event.id })
+      .first();
 
     return registration
       ? {
@@ -139,10 +164,7 @@ export class PaymentService extends BaseService {
   }
 
   async getPaymentById(eventId: string, id: string) {
-    return this.prisma.payment.findFirst({
-      where: { id, eventId },
-      include: paymentInclude,
-    });
+    return payments().where({ id, eventId }).first();
   }
 
   /**
@@ -157,27 +179,25 @@ export class PaymentService extends BaseService {
   ) {
     const { registration } = fee;
 
-    const payment = await this.transaction(async (tx) => {
+    const payment = await ormTransaction(async () => {
       const fundId = data.fundId
         ? await this.fundService.resolveFund(registration.eventId, data.fundId)
         : await this.fundService.feeFundId(
             registration.eventId,
             registration.group,
           );
-      const payment = await tx.payment.create({
-        data: {
-          eventId: registration.eventId,
-          registrationId: registration.id,
-          registrationRef: registration.id,
-          payerName: payerName(registration),
-          amount: data.amount,
-          currency: fee.currency,
-          method: data.method,
-          paidOn: data.paidOn,
-          note: data.note ?? null,
-          fundId,
-          createdByUserId,
-        },
+      const payment = await models().Payment.create({
+        eventId: registration.eventId,
+        registrationId: registration.id,
+        registrationRef: registration.id,
+        payerName: payerName(registration),
+        amount: data.amount,
+        currency: fee.currency,
+        method: data.method,
+        paidOn: data.paidOn,
+        note: data.note ?? null,
+        fundId,
+        createdByUserId,
       });
 
       await this.audit.record(
@@ -199,15 +219,15 @@ export class PaymentService extends BaseService {
   }
 
   private async notifyPaymentReceived(payment: Payment): Promise<void> {
-    const registration = await this.prisma.registration.findUniqueOrThrow({
-      where: { id: payment.registrationRef },
-      include: {
-        event: true,
-        payments: { include: paymentInclude },
-      },
-    });
-    const { event, payments, ...rest } = registration;
-    const balance = paymentBalance(registration, payment.currency, payments);
+    const registration = found(
+      await models()
+        .Registration.where({ id: payment.registrationRef })
+        .include('event')
+        .include('payments', (rows) => rows.include('refunds'))
+        .first(),
+    );
+    const { event, payments: received, ...rest } = registration;
+    const balance = paymentBalance(registration, payment.currency, received);
 
     await PaymentReceivedMessage.enqueueFor(event, rest, {
       payment: {
@@ -220,15 +240,17 @@ export class PaymentService extends BaseService {
   }
 
   async updatePayment(payment: PaymentWithRefunds, data: PaymentUpdateData) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       if (data.fundId && data.fundId !== payment.fundId) {
         await this.fundService.assertAssignable(payment.eventId, data.fundId);
       }
-      const updated = await tx.payment.update({
-        where: { id: payment.id },
-        data: { paidOn: data.paidOn, note: data.note, fundId: data.fundId },
-        include: paymentInclude,
-      });
+      const updated = found(
+        await payments().where({ id: payment.id }).updateFirst({
+          paidOn: data.paidOn,
+          note: data.note,
+          fundId: data.fundId,
+        }),
+      );
 
       if (
         updated.paidOn !== payment.paidOn ||
@@ -252,28 +274,24 @@ export class PaymentService extends BaseService {
    * registrations touched.
    */
   async movePaymentFunds(eventId: string, moves: readonly PaymentFundMove[]) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       const registrationIds = new Set<string>();
       for (const move of moves) {
         if (move.fromFundId === move.toFundId) {
           continue;
         }
         await this.fundService.assertAssignable(eventId, move.toFundId);
-        const payments = await tx.payment.findMany({
-          where: {
-            eventId,
-            fundId: move.fromFundId,
-            registration: { group: move.group },
-          },
-        });
-        if (payments.length === 0) {
+        const moved = await models()
+          .Payment.where({ eventId, fundId: move.fromFundId })
+          .where((payment) => payment.registration.some({ group: move.group }))
+          .all();
+        if (moved.length === 0) {
           continue;
         }
-        await tx.payment.updateMany({
-          where: { id: { in: payments.map((p) => p.id) } },
-          data: { fundId: move.toFundId },
-        });
-        for (const payment of payments) {
+        await models()
+          .Payment.where((payment) => payment.id.in(moved.map((p) => p.id)))
+          .updateAndCount({ fundId: move.toFundId });
+        for (const payment of moved) {
           if (payment.registrationId) {
             registrationIds.add(payment.registrationId);
           }
@@ -292,8 +310,8 @@ export class PaymentService extends BaseService {
 
   /** For recording errors; its refunds go with it. */
   async deletePayment(payment: PaymentWithRefunds) {
-    await this.transaction(async (tx) => {
-      await tx.payment.delete({ where: { id: payment.id } });
+    await ormTransaction(async () => {
+      found(await models().Payment.where({ id: payment.id }).deleteFirst());
       await this.audit.record(
         paymentAuditEntry(auditSubject(payment), 'payment_deleted', {
           amount: payment.amount,
@@ -308,17 +326,22 @@ export class PaymentService extends BaseService {
     data: PaymentRefundCreateData,
     createdByUserId: string,
   ) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       // The registration first, then the payment: two refunds of one
       // registration see each other's reduction and refundable amount.
       if (payment.registrationId) {
-        await tx.$queryRaw`SELECT id FROM registrations WHERE id = ${payment.registrationId} FOR UPDATE`;
+        await models()
+          .Registration.select('id')
+          .where({ id: payment.registrationId })
+          .forUpdate()
+          .first();
       }
-      await tx.$queryRaw`SELECT id FROM payments WHERE id = ${payment.id} FOR UPDATE`;
-      const current = await tx.payment.findUniqueOrThrow({
-        where: { id: payment.id },
-        include: paymentInclude,
-      });
+      await models()
+        .Payment.select('id')
+        .where({ id: payment.id })
+        .forUpdate()
+        .first();
+      const current = found(await payments().where({ id: payment.id }).first());
 
       if (data.amount > refundableAmount(current)) {
         throw new ApiError(
@@ -328,22 +351,20 @@ export class PaymentService extends BaseService {
       }
 
       const amountDueReduction = data.reduceAmountDue
-        ? await this.cancellationReduction(tx, current, data.amount)
+        ? await this.cancellationReduction(current, data.amount)
         : 0;
 
-      const refund = await tx.paymentRefund.create({
-        data: {
-          paymentId: current.id,
-          amount: data.amount,
-          refundedOn: data.refundedOn,
-          reason: data.reason ?? null,
-          amountDueReduction,
-          createdByUserId,
-        },
+      const refund = await models().PaymentRefund.create({
+        paymentId: current.id,
+        amount: data.amount,
+        refundedOn: data.refundedOn,
+        reason: data.reason ?? null,
+        amountDueReduction,
+        createdByUserId,
       });
 
       if (amountDueReduction > 0 && current.registrationId) {
-        await this.lowerAskedTotal(tx, current.registrationId);
+        await this.lowerAskedTotal(current.registrationId);
       }
 
       await this.audit.record(
@@ -354,10 +375,7 @@ export class PaymentService extends BaseService {
         }),
       );
 
-      return tx.payment.findUniqueOrThrow({
-        where: { id: current.id },
-        include: paymentInclude,
-      });
+      return found(await payments().where({ id: current.id }).first());
     });
   }
 
@@ -368,8 +386,10 @@ export class PaymentService extends BaseService {
       throw new ApiError(httpStatus.NOT_FOUND, 'Refund not found');
     }
 
-    return this.transaction(async (tx) => {
-      await tx.paymentRefund.delete({ where: { id: refund.id } });
+    return ormTransaction(async () => {
+      found(
+        await models().PaymentRefund.where({ id: refund.id }).deleteFirst(),
+      );
       await this.audit.record(
         paymentAuditEntry(auditSubject(payment), 'payment_refund_deleted', {
           amount: refund.amount,
@@ -377,26 +397,24 @@ export class PaymentService extends BaseService {
         }),
       );
 
-      return tx.payment.findUniqueOrThrow({
-        where: { id: payment.id },
-        include: paymentInclude,
-      });
+      return found(await payments().where({ id: payment.id }).first());
     });
   }
 
   async setAmountDue(registration: FeeRegistration, data: AmountDueUpdateData) {
     const reset = data.amount === null;
 
-    await this.transaction(async (tx) => {
-      await tx.registration.update({
-        where: { id: registration.id },
-        data: {
-          amountDueOverride: data.amount,
-          amountDueNote: reset ? null : (data.note ?? null),
-          amountDueAdjustedAt: reset ? null : new Date(),
-        },
-      });
-      await this.lowerAskedTotal(tx, registration.id);
+    await ormTransaction(async () => {
+      found(
+        await models()
+          .Registration.where({ id: registration.id })
+          .updateFirst({
+            amountDueOverride: data.amount,
+            amountDueNote: reset ? null : (data.note ?? null),
+            amountDueAdjustedAt: reset ? null : new Date(),
+          }),
+      );
+      await this.lowerAskedTotal(registration.id);
 
       await this.audit.record(
         paymentAuditEntry(
@@ -418,16 +436,14 @@ export class PaymentService extends BaseService {
    * A full request asks for no more than is due: lowering the amount due lowers
    * it too, so once that is paid, raising it again is a new request.
    */
-  private async lowerAskedTotal(tx: PrismaTransaction, registrationId: string) {
-    const registration = await tx.registration.findUniqueOrThrow({
-      where: { id: registrationId },
-      select: {
-        quotedAmount: true,
-        amountDueOverride: true,
-        currency: true,
-        payments: { include: paymentInclude },
-      },
-    });
+  private async lowerAskedTotal(registrationId: string) {
+    const registration = found(
+      await models()
+        .Registration.select('quotedAmount', 'amountDueOverride', 'currency')
+        .where({ id: registrationId })
+        .include('payments', (rows) => rows.include('refunds'))
+        .first(),
+    );
     const amountDue =
       paymentBalance(
         registration,
@@ -435,18 +451,20 @@ export class PaymentService extends BaseService {
         registration.payments,
       ).amountDue ?? 0;
 
-    await tx.paymentRequest.updateMany({
-      where: { registrationId, askedTotal: { gt: amountDue } },
-      data: { askedTotal: amountDue },
-    });
+    await models()
+      .PaymentRequest.where({ registrationId })
+      .where((request) => request.askedTotal.gt(amountDue))
+      .updateAndCount({ askedTotal: amountDue });
   }
 
-  /** Paid minus refunded: the money a registration still holds. */
-  async heldAmount(registrationId: string): Promise<number> {
-    const payments = await this.db.payment.findMany({
-      where: { registrationId },
-      include: paymentInclude,
-    });
+  /**
+   * Paid minus refunded: the money a registration still holds.
+   */
+  private async heldAmount(registrationId: string): Promise<number> {
+    const payments = await models()
+      .Payment.where({ registrationId })
+      .include('refunds')
+      .all();
 
     return payments.reduce(
       (sum, payment) => sum + payment.amount - refundedAmount(payment),
@@ -474,10 +492,9 @@ export class PaymentService extends BaseService {
       );
     }
 
-    await this.db.payment.updateMany({
-      where: { registrationId: registration.id },
-      data: { settlement },
-    });
+    await models()
+      .Payment.where({ registrationId: registration.id })
+      .updateAndCount({ settlement });
     await this.audit.record(
       paymentAuditEntry(
         { registrationId: registration.id, eventId: registration.eventId },
@@ -499,29 +516,28 @@ export class PaymentService extends BaseService {
     // A 2016 payment is kept through 2026: due in 2027 with ten years.
     const cutoff = `${(now.getUTCFullYear() - years).toString()}-01-01`;
 
-    const { count } = await this.prisma.payment.updateMany({
-      where: {
-        registrationId: null,
-        payerName: { not: null },
-        paidOn: { lt: cutoff },
-        refunds: { none: { refundedOn: { gte: cutoff } } },
-      },
-      data: { payerName: null },
-    });
-
-    return count;
+    return models()
+      .Payment.where({ registrationId: null })
+      .where((payment) =>
+        and(
+          payment.payerName.isNotNull(),
+          payment.paidOn.lt(cutoff),
+          payment.refunds.none((refund) => refund.refundedOn.gte(cutoff)),
+        ),
+      )
+      .updateAndCount({ payerName: null });
   }
 
   /** Every payment and refund of the event, for the finance export. */
   async getExportData(eventId: string): Promise<FeeExportPayment[]> {
-    return this.prisma.payment.findMany({
-      where: { eventId },
-      include: {
-        ...paymentInclude,
-        registration: { select: { paymentReference: true } },
-      },
-      orderBy: paymentOrder,
-    });
+    return payments()
+      .where({ eventId })
+      .include('registration', (rows) => rows.select('paymentReference'))
+      .orderBy([
+        (payment) => payment.paidOn.asc(),
+        (payment) => payment.id.asc(),
+      ])
+      .all();
   }
 
   /**
@@ -529,7 +545,6 @@ export class PaymentService extends BaseService {
    * overpayment, at most what is due.
    */
   private async cancellationReduction(
-    tx: PrismaTransaction,
     payment: PaymentWithRefunds,
     amount: number,
   ): Promise<number> {
@@ -537,14 +552,13 @@ export class PaymentService extends BaseService {
       return 0;
     }
 
-    const registration = await tx.registration.findUniqueOrThrow({
-      where: { id: payment.registrationId },
-      select: {
-        quotedAmount: true,
-        amountDueOverride: true,
-        payments: { include: paymentInclude },
-      },
-    });
+    const registration = found(
+      await models()
+        .Registration.select('quotedAmount', 'amountDueOverride')
+        .where({ id: payment.registrationId })
+        .include('payments', (rows) => rows.include('refunds'))
+        .first(),
+    );
     const balance = paymentBalance(
       registration,
       payment.currency,

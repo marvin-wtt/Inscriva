@@ -1,6 +1,6 @@
 import { injectable } from 'inversify';
-import prisma from '#core/database/database.client';
-import { Prisma } from '#generated/prisma/client.js';
+import { isUniqueViolation } from '#core/database/errors';
+import { models } from '#core/database/orm.client';
 import { RunClaims } from '#core/scheduler/RunClaims';
 
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -10,20 +10,19 @@ const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export class DatabaseRunClaims extends RunClaims {
   async claim(name: string, tick: Date): Promise<boolean> {
     try {
-      await prisma.scheduledJobRun.create({ data: { name, runAt: tick } });
+      await models().ScheduledJobRun.create({ name, runAt: tick });
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
+      if (isUniqueViolation(error)) {
         return false;
       }
       throw error;
     }
 
-    await prisma.scheduledJobRun.deleteMany({
-      where: { name, runAt: { lt: new Date(tick.getTime() - RETENTION_MS) } },
-    });
+    const cutoff = new Date(tick.getTime() - RETENTION_MS);
+    await models()
+      .ScheduledJobRun.where({ name })
+      .where((run) => run.runAt.lt(cutoff))
+      .deleteAndCount();
 
     return true;
   }

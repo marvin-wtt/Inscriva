@@ -1,85 +1,79 @@
-import { describe, expect, it, vi } from 'vitest';
-import { Prisma, type PrismaClient } from '#generated/prisma/client';
-import {
-  currentTransaction,
-  transactional,
-  type PrismaTransaction,
-} from '#core/database/transaction';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-function fakeClient() {
-  const tx = {} as PrismaTransaction;
-  const $transaction = vi.fn(
-    (fn: (tx: PrismaTransaction) => Promise<unknown>) => fn(tx),
+// The models of the client itself, and of each transaction it opens.
+const { client, transaction } = vi.hoisted(() => ({
+  client: { name: 'client' },
+  transaction: vi.fn(),
+}));
+
+vi.mock('@prisma/orm-postgres/runtime', () => ({
+  default: () => ({ orm: { public: client }, transaction }),
+}));
+
+const { models, ormTransaction } = await import('#core/database/orm.client');
+
+beforeEach(() => {
+  transaction.mockReset();
+  transaction.mockImplementation((fn: (tx: object) => Promise<unknown>) =>
+    fn({ orm: { public: { name: 'transaction' } } }),
   );
-  return {
-    client: { $transaction } as unknown as PrismaClient,
-    tx,
-    $transaction,
-  };
-}
+});
 
-describe('transactional', () => {
+describe('ormTransaction', () => {
   it('exposes the transaction to everything the callback calls', async () => {
-    const { client, tx } = fakeClient();
-
-    const seen = await transactional(client, async () => {
+    const seen = await ormTransaction(async () => {
       await Promise.resolve();
-      return currentTransaction();
+      return models();
     });
 
-    expect(seen).toBe(tx);
-    expect(currentTransaction()).toBeUndefined();
+    expect(seen).toEqual({ name: 'transaction' });
+    expect(models()).toBe(client);
   });
 
   it('joins an open transaction instead of starting another', async () => {
-    const { client, tx, $transaction } = fakeClient();
+    const [outer, inner] = await ormTransaction(async () => [
+      models(),
+      await ormTransaction(() => Promise.resolve(models())),
+    ]);
 
-    const inner = await transactional(client, () =>
-      transactional(client, (joined) => Promise.resolve(joined)),
-    );
-
-    expect(inner).toBe(tx);
-    expect($transaction).toHaveBeenCalledOnce();
+    expect(inner).toBe(outer);
+    expect(transaction).toHaveBeenCalledOnce();
   });
 
   describe('on a conflict', () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError('Deadlock', {
-      code: 'P2034',
-      clientVersion: 'test',
+    const conflict = Object.assign(new Error('Deadlock'), {
+      sqlState: '40P01',
     });
 
     it('runs again when asked to', async () => {
-      const { client, $transaction } = fakeClient();
       const fn = vi
         .fn<() => Promise<string>>()
         .mockRejectedValueOnce(conflict)
         .mockResolvedValueOnce('done');
 
-      await expect(
-        transactional(client, fn, { retryOnConflict: true }),
-      ).resolves.toBe('done');
+      await expect(ormTransaction(fn, { retryOnConflict: true })).resolves.toBe(
+        'done',
+      );
       // Prisma rejects options it doesn't know
-      expect($transaction).toHaveBeenLastCalledWith(expect.anything(), {});
+      expect(transaction).toHaveBeenLastCalledWith(expect.anything(), {});
     });
 
     it('gives up after three attempts', async () => {
-      const { client } = fakeClient();
       const fn = vi.fn(() => Promise.reject(conflict));
 
-      await expect(
-        transactional(client, fn, { retryOnConflict: true }),
-      ).rejects.toBe(conflict);
+      await expect(ormTransaction(fn, { retryOnConflict: true })).rejects.toBe(
+        conflict,
+      );
       expect(fn).toHaveBeenCalledTimes(3);
     });
 
     it('does not run again by default, or for other errors', async () => {
-      const { client } = fakeClient();
       const conflicting = vi.fn(() => Promise.reject(conflict));
       const failing = vi.fn(() => Promise.reject(new Error('Other')));
 
-      await expect(transactional(client, conflicting)).rejects.toBe(conflict);
+      await expect(ormTransaction(conflicting)).rejects.toBe(conflict);
       await expect(
-        transactional(client, failing, { retryOnConflict: true }),
+        ormTransaction(failing, { retryOnConflict: true }),
       ).rejects.toThrow('Other');
       expect(conflicting).toHaveBeenCalledOnce();
       expect(failing).toHaveBeenCalledOnce();

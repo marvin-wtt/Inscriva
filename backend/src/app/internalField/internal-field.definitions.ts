@@ -1,6 +1,5 @@
 import { injectable } from 'inversify';
-import { BaseService } from '#core/base/BaseService';
-import type { PrismaTransaction } from '#core/database/transaction';
+import { models } from '#core/database/orm.client';
 
 /**
  * Reads the fields an event has. Apart from `InternalFieldService`, which
@@ -8,13 +7,13 @@ import type { PrismaTransaction } from '#core/database/transaction';
  * definitions to check their values.
  */
 @injectable()
-export class InternalFieldDefinitions extends BaseService {
+export class InternalFieldDefinitions {
   /** All of them, archived ones included, in the order they were made. */
   async ofEvent(eventId: string) {
-    return this.db.internalField.findMany({
-      where: { eventId },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    });
+    return models()
+      .InternalField.where({ eventId })
+      .orderBy([(field) => field.createdAt.asc(), (field) => field.id.asc()])
+      .all();
   }
 
   /**
@@ -22,7 +21,11 @@ export class InternalFieldDefinitions extends BaseService {
    * value is written to a field being archived, changed or deleted. Take it
    * before locking a registration: a deletion locks in that order too.
    */
-  async lockShared(tx: PrismaTransaction, eventId: string): Promise<void> {
-    await tx.$queryRaw`SELECT id FROM internal_fields WHERE event_id = ${eventId} FOR SHARE`;
+  async lockShared(eventId: string): Promise<void> {
+    await models()
+      .InternalField.select('id')
+      .where({ eventId })
+      .forShare()
+      .all();
   }
 }

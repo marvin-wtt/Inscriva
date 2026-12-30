@@ -1,10 +1,12 @@
 import type { User, UserTwoFactor } from '#generated/prisma/client.js';
+import { or } from '@prisma/orm-postgres/orm-client';
 import * as OTPAuth from 'otpauth';
 import { decryptTotpSecret, encryptTotpSecret } from './totp.secret.js';
 import { type AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators.js';
 import { RecoveryCodeService } from '#app/recoveryCode/recovery-code.service';
@@ -15,28 +17,23 @@ const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 
 @injectable()
-export class TotpService extends BaseService {
+export class TotpService {
   constructor(
     @Config() private readonly config: AppConfig,
     @inject(RecoveryCodeService)
     private readonly recoveryCodeService: RecoveryCodeService,
-  ) {
-    super();
-  }
+  ) {}
 
   async isTwoFactorEnabled(userId: string): Promise<boolean> {
-    const twoFactor = await this.prisma.userTwoFactor.findUnique({
-      where: { userId },
-      select: { confirmedAt: true },
-    });
+    const twoFactor = await models()
+      .UserTwoFactor.select('confirmedAt')
+      .first({ userId });
 
     return twoFactor?.confirmedAt != null;
   }
 
   async generateTOTP(user: User) {
-    const existing = await this.prisma.userTwoFactor.findUnique({
-      where: { userId: user.id },
-    });
+    const existing = await models().UserTwoFactor.first({ userId: user.id });
 
     // Prevent reset
     if (existing?.confirmedAt) {
@@ -62,8 +59,7 @@ export class TotpService extends BaseService {
       this.config.totp.recoveryCodeSecret,
     );
 
-    await this.prisma.userTwoFactor.upsert({
-      where: { userId: user.id },
+    await models().UserTwoFactor.upsert({
       create: {
         userId: user.id,
         secret: stored,
@@ -98,16 +94,15 @@ export class TotpService extends BaseService {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid TOTP');
     }
 
-    await this.prisma.userTwoFactor.update({
-      where: { userId },
-      data: { confirmedAt: new Date() },
-    });
+    found(
+      await models()
+        .UserTwoFactor.where({ userId })
+        .updateFirst({ confirmedAt: new Date() }),
+    );
   }
 
   async disableTOTP(userId: string) {
-    await this.prisma.userTwoFactor.deleteMany({
-      where: { userId },
-    });
+    await models().UserTwoFactor.where({ userId }).deleteAndCount();
     await this.recoveryCodeService.secondFactorRemoved(userId);
   }
 
@@ -147,17 +142,14 @@ export class TotpService extends BaseService {
     }
 
     if (twoFactor.failedAttempts > 0 || twoFactor.lockedUntil) {
-      await this.prisma.userTwoFactor.update({
-        where: { userId },
-        data: { failedAttempts: 0, lockedUntil: null },
-      });
+      await models()
+        .UserTwoFactor.where({ userId })
+        .updateAndCount({ failedAttempts: 0, lockedUntil: null });
     }
   }
 
   private async getTwoFactorOrFail(userId: string): Promise<UserTwoFactor> {
-    const twoFactor = await this.prisma.userTwoFactor.findUnique({
-      where: { userId },
-    });
+    const twoFactor = await models().UserTwoFactor.first({ userId });
 
     if (!twoFactor) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'TOTP setup required');
@@ -177,13 +169,10 @@ export class TotpService extends BaseService {
     }
 
     // Conditional, so two requests racing with one code can't both pass
-    const { count } = await this.prisma.userTwoFactor.updateMany({
-      where: {
-        userId: twoFactor.userId,
-        OR: [{ lastUsedStep: null }, { lastUsedStep: { lt: step } }],
-      },
-      data: { lastUsedStep: step },
-    });
+    const count = await models()
+      .UserTwoFactor.where({ userId: twoFactor.userId })
+      .where((row) => or(row.lastUsedStep.isNull(), row.lastUsedStep.lt(step)))
+      .updateAndCount({ lastUsedStep: step });
 
     return count > 0;
   }
@@ -207,18 +196,17 @@ export class TotpService extends BaseService {
   }
 
   private async registerFailedAttempt(twoFactor: UserTwoFactor): Promise<void> {
-    const updated = await this.prisma.userTwoFactor.update({
-      where: { userId: twoFactor.userId },
-      data: { failedAttempts: { increment: 1 } },
-    });
+    const account = models().UserTwoFactor.where({ userId: twoFactor.userId });
+    const updated = found(
+      await account.updateFirst((row, { fns }) => ({
+        failedAttempts: fns.raw`${row.failedAttempts} + 1`.returns('pg/int4@1'),
+      })),
+    );
 
     if (updated.failedAttempts >= MAX_FAILED_ATTEMPTS) {
-      await this.prisma.userTwoFactor.update({
-        where: { userId: twoFactor.userId },
-        data: {
-          failedAttempts: 0,
-          lockedUntil: new Date(Date.now() + LOCKOUT_DURATION_MS),
-        },
+      await account.updateAndCount({
+        failedAttempts: 0,
+        lockedUntil: new Date(Date.now() + LOCKOUT_DURATION_MS),
       });
     }
   }

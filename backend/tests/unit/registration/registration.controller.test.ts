@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
 import { mock } from 'vitest-mock-extended';
 import httpStatus from 'http-status';
-import type { Event, Prisma } from '#generated/prisma/client.js';
+import type { Event } from '#generated/prisma/client.js';
 import { RegistrationService } from '#app/registration/registration.service';
 import { RealtimeService } from '#core/realtime/RealtimeService';
 import { FileService } from '#app/file/file.service';
 import { PaymentRequestService } from '#app/paymentRequest/payment-request.service';
 import { RegistrationController } from '#app/registration/registration.controller';
-import { RegistrationResource } from '#app/registration/registration.resource';
+import {
+  RegistrationResource,
+  type RegistrationWithBed,
+} from '#app/registration/registration.resource';
 import { RegistrationNotifyMessage } from '#app/registration/messages/notify.mail';
 import { RegistrationAcceptedMessage } from '#app/registration/messages/accepted.mail';
 import { RegistrationConfirmedMessage } from '#app/registration/messages/confirmed.mail';
@@ -71,18 +74,9 @@ const event = {
   },
 } as unknown as Event;
 
-// Mirrors the `registrationInclude` used throughout RegistrationService, so
-// the returned shape (bed + files) matches what the controller receives.
-type RegistrationEntity = Prisma.RegistrationGetPayload<{
-  include: {
-    bed: { include: { room: true } };
-    files: { select: { id: true; field: true; originalName: true } };
-  };
-}>;
-
 const buildRegistration = (
-  overrides: Partial<RegistrationEntity> = {},
-): RegistrationEntity =>
+  overrides: Partial<RegistrationWithBed> = {},
+): RegistrationWithBed =>
   ({
     id: 'registration-1',
     eventId: event.id,
@@ -107,7 +101,7 @@ const buildRegistration = (
     bed: null,
     files: [],
     ...overrides,
-  }) as unknown as RegistrationEntity;
+  }) as unknown as RegistrationWithBed;
 
 interface FakeRequestOptions {
   models?: Record<string, unknown>;

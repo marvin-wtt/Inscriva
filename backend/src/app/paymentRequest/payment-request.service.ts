@@ -1,14 +1,17 @@
+import type { Registration } from '#app/registration/registration.types';
+import { and } from '@prisma/orm-postgres/orm-client';
 import httpStatus from 'http-status';
 import { inject, injectable } from 'inversify';
 import type {
   Event,
   PaymentCollection as PaymentCollectionRow,
+  Payment,
+  PaymentRefund,
   PaymentRequest,
-  Prisma,
-  Registration,
 } from '#generated/prisma/client';
 import type { AppConfig } from '#config';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { Config } from '#core/ioc/decorators';
 import ApiError from '#core/router/ApiError';
 import logger from '#core/logger';
@@ -75,20 +78,21 @@ const DEFAULT_ROW = {
 
 type CollectionRow = Omit<PaymentCollectionRow, 'eventId'>;
 
-const requestOrder = [
-  { requestedAt: 'asc' },
-  { id: 'asc' },
-] as const satisfies Prisma.PaymentRequestOrderByWithRelationInput[];
-
 /** A registration with what asking it to pay needs. */
-const requestInclude = {
-  payments: { include: { refunds: true } },
-  paymentRequests: { orderBy: requestOrder },
-} as const satisfies Prisma.RegistrationInclude;
+const requestRegistrations = () =>
+  models()
+    .Registration.include('payments', (payments) => payments.include('refunds'))
+    .include('paymentRequests', (requests) =>
+      requests.orderBy([
+        (request) => request.requestedAt.asc(),
+        (request) => request.id.asc(),
+      ]),
+    );
 
-type RequestRegistration = Prisma.RegistrationGetPayload<{
-  include: typeof requestInclude;
-}>;
+type RequestRegistration = Registration & {
+  payments: (Payment & { refunds: PaymentRefund[] })[];
+  paymentRequests: PaymentRequest[];
+};
 
 /** What a kind of payment mail needs from a group, read once per group. */
 interface MailMeans {
@@ -161,15 +165,13 @@ function collectionSettings(
  * or switched the event's automation on.
  */
 @injectable()
-export class PaymentRequestService extends BaseService {
+export class PaymentRequestService {
   constructor(
     @Config() private readonly config: AppConfig,
     @inject(AuditService) private readonly audit: AuditService,
     @inject(PaymentOptionResolver)
     private readonly options: PaymentOptionResolver,
-  ) {
-    super();
-  }
+  ) {}
 
   async getCollection(event: {
     id: string;
@@ -206,8 +208,7 @@ export class PaymentRequestService extends BaseService {
           }),
     };
 
-    await this.prisma.paymentCollection.upsert({
-      where: { eventId },
+    await models().PaymentCollection.upsert({
       create: { eventId, ...columns },
       update: columns,
     });
@@ -226,10 +227,11 @@ export class PaymentRequestService extends BaseService {
   ): Promise<PaymentRequestResult> {
     await this.assertMayCollect(event);
     const settings = await this.collectionRow(event.id);
-    const registrations = await this.prisma.registration.findMany({
-      where: { eventId: event.id, id: { in: data.registrationIds } },
-      select: { id: true },
-    });
+    const registrations = await models()
+      .Registration.select('id')
+      .where({ eventId: event.id })
+      .where((registration) => registration.id.in(data.registrationIds))
+      .all();
     const means = this.mailMeans(event, PaymentRequestedMessage.trigger);
     const result: PaymentRequestResult = { requested: [], skipped: [] };
     // One more deposit for a single registration is meant; in bulk it is a
@@ -331,10 +333,11 @@ export class PaymentRequestService extends BaseService {
 
     if (request.amount === null) {
       // The mail names what is due by now.
-      await this.prisma.paymentRequest.update({
-        where: { id: request.id },
-        data: { askedTotal: balance.amountDue },
-      });
+      found(
+        await models()
+          .PaymentRequest.where({ id: request.id })
+          .updateFirst({ askedTotal: balance.amountDue }),
+      );
     }
     await PaymentRequestedMessage.enqueueForOrFail(event, plain(registration), {
       paymentDue: this.paymentDue(event, registration, {
@@ -365,11 +368,12 @@ export class PaymentRequestService extends BaseService {
   async changeDueDate(event: Event, registrationId: string, dueOn: string) {
     const { request } = await this.currentRequest(event, registrationId);
 
-    await this.transaction(async (tx) => {
-      await tx.paymentRequest.update({
-        where: { id: request.id },
-        data: { dueOn },
-      });
+    await ormTransaction(async () => {
+      found(
+        await models()
+          .PaymentRequest.where({ id: request.id })
+          .updateFirst({ dueOn }),
+      );
       await this.audit.record(
         paymentAuditEntry(
           { registrationId, eventId: event.id },
@@ -390,15 +394,18 @@ export class PaymentRequestService extends BaseService {
       token,
       this.config.totp.recoveryCodeSecret,
     );
-    const linked = requestId
-      ? await this.prisma.paymentRequest.findUnique({
-          where: { id: requestId },
-          select: {
-            registration: { include: { ...requestInclude, event: true } },
-          },
-        })
+    const request = requestId
+      ? await models()
+          .PaymentRequest.select('registrationId')
+          .where({ id: requestId })
+          .first()
       : null;
-    const registration = linked?.registration;
+    const registration = request
+      ? await requestRegistrations()
+          .where({ id: request.registrationId })
+          .include('event')
+          .first()
+      : null;
     const current = registration?.paymentRequests.at(-1);
     if (
       !registration ||
@@ -487,10 +494,9 @@ export class PaymentRequestService extends BaseService {
     event: Event,
     registration: Registration,
   ): Promise<PaymentDueMessageData | undefined> {
-    const full = await this.prisma.registration.findUnique({
-      where: { id: registration.id },
-      include: requestInclude,
-    });
+    const full = await requestRegistrations()
+      .where({ id: registration.id })
+      .first();
     if (!full) {
       return undefined;
     }
@@ -547,17 +553,21 @@ export class PaymentRequestService extends BaseService {
    * before it is queued, so overlapping runs never send twice.
    */
   async sendDueReminders(now = new Date()): Promise<number> {
-    const collections = await this.prisma.paymentCollection.findMany({
-      where: {
-        autoRemindersSince: { not: null },
-        event: {
-          archivedAt: null,
-          registrationDataPurgedAt: null,
-          organization: { verificationStatus: 'VERIFIED' },
-        },
-      },
-      include: { event: true },
-    });
+    const collections = await models()
+      .PaymentCollection.where((collection) =>
+        and(
+          collection.autoRemindersSince.isNotNull(),
+          collection.event.some((event) =>
+            and(
+              event.archivedAt.isNull(),
+              event.registrationDataPurgedAt.isNull(),
+              event.organization.some({ verificationStatus: 'VERIFIED' }),
+            ),
+          ),
+        ),
+      )
+      .include('event')
+      .all();
 
     let sent = 0;
     for (const collection of collections) {
@@ -593,14 +603,10 @@ export class PaymentRequestService extends BaseService {
     }
     const since = dateInTimeZone(collection.autoRemindersSince, event.timezone);
 
-    const registrations = await this.prisma.registration.findMany({
-      where: {
-        eventId: event.id,
-        status: 'ACCEPTED',
-        paymentRequests: { some: {} },
-      },
-      include: requestInclude,
-    });
+    const registrations = await requestRegistrations()
+      .where({ eventId: event.id, status: 'ACCEPTED' })
+      .where((registration) => registration.paymentRequests.some())
+      .all();
     const means = this.mailMeans(event, PaymentReminderMessage.trigger);
 
     let sent = 0;
@@ -735,12 +741,16 @@ export class PaymentRequestService extends BaseService {
     } catch (error) {
       // No mail, no request: the manager tries again.
       if (resent) {
-        await this.prisma.paymentRequest.update({
-          where: { id: resent.id },
-          data: { dueOn: resent.dueOn, askedTotal: resent.askedTotal },
-        });
+        found(
+          await models().PaymentRequest.where({ id: resent.id }).updateFirst({
+            dueOn: resent.dueOn,
+            askedTotal: resent.askedTotal,
+          }),
+        );
       } else {
-        await this.prisma.paymentRequest.delete({ where: { id: request.id } });
+        found(
+          await models().PaymentRequest.where({ id: request.id }).deleteFirst(),
+        );
       }
       throw error;
     }
@@ -770,12 +780,15 @@ export class PaymentRequestService extends BaseService {
     registrationId: string,
     input: RequestInput,
   ): Promise<StoredRequest | { block: PaymentRequestSkipReason }> {
-    return this.transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM registrations WHERE id = ${registrationId} FOR UPDATE`;
-      const registration = await tx.registration.findUniqueOrThrow({
-        where: { id: registrationId },
-        include: requestInclude,
-      });
+    return ormTransaction(async () => {
+      await models()
+        .Registration.select('id')
+        .where({ id: registrationId })
+        .forUpdate()
+        .first();
+      const registration = found(
+        await requestRegistrations().where({ id: registrationId }).first(),
+      );
       const current = registration.paymentRequests.at(-1);
       if (input.onlyFirst && current) {
         return { block: 'ALREADY_ASKED' };
@@ -818,18 +831,17 @@ export class PaymentRequestService extends BaseService {
           ? current
           : null;
       const request = resent
-        ? await tx.paymentRequest.update({
-            where: { id: resent.id },
-            data: { dueOn, askedTotal },
-          })
-        : await tx.paymentRequest.create({
-            data: {
-              registrationId,
-              amount,
-              askedTotal,
-              dueOn,
-              createdByUserId: input.createdByUserId,
-            },
+        ? found(
+            await models()
+              .PaymentRequest.where({ id: resent.id })
+              .updateFirst({ dueOn, askedTotal }),
+          )
+        : await models().PaymentRequest.create({
+            registrationId,
+            amount,
+            askedTotal,
+            dueOn,
+            createdByUserId: input.createdByUserId,
           });
 
       return {
@@ -908,20 +920,22 @@ export class PaymentRequestService extends BaseService {
     amountDue: number | null,
     now: Date,
   ) {
-    const { count } = await this.prisma.paymentRequest.updateMany({
-      where: { id: request.id, reminderCount: request.reminderCount },
-      data: {
-        reminderCount: { increment: 1 },
+    const count = await models()
+      .PaymentRequest.where({
+        id: request.id,
+        reminderCount: request.reminderCount,
+      })
+      .updateAndCount((row, { fns }) => ({
+        reminderCount: fns.raw`${row.reminderCount} + 1`.returns('pg/int2@1'),
         remindedAt: now,
         // The mail names what is due by now.
         ...(request.amount === null ? { askedTotal: amountDue } : {}),
-      },
-    });
+      }));
     if (count === 0) {
       return null;
     }
 
-    return this.prisma.paymentRequest.findUnique({ where: { id: request.id } });
+    return models().PaymentRequest.where({ id: request.id }).first();
   }
 
   /** Gives a claimed reminder back when its mail could not be queued. */
@@ -929,14 +943,16 @@ export class PaymentRequestService extends BaseService {
     claimed: PaymentRequest,
     before: PaymentRequest,
   ) {
-    await this.prisma.paymentRequest.updateMany({
-      where: { id: claimed.id, reminderCount: claimed.reminderCount },
-      data: {
+    await models()
+      .PaymentRequest.where({
+        id: claimed.id,
+        reminderCount: claimed.reminderCount,
+      })
+      .updateAndCount({
         reminderCount: before.reminderCount,
         remindedAt: before.remindedAt,
         askedTotal: before.askedTotal,
-      },
-    });
+      });
   }
 
   /** The registration's current request; refused before the first. */
@@ -944,10 +960,9 @@ export class PaymentRequestService extends BaseService {
     event: Event,
     registrationId: string,
   ): Promise<CurrentRequest> {
-    const registration = await this.prisma.registration.findFirst({
-      where: { id: registrationId, eventId: event.id },
-      include: requestInclude,
-    });
+    const registration = await requestRegistrations()
+      .where({ id: registrationId, eventId: event.id })
+      .first();
     if (!registration) {
       throw new ApiError(httpStatus.NOT_FOUND, 'Registration not found');
     }
@@ -996,10 +1011,10 @@ export class PaymentRequestService extends BaseService {
     if (event.registrationDataPurgedAt) {
       return false;
     }
-    const organization = await this.prisma.organization.findUnique({
-      where: { id: event.organizationId },
-      select: { verificationStatus: true },
-    });
+    const organization = await models()
+      .Organization.select('verificationStatus')
+      .where({ id: event.organizationId })
+      .first();
 
     return organization?.verificationStatus === 'VERIFIED';
   }
@@ -1014,9 +1029,7 @@ export class PaymentRequestService extends BaseService {
   }
 
   private async collectionRow(eventId: string): Promise<CollectionRow> {
-    const row = await this.prisma.paymentCollection.findUnique({
-      where: { eventId },
-    });
+    const row = await models().PaymentCollection.where({ eventId }).first();
 
     return row ?? DEFAULT_ROW;
   }

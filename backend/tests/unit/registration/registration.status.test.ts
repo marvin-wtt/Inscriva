@@ -1,13 +1,21 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { Prisma } from '#generated/prisma/client.js';
-import { initialStatus } from '#app/registration/registration.status';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { modelMock } from '../utils/orm-mock.js';
 
-function transaction(taken: number) {
-  const count = vi.fn().mockResolvedValue(taken);
-  const tx = { registration: { count } } as unknown as Prisma.TransactionClient;
+const registrations = modelMock();
 
-  return { tx, count };
-}
+vi.mock('#core/database/orm.client', () => ({
+  models: () => ({ Registration: registrations }),
+}));
+
+const { initialStatus } = await import('#app/registration/registration.status');
+
+const taken = (count: number) => {
+  registrations.aggregate.mockResolvedValue({ count });
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 const event = {
   id: 'event',
@@ -18,44 +26,40 @@ const participant = { role: 'participant', group: null, flagged: false };
 
 describe('initialStatus', () => {
   it('waits for a manager under manual confirmation, without counting places', async () => {
-    const { tx, count } = transaction(0);
+    taken(0);
 
     await expect(
-      initialStatus(tx, { ...event, confirmationMode: 'MANUAL' }, participant),
+      initialStatus({ ...event, confirmationMode: 'MANUAL' }, participant),
     ).resolves.toBe('PENDING');
-    expect(count).not.toHaveBeenCalled();
+    expect(registrations.aggregate).not.toHaveBeenCalled();
   });
 
   it('waits for review when the proof wording differed', async () => {
-    const { tx } = transaction(0);
+    taken(0);
 
     await expect(
-      initialStatus(tx, event, { ...participant, flagged: true }),
+      initialStatus(event, { ...participant, flagged: true }),
     ).resolves.toBe('PENDING');
   });
 
   it('accepts staff even when the event is full', async () => {
-    const { tx, count } = transaction(10);
+    taken(10);
 
     await expect(
-      initialStatus(tx, event, { ...participant, role: 'counselor' }),
+      initialStatus(event, { ...participant, role: 'counselor' }),
     ).resolves.toBe('ACCEPTED');
-    expect(count).not.toHaveBeenCalled();
+    expect(registrations.aggregate).not.toHaveBeenCalled();
   });
 
   it('accepts a participant while places are left', async () => {
-    const { tx } = transaction(9);
+    taken(9);
 
-    await expect(initialStatus(tx, event, participant)).resolves.toBe(
-      'ACCEPTED',
-    );
+    await expect(initialStatus(event, participant)).resolves.toBe('ACCEPTED');
   });
 
   it('waitlists a participant once the event is full', async () => {
-    const { tx } = transaction(10);
+    taken(10);
 
-    await expect(initialStatus(tx, event, participant)).resolves.toBe(
-      'WAITLISTED',
-    );
+    await expect(initialStatus(event, participant)).resolves.toBe('WAITLISTED');
   });
 });

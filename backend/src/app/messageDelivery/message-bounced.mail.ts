@@ -1,8 +1,5 @@
-import type {
-  Event,
-  MessageDelivery,
-  Registration,
-} from '#generated/prisma/client.js';
+import type { Event, MessageDelivery } from '#generated/prisma/client.js';
+import type { Registration } from '#app/registration/registration.types';
 import { MailBase } from '#core/mail/mail.base';
 import type { AddressLike, Content } from '#core/mail/mail.types';
 import { eventContactFor, translateEventContext } from '#app/event/event.util';

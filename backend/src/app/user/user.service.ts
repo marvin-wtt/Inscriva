@@ -1,4 +1,4 @@
-import type { Prisma, User } from '#generated/prisma/client.js';
+import type { User } from '#generated/prisma/client.js';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
 import { encryptPassword } from '#core/encryption';
@@ -7,137 +7,119 @@ import {
   EMAIL_TAKEN,
   type UserUpdateData,
 } from '@inscriva/common/entities';
-import { BaseService } from '#core/base/BaseService';
+import { or } from '@prisma/orm-postgres/orm-client';
+import { isPast, orEarliest, sortable } from '#core/database/cursor';
+import { found } from '#core/database/found';
+import { containing } from '#core/database/like';
+import {
+  type Condition,
+  type ModelFilter,
+  models,
+  ormTransaction,
+} from '#core/database/orm.client';
 import { EventService } from '#app/event/event.service';
 import { inject, injectable } from 'inversify';
 import type { ProfileUser } from '#app/profile/profile.types';
 import { AuditService } from '#app/audit/audit.service';
 import { AccountLifecycle } from '#app/user/account.lifecycle';
 
-// A function: the active grants depend on the current time.
-const profileAccessInclude = () =>
-  ({
-    eventRoles: true,
-    newsletterManagers: true,
-    twoFactor: { select: { confirmedAt: true } },
-    _count: {
-      select: {
-        passkeys: true,
-        recoveryCodes: { where: { usedAt: null } },
-      },
-    },
-    organizationMembers: {
-      include: {
-        organization: {
-          select: {
-            id: true,
-            verificationStatus: true,
-            // Needed to project organization-derived event and newsletter access
-            // into `eventAccess`/`newsletterAccess`, so the client gates UI
-            // exactly as the server gates requests.
-            events: { select: { id: true } },
-            newsletters: { select: { id: true } },
-          },
-        },
-      },
-    },
-    adminAccessGrants: {
-      where: { endedAt: null, expiresAt: { gt: new Date() } },
-      orderBy: { expiresAt: 'asc' },
-    },
-  }) satisfies Prisma.UserInclude;
-
-const profileAccessOmit = { password: true } satisfies Prisma.UserOmit;
-
 // What `UserResource` needs to tell whether the user has a second factor
-const secondFactorInclude = {
-  twoFactor: { select: { confirmedAt: true } },
-  _count: { select: { passkeys: true } },
-} satisfies Prisma.UserInclude;
+const users = () =>
+  models()
+    .User.include('twoFactor', (twoFactor) => twoFactor.select('confirmedAt'))
+    .include('passkeys', (passkeys) => passkeys.count());
+
+const profiles = () =>
+  users()
+    .include('eventRoles')
+    .include('newsletterManagers')
+    .include('recoveryCodes', (codes) => codes.where({ usedAt: null }).count())
+    .include('organizationMembers', (members) =>
+      members.include('organization', (organization) =>
+        organization
+          .select('id', 'verificationStatus')
+          // Needed to project organization-derived event and newsletter access
+          // into `eventAccess`/`newsletterAccess`, so the client gates UI
+          // exactly as the server gates requests.
+          .include('events', (events) => events.select('id'))
+          .include('newsletters', (newsletters) => newsletters.select('id')),
+      ),
+    )
+    .include('adminAccessGrants', (grants) =>
+      grants
+        .where({ endedAt: null })
+        .where((grant) => grant.expiresAt.gt(new Date()))
+        .orderBy((grant) => grant.expiresAt.asc()),
+    );
+
+type LoadedProfile = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof profiles>['first']>>
+>;
+
+function toProfile({
+  password: _password,
+  organizationMembers,
+  ...user
+}: LoadedProfile): ProfileUser {
+  return {
+    ...user,
+    // Always there: a member belongs to its organization.
+    organizationMembers: organizationMembers.flatMap(
+      ({ organization, ...member }) =>
+        organization ? [{ ...member, organization }] : [],
+    ),
+  };
+}
+
+type UserData = Pick<User, 'email' | 'name' | 'password'> &
+  Partial<Pick<User, 'role' | 'locale' | 'locked'>>;
+
+interface UserFilter {
+  search?: string;
+  name?: string;
+  email?: string;
+  role?: User['role'];
+  status?: 'active' | 'locked' | 'unverified';
+}
+
+type UserSortColumn =
+  | 'name'
+  | 'email'
+  | 'role'
+  | 'lastSeen'
+  | 'createdAt'
+  | 'emailVerified'
+  | 'locked';
 
 @injectable()
-export class UserService extends BaseService {
+export class UserService {
   constructor(
     @inject(EventService) private readonly eventService: EventService,
     @inject(AuditService) private readonly audit: AuditService,
     @inject(AccountLifecycle)
     private readonly accountLifecycle: AccountLifecycle,
-  ) {
-    super();
-  }
+  ) {}
 
-  async createUser(
-    data: Pick<
-      Prisma.UserCreateInput,
-      'email' | 'name' | 'password' | 'role' | 'locale' | 'locked'
-    >,
-  ) {
+  async createUser(data: UserData) {
     if (await this.getUserByEmail(data.email)) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Email already taken');
     }
 
-    return this.prisma.user.create({
-      data: {
-        name: data.name,
-        email: data.email,
-        password: await encryptPassword(data.password),
-        role: data.role,
-        locale: data.locale,
-      },
-      include: secondFactorInclude,
+    return users().create({
+      name: data.name,
+      email: data.email,
+      password: await encryptPassword(data.password),
+      role: data.role,
+      locale: data.locale,
     });
   }
 
-  private userWhere(
-    filter: {
-      search?: string;
-      name?: string;
-      email?: string;
-      role?: Prisma.UserWhereInput['role'];
-      status?: 'active' | 'locked' | 'unverified';
-    } = {},
-  ): Prisma.UserWhereInput {
-    const status: Prisma.UserWhereInput =
-      filter.status === 'locked'
-        ? { locked: true }
-        : filter.status === 'unverified'
-          ? { emailVerified: false }
-          : filter.status === 'active'
-            ? { locked: false, emailVerified: true }
-            : {};
-
-    return {
-      ...(filter.search
-        ? {
-            OR: [
-              { name: { contains: filter.search, mode: 'insensitive' } },
-              { email: { contains: filter.search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
-      name: filter.name
-        ? { contains: filter.name, mode: 'insensitive' }
-        : undefined,
-      email: filter.email
-        ? { contains: filter.email, mode: 'insensitive' }
-        : undefined,
-      role: filter.role,
-      ...status,
-    };
-  }
-
   async queryUsers(
-    filter: {
-      search?: string;
-      name?: string;
-      email?: string;
-      role?: Prisma.UserWhereInput['role'];
-      status?: 'active' | 'locked' | 'unverified';
-    } = {},
+    filter: UserFilter = {},
     options: {
       limit?: number;
       cursor?: string;
-      sortBy?: string;
+      sortBy?: UserSortColumn;
       sortType?: 'asc' | 'desc';
     } = {},
   ) {
@@ -145,95 +127,82 @@ export class UserService extends BaseService {
     const sortBy = options.sortBy ?? 'lastSeen';
     const sortType = options.sortType ?? 'desc';
 
-    const where = this.userWhere(filter);
+    const matching = users().where(matchesFilter(filter));
+    const after = options.cursor
+      ? await models().User.first({ id: options.cursor })
+      : undefined;
 
-    const items = await this.prisma.user.findMany({
-      where,
-      take: limit + 1,
-      ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
-      // Never-set values sort as the smallest, as they did on MySQL.
-      orderBy: [
-        sortBy === 'lastSeen'
-          ? {
-              lastSeen: {
-                sort: sortType,
-                nulls: sortType === 'desc' ? 'last' : 'first',
-              },
-            }
-          : { [sortBy]: sortType },
-        { id: sortType },
-      ],
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        locale: true,
-        emailVerified: true,
-        ...secondFactorInclude,
-        role: true,
-        locked: true,
-        lastSeen: true,
-        createdAt: true,
-      },
-    });
+    const sort = sortBy === 'lastSeen' ? orEarliest : sortable;
+    const items =
+      after === null
+        ? []
+        : await matching
+            .with(
+              (rows) =>
+                after &&
+                rows.where((row, { fns }) =>
+                  isPast(
+                    fns.raw,
+                    { value: sort(fns.raw, row[sortBy]), id: row.id },
+                    { value: after[sortBy], id: after.id },
+                    sortType,
+                  ),
+                ),
+            )
+            .orderBy([
+              (row, { fns }) => sort(fns.raw, row[sortBy])[sortType](),
+              (row) => row.id[sortType](),
+            ])
+            .limit(limit + 1)
+            .all();
 
     const hasMore = items.length > limit;
-    const users = hasMore ? items.slice(0, limit) : items;
-    const nextCursor = hasMore ? (users[users.length - 1]?.id ?? null) : null;
+    const page = hasMore ? items.slice(0, limit) : items;
+    const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
     const total = options.cursor
       ? undefined
-      : await this.prisma.user.count({ where });
+      : await countUsers(matchesFilter(filter));
 
-    return { users, nextCursor, limit, total };
+    return { users: page, nextCursor, limit, total };
   }
 
   async getOverviewCounts() {
-    const [total, unverified] = await this.prisma.$transaction([
-      this.prisma.user.count(),
-      this.prisma.user.count({ where: { emailVerified: false } }),
+    const [total, unverified] = await Promise.all([
+      countUsers(),
+      countUsers((user) => user.emailVerified.eq(false)),
     ]);
 
     return { total, unverified };
   }
 
   async getProfileUserById(id: string): Promise<ProfileUser> {
-    return this.prisma.user.findUniqueOrThrow({
-      where: { id },
-      omit: profileAccessOmit,
-      include: profileAccessInclude(),
-    });
+    return toProfile(found(await profiles().where({ id }).first()));
   }
 
   /** System administrators, for notifications that need a human moderator. */
   async getAdministrators() {
-    return this.prisma.user.findMany({
-      where: { role: 'ADMIN', locked: false },
-      select: { name: true, email: true, locale: true },
-    });
+    return models()
+      .User.select('name', 'email', 'locale')
+      .where({ role: 'ADMIN', locked: false })
+      .all();
   }
 
   async getUserById(id: string) {
-    return this.prisma.user.findUnique({
-      where: { id },
-      include: secondFactorInclude,
-    });
+    return users().where({ id }).first();
   }
 
   async getUserByIdOrFail(id: string): Promise<User> {
-    return this.prisma.user.findUniqueOrThrow({
-      where: { id },
-    });
+    return found(await models().User.first({ id }));
   }
 
   async updateUserLastSeenByIdWithEvents(userId: string) {
-    const user = await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        lastSeen: new Date(),
-      },
-      omit: profileAccessOmit,
-      include: profileAccessInclude(),
-    });
+    const user = toProfile(
+      found(
+        await profiles()
+          .where({ id: userId })
+          .updateFirst({ lastSeen: new Date() }),
+      ),
+    );
 
     const events = await this.eventService.getEventsByUserId(userId);
 
@@ -244,9 +213,7 @@ export class UserService extends BaseService {
   }
 
   async getUserByEmail(email: string): Promise<User | null> {
-    return this.prisma.user.findUnique({
-      where: { email },
-    });
+    return models().User.first({ email });
   }
 
   async updateUserById(userId: string, data: UserUpdateData) {
@@ -265,10 +232,9 @@ export class UserService extends BaseService {
       ? await encryptPassword(data.password)
       : undefined;
 
-    return this.transaction(async (tx) => {
-      const user = await tx.user.update({
-        where: { id: userId },
-        data: {
+    return ormTransaction(async () => {
+      const user = found(
+        await users().where({ id: userId }).updateFirst({
           name: data.name,
           email: data.email,
           emailVerified: data.emailVerified,
@@ -276,9 +242,8 @@ export class UserService extends BaseService {
           role: data.role,
           locale: data.locale,
           locked: data.locked,
-        },
-        include: secondFactorInclude,
-      });
+        }),
+      );
 
       // A verified address may now match pending invitations.
       if (user.emailVerified && (data.emailVerified || data.email)) {
@@ -290,8 +255,8 @@ export class UserService extends BaseService {
   }
 
   async deleteUserById(userId: string) {
-    await this.transaction(async (tx) => {
-      const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+    await ormTransaction(async () => {
+      const user = await this.getUserByIdOrFail(userId);
       const blockers = await this.getDeletionBlockers(userId);
       if (blockers.length > 0) {
         throw new ApiError(
@@ -303,7 +268,7 @@ export class UserService extends BaseService {
       await this.accountLifecycle.deleting(user);
       await this.audit.rememberDeletedUser(user);
 
-      await tx.user.delete({ where: { id: userId } });
+      found(await models().User.where({ id: userId }).deleteFirst());
     });
   }
 
@@ -313,19 +278,53 @@ export class UserService extends BaseService {
 
   /** For a user who lost their second factor: TOTP and passkeys alike. */
   async resetTwoFactorById(userId: string) {
-    await this.prisma.$transaction([
-      this.prisma.userTwoFactor.deleteMany({ where: { userId } }),
-      this.prisma.twoFactorRecoveryCode.deleteMany({ where: { userId } }),
-      this.prisma.userPasskey.deleteMany({ where: { userId } }),
-      this.prisma.session.updateMany({
-        where: { userId },
-        data: { secondFactor: false },
-      }),
-    ]);
-
-    return this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      include: secondFactorInclude,
+    await ormTransaction(async () => {
+      await models().UserTwoFactor.where({ userId }).deleteAndCount();
+      await models().TwoFactorRecoveryCode.where({ userId }).deleteAndCount();
+      await models().UserPasskey.where({ userId }).deleteAndCount();
+      await models()
+        .Session.where({ userId })
+        .updateAndCount({ secondFactor: false });
     });
+
+    return found(await this.getUserById(userId));
   }
+}
+
+async function countUsers(filter?: ModelFilter<'User'>): Promise<number> {
+  const { count } = await models()
+    .User.with((rows) => filter && rows.where(filter))
+    .aggregate((rows) => ({ count: rows.count() }));
+
+  return count;
+}
+
+function matchesFilter(filter: UserFilter): ModelFilter<'User'> {
+  const { search, name, email, role, status } = filter;
+
+  return (user, { fns }) => {
+    const conditions: Condition[] = [];
+    if (search) {
+      const pattern = containing(search);
+      conditions.push(or(user.name.ilike(pattern), user.email.ilike(pattern)));
+    }
+    if (name) {
+      conditions.push(user.name.ilike(containing(name)));
+    }
+    if (email) {
+      conditions.push(user.email.ilike(containing(email)));
+    }
+    if (role) {
+      conditions.push(user.role.eq(role));
+    }
+    if (status === 'locked') {
+      conditions.push(user.locked.eq(true));
+    } else if (status === 'unverified') {
+      conditions.push(user.emailVerified.eq(false));
+    } else if (status === 'active') {
+      conditions.push(user.locked.eq(false), user.emailVerified.eq(true));
+    }
+
+    return fns.and(...conditions);
+  };
 }

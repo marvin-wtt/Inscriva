@@ -1,63 +1,45 @@
-import { BaseService } from '#core/base/BaseService';
-import type { PrismaTransaction } from '#core/database/transaction';
-import type { Prisma } from '#generated/prisma/client';
+import { found } from '#core/database/found';
+import { models } from '#core/database/orm.client';
 import type { TableColumnTemplate } from '@inscriva/common/entities';
 import { injectable } from 'inversify';
 
 @injectable()
-export class TableTemplateService extends BaseService {
+export class TableTemplateService {
   async getTemplateById(eventId: string, id: string) {
-    return this.prisma.tableTemplate.findFirst({
-      where: { id, eventId },
-    });
+    return models().TableTemplate.where({ id, eventId }).first();
   }
 
   async queryTemplates(eventId: string) {
-    return this.prisma.tableTemplate.findMany({
-      where: { eventId },
-      orderBy: { id: 'asc' },
-    });
+    return models()
+      .TableTemplate.where({ eventId })
+      .orderBy((template) => template.id.asc())
+      .all();
   }
 
   async createTemplate(eventId: string, data: Record<string, unknown>) {
-    return this.prisma.tableTemplate.create({
-      data: {
-        data,
-        eventId,
-      },
-    });
+    return models().TableTemplate.create({ data, eventId });
   }
 
   async updateTemplateById(templateId: string, data: Record<string, unknown>) {
-    return this.prisma.tableTemplate.update({
-      where: { id: templateId },
-      data: {
-        data,
-      },
-    });
+    return found(
+      await models()
+        .TableTemplate.where({ id: templateId })
+        .updateFirst({ data }),
+    );
   }
 
   async deleteTemplateById(templateId: string) {
-    await this.prisma.tableTemplate.delete({ where: { id: templateId } });
+    found(await models().TableTemplate.where({ id: templateId }).deleteFirst());
   }
 
   /** Takes the columns reading `path`, now gone, out of the event's templates. */
-  async removeColumns(
-    tx: PrismaTransaction,
-    eventId: string,
-    path: string,
-  ): Promise<void> {
-    await this.mapColumns(tx, eventId, path, () => null);
+  async removeColumns(eventId: string, path: string): Promise<void> {
+    await this.mapColumns(eventId, path, () => null);
   }
 
   /** Points the columns reading `from` to the path its data moved to. */
-  async moveColumns(
-    tx: PrismaTransaction,
-    eventId: string,
-    from: string,
-    to: string,
-  ): Promise<void> {
-    await this.mapColumns(tx, eventId, from, (column) => ({
+  async moveColumns(eventId: string, from: string, to: string): Promise<void> {
+    await this.mapColumns(eventId, from, (column) => ({
       ...column,
       field: to,
     }));
@@ -65,12 +47,11 @@ export class TableTemplateService extends BaseService {
 
   /** Replaces every column reading `path`; null drops it, and a sort by it. */
   private async mapColumns(
-    tx: PrismaTransaction,
     eventId: string,
     path: string,
     replace: (column: TableColumnTemplate) => TableColumnTemplate | null,
   ): Promise<void> {
-    const templates = await tx.tableTemplate.findMany({ where: { eventId } });
+    const templates = await models().TableTemplate.where({ eventId }).all();
 
     for (const { id, data } of templates) {
       const columns = (data.columns ?? []) as TableColumnTemplate[];
@@ -84,16 +65,15 @@ export class TableTemplateService extends BaseService {
       const sorts = (name: unknown) =>
         next.some((column) => column.name === name);
 
-      await tx.tableTemplate.update({
-        where: { id },
-        data: {
+      await models()
+        .TableTemplate.where({ id })
+        .updateAndCount({
           data: {
             ...data,
             columns: next,
             sortBy: sorts(data.sortBy) ? data.sortBy : null,
-          } as unknown as Prisma.InputJsonObject,
-        },
-      });
+          },
+        });
     }
   }
 }

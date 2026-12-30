@@ -147,9 +147,10 @@ CHECK that refuses any other. That rules out `Translatable`, `PerGroup<T>` and
 `Record<string, unknown>`, which are 27 of the 36 annotations. The five arrays could become native
 lists; the other four may fit in part.
 
-**Preferred: our own extension**, a folder in `backend/`, not a published package. It keeps the
-columns `jsonb`, the schema in PSL and the `PrismaJson` namespace, and types at compile time only, as
-today: `typed.Json("PrismaJson.Translatable")`. The cost is upkeep, since Prisma expects the extension
+**Solved by our own extension**, `src/core/database/typed-json.ts`. It keeps the columns `jsonb`, the
+schema in PSL and the `PrismaJson` namespace, and types at compile time only, as before. The types are
+listed there by name and used as `name json.Translatable`: Prisma 8.0.1 refuses a type expression as an
+argument, since `jsonb` declares no parameters. The cost is upkeep, since Prisma expects the extension
 interface to keep changing.
 
 | Alternative                             | Why not                                                                                                |
@@ -164,11 +165,28 @@ interface to keep changing.
 Everything on one branch from `v2`, merged as one PR. No side-by-side phase: the two clients can't
 share a transaction.
 
-- [ ] **B1. Port one small module first**, with a `Translatable` column, a transaction, query metrics and
-      its tests. Settle the typed JSON extension here. If it goes badly, stop: 2.0 ships on Prisma 7
-- [ ] **B2. Settle the schema**: value objects, native lists and `jsonb` can still change freely, since
-      the importer fills a new database
-- [ ] **B3. Port** the other modules, the queue, seeders, factories and tests
+- [x] **B1. Port one small module first**: rooms. Typed JSON, transactions, row locks, metrics and error
+      codes work, and Prisma 8 accepts the database our migrations build. The contract doesn't mention
+      the name collations, so that check says nothing about them. To watch in B3:
+  - `updateFirst` and `deleteFirst` return `null` for a missing row where Prisma 7 threw
+  - a nested create refuses an empty list
+  - Prisma 8 errors carry the SQLSTATE; `errors.ts` reads both versions until B7
+  - no sorting by a boolean; use `sortable` from `cursor.ts`
+  - a pool we create needs its own `error` listener, or a lost connection ends the process
+  - a refined to-one include is typed nullable even when the relation is required
+- [x] **B2. Settle the schema**: the `jsonb` columns stay as they are, so the importer keeps copying them
+      unchanged. Only two queries look inside one (event countries, audit details); they become raw
+      expressions
+- [ ] **B3. Port** the other modules, the queue, seeders, factories and tests. Services use `models()` and
+      `ormTransaction()` from `orm.client.ts`
+  - [x] Rooms, beds, roommate wishes, notes, tasks, tokens, settings, feature pauses, chores, programme
+  - [x] Second factor: TOTP, passkeys, recovery codes, sessions
+  - [x] Newsletters
+  - [x] Finance
+  - [x] Events, registrations, files, internal fields, messages, table templates, retention
+  - [x] Users, organizations, legal, admin access, audit, queue. `src` no longer queries with Prisma 7
+  - [ ] Run the integration tests as they are: still on Prisma 7, they check the port independently
+  - [ ] Seeders, factories, test helpers
 - [ ] **B4. New first migration** in Prisma 8's format, replacing the Prisma 7 ones. Carry over what the
       schema doesn't show: the name collations. Redesign `runner.ts` and the `prisma-migration` skill
 - [ ] **B5. Port the importer**, which uses the Prisma client and reads the target's columns

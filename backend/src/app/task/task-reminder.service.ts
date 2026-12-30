@@ -1,4 +1,5 @@
-import { BaseService } from '#core/base/BaseService';
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { models } from '#core/database/orm.client';
 import { injectable } from 'inversify';
 import logger from '#core/logger';
 import {
@@ -26,40 +27,43 @@ const BATCH_SIZE = 500;
  * Tasks found in the same run go out as one mail per assignee.
  */
 @injectable()
-export class TaskReminderService extends BaseService {
+export class TaskReminderService {
   async sendDueReminders(now = new Date()): Promise<void> {
     const windows = await this.dueWindows(now);
     if (windows.length === 0) {
       return;
     }
 
-    const tasks = await this.prisma.task.findMany({
-      where: {
-        completed: false,
-        reminderSentAt: null,
-        OR: windows.map(({ timezones, dueDates }) => ({
-          dueDate: { in: dueDates },
-          event: { timezone: { in: timezones } },
-        })),
-        assignee: {
-          userId: { not: null },
-          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        },
-      },
-      include: {
-        event: { select: { id: true, name: true, timezone: true } },
-        assignee: {
-          select: {
-            user: {
-              select: { id: true, name: true, email: true, locale: true },
-            },
-          },
-        },
-      },
-      orderBy: { dueDate: 'asc' },
+    const tasks = await models()
+      .Task.where({ completed: false, reminderSentAt: null })
+      .where((task) =>
+        or(
+          ...windows.map(({ timezones, dueDates }) =>
+            and(
+              task.dueDate.in(dueDates),
+              task.event.some((event) => event.timezone.in(timezones)),
+            ),
+          ),
+        ),
+      )
+      .where((task) =>
+        task.assignee.some((assignee) =>
+          and(
+            assignee.userId.isNotNull(),
+            or(assignee.expiresAt.isNull(), assignee.expiresAt.gt(now)),
+          ),
+        ),
+      )
+      .include('event', (event) => event.select('id', 'name', 'timezone'))
+      .include('assignee', (assignee) =>
+        assignee.include('user', (user) =>
+          user.select('id', 'name', 'email', 'locale'),
+        ),
+      )
+      .orderBy((task) => task.dueDate.asc())
       // Claimed tasks drop out of the query, so the next run sends the rest.
-      take: BATCH_SIZE,
-    });
+      .limit(BATCH_SIZE)
+      .all();
 
     const todayByTimezone = new Map(
       windows.flatMap(({ timezones, today }) =>
@@ -70,17 +74,16 @@ export class TaskReminderService extends BaseService {
 
     for (const task of tasks) {
       const user = task.assignee?.user;
-      if (!user || !task.dueDate) {
+      if (!user || !task.dueDate || !task.event) {
         continue;
       }
 
       try {
         // Claim before enqueuing so overlapping runs never send twice. A failed
         // enqueue drops the reminder; it is only a courtesy.
-        const { count } = await this.prisma.task.updateMany({
-          where: { id: task.id, reminderSentAt: null },
-          data: { reminderSentAt: now },
-        });
+        const count = await models()
+          .Task.where({ id: task.id, reminderSentAt: null })
+          .updateAndCount({ reminderSentAt: now });
         if (count === 0) {
           continue;
         }
@@ -120,19 +123,19 @@ export class TaskReminderService extends BaseService {
       -1,
       1 + LEAD_DAYS,
     );
-    const events = await this.prisma.event.findMany({
-      where: {
-        tasks: {
-          some: {
-            completed: false,
-            reminderSentAt: null,
-            dueDate: { in: candidates },
-          },
-        },
-      },
-      distinct: ['timezone'],
-      select: { timezone: true },
-    });
+    const events = await models()
+      .Event.where((event) =>
+        event.tasks.some((task) =>
+          and(
+            task.completed.eq(false),
+            task.reminderSentAt.isNull(),
+            task.dueDate.in(candidates),
+          ),
+        ),
+      )
+      .distinct('timezone')
+      .select('timezone')
+      .all();
 
     const byDate = new Map<string, string[]>();
     for (const { timezone } of events) {

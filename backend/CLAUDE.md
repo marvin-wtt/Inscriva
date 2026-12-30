@@ -51,7 +51,11 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
 
 ## Database
 
-- **Prisma** with PostgreSQL (`@prisma/adapter-pg`); schema in `backend/prisma/schema.prisma`
+- **Prisma 8** with PostgreSQL. Services query through `models()` and open transactions with `ormTransaction()`, both
+  from `#core/database/orm.client`; whatever a transaction calls joins it. Await its queries one by one
+- `updateFirst` and `deleteFirst` return `null` for a missing row: wrap them in `found()` for a 404
+- Migrations, seeders, factories and tests are still on Prisma 7 (`architecture/postgres-prisma8-plan.md`), so the
+  schema stands twice until that is done: `prisma/schema.prisma` and `prisma/contract.prisma`
 - Primary keys are **ULID strings** (26 chars), never integers
 - Multilingual fields stored as **`jsonb` columns**, always a locale record (`Translatable`): either
   `{ default }` alone (untranslated) or locale keys alone, never both and never empty — validate them with
@@ -59,12 +63,12 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
   `price`, …) are `PerGroup`, which may be bare
 - jsonb doesn't keep key order, so compare JSON
   structurally (`isDeepStrictEqual`), never as strings
-- Text comparisons are **case-sensitive**: filters use `mode: 'insensitive'`, and emails are stored lowercased
+- Text comparisons are **case-sensitive**: filters use `ilike(containing(text))`, and emails are stored lowercased
   (`EmailSchema` in `#core/validation/helper`)
 - Concurrent writes: lock only where a collision would leave something wrong that nobody notices (places, money, kept
-  proof). Prefer a unique constraint or one conditional write (`updateMany` with the expected state in `where`); a row
+  proof). Prefer a unique constraint or one conditional write (`updateAndCount` with the expected state in `where`); a row
   lock (`FOR UPDATE`/`FOR SHARE`) to read, decide, then write; an advisory lock only when there is no row to lock.
-  Not `Serializable`: in Postgres the conflicting transaction fails (P2034) instead of waiting
+  Not `Serializable`: in Postgres the conflicting transaction fails instead of waiting
 - Postgres has no gap locks: a statement that waited for another transaction doesn't see the rows that one inserted.
   Take the lock in a statement of its own first
 - Lock in the same order everywhere, or two transactions deadlock: `event_finances` before `events`. Taking a number
@@ -141,7 +145,7 @@ export interface PermissionScopes {
     a `:own` grant never passes; a model that isn't bound or declares no owners throws.
   - A list takes `?view=all|own` (default `own`):
     `hasEventView(p)` lets `all` through only on the full grant, and the handler
-    filters `own` with `ownedWhere(model, userId)`.
+    filters `own` with `ownedBy(model, userId)`.
   - Resources expose `owned: ownedByRequester(model, data)`; the frontend's
     `canOn(p, record)` reads it.
 
@@ -171,7 +175,7 @@ Two distinct systems, both wired through the module lifecycle:
   to enqueue. `QueueManager` keeps every queue as a singleton and closes them on shutdown.
 - Jobs are delivered **at least once**: one runs again if its worker crashes before
   the outcome is saved, so write handlers to tolerate it. A crash counts as an attempt.
-- `.add()` inside `transactional()` joins the transaction:
+- `.add()` inside `ormTransaction()` joins the transaction:
   the job exists only once it commits.
 - Admin queue inspection/retry lives in `src/app/queue/` (`/admin/queues` routes).
 

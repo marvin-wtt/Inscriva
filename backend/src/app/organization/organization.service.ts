@@ -1,5 +1,8 @@
-import type { Prisma } from '#generated/prisma/client.js';
-import { BaseService } from '#core/base/BaseService';
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
+import { isPast, orEarliest, sortable } from '#core/database/cursor';
+import { found } from '#core/database/found';
+import { containing } from '#core/database/like';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
@@ -14,19 +17,20 @@ import type {
 import { requiresReverification } from '@inscriva/common/domain/organization';
 import type { Organization } from '#generated/prisma/client.js';
 
+type OrganizationSortColumn =
+  'name' | 'createdAt' | 'submittedAt' | 'verificationStatus';
+
 @injectable()
-export class OrganizationService extends BaseService {
+export class OrganizationService {
   constructor(
     @inject(PrivacyNoticeService)
     private readonly privacyNoticeService: PrivacyNoticeService,
     @inject(LegalAgreementService)
     private readonly agreementService: LegalAgreementService,
-  ) {
-    super();
-  }
+  ) {}
 
-  async getOrganizationById(id: string) {
-    return this.prisma.organization.findUnique({ where: { id } });
+  async getOrganizationById(id: string): Promise<Organization | null> {
+    return models().Organization.first({ id });
   }
 
   async queryOrganizations(
@@ -37,7 +41,7 @@ export class OrganizationService extends BaseService {
     options: {
       limit?: number;
       cursor?: string;
-      sortBy?: string;
+      sortBy?: OrganizationSortColumn;
       sortType?: 'asc' | 'desc';
     } = {},
   ) {
@@ -45,32 +49,41 @@ export class OrganizationService extends BaseService {
     const sortBy = options.sortBy ?? 'submittedAt';
     const sortType = options.sortType ?? 'desc';
 
-    const where: Prisma.OrganizationWhereInput = {
-      name: filter.name
-        ? { contains: filter.name, mode: 'insensitive' }
-        : undefined,
-      verificationStatus: filter.verificationStatus,
-    };
+    const { name, verificationStatus } = filter;
+    const matching = models()
+      .Organization.with(optionalFilters({ verificationStatus }))
+      .with(
+        (rows) => name && rows.where((row) => row.name.ilike(containing(name))),
+      );
+    const after = options.cursor
+      ? await models().Organization.first({ id: options.cursor })
+      : undefined;
 
     // Over-fetch by one to detect a further page; the `id` tiebreaker keeps the
     // cursor stable when the sort column has duplicates.
-    const items = await this.prisma.organization.findMany({
-      where,
-      take: limit + 1,
-      ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
-      // Never-set values sort as the smallest, as they did on MySQL.
-      orderBy: [
-        sortBy === 'submittedAt'
-          ? {
-              submittedAt: {
-                sort: sortType,
-                nulls: sortType === 'desc' ? 'last' : 'first',
-              },
-            }
-          : { [sortBy]: sortType },
-        { id: sortType },
-      ],
-    });
+    const sort = sortBy === 'submittedAt' ? orEarliest : sortable;
+    const items =
+      after === null
+        ? []
+        : await matching
+            .with(
+              (rows) =>
+                after &&
+                rows.where((row, { fns }) =>
+                  isPast(
+                    fns.raw,
+                    { value: sort(fns.raw, row[sortBy]), id: row.id },
+                    { value: after[sortBy], id: after.id },
+                    sortType,
+                  ),
+                ),
+            )
+            .orderBy([
+              (row, { fns }) => sort(fns.raw, row[sortBy])[sortType](),
+              (row) => row.id[sortType](),
+            ])
+            .limit(limit + 1)
+            .all();
 
     const hasMore = items.length > limit;
     const organizations = hasMore ? items.slice(0, limit) : items;
@@ -80,16 +93,18 @@ export class OrganizationService extends BaseService {
     // Only pay for the count on the first (uncursored) request.
     const total = options.cursor
       ? undefined
-      : await this.prisma.organization.count({ where });
+      : (await matching.aggregate((rows) => ({ count: rows.count() }))).count;
 
     return { organizations, nextCursor, limit, total };
   }
 
   async getOrganizationsByUserId(userId: string) {
-    return this.prisma.organization.findMany({
-      where: { members: { some: { userId } } },
-      orderBy: { createdAt: 'desc' },
-    });
+    return models()
+      .Organization.where((organization) =>
+        organization.members.some({ userId }),
+      )
+      .orderBy((organization) => organization.createdAt.desc())
+      .all();
   }
 
   /**
@@ -103,15 +118,15 @@ export class OrganizationService extends BaseService {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { acceptedVersionIds, authorityConfirmed, ...fields } = data;
 
-    return this.transaction(async () => {
-      const organization = await this.db.organization.create({
-        data: {
-          ...fields,
-          verificationStatus: 'DRAFT',
-          members: {
-            create: { userId, role: 'ADMIN' },
-          },
-        },
+    return ormTransaction(async () => {
+      const organization = await models().Organization.create({
+        ...fields,
+        verificationStatus: 'DRAFT',
+      });
+      await models().OrganizationMember.create({
+        organizationId: organization.id,
+        userId,
+        role: 'ADMIN',
       });
 
       await this.agreementService.accept(
@@ -154,29 +169,27 @@ export class OrganizationService extends BaseService {
         }
       : {};
 
-    return this.prisma.organization.update({
-      where: { id: organization.id },
-      data: {
-        ...data,
-        ...demoteDate,
-      },
-    });
+    return this.update(organization.id, { ...data, ...demoteDate });
   }
 
   async deleteOrganization(id: string) {
-    await this.transaction(async (tx) => {
+    await ormTransaction(async () => {
       // Acceptances outlive the organization as proof of the contract.
       await this.agreementService.markOrganizationDeleted(id);
-      await tx.organization.delete({ where: { id } });
+      found(await models().Organization.where({ id }).deleteFirst());
       await endAdminAccessTo('organization', id);
     });
   }
 
   async countOwnedResources(id: string) {
-    const [events, newsletters] = await this.prisma.$transaction([
-      this.prisma.event.count({ where: { organizationId: id } }),
-      this.prisma.newsletter.count({ where: { organizationId: id } }),
-    ]);
+    const { events, newsletters } = found(
+      await models()
+        .Organization.select('id')
+        .where({ id })
+        .include('events', (rows) => rows.count())
+        .include('newsletters', (rows) => rows.count())
+        .first(),
+    );
 
     return { events, newsletters };
   }
@@ -191,15 +204,12 @@ export class OrganizationService extends BaseService {
       );
     }
 
-    return this.prisma.organization.update({
-      where: { id },
-      data: {
-        verificationStatus: 'PENDING',
-        submittedAt: new Date(),
-        reviewNote: null,
-        reviewedAt: null,
-        reviewedByUserId: null,
-      },
+    return this.update(id, {
+      verificationStatus: 'PENDING',
+      submittedAt: new Date(),
+      reviewNote: null,
+      reviewedAt: null,
+      reviewedByUserId: null,
     });
   }
 
@@ -234,14 +244,11 @@ export class OrganizationService extends BaseService {
       }
     }
 
-    return this.prisma.organization.update({
-      where: { id },
-      data: {
-        verificationStatus: status,
-        reviewNote: reviewNote ?? null,
-        reviewedAt: new Date(),
-        reviewedByUserId: reviewerUserId,
-      },
+    return this.update(id, {
+      verificationStatus: status,
+      reviewNote: reviewNote ?? null,
+      reviewedAt: new Date(),
+      reviewedByUserId: reviewerUserId,
     });
   }
 
@@ -250,12 +257,9 @@ export class OrganizationService extends BaseService {
    * waits in the queue for a review it can't pass. Null when nothing changed.
    */
   async submitDraft(id: string): Promise<Organization | null> {
-    const { count } = await this.prisma.organization.updateMany({
-      where: { id, verificationStatus: 'DRAFT' },
-      data: { verificationStatus: 'PENDING', submittedAt: new Date() },
-    });
-
-    return count > 0 ? this.getOrganizationById(id) : null;
+    return models()
+      .Organization.where({ id, verificationStatus: 'DRAFT' })
+      .updateFirst({ verificationStatus: 'PENDING', submittedAt: new Date() });
   }
 
   // Where an organization re-entering review lands: the queue only takes it
@@ -269,23 +273,25 @@ export class OrganizationService extends BaseService {
   }
 
   async getOverviewCounts() {
-    const [total, draft, pending, verified, rejected] =
-      await this.prisma.$transaction([
-        this.prisma.organization.count(),
-        this.prisma.organization.count({
-          where: { verificationStatus: 'DRAFT' },
-        }),
-        this.prisma.organization.count({
-          where: { verificationStatus: 'PENDING' },
-        }),
-        this.prisma.organization.count({
-          where: { verificationStatus: 'VERIFIED' },
-        }),
-        this.prisma.organization.count({
-          where: { verificationStatus: 'REJECTED' },
-        }),
-      ]);
+    const rows = await models()
+      .Organization.groupBy('verificationStatus')
+      .aggregate((group) => ({ count: group.count() }));
+    const count = (status: OrganizationVerificationStatus) =>
+      rows.find((row) => row.verificationStatus === status)?.count ?? 0;
 
-    return { total, draft, pending, verified, rejected };
+    return {
+      total: rows.reduce((sum, row) => sum + row.count, 0),
+      draft: count('DRAFT'),
+      pending: count('PENDING'),
+      verified: count('VERIFIED'),
+      rejected: count('REJECTED'),
+    };
+  }
+
+  private async update(
+    id: string,
+    data: Partial<Omit<Organization, 'id'>>,
+  ): Promise<Organization> {
+    return found(await models().Organization.where({ id }).updateFirst(data));
   }
 }

@@ -1,5 +1,6 @@
-import type { Prisma } from '#generated/prisma/client.js';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
 import { inject, injectable } from 'inversify';
 import { FileService } from '#app/file/file.service';
 import { AuditService } from '#app/audit/audit.service';
@@ -7,49 +8,39 @@ import { messageTemplateAuditPolicy } from '#app/messageTemplate/message-templat
 import { sanitizeHtmlContent } from '#utils/sanitize';
 import type { MessageTemplateWithFiles } from '#app/messageTemplate/message-template.resource';
 
+interface MessageTemplateContent {
+  subject: string;
+  body: string;
+  priority?: string | undefined;
+  /** Files uploaded in this session, or already attached. */
+  attachmentIds?: string[] | undefined;
+}
+
+const templates = () => models().MessageTemplate.include('attachments');
+
 @injectable()
-export class MessageTemplateService extends BaseService {
+export class MessageTemplateService {
   constructor(
     @inject(FileService) private readonly fileService: FileService,
     @inject(AuditService) private readonly audit: AuditService,
-  ) {
-    super();
-  }
+  ) {}
 
   async getMessageTemplateById(eventId: string, id: string) {
-    return this.prisma.messageTemplate.findFirst({
-      where: {
-        id,
-        eventId,
-      },
-      include: {
-        attachments: true,
-      },
-    });
+    return templates().where({ id, eventId }).first();
   }
 
-  async getMessageTemplateWithEvent(id: string) {
-    return this.prisma.messageTemplate.findFirst({
-      where: {
-        id,
-      },
-      include: {
-        event: { select: { id: true } },
-        attachments: true,
-      },
-    });
+  /** Not scoped to an event: for the file guard, which starts from a file. */
+  async findMessageTemplate(id: string) {
+    return templates().where({ id }).first();
   }
 
   async queryMessageTemplates(
     eventId: string,
   ): Promise<MessageTemplateWithFiles[]> {
-    return this.prisma.messageTemplate.findMany({
-      where: { eventId },
-      orderBy: { id: 'asc' },
-      include: {
-        attachments: true,
-      },
-    });
+    return templates()
+      .where({ eventId })
+      .orderBy((template) => template.id.asc())
+      .all();
   }
 
   async getMessageTemplateByName(
@@ -57,46 +48,36 @@ export class MessageTemplateService extends BaseService {
     trigger: string,
     group?: string | null,
   ) {
-    return this.prisma.messageTemplate.findFirst({
-      where: {
-        eventId,
-        trigger,
-        group,
-      },
-      include: {
-        attachments: true,
-      },
-    });
+    return templates()
+      .where({ eventId, trigger })
+      .with(optionalFilters({ group }))
+      .first();
   }
 
   async createTemplate(
     eventId: string,
-    data: Omit<Prisma.MessageTemplateCreateInput, 'event'> & {
-      attachmentIds?: string[] | undefined;
+    data: MessageTemplateContent & {
+      trigger: string;
+      group?: string | null | undefined;
     },
     fileFieldId: string,
   ) {
-    return this.transaction(async (tx) => {
-      const template = await tx.messageTemplate.create({
-        data: {
-          trigger: data.trigger,
-          group: data.group,
-          subject: data.subject,
-          body: sanitizeHtmlContent(data.body),
-          priority: data.priority,
-          replyTo: data.replyTo,
-          eventId,
-          attachments: data.attachmentIds
-            ? this.fileService.getFileConnectInput(
-                data.attachmentIds,
-                fileFieldId,
-              )
-            : undefined,
-        },
-        include: {
-          attachments: true,
-        },
+    return ormTransaction(async () => {
+      const { id } = await models().MessageTemplate.create({
+        trigger: data.trigger,
+        group: data.group,
+        subject: data.subject,
+        body: sanitizeHtmlContent(data.body),
+        priority: data.priority,
+        eventId,
       });
+      await this.fileService.assignUploads(
+        'messageTemplateId',
+        id,
+        data.attachmentIds ?? [],
+        fileFieldId,
+      );
+      const template = found(await templates().where({ id }).first());
 
       await this.audit.created(messageTemplateAuditPolicy, template);
 
@@ -107,50 +88,40 @@ export class MessageTemplateService extends BaseService {
   async updateMessageTemplate(
     id: string,
     eventId: string,
-    data: Prisma.MessageTemplateUpdateInput & {
-      attachmentIds?: string[] | undefined;
-      body?: string | undefined;
-    },
+    data: {
+      [K in keyof MessageTemplateContent]?:
+        MessageTemplateContent[K] | undefined;
+    } & { paused?: boolean | undefined },
     sessionId: string,
   ) {
     const fileIds = data.attachmentIds;
 
-    return this.transaction(async (tx) => {
-      const before = await tx.messageTemplate.findUniqueOrThrow({
-        where: { id },
-        include: { attachments: { select: { id: true } } },
-      });
+    return ormTransaction(async () => {
+      const before = found(await templates().where({ id, eventId }).first());
 
       // Left out, the attachments stay: pausing alone must not drop them.
-      const attachments = fileIds
-        ? await this.fileService.syncFilesForOwner(
-            tx,
-            'messageTemplateId',
-            id,
-            fileIds,
-            sessionId,
-          )
-        : undefined;
-
-      const after = await tx.messageTemplate.update({
-        where: {
+      if (fileIds) {
+        await this.fileService.syncUploads(
+          'messageTemplateId',
           id,
-          eventId,
-        },
-        data: {
-          subject: data.subject,
-          body:
-            data.body !== undefined
-              ? sanitizeHtmlContent(data.body)
-              : undefined,
-          priority: data.priority,
-          paused: data.paused,
-          attachments,
-        },
-        include: {
-          attachments: true,
-        },
-      });
+          fileIds,
+          sessionId,
+        );
+      }
+
+      const after = found(
+        await templates()
+          .where({ id, eventId })
+          .updateFirst({
+            subject: data.subject,
+            body:
+              data.body !== undefined
+                ? sanitizeHtmlContent(data.body)
+                : undefined,
+            priority: data.priority,
+            paused: data.paused,
+          }),
+      );
 
       await this.audit.updated(messageTemplateAuditPolicy, before, after);
 
@@ -159,13 +130,10 @@ export class MessageTemplateService extends BaseService {
   }
 
   async deleteMessageTemplateById(id: string, eventId: string) {
-    return this.transaction(async (tx) => {
-      const deleted = await tx.messageTemplate.delete({
-        where: {
-          id,
-          eventId,
-        },
-      });
+    return ormTransaction(async () => {
+      const deleted = found(
+        await models().MessageTemplate.where({ id, eventId }).deleteFirst(),
+      );
 
       await this.audit.deleted(messageTemplateAuditPolicy, deleted);
 

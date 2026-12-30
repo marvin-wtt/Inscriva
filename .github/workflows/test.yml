@@ -111,7 +111,7 @@ jobs:
       - name: Verify migrations
         working-directory: backend
         run: >
-          npx prisma migrate diff
+          npx prisma7 migrate diff
           --exit-code
           --from-migrations prisma/migrations
           --to-schema prisma/schema.prisma
@@ -212,7 +212,7 @@ jobs:
       # compiled email views. Typecheck below covers the `tsc` half.
       - name: Generate Prisma client
         working-directory: backend
-        run: npx prisma generate
+        run: npx prisma7 generate && npx prisma contract emit
 
       - name: Build email views
         run: npm run build:views --workspace backend

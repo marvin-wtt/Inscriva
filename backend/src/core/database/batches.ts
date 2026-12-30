@@ -1,31 +1,41 @@
-/** The paging arguments `batchesById` hands to each read. */
+/** What `batchesById` asks of each read: `limit` rows after the id `after`. */
 export interface IdPage {
-  where: { id?: { gt: string } };
-  orderBy: { id: 'asc' };
-  take: number;
+  after: string | undefined;
+  limit: number;
 }
 
 /**
- * Reads a table in batches ordered by id, bounded in memory overall. `read`
- * spreads the page into its `findMany` and merges `page.where` into its own
- * filter. Empty batches are never yielded.
+ * Reads a table in batches, bounded in memory overall. `read` orders by id.
+ * Empty batches are never yielded.
  */
 export async function* batchesById<T extends { id: string }>(
-  read: (page: IdPage) => Promise<T[]>,
-  size: number,
+  read: (page: IdPage) => PromiseLike<T[]>,
+  limit: number,
 ): AsyncGenerator<T[]> {
-  let cursor: string | undefined;
+  let after: string | undefined;
   let batch: T[];
 
   do {
-    batch = await read({
-      where: cursor ? { id: { gt: cursor } } : {},
-      orderBy: { id: 'asc' },
-      take: size,
-    });
+    batch = await read({ after, limit });
     if (batch.length > 0) {
       yield batch;
     }
-    cursor = batch.at(-1)?.id;
-  } while (batch.length === size);
+    after = batch.at(-1)?.id;
+  } while (batch.length === limit);
+}
+
+// PostgreSQL takes 65,535 parameters per statement, one for each value.
+const INSERT_BATCH_SIZE = 1000;
+
+/** For the transaction around `insertBatches`: thousands of rows take a while. */
+export const INSERT_BATCHES_TIMEOUT_MS = 60_000;
+
+/** The rows in parts small enough for one insert each. */
+export function insertBatches<T>(rows: T[]): T[][] {
+  const batches: T[][] = [];
+  for (let i = 0; i < rows.length; i += INSERT_BATCH_SIZE) {
+    batches.push(rows.slice(i, i + INSERT_BATCH_SIZE));
+  }
+
+  return batches;
 }

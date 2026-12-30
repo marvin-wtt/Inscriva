@@ -1,6 +1,5 @@
 import type {
   ConfirmationMode,
-  Prisma,
   RegistrationStatus,
 } from '#generated/prisma/client.js';
 import type { PerGroup } from '@inscriva/common/entities';
@@ -19,7 +18,6 @@ interface Submission {
  * automatic decision about a participant; staff never wait.
  */
 export async function initialStatus(
-  tx: Prisma.TransactionClient,
   event: {
     id: string;
     confirmationMode: ConfirmationMode;
@@ -34,5 +32,5 @@ export async function initialStatus(
     return 'ACCEPTED';
   }
 
-  return (await isFull(tx, event, group)) ? 'WAITLISTED' : 'ACCEPTED';
+  return (await isFull(event, group)) ? 'WAITLISTED' : 'ACCEPTED';
 }

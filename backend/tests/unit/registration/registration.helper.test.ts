@@ -1,14 +1,20 @@
-import { describe, expect, it } from 'vitest';
-import { mockDeep } from 'vitest-mock-extended';
-import type { PrismaTransaction } from '#core/database/transaction';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { modelMock } from '../utils/orm-mock.js';
 import type { File } from '#generated/prisma/client';
 import { fileSlotPath } from '@inscriva/common/form';
-import {
-  customFileSlots,
-  linkedProofFiles,
-  lockProofFiles,
-  mergeCustomData,
-} from '#app/registration/registration.helper';
+
+const files = modelMock();
+
+vi.mock('#core/database/orm.client', () => ({
+  models: () => ({ File: files }),
+}));
+
+const { customFileSlots, linkedProofFiles, lockProofFiles, mergeCustomData } =
+  await import('#app/registration/registration.helper');
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 describe('customFileSlots', () => {
   it('maps custom file slots to their file ids and skips form files', () => {
@@ -115,27 +121,23 @@ describe('lockProofFiles', () => {
   const linked = new Map([['toc', { id: 'f1' }]]);
 
   it('takes the current row, such as an upload finished since', async () => {
-    const tx = mockDeep<PrismaTransaction>();
     const current = { id: 'f1', uploadStatus: 'READY' } as File;
-    tx.file.findMany.mockResolvedValue([current]);
+    files.all.mockResolvedValue([current]);
 
-    expect((await lockProofFiles(tx, linked)).get('toc')).toBe(current);
+    expect((await lockProofFiles(linked)).get('toc')).toBe(current);
   });
 
   it('refuses the submission when a file was deleted since', async () => {
-    const tx = mockDeep<PrismaTransaction>();
-    tx.file.findMany.mockResolvedValue([]);
+    files.all.mockResolvedValue([]);
 
-    await expect(lockProofFiles(tx, linked)).rejects.toMatchObject({
+    await expect(lockProofFiles(linked)).rejects.toMatchObject({
       statusCode: 409,
     });
   });
 
   it('reads nothing when no file is linked', async () => {
-    const tx = mockDeep<PrismaTransaction>();
-
-    expect((await lockProofFiles(tx, new Map())).size).toBe(0);
-    expect(tx.file.findMany).not.toHaveBeenCalled();
+    expect((await lockProofFiles(new Map())).size).toBe(0);
+    expect(files.all).not.toHaveBeenCalled();
   });
 });
 

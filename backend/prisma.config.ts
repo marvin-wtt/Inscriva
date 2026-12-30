@@ -1,19 +1,15 @@
 import * as dotenv from 'dotenv';
-import { defineConfig } from 'prisma/config';
+import { definePrismaConfig } from 'prisma/config';
+import { defineConfig } from '@prisma/orm-postgres/config';
+import { typedJsonControl } from './src/core/database/typed-json.js';
 
 dotenv.config({ quiet: true });
 
-export default defineConfig({
-  schema: 'prisma/schema.prisma',
-  migrations: {
-    path: 'prisma/migrations',
-    seed: 'tsx prisma/seeders/index.ts',
-  },
-  datasource: {
-    // Do not use the env helper function as the URL is not guaranteed to be set
-    // in CI environments. Pass `undefined` (not `''`) when unset: Prisma 7 treats
-    // an empty string as an invalid URL, but an omitted value as "not provided".
-    url: process.env.DATABASE_URL,
-    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
-  },
+export default definePrismaConfig({
+  orm: defineConfig({
+    contract: './prisma/contract.prisma',
+    output: 'src/generated/prisma8',
+    extensions: [typedJsonControl],
+    db: { connection: process.env.DATABASE_URL },
+  }),
 });

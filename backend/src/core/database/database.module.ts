@@ -1,8 +1,8 @@
 import type { CoreModule } from '#core/base/CoreModule';
 import {
-  verifyDatabaseConnection,
   disconnectDatabase,
-} from '#core/database/database.client';
+  verifyDatabaseConnection,
+} from '#core/database/orm.client';
 
 export class DatabaseModule implements CoreModule {
   async configure(): Promise<void> {

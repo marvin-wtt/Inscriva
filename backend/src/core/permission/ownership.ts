@@ -1,3 +1,5 @@
+import type { AnyExpression } from '@prisma/orm-family-sql/relational-core/ast';
+import { or } from '@prisma/orm-postgres/orm-client';
 import type { Request } from 'express';
 import { getRequestContext } from '#core/context/requestContext';
 
@@ -70,12 +72,18 @@ export function ownsBoundModel(req: Request, model: ModelKey): boolean {
   return isOwnedBy(model, record, req.authUserId());
 }
 
-/** The Prisma `where` for the records of `model` that `userId` owns. */
-export function ownedWhere(
-  model: ModelKey,
-  userId: string,
-): { OR: Record<string, string>[] } {
-  return { OR: ownerFields(model).map((field) => ({ [field]: userId })) };
+/** The filter for the records of `model` that `userId` owns. */
+export function ownedBy(model: ModelKey, userId: string) {
+  const fields = ownerFields(model);
+
+  return (row: object) => {
+    const columns = row as Record<string, OwnerColumn>;
+    return or(...fields.map((field) => columns[field].eq(userId)));
+  };
+}
+
+interface OwnerColumn {
+  eq(userId: string): AnyExpression;
 }
 
 /** Test seam — the ownership map is a boot-time singleton. */

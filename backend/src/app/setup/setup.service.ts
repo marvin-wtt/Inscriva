@@ -1,13 +1,13 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import httpStatus from 'http-status';
-import type { Prisma, User } from '#generated/prisma/client.js';
+import type { User } from '#generated/prisma/client.js';
 import ApiError from '#core/router/ApiError';
 import { encryptPassword } from '#core/encryption';
-import { BaseService } from '#core/base/BaseService';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { injectable } from 'inversify';
 
 @injectable()
-export class SetupService extends BaseService {
+export class SetupService {
   private token: string | undefined;
 
   /**
@@ -26,11 +26,12 @@ export class SetupService extends BaseService {
    * admin is present, the setup endpoints are permanently closed.
    */
   async isSetupRequired(): Promise<boolean> {
-    const adminCount = await this.prisma.user.count({
-      where: { role: 'ADMIN' },
-    });
+    const admin = await models()
+      .User.select('id')
+      .where({ role: 'ADMIN' })
+      .first();
 
-    return adminCount === 0;
+    return admin === null;
   }
 
   async createInitialAdmin(data: {
@@ -69,31 +70,24 @@ export class SetupService extends BaseService {
   }): Promise<User> {
     const password = await encryptPassword(data.password);
 
-    // Guard inside a transaction so a concurrent request can't create a second
-    // bootstrap admin through this open endpoint.
-    return this.transaction(async (tx) => {
-      const adminCount = await tx.user.count({ where: { role: 'ADMIN' } });
-      if (adminCount > 0) {
+    return ormTransaction(async () => {
+      if (!(await this.isSetupRequired())) {
         throw new ApiError(httpStatus.FORBIDDEN, 'Setup already completed');
       }
 
-      const existing = await tx.user.findUnique({
-        where: { email: data.email },
-      });
+      const existing = await models().User.first({ email: data.email });
       if (existing) {
         throw new ApiError(httpStatus.BAD_REQUEST, 'Email already taken');
       }
 
-      const createData: Prisma.UserCreateInput = {
+      return models().User.create({
         name: data.name,
         email: data.email,
         password,
         role: 'ADMIN',
         emailVerified: true,
         locale: data.locale,
-      };
-
-      return tx.user.create({ data: createData });
+      });
     });
   }
 }

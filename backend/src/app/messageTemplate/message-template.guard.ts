@@ -20,10 +20,9 @@ export const messageTemplateFileGuard = async (
 
   // Load models for guard
   const messageTemplateService = resolve(MessageTemplateService);
-  const messageTemplate =
-    await messageTemplateService.getMessageTemplateWithEvent(
-      file.messageTemplateId,
-    );
+  const messageTemplate = await messageTemplateService.findMessageTemplate(
+    file.messageTemplateId,
+  );
   if (!messageTemplate) {
     throw new ApiError(
       httpStatus.INTERNAL_SERVER_ERROR,
@@ -32,7 +31,7 @@ export const messageTemplateFileGuard = async (
   }
 
   const eventService = resolve(EventService);
-  const event = await eventService.getEventById(messageTemplate.event.id);
+  const event = await eventService.getEventById(messageTemplate.eventId);
   req.setModelOrFail('event', event);
 
   return hasEventPermission('event.message_templates.view');

@@ -6,7 +6,8 @@ import {
 } from './registration.resource.js';
 import validator from './registration.validation.js';
 import { type Request, type Response } from 'express';
-import type { Event, Registration } from '#generated/prisma/client';
+import type { Event } from '#generated/prisma/client';
+import type { Registration } from '#app/registration/registration.types';
 import { RegistrationNotifyMessage } from '#app/registration/messages/notify.mail';
 import { RegistrationAcceptedMessage } from '#app/registration/messages/accepted.mail';
 import { RegistrationConfirmedMessage } from '#app/registration/messages/confirmed.mail';

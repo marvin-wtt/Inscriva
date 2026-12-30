@@ -1,6 +1,7 @@
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
 import {
   normalizePartyName,
@@ -30,12 +31,6 @@ export interface KnownParties {
   names: string[];
 }
 
-/**
- * A manager record with an account. Expired access counts: money owed to
- * them doesn't expire, and leaving them out would split their balance.
- */
-const accountManager = { user: { isNot: null } };
-
 function isExpired(expiresAt: Date | null): boolean {
   return expiresAt !== null && expiresAt <= new Date();
 }
@@ -46,20 +41,18 @@ function isExpired(expiresAt: Date | null): boolean {
  * anyone else is a name only. Neither means event funds.
  */
 @injectable()
-export class FinancePartyService extends BaseService {
-  constructor(@inject(AuditService) private readonly audit: AuditService) {
-    super();
-  }
+export class FinancePartyService {
+  constructor(@inject(AuditService) private readonly audit: AuditService) {}
 
   async resolveParty(
     eventId: string,
     party: { userId?: string | null; name?: string | null },
   ): Promise<FinanceParty> {
     if (party.userId) {
-      const manager = await this.db.eventManager.findFirst({
-        where: { eventId, userId: party.userId, ...accountManager },
-        select: { user: { select: { name: true } } },
-      });
+      const manager = await models()
+        .EventManager.where({ eventId, userId: party.userId })
+        .include('user', (user) => user.select('name'))
+        .first();
 
       if (!manager?.user) {
         throw new ApiError(
@@ -83,30 +76,29 @@ export class FinancePartyService extends BaseService {
 
   /**
    * Who an event's money can be filed under: its managers with an account,
-   * expired ones included, and every name typed before. `distinct` runs in
-   * Prisma, so spellings that differ in case stay apart, as in the balances.
+   * expired ones included, and every name typed before. Spellings that differ
+   * in case stay apart, as in the balances.
    */
   async listKnown(eventId: string): Promise<KnownParties> {
-    const [managers, expenses, payouts] = await Promise.all([
-      this.db.eventManager.findMany({
-        where: { eventId, ...accountManager },
-        select: {
-          role: true,
-          expiresAt: true,
-          user: { select: { id: true, name: true } },
-        },
-      }),
-      this.db.expense.findMany({
-        where: { eventId, paidByUserId: null, paidByName: { not: null } },
-        select: { paidByName: true },
-        distinct: ['paidByName'],
-      }),
-      this.db.payout.findMany({
-        where: { eventId, recipientUserId: null },
-        select: { recipientName: true },
-        distinct: ['recipientName'],
-      }),
-    ]);
+    // Expired access counts: money owed to them doesn't expire, and leaving
+    // them out would split their balance.
+    const managers = await models()
+      .EventManager.where({ eventId })
+      .where((manager) => manager.userId.isNotNull())
+      .select('role', 'expiresAt')
+      .include('user', (user) => user.select('id', 'name'))
+      .all();
+    const expenses = await models()
+      .Expense.where({ eventId, paidByUserId: null })
+      .where((expense) => expense.paidByName.isNotNull())
+      .select('paidByName')
+      .distinct('paidByName')
+      .all();
+    const payouts = await models()
+      .Payout.where({ eventId, recipientUserId: null })
+      .select('recipientName')
+      .distinct('recipientName')
+      .all();
 
     return {
       managers: managers.flatMap(({ role, expiresAt, user }) =>
@@ -122,7 +114,7 @@ export class FinancePartyService extends BaseService {
           : [],
       ),
       names: [
-        ...new Set([
+        ...new Set<string>([
           ...expenses.flatMap((e) => e.paidByName ?? []),
           ...payouts.map((p) => p.recipientName),
         ]),
@@ -167,29 +159,32 @@ export class FinancePartyService extends BaseService {
     name: string,
     userId: string,
   ): Promise<FinancePartyLinkResult> {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       const account = await this.resolveParty(eventId, { userId });
       const accountName = account.name ?? name;
 
-      const expenses = await tx.expense.findMany({
-        where: { eventId, paidByUserId: null, paidByName: name },
-      });
-      const payouts = await tx.payout.findMany({
-        where: { eventId, recipientUserId: null, recipientName: name },
-      });
+      const expenses = await models()
+        .Expense.where({ eventId, paidByUserId: null, paidByName: name })
+        .all();
+      const payouts = await models()
+        .Payout.where({ eventId, recipientUserId: null, recipientName: name })
+        .all();
 
       for (const expense of expenses) {
-        const after = await tx.expense.update({
-          where: { id: expense.id },
-          data: { paidByUserId: userId, paidByName: accountName },
-        });
+        const after = found(
+          await models()
+            .Expense.where({ id: expense.id })
+            .updateFirst({ paidByUserId: userId, paidByName: accountName }),
+        );
         await this.audit.updated(expenseAuditPolicy, expense, after);
       }
       for (const payout of payouts) {
-        const after = await tx.payout.update({
-          where: { id: payout.id },
-          data: { recipientUserId: userId, recipientName: accountName },
-        });
+        const after = found(
+          await models().Payout.where({ id: payout.id }).updateFirst({
+            recipientUserId: userId,
+            recipientName: accountName,
+          }),
+        );
         await this.audit.updated(payoutAuditPolicy, payout, after);
       }
 
@@ -202,16 +197,15 @@ export class FinancePartyService extends BaseService {
    * one name throughout, so a rename in between doesn't split the person
    * (or make their statements look outdated).
    */
+  // Part of the account's deletion, which still runs on Prisma 7.
   async keepAccountName(account: { id: string; name: string }) {
-    await this.transaction(async (tx) => {
-      await tx.expense.updateMany({
-        where: { paidByUserId: account.id },
-        data: { paidByName: account.name },
-      });
-      await tx.payout.updateMany({
-        where: { recipientUserId: account.id },
-        data: { recipientName: account.name },
-      });
+    await ormTransaction(async () => {
+      await models()
+        .Expense.where({ paidByUserId: account.id })
+        .updateAndCount({ paidByName: account.name });
+      await models()
+        .Payout.where({ recipientUserId: account.id })
+        .updateAndCount({ recipientName: account.name });
     });
   }
 }

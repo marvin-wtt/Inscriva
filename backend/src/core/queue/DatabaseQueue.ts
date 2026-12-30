@@ -1,4 +1,4 @@
-import prisma from '#core/database/database.client';
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
 import {
   DEFAULT_RETENTION,
   type JobOptions,
@@ -11,14 +11,29 @@ import {
   type QueuedJob,
 } from '#core/queue/Queue';
 import logger from '#core/logger';
-import { Prisma } from '#generated/prisma/client.js';
 import {
-  currentTransaction,
-  type PrismaTransaction,
-} from '#core/database/transaction';
+  type ModelFilter,
+  models,
+  ormTransaction,
+} from '#core/database/orm.client';
+import {
+  INSERT_BATCHES_TIMEOUT_MS,
+  insertBatches,
+} from '#core/database/batches';
 import { describeError } from '#utils/errors';
 
 const MAX_ERROR_LENGTH = 10_000;
+
+type StoredStatus = Exclude<JobStatus, 'DELAYED'>;
+
+interface NewJob {
+  name: string;
+  queue: string;
+  status: StoredStatus;
+  priority: number | undefined;
+  runAt: Date;
+  payload: unknown;
+}
 
 /**
  * Jobs in the `jobs` table. A job is delivered at least once: it runs again
@@ -107,7 +122,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   }
 
   /**
-   * Inside `transactional()` the job is part of the transaction: it exists,
+   * Inside `ormTransaction()` the job is part of the transaction: it exists,
    * and can run, only once that commits.
    */
   public async add(name: N, payload: P, options?: JobOptions): Promise<void> {
@@ -117,8 +132,8 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
       ? new Date(Date.now() + options.delay)
       : new Date();
 
-    await this.db.job.create({
-      data: {
+    await this.insert([
+      {
         name,
         queue: this.queue,
         status: 'PENDING',
@@ -126,7 +141,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
         runAt,
         payload,
       },
-    });
+    ]);
 
     this.wake();
   }
@@ -142,8 +157,8 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
 
     const now = new Date();
 
-    await this.db.job.createMany({
-      data: jobs.map((j) => ({
+    await this.insert(
+      jobs.map((j) => ({
         name: j.name,
         queue: this.queue,
         status: 'PENDING' as const,
@@ -153,13 +168,21 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
           : now,
         payload: j.payload,
       })),
-    });
+    );
 
     this.wake();
   }
 
-  private get db(): PrismaTransaction {
-    return currentTransaction() ?? prisma;
+  private async insert(jobs: NewJob[]): Promise<void> {
+    await ormTransaction(
+      async () => {
+        for (const batch of insertBatches(jobs)) {
+          // The payload is whatever JSON the queue's owner passes.
+          await models().Job.createAndCount(batch as never);
+        }
+      },
+      { timeout: INSERT_BATCHES_TIMEOUT_MS },
+    );
   }
 
   private async workerLoop() {
@@ -242,10 +265,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
 
   private async renew(job: QueuedJob<P>): Promise<void> {
     try {
-      await prisma.job.updateMany({
-        where: this.reservation(job),
-        data: { reservedAt: new Date() },
-      });
+      await this.reserved(job).updateAndCount({ reservedAt: new Date() });
     } catch (error) {
       // The next renewal may succeed in time.
       logger.warn(
@@ -255,13 +275,12 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   }
 
   /** Matches the job only while this worker's attempt holds it. */
-  private reservation(job: QueuedJob<P>) {
-    return {
-      id: job.id,
-      queue: this.queue,
-      status: 'RUNNING',
-      attempts: job.attempt,
-    } satisfies Prisma.JobWhereInput;
+  private reserved(job: QueuedJob<P>) {
+    return this.jobs('RUNNING').where({ id: job.id, attempts: job.attempt });
+  }
+
+  private jobs(status: StoredStatus) {
+    return models().Job.where({ queue: this.queue, status });
   }
 
   /**
@@ -326,38 +345,36 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   }
 
   async count(): Promise<number> {
-    return prisma.job.count({
-      where: {
-        queue: this.queue,
-        status: { in: ['PENDING', 'RUNNING'] },
-      },
-    });
+    const { count } = await models()
+      .Job.where({ queue: this.queue })
+      .where((job) => job.status.in(['PENDING', 'RUNNING']))
+      .aggregate((jobs) => ({ count: jobs.count() }));
+
+    return count;
   }
 
   public async retryFailed(): Promise<void> {
     const batchSize = 10;
     const now = Date.now();
 
-    const failed = await prisma.job.findMany({
-      where: { queue: this.queue, status: 'FAILED' },
-      select: { id: true },
-      orderBy: { createdAt: 'asc' },
-    });
+    const failed = await this.jobs('FAILED')
+      .select('id')
+      .orderBy((job) => job.createdAt.asc())
+      .all();
 
     await Promise.all(
-      failed.map((job, index) => {
+      failed.map(async (job, index) => {
         const delay = Math.floor(index / batchSize) * this.options.retryDelay;
-        return prisma.job.update({
-          where: { id: job.id },
-          data: {
+        await models()
+          .Job.where({ id: job.id })
+          .updateAndCount({
             status: 'PENDING',
             attempts: 0,
             error: null,
             reservedAt: null,
             finishedAt: null,
             runAt: new Date(now + delay),
-          },
-        });
+          });
       }),
     );
 
@@ -365,13 +382,14 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   }
 
   public async deleteFailed(): Promise<void> {
-    await prisma.job.deleteMany({
-      where: { queue: this.queue, status: 'FAILED' },
-    });
+    await this.jobs('FAILED').deleteAndCount();
   }
 
   public async prune(): Promise<PrunedJobs> {
-    return pruneFinished({ queue: this.queue }, this.options.retention);
+    return pruneFinished(
+      (job) => job.queue.eq(this.queue),
+      this.options.retention,
+    );
   }
 
   /**
@@ -382,34 +400,46 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   public static async pruneUnregistered(
     registered: string[],
   ): Promise<PrunedJobs> {
-    return pruneFinished({ queue: { notIn: registered } }, DEFAULT_RETENTION);
+    return pruneFinished(
+      (job) => job.queue.notIn(registered),
+      DEFAULT_RETENTION,
+    );
   }
 
   public async jobCounts(): Promise<QueueJobCounts> {
     const now = new Date();
     const [active, failed, pending, delayed] = await Promise.all([
-      prisma.job.count({ where: { queue: this.queue, status: 'RUNNING' } }),
-      prisma.job.count({ where: { queue: this.queue, status: 'FAILED' } }),
-      prisma.job.count({
-        where: { queue: this.queue, status: 'PENDING', runAt: { lte: now } },
-      }),
-      prisma.job.count({
-        where: { queue: this.queue, status: 'PENDING', runAt: { gt: now } },
-      }),
+      this.countJobs('RUNNING'),
+      this.countJobs('FAILED'),
+      this.countJobs('PENDING', (job) => job.runAt.lte(now)),
+      this.countJobs('PENDING', (job) => job.runAt.gt(now)),
     ]);
 
     return { active, failed, pending, delayed };
   }
 
+  private async countJobs(
+    status: StoredStatus,
+    filter?: ModelFilter<'Job'>,
+  ): Promise<number> {
+    const { count } = await this.jobs(status)
+      .with((jobs) => filter && jobs.where(filter))
+      .aggregate((jobs) => ({ count: jobs.count() }));
+
+    return count;
+  }
+
   public async all(status?: JobStatus): Promise<Job<P>[]> {
-    const jobs = await prisma.job.findMany({
-      where: {
-        queue: this.queue,
-        status: status === 'DELAYED' ? 'PENDING' : status,
-        runAt: status === 'DELAYED' ? { gt: new Date() } : undefined,
-      },
-      orderBy: { createdAt: 'asc' },
-    });
+    const stored = status === 'DELAYED' ? 'PENDING' : status;
+    const jobs = await models()
+      .Job.where({ queue: this.queue })
+      .with(optionalFilters({ status: stored }))
+      .with(
+        (rows) =>
+          status === 'DELAYED' && rows.where((job) => job.runAt.gt(new Date())),
+      )
+      .orderBy((job) => job.createdAt.asc())
+      .all();
 
     const isDelayed = (job: (typeof jobs)[number]) => {
       return (
@@ -435,41 +465,38 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
       return;
     }
 
-    const stalled = {
-      queue: this.queue,
-      status: 'RUNNING',
-      reservedAt: { lt: new Date(now - this.options.stalledInterval) },
-    } satisfies Prisma.JobWhereInput;
+    const stalled = () =>
+      this.jobs('RUNNING').where((job) =>
+        job.reservedAt.lt(new Date(now - this.options.stalledInterval)),
+      );
     const error = 'The worker stopped while running the job';
 
-    const failed = await prisma.job.updateMany({
-      where: { ...stalled, attempts: { gte: this.options.maxAttempts } },
-      data: {
+    const failed = await stalled()
+      .where((job) => job.attempts.gte(this.options.maxAttempts))
+      .updateAndCount({
         status: 'FAILED',
         reservedAt: null,
         runAt: null,
         error,
         finishedAt: new Date(),
-      },
-    });
-    if (failed.count > 0) {
+      });
+    if (failed > 0) {
       logger.error(
-        `${failed.count.toString()} stalled job(s) in queue '${this.queue}' failed: no attempts left`,
+        `${failed.toString()} stalled job(s) in queue '${this.queue}' failed: no attempts left`,
       );
     }
 
-    const released = await prisma.job.updateMany({
-      where: { ...stalled, attempts: { lt: this.options.maxAttempts } },
-      data: {
+    const released = await stalled()
+      .where((job) => job.attempts.lt(this.options.maxAttempts))
+      .updateAndCount({
         status: 'PENDING',
         reservedAt: null,
         runAt: new Date(),
         error,
-      },
-    });
-    if (released.count > 0) {
+      });
+    if (released > 0) {
       logger.warn(
-        `${released.count.toString()} stalled job(s) in queue '${this.queue}' will run again`,
+        `${released.toString()} stalled job(s) in queue '${this.queue}' will run again`,
       );
     }
 
@@ -478,19 +505,16 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
 
   /** Whether the job was still this worker's to complete. */
   private async complete(job: QueuedJob<P>): Promise<boolean> {
-    const where = this.reservation(job);
+    const reserved = this.reserved(job);
 
-    const { count } =
+    const count =
       this.options.retention.completed === 0
-        ? await prisma.job.deleteMany({ where })
-        : await prisma.job.updateMany({
-            where,
-            data: {
-              status: 'COMPLETED',
-              reservedAt: null,
-              error: null,
-              finishedAt: new Date(),
-            },
+        ? await reserved.deleteAndCount()
+        : await reserved.updateAndCount({
+            status: 'COMPLETED',
+            reservedAt: null,
+            error: null,
+            finishedAt: new Date(),
           });
 
     return count > 0;
@@ -500,15 +524,12 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   private async release(job: QueuedJob<P>, error: unknown): Promise<boolean> {
     const final = job.attempt >= this.options.maxAttempts;
 
-    const { count } = await prisma.job.updateMany({
-      where: this.reservation(job),
-      data: {
-        status: final ? 'FAILED' : 'PENDING',
-        reservedAt: null,
-        error: describeError(error).slice(0, MAX_ERROR_LENGTH),
-        runAt: final ? null : this.retryTime(job.attempt),
-        finishedAt: final ? new Date() : null,
-      },
+    const count = await this.reserved(job).updateAndCount({
+      status: final ? 'FAILED' : 'PENDING',
+      reservedAt: null,
+      error: describeError(error).slice(0, MAX_ERROR_LENGTH),
+      runAt: final ? null : this.retryTime(job.attempt),
+      finishedAt: final ? new Date() : null,
     });
 
     return count > 0;
@@ -524,75 +545,59 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   }
 
   async poll(): Promise<QueuedJob<P> | null> {
-    return prisma.$transaction(
-      async (tx) => {
-        const rate = await this.getAvailableRateLimitTokens(tx);
-        if (rate && rate.available <= 0) {
-          return null;
-        }
+    return ormTransaction(async () => {
+      const rate = await this.getAvailableRateLimitTokens();
+      if (rate && rate.available <= 0) {
+        return null;
+      }
 
-        const rows = await tx.$queryRaw<
-          {
-            id: string;
-            name: string;
-            payload: P;
-            attempts: number;
-          }[]
-        >`
-          SELECT id, name, payload, attempts
-          FROM jobs
-          WHERE status = 'PENDING'
-            AND run_at <= ${new Date()}
-            AND queue = ${this.queue}
-            AND reserved_at IS NULL
-          ORDER BY priority, run_at, created_at
-          LIMIT 1
-          FOR UPDATE
-          SKIP LOCKED
-        `;
+      const job = await this.jobs('PENDING')
+        .select('id', 'name', 'payload', 'attempts', 'runAt')
+        .where({ reservedAt: null })
+        .where((row) => row.runAt.lte(new Date()))
+        .orderBy([
+          (row) => row.priority.asc(),
+          (row) => row.runAt.asc(),
+          (row) => row.createdAt.asc(),
+        ])
+        .limit(1)
+        .forUpdate({ skipLocked: true })
+        .first();
+      if (!job) {
+        return null;
+      }
 
-        if (rows.length === 0) {
-          return null;
-        }
+      const attempt = job.attempts + 1;
+      await models().Job.where({ id: job.id }).updateAndCount({
+        status: 'RUNNING',
+        attempts: attempt,
+        error: null,
+        reservedAt: new Date(),
+      });
 
-        const job = rows[0];
-
-        const { runAt } = await tx.job.update({
-          where: { id: job.id },
-          data: {
-            status: 'RUNNING',
-            attempts: { increment: 1 },
-            error: null,
-            reservedAt: new Date(),
-          },
-          select: { runAt: true },
-        });
-
-        if (rate) {
-          await tx.jobRateLimit.update({
-            where: { queue: this.queue },
-            data: {
-              tokens: rate.available - 1,
-              refilledAt: rate.now,
-            },
+      if (rate) {
+        await models()
+          .JobRateLimit.where({ queue: this.queue })
+          .updateAndCount({
+            tokens: rate.available - 1,
+            refilledAt: rate.now,
           });
-        }
+      }
 
-        return {
-          id: job.id,
-          name: job.name,
-          payload: job.payload,
-          attempt: job.attempts + 1,
-          readyAt: runAt ?? undefined,
-        };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
-    );
+      return {
+        id: job.id,
+        name: job.name,
+        payload: job.payload as P,
+        attempt,
+        readyAt: job.runAt ?? undefined,
+      };
+    });
   }
 
-  private async getAvailableRateLimitTokens(
-    tx: PrismaTransaction,
-  ): Promise<{ available: number; now: Date } | null> {
+  private async getAvailableRateLimitTokens(): Promise<{
+    available: number;
+    now: Date;
+  } | null> {
     const limit = this.options.limit;
     if (!limit) {
       return null;
@@ -601,28 +606,23 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
     const now = new Date();
 
     // Ensure row exists
-    await tx.jobRateLimit.upsert({
-      where: { queue: this.queue },
+    await models().JobRateLimit.upsert({
       create: { queue: this.queue, tokens: limit.max, refilledAt: now },
       update: {},
     });
 
     // Lock row so multiple workers serialize on token consumption
-    const rows = await tx.$queryRaw<{ tokens: number; refilled_at: Date }[]>`
-      SELECT tokens, refilled_at
-      FROM job_rate_limits
-      WHERE queue = ${this.queue}
-        FOR UPDATE
-    `;
-
-    if (rows.length === 0) {
+    const row = await models()
+      .JobRateLimit.where({ queue: this.queue })
+      .forUpdate()
+      .first();
+    if (!row) {
       return null;
     }
 
-    const { tokens, refilled_at: lastRefill } = rows[0];
-    const elapsedMs = now.getTime() - lastRefill.getTime();
+    const elapsedMs = now.getTime() - row.refilledAt.getTime();
     const refillRate = limit.max / limit.duration; // tokens per ms
-    const refillable = Math.floor(tokens + elapsedMs * refillRate);
+    const refillable = Math.floor(row.tokens + elapsedMs * refillRate);
     const available = Math.min(limit.max, refillable);
 
     return { available, now };
@@ -637,22 +637,15 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
 
 /** Deletes the finished jobs a filter matches once their retention passed. */
 async function pruneFinished(
-  where: Prisma.JobWhereInput,
+  matching: ModelFilter<'Job'>,
   retention: { completed: number; failed: number },
 ): Promise<PrunedJobs> {
-  const deleteOlder = async (
-    status: 'COMPLETED' | 'FAILED',
-    age: number,
-  ): Promise<number> => {
-    const { count } = await prisma.job.deleteMany({
-      where: {
-        ...where,
-        status,
-        finishedAt: { lt: new Date(Date.now() - age) },
-      },
-    });
-    return count;
-  };
+  const deleteOlder = (status: 'COMPLETED' | 'FAILED', age: number) =>
+    models()
+      .Job.where(matching)
+      .where({ status })
+      .where((job) => job.finishedAt.lt(new Date(Date.now() - age)))
+      .deleteAndCount();
 
   return {
     completed: await deleteOlder('COMPLETED', retention.completed),

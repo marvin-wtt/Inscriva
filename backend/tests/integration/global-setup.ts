@@ -46,7 +46,7 @@ export default async function setup(): Promise<void> {
 function prisma(args: string[], databaseUrl: string, stdin?: string) {
   return new Promise<void>((resolve, reject) => {
     // A shell, so `npx` still resolves to `npx.cmd` on Windows.
-    const child = spawn('npx', ['prisma', ...args], {
+    const child = spawn('npx', ['prisma7', ...args], {
       cwd: backendRoot,
       env: { ...process.env, DATABASE_URL: databaseUrl },
       shell: true,
@@ -68,7 +68,7 @@ function prisma(args: string[], databaseUrl: string, stdin?: string) {
       const database = new URL(databaseUrl).pathname.slice(1);
       reject(
         new Error(
-          `prisma ${args.join(' ')} failed for ${database} (exit ${code}):\n${output}`,
+          `prisma7 ${args.join(' ')} failed for ${database} (exit ${code}):\n${output}`,
         ),
       );
     });

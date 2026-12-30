@@ -2,7 +2,6 @@ import httpStatus from 'http-status';
 import { UserService } from '#app/user/user.service';
 import { TokenService } from '#app/token/token.service';
 import ApiError from '#core/router/ApiError';
-import { TokenType } from '#generated/prisma/client.js';
 import { SessionService } from '#app/session/session.service';
 import {
   hashToken,
@@ -11,7 +10,7 @@ import {
   simulatePasswordMatch,
 } from '#core/encryption';
 import { AttemptLimit } from '#core/rate-limit/attempt-limit';
-import { BaseService } from '#core/base/BaseService';
+import { models } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import { PasskeyService } from '#app/passkey/passkey.service';
 import {
@@ -38,15 +37,13 @@ const invalidCredentials = () =>
   new ApiError(httpStatus.BAD_REQUEST, 'Incorrect email or password.');
 
 @injectable()
-export class AuthService extends BaseService {
+export class AuthService {
   constructor(
     @inject(UserService) private readonly userService: UserService,
     @inject(TokenService) private readonly tokenService: TokenService,
     @inject(PasskeyService) private readonly passkeyService: PasskeyService,
     @inject(SessionService) private readonly sessionService: SessionService,
-  ) {
-    super();
-  }
+  ) {}
 
   async loginWithEmailPassword(email: string, password: string) {
     const key = addressKey(email);
@@ -115,7 +112,7 @@ export class AuthService extends BaseService {
   ): Promise<void> {
     const resetPasswordTokenData = await this.tokenService.verifyDatabaseToken(
       token,
-      TokenType.RESET_PASSWORD,
+      'RESET_PASSWORD',
     );
     const user = await this.userService.getUserById(
       resetPasswordTokenData.userId,
@@ -188,7 +185,7 @@ export class AuthService extends BaseService {
     try {
       verifyEmailTokenData = await this.tokenService.verifyDatabaseToken(
         token,
-        TokenType.VERIFY_EMAIL,
+        'VERIFY_EMAIL',
       );
     } catch (e: unknown) {
       // Change status code of api error
@@ -203,11 +200,11 @@ export class AuthService extends BaseService {
       emailVerified: true,
     });
 
-    await this.prisma.token.deleteMany({
-      where: {
+    await models()
+      .Token.where({
         userId: verifyEmailTokenData.userId,
-        type: TokenType.VERIFY_EMAIL,
-      },
-    });
+        type: 'VERIFY_EMAIL',
+      })
+      .deleteAndCount();
   }
 }

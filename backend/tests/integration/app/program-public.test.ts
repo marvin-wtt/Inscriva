@@ -144,6 +144,30 @@ describe('/api/v1/events/:eventId/program-public', () => {
       );
     });
 
+    it('serves the items of every plan on a day published as both', async () => {
+      const event = await createEvent();
+      await enablePublicProgram(event);
+      const onDay = {
+        event: { connect: { id: event.id } },
+        date: '2026-01-05',
+      };
+      await ProgramPublishedDayFactory.create({ ...onDay, plan: 'both' });
+      for (const plan of ['a', 'b', 'both']) {
+        await ProgramItemFactory.create({ ...onDay, plan });
+      }
+
+      const { body } = await request()
+        .get(`/api/v1/events/${event.id}/program-public`)
+        .query({ date: '2026-01-05' })
+        .expect(200);
+
+      expect(body.data.items.map((i: { plan: string }) => i.plan)).toEqual([
+        'a',
+        'b',
+        'both',
+      ]);
+    });
+
     it('serves the description but never the team notes', async () => {
       const event = await createEvent();
       await enablePublicProgram(event);

@@ -6,8 +6,10 @@ import {
   type Translatable,
 } from '@inscriva/common/entities';
 import { untranslated } from '@inscriva/common/utils';
-import type { AdminAccessGrant, Prisma } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import type { AdminAccessGrant } from '#generated/prisma/client';
+import { and, optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+import { containing } from '#core/database/like';
+import { models, ormTransaction } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
 import { findActiveAdminAccess } from '#core/permission/admin-access';
 import { AuditService } from '#app/audit/audit.service';
@@ -29,10 +31,8 @@ export interface AdminAccessGrantInput {
 }
 
 @injectable()
-export class AdminAccessService extends BaseService {
-  constructor(@inject(AuditService) private readonly audit: AuditService) {
-    super();
-  }
+export class AdminAccessService {
+  constructor(@inject(AuditService) private readonly audit: AuditService) {}
 
   async grant(
     userId: string,
@@ -47,17 +47,15 @@ export class AdminAccessService extends BaseService {
       );
     }
 
-    return this.transaction(async (tx) => {
-      const grant = await tx.adminAccessGrant.create({
-        data: {
-          userId,
-          scope: input.scope,
-          scopeId: input.scopeId,
-          reason: input.reason,
-          expiresAt: new Date(
-            Date.now() + ADMIN_ACCESS_GRANT_MINUTES * MINUTE_MS,
-          ),
-        },
+    return ormTransaction(async () => {
+      const grant = await models().AdminAccessGrant.create({
+        userId,
+        scope: input.scope,
+        scopeId: input.scopeId,
+        reason: input.reason,
+        expiresAt: new Date(
+          Date.now() + ADMIN_ACCESS_GRANT_MINUTES * MINUTE_MS,
+        ),
       });
       await this.audit.recordFor(adminAccessGrantAudit, 'granted', grant);
 
@@ -66,23 +64,19 @@ export class AdminAccessService extends BaseService {
   }
 
   async end(userId: string, grantId: string): Promise<void> {
-    const grant = await this.prisma.adminAccessGrant.findFirst({
-      where: {
-        id: grantId,
-        userId,
-        endedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-    });
-    if (!grant) {
-      throw new ApiError(httpStatus.NOT_FOUND, 'No active access grant');
-    }
+    await ormTransaction(async () => {
+      const ended = await models()
+        .AdminAccessGrant.where({
+          id: grantId,
+          userId,
+          endedAt: null,
+        })
+        .where((grant) => grant.expiresAt.gt(new Date()))
+        .updateFirst({ endedAt: new Date() });
+      if (!ended) {
+        throw new ApiError(httpStatus.NOT_FOUND, 'No active access grant');
+      }
 
-    await this.transaction(async (tx) => {
-      const ended = await tx.adminAccessGrant.update({
-        where: { id: grant.id },
-        data: { endedAt: new Date() },
-      });
       await this.audit.recordFor(adminAccessGrantAudit, 'ended', ended);
     });
   }
@@ -94,54 +88,67 @@ export class AdminAccessService extends BaseService {
   ) {
     const limit = options.limit ?? 25;
     const now = new Date();
-    const where: Prisma.AdminAccessGrantWhereInput = {
-      scope: filter.scope,
-      userId: filter.userId,
-      ...(filter.active === undefined
-        ? {}
-        : filter.active
-          ? { endedAt: null, expiresAt: { gt: now } }
-          : { OR: [{ endedAt: { not: null } }, { expiresAt: { lte: now } }] }),
-      ...(filter.search
-        ? {
-            AND: {
-              OR: [
-                { reason: { contains: filter.search, mode: 'insensitive' } },
-                {
-                  user: {
-                    name: { contains: filter.search, mode: 'insensitive' },
-                  },
-                },
-                {
-                  user: {
-                    email: { contains: filter.search, mode: 'insensitive' },
-                  },
-                },
-              ],
-            },
-          }
-        : {}),
-    };
+    const { scope, userId, active, search } = filter;
+    const matching = models()
+      .AdminAccessGrant.with(optionalFilters({ scope, userId }))
+      .with(
+        (rows) =>
+          active !== undefined &&
+          rows.where((grant) =>
+            active
+              ? and(grant.endedAt.isNull(), grant.expiresAt.gt(now))
+              : or(grant.endedAt.isNotNull(), grant.expiresAt.lte(now)),
+          ),
+      )
+      .with(
+        (rows) =>
+          search &&
+          rows.where((grant) =>
+            or(
+              grant.reason.ilike(containing(search)),
+              grant.user.some((user) =>
+                or(
+                  user.name.ilike(containing(search)),
+                  user.email.ilike(containing(search)),
+                ),
+              ),
+            ),
+          ),
+      );
+    const after = options.cursor
+      ? await models().AdminAccessGrant.first({ id: options.cursor })
+      : undefined;
 
-    const items = await this.prisma.adminAccessGrant.findMany({
-      where,
-      take: limit + 1,
-      ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      include: { user: { select: { id: true, name: true, email: true } } },
-    });
+    const items =
+      after === null
+        ? []
+        : await matching
+            .include('user', (user) => user.select('id', 'name', 'email'))
+            .orderBy([
+              (grant) => grant.createdAt.desc(),
+              (grant) => grant.id.desc(),
+            ])
+            .with(
+              (rows) =>
+                after &&
+                rows.cursor({ createdAt: after.createdAt, id: after.id }),
+            )
+            .limit(limit + 1)
+            .all();
 
     const hasMore = items.length > limit;
     const page = hasMore ? items.slice(0, limit) : items;
     const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
     const total = options.cursor
       ? undefined
-      : await this.prisma.adminAccessGrant.count({ where });
+      : (await matching.aggregate((rows) => ({ count: rows.count() }))).count;
     const names = await this.getSubjectNames(page);
-    const grants = page.map((grant) => ({
-      ...grant,
-      subjectName: names.get(grant.scopeId) ?? null,
-    }));
+    const grants = page.flatMap(({ user, ...grant }) =>
+      // Always there: a grant goes with its user.
+      user
+        ? [{ ...grant, user, subjectName: names.get(grant.scopeId) ?? null }]
+        : [],
+    );
 
     return { grants, nextCursor, limit, total };
   }
@@ -151,34 +158,35 @@ export class AdminAccessService extends BaseService {
    * or the organization's admins — never the administrator who took it.
    */
   async getNotificationRecipients(grant: AdminAccessGrant) {
-    const now = new Date();
-    const responsible: Prisma.UserWhereInput =
-      grant.scope === 'event'
-        ? {
-            eventRoles: {
-              some: {
-                eventId: grant.scopeId,
-                role: 'DIRECTOR',
-                OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-              },
-            },
-          }
-        : grant.scope === 'newsletter'
-          ? {
-              newsletterManagers: {
-                some: { newsletterId: grant.scopeId, role: 'OWNER' },
-              },
-            }
-          : {
-              organizationMembers: {
-                some: { organizationId: grant.scopeId, role: 'ADMIN' },
-              },
-            };
+    const { scope, scopeId } = grant;
 
-    return this.prisma.user.findMany({
-      where: { ...responsible, locked: false, id: { not: grant.userId } },
-      select: { name: true, email: true, locale: true },
-    });
+    return models()
+      .User.select('name', 'email', 'locale')
+      .where({ locked: false })
+      .where((user) => user.id.neq(grant.userId))
+      .where((user) =>
+        scope === 'event'
+          ? user.eventRoles.some((manager) =>
+              and(
+                manager.eventId.eq(scopeId),
+                manager.role.eq('DIRECTOR'),
+                or(
+                  manager.expiresAt.isNull(),
+                  manager.expiresAt.gt(new Date()),
+                ),
+              ),
+            )
+          : scope === 'newsletter'
+            ? user.newsletterManagers.some({
+                newsletterId: scopeId,
+                role: 'OWNER',
+              })
+            : user.organizationMembers.some({
+                organizationId: scopeId,
+                role: 'ADMIN',
+              }),
+      )
+      .all();
   }
 
   /** The subject's name, as the grant notification shows it. */
@@ -194,10 +202,11 @@ export class AdminAccessService extends BaseService {
     eventId: string,
     ids: string[],
   ): Promise<Map<string, string>> {
-    const grants = await this.prisma.adminAccessGrant.findMany({
-      where: { id: { in: ids }, scope: 'event', scopeId: eventId },
-      select: { id: true, reason: true },
-    });
+    const grants = await models()
+      .AdminAccessGrant.select('id', 'reason')
+      .where({ scope: 'event', scopeId: eventId })
+      .where((grant) => grant.id.in(ids))
+      .all();
 
     return new Map(grants.map((grant) => [grant.id, grant.reason]));
   }
@@ -205,18 +214,21 @@ export class AdminAccessService extends BaseService {
   private async getSubjectNames(
     grants: AdminAccessGrant[],
   ): Promise<Map<string, Translatable>> {
-    const ids = (scope: PermissionScope) => ({
-      where: {
-        id: {
-          in: grants.filter((g) => g.scope === scope).map((g) => g.scopeId),
-        },
-      },
-      select: { id: true, name: true },
-    });
+    const ids = (scope: PermissionScope) =>
+      grants.filter((g) => g.scope === scope).map((g) => g.scopeId);
     const [events, newsletters, organizations] = await Promise.all([
-      this.prisma.event.findMany(ids('event')),
-      this.prisma.newsletter.findMany(ids('newsletter')),
-      this.prisma.organization.findMany(ids('organization')),
+      models()
+        .Event.select('id', 'name')
+        .where((event) => event.id.in(ids('event')))
+        .all(),
+      models()
+        .Newsletter.select('id', 'name')
+        .where((newsletter) => newsletter.id.in(ids('newsletter')))
+        .all(),
+      models()
+        .Organization.select('id', 'name')
+        .where((organization) => organization.id.in(ids('organization')))
+        .all(),
     ]);
 
     // Only an event's name is translatable; the others are a single text.
@@ -234,15 +246,15 @@ export class AdminAccessService extends BaseService {
     scope: PermissionScope,
     scopeId: string,
   ): Promise<void> {
-    const where = { where: { id: scopeId } };
-    const count =
+    const id = scopeId;
+    const subject =
       scope === 'event'
-        ? await this.prisma.event.count(where)
+        ? await models().Event.select('id').where({ id }).first()
         : scope === 'newsletter'
-          ? await this.prisma.newsletter.count(where)
-          : await this.prisma.organization.count(where);
+          ? await models().Newsletter.select('id').where({ id }).first()
+          : await models().Organization.select('id').where({ id }).first();
 
-    if (count === 0) {
+    if (!subject) {
       throw new ApiError(httpStatus.NOT_FOUND, `No ${scope} with this id`);
     }
   }

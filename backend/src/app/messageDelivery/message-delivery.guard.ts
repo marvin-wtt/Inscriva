@@ -24,7 +24,7 @@ export const messageDeliveryFileGuard = async (
   const delivery = await messageService.getDeliveryWithEventById(
     file.messageDeliveryId,
   );
-  if (!delivery) {
+  if (!delivery?.registration) {
     throw new ApiError(
       httpStatus.INTERNAL_SERVER_ERROR,
       'Message delivery related to file not found',

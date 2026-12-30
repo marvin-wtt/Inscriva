@@ -1,7 +1,28 @@
-import { Prisma } from '#generated/prisma/client.js';
+import type { Registration } from '#app/registration/registration.types';
 import type { EventDataTag } from '@inscriva/common/form';
 import { normalizeLanguageSkills } from '@inscriva/common/domain/registration';
+import { toDateString } from '#utils/date';
 import type { RegistrationForm } from '#app/registration/registration.form';
+
+/** What a registration's answers fill, apart from the answers themselves. */
+type RegistrationColumns = Partial<
+  Pick<
+    Registration,
+    | 'firstName'
+    | 'lastName'
+    | 'street'
+    | 'city'
+    | 'zipCode'
+    | 'country'
+    | 'dateOfBirth'
+    | 'emails'
+    | 'phoneNumbers'
+    | 'role'
+    | 'gender'
+    | 'languageSkills'
+    | 'newsletterConsent'
+  >
+>;
 
 /** The answers of a form's tagged questions, by `eventDataType`. */
 type TaggedAnswers = Partial<Record<EventDataTag, unknown[]>>;
@@ -50,13 +71,13 @@ function addressField(
   return isText(value) ? value : null;
 }
 
-/** An ISO timestamp, or null for an answer that is no date. */
+/** As `YYYY-MM-DD`, or null for an answer that is no date. */
 function date(answers: TaggedAnswers, tag: EventDataTag): string | null {
   const value = first(answers, tag);
   const parsed = value !== null ? new Date(value) : null;
 
   return parsed && !Number.isNaN(parsed.getTime())
-    ? parsed.toISOString()
+    ? toDateString(parsed)
     : null;
 }
 
@@ -69,7 +90,7 @@ function date(answers: TaggedAnswers, tag: EventDataTag): string | null {
  */
 export function computedRegistrationData(
   answers: TaggedAnswers,
-): Partial<Prisma.RegistrationCreateInput> {
+): RegistrationColumns {
   return {
     firstName: first(answers, 'first_name'),
     lastName: first(answers, 'last_name'),
@@ -83,9 +104,9 @@ export function computedRegistrationData(
     // An empty answer is no role: the registration is a participant's.
     role: all(answers, 'role')[0] ?? null,
     gender: first(answers, 'gender'),
-    // The first answer, like an address; Prisma takes `DbNull` for no JSON.
+    // The first answer, like an address.
     languageSkills:
-      normalizeLanguageSkills(answers.language_skills?.[0]) ?? Prisma.DbNull,
+      normalizeLanguageSkills(answers.language_skills?.[0]) ?? null,
   };
 }
 
@@ -96,7 +117,7 @@ export function computedRegistrationData(
  */
 export function registrationColumns(
   form: RegistrationForm,
-): Partial<Prisma.RegistrationCreateInput> {
+): RegistrationColumns {
   return {
     ...computedRegistrationData(form.extractEventData()),
     ...form.consentColumns(),

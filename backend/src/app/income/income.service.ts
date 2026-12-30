@@ -1,5 +1,7 @@
-import type { File, Income, Prisma } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import type { File, Income } from '#generated/prisma/client';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import { AuditService } from '#app/audit/audit.service';
 import { FileService } from '#app/file/file.service';
@@ -26,13 +28,13 @@ export interface IncomeWriteData {
   fileIds?: string[] | undefined;
 }
 
-const include = {
-  finance: { select: { incomeNumberPrefix: true } },
-  files: { orderBy: { id: 'asc' } },
-} as const satisfies Prisma.IncomeInclude;
+const incomes = () =>
+  models()
+    .Income.include('finance')
+    .include('files', (files) => files.orderBy((file) => file.id.asc()));
 
 @injectable()
-export class IncomeService extends BaseService {
+export class IncomeService {
   constructor(
     @inject(AuditService) private readonly audit: AuditService,
     @inject(FileService) private readonly fileService: FileService,
@@ -40,25 +42,22 @@ export class IncomeService extends BaseService {
     private readonly categoryService: FinanceCategoryService,
     @inject(FinanceFundService)
     private readonly fundService: FinanceFundService,
-  ) {
-    super();
-  }
+  ) {}
 
   async getIncomeById(eventId: string, id: string) {
-    return this.prisma.income.findFirst({ where: { id, eventId }, include });
+    return incomes().where({ id, eventId }).first();
   }
 
   /** Not scoped to an event: for the file guard, which starts from a file. */
   async findIncome(id: string) {
-    return this.prisma.income.findUnique({ where: { id }, include });
+    return incomes().where({ id }).first();
   }
 
   async queryIncomes(eventId: string) {
-    return this.prisma.income.findMany({
-      where: { eventId },
-      include,
-      orderBy: { number: 'asc' },
-    });
+    return incomes()
+      .where({ eventId })
+      .orderBy((income) => income.number.asc())
+      .all();
   }
 
   async createIncome(
@@ -67,7 +66,7 @@ export class IncomeService extends BaseService {
     createdByUserId: string,
     sessionId: string,
   ) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       if (data.categoryId) {
         await this.categoryService.assertAssignable(
           eventId,
@@ -77,27 +76,28 @@ export class IncomeService extends BaseService {
       }
 
       const fundId = await this.fundService.resolveFund(eventId, data.fundId);
-      const number = await nextFinanceNumber(tx, eventId, 'income');
+      const number = await nextFinanceNumber(eventId, 'income');
 
-      const income = await tx.income.create({
-        data: {
-          eventId,
-          number,
-          amount: data.amount,
-          originalAmount: data.originalAmount ?? null,
-          originalCurrency: data.originalCurrency ?? null,
-          receivedOn: data.receivedOn ?? null,
-          description: data.description,
-          payerName: data.payerName ?? null,
-          categoryId: data.categoryId ?? null,
-          fundId,
-          createdByUserId,
-          files: data.fileIds?.length
-            ? this.fileService.getFileConnectInput(data.fileIds, sessionId)
-            : undefined,
-        },
-        include,
+      const { id } = await models().Income.create({
+        eventId,
+        number,
+        amount: data.amount,
+        originalAmount: data.originalAmount ?? null,
+        originalCurrency: data.originalCurrency ?? null,
+        receivedOn: data.receivedOn ?? null,
+        description: data.description,
+        payerName: data.payerName ?? null,
+        categoryId: data.categoryId ?? null,
+        fundId,
+        createdByUserId,
       });
+      await this.fileService.assignUploads(
+        'incomeId',
+        id,
+        data.fileIds ?? [],
+        sessionId,
+      );
+      const income = found(await incomes().where({ id }).first());
 
       await this.audit.created(incomeAuditPolicy, income);
 
@@ -110,7 +110,7 @@ export class IncomeService extends BaseService {
     data: IncomeWriteData,
     sessionId: string,
   ) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       if (data.categoryId && data.categoryId !== income.categoryId) {
         await this.categoryService.assertAssignable(
           income.eventId,
@@ -122,19 +122,17 @@ export class IncomeService extends BaseService {
         await this.fundService.assertAssignable(income.eventId, data.fundId);
       }
 
-      const files = data.fileIds
-        ? await this.fileService.syncFilesForOwner(
-            tx,
-            'incomeId',
-            income.id,
-            data.fileIds,
-            sessionId,
-          )
-        : undefined;
+      if (data.fileIds) {
+        await this.fileService.syncUploads(
+          'incomeId',
+          income.id,
+          data.fileIds,
+          sessionId,
+        );
+      }
 
-      const after = await tx.income.update({
-        where: { id: income.id },
-        data: {
+      const after = found(
+        await incomes().where({ id: income.id }).updateFirst({
           amount: data.amount,
           originalAmount: data.originalAmount,
           originalCurrency: data.originalCurrency,
@@ -143,10 +141,8 @@ export class IncomeService extends BaseService {
           payerName: data.payerName,
           categoryId: data.categoryId,
           fundId: data.fundId,
-          files,
-        },
-        include,
-      });
+        }),
+      );
 
       await this.audit.updated(incomeAuditPolicy, income, after);
 
@@ -166,26 +162,25 @@ export class IncomeService extends BaseService {
     const year = now.getUTCFullYear() - years;
     const cutoff = `${year.toString()}-01-01`;
 
-    const { count } = await this.prisma.income.updateMany({
-      where: {
-        payerName: { not: null },
-        OR: [
-          { receivedOn: { lt: cutoff } },
-          {
-            receivedOn: null,
-            createdAt: { lt: new Date(`${cutoff}T00:00:00Z`) },
-          },
-        ],
-      },
-      data: { payerName: null },
-    });
-
-    return count;
+    return models()
+      .Income.where((income) =>
+        and(
+          income.payerName.isNotNull(),
+          or(
+            income.receivedOn.lt(cutoff),
+            and(
+              income.receivedOn.isNull(),
+              income.createdAt.lt(new Date(`${cutoff}T00:00:00Z`)),
+            ),
+          ),
+        ),
+      )
+      .updateAndCount({ payerName: null });
   }
 
   async deleteIncome(income: IncomeView) {
-    await this.transaction(async (tx) => {
-      await tx.income.delete({ where: { id: income.id } });
+    await ormTransaction(async () => {
+      found(await models().Income.where({ id: income.id }).deleteFirst());
       await this.audit.deleted(incomeAuditPolicy, income);
     });
   }

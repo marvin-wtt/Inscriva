@@ -1,4 +1,4 @@
-import type { UserPasskey } from '#generated/prisma/client.js';
+import type { Passkey as StoredPasskey } from './passkey.types.js';
 import type { Passkey, PasskeyCeremonyJSON } from '@inscriva/common/entities';
 import type {
   PublicKeyCredentialCreationOptionsJSON,
@@ -6,7 +6,7 @@ import type {
 } from '@simplewebauthn/server';
 import { JsonResource } from '#core/resource/JsonResource';
 
-export class PasskeyResource extends JsonResource<UserPasskey, Passkey> {
+export class PasskeyResource extends JsonResource<StoredPasskey, Passkey> {
   transform(): Passkey {
     return {
       id: this.data.id,

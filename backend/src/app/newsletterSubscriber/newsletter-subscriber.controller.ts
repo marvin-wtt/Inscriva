@@ -18,7 +18,7 @@ import type {
   NewsletterConfirmation,
   NewsletterSignupInfo,
 } from '@inscriva/common/entities';
-import { Prisma } from '#generated/prisma/client';
+import { isUniqueViolation } from '#core/database/errors';
 
 @injectable()
 export class NewsletterSubscriberController extends BaseController {
@@ -256,10 +256,7 @@ export class NewsletterSubscriberController extends BaseController {
         data,
       );
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
+      if (isUniqueViolation(error)) {
         return null;
       }
       throw error;
@@ -269,14 +266,14 @@ export class NewsletterSubscriberController extends BaseController {
   private async findByConfirmationTokenOrFail(token: string) {
     const subscriber =
       await this.subscriberService.getSubscriberByConfirmationToken(token);
-    if (!subscriber) {
+    if (!subscriber?.newsletter) {
       throw new ApiError(
         httpStatus.NOT_FOUND,
         'Invalid or expired confirmation link.',
       );
     }
 
-    return subscriber;
+    return { ...subscriber, newsletter: subscriber.newsletter };
   }
 
   private async sendConfirmation(

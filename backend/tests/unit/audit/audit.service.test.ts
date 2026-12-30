@@ -1,10 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockDeep, type DeepMockProxy } from 'vitest-mock-extended';
-import type { AuditLog, PrismaClient } from '#generated/prisma/client.js';
+import type { AuditLog } from '#generated/prisma/client.js';
 import type { AuditDetails } from '@inscriva/common/entities';
 import { AuditService } from '#app/audit/audit.service';
 import type { AuditChangePolicy, AuditSubject } from '#app/audit/audit.policy';
+import { modelMock } from '../utils/orm-mock.js';
 import { runWithRequestContext } from '#core/context/requestContext';
+
+const AuditLogs = modelMock();
+vi.mock('#core/database/orm.client', () => ({
+  models: () => ({ AuditLog: AuditLogs }),
+}));
+
+const service = new AuditService();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  AuditLogs.first.mockResolvedValue(null);
+});
 
 const WINDOW_MS = 5 * 60 * 1000;
 
@@ -38,14 +50,6 @@ function asUser<T>(userId: string | undefined, fn: () => Promise<T>) {
 }
 
 describe('AuditService.updated', () => {
-  let prisma: DeepMockProxy<PrismaClient>;
-  let service: AuditService;
-
-  beforeEach(() => {
-    prisma = mockDeep<PrismaClient>();
-    service = new AuditService(prisma);
-  });
-
   const change = (details: AuditDetails, coalesce = true) =>
     service.updated(
       policy(details),
@@ -57,82 +61,72 @@ describe('AuditService.updated', () => {
   it('skips an edit that changed nothing', async () => {
     await asUser('user-1', () => change({}));
 
-    expect(prisma.auditLog.create).not.toHaveBeenCalled();
-    expect(prisma.auditLog.update).not.toHaveBeenCalled();
+    expect(AuditLogs.create).not.toHaveBeenCalled();
+    expect(AuditLogs.updateAndCount).not.toHaveBeenCalled();
   });
 
   it("merges into the same actor's recent entry", async () => {
-    prisma.auditLog.findFirst.mockResolvedValue(latestEntry());
+    AuditLogs.first.mockResolvedValue(latestEntry());
 
     await asUser('user-1', () => change({ changedFields: ['location'] }));
 
-    expect(prisma.auditLog.create).not.toHaveBeenCalled();
-    expect(prisma.auditLog.update).toHaveBeenCalledWith({
-      where: { id: 'log-1' },
-      data: { details: { changedFields: ['location', 'name'] } },
+    expect(AuditLogs.create).not.toHaveBeenCalled();
+    expect(AuditLogs.updateAndCount).toHaveBeenCalledWith({
+      details: { changedFields: ['location', 'name'] },
     });
+    expect(AuditLogs.where).toHaveBeenLastCalledWith({ id: 'log-1' });
   });
 
   it("starts a new entry after another actor's edit", async () => {
-    prisma.auditLog.findFirst.mockResolvedValue(
-      latestEntry({ actorId: 'user-2' }),
-    );
+    AuditLogs.first.mockResolvedValue(latestEntry({ actorId: 'user-2' }));
 
     await asUser('user-1', () => change({ changedFields: ['location'] }));
 
-    expect(prisma.auditLog.update).not.toHaveBeenCalled();
-    expect(prisma.auditLog.create).toHaveBeenCalledOnce();
+    expect(AuditLogs.updateAndCount).not.toHaveBeenCalled();
+    expect(AuditLogs.create).toHaveBeenCalledOnce();
   });
 
   it('starts a new entry once the window has passed', async () => {
-    prisma.auditLog.findFirst.mockResolvedValue(
+    AuditLogs.first.mockResolvedValue(
       latestEntry({ createdAt: new Date(Date.now() - WINDOW_MS - 1000) }),
     );
 
     await asUser('user-1', () => change({ changedFields: ['location'] }));
 
-    expect(prisma.auditLog.update).not.toHaveBeenCalled();
-    expect(prisma.auditLog.create).toHaveBeenCalledOnce();
+    expect(AuditLogs.updateAndCount).not.toHaveBeenCalled();
+    expect(AuditLogs.create).toHaveBeenCalledOnce();
   });
 
   it('never merges system edits', async () => {
     await asUser(undefined, () => change({ changedFields: ['location'] }));
 
-    expect(prisma.auditLog.findFirst).not.toHaveBeenCalled();
-    expect(prisma.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ actorId: null }),
-    });
+    expect(AuditLogs.first).not.toHaveBeenCalled();
+    expect(AuditLogs.create).toHaveBeenCalledWith(
+      expect.objectContaining({ actorId: null }),
+    );
   });
 
   it('only merges when asked to', async () => {
-    prisma.auditLog.findFirst.mockResolvedValue(latestEntry());
+    AuditLogs.first.mockResolvedValue(latestEntry());
 
     await asUser('user-1', () =>
       change({ changedFields: ['location'] }, false),
     );
 
-    expect(prisma.auditLog.findFirst).not.toHaveBeenCalled();
-    expect(prisma.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ actorId: 'user-1' }),
-    });
+    expect(AuditLogs.first).not.toHaveBeenCalled();
+    expect(AuditLogs.create).toHaveBeenCalledWith(
+      expect.objectContaining({ actorId: 'user-1' }),
+    );
   });
 });
 
 describe('AuditService.recordFor', () => {
-  let prisma: DeepMockProxy<PrismaClient>;
-  let service: AuditService;
-
   const subject = (
     identity?: AuditSubject<{ id: string }>['identity'],
   ): AuditSubject<{ id: string }> => ({
     entityType: 'registration',
     locate: (entity) => ({ entityId: entity.id, eventId: 'event-1' }),
     identity,
-  });
-
-  beforeEach(() => {
-    prisma = mockDeep<PrismaClient>();
-    service = new AuditService(prisma);
   });
 
   it('files the entry where the subject locates it, with its identity', async () => {
@@ -144,15 +138,13 @@ describe('AuditService.recordFor', () => {
       ),
     );
 
-    expect(prisma.auditLog.create).toHaveBeenCalledWith({
-      data: {
-        action: 'deleted',
-        entityType: 'registration',
-        entityId: 'reg-1',
-        eventId: 'event-1',
-        actorId: 'user-1',
-        details: { context: { status: 'PENDING' }, reason: 'duplicate' },
-      },
+    expect(AuditLogs.create).toHaveBeenCalledWith({
+      action: 'deleted',
+      entityType: 'registration',
+      entityId: 'reg-1',
+      eventId: 'event-1',
+      actorId: 'user-1',
+      details: { context: { status: 'PENDING' }, reason: 'duplicate' },
     });
   });
 
