@@ -594,19 +594,13 @@ function matchesFilter(filter: EventQueryArgs): EventFilter {
     }
     if (name.length >= MIN_NAME_FILTER_LENGTH) {
       const pattern = containing(name);
-      // In any locale. A name is a plain JSON string or a locale map;
-      // jsonb_each_text rejects scalars, and only CASE guarantees it is not
-      // reached for them.
+      // In any locale.
       conditions.push(
-        fns.raw`CASE jsonb_typeof(${event.name})
-          WHEN 'object' THEN EXISTS (
-            SELECT 1
-            FROM jsonb_each_text(${event.name}) AS translation
-            WHERE translation.value ILIKE ${pattern}
-          )
-          WHEN 'string' THEN ${event.name} #>> '{}' ILIKE ${pattern}
-          ELSE FALSE
-        END`.returns('pg/bool@1'),
+        fns.raw`EXISTS (
+          SELECT 1
+          FROM jsonb_each_text(${event.name}) AS translation
+          WHERE translation.value ILIKE ${pattern}
+        )`.returns('pg/bool@1'),
       );
     }
 
