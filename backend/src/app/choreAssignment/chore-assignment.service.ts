@@ -21,7 +21,7 @@ import type {
   ChoreSeriesPlanResult,
 } from '@inscriva/common/entities';
 import { and, optionalFilters } from '@prisma/orm-postgres/orm-client';
-import type { ChoreSlot } from '#generated/prisma/client.js';
+import type { ChoreSlot } from '#core/database/models';
 import {
   buildLedger,
   eligibleFor,

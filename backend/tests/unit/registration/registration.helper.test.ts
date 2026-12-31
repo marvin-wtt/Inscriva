@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { modelMock } from '../utils/orm-mock.js';
-import type { File } from '#generated/prisma/client';
+import type { File } from '#core/database/models';
 import { fileSlotPath } from '@inscriva/common/form';
 
 const files = modelMock();

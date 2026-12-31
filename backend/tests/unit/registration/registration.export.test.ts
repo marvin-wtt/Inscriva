@@ -13,7 +13,7 @@ import type {
   MessageDelivery,
   Payment,
   PaymentRequest,
-} from '#generated/prisma/client';
+} from '#core/database/models';
 
 beforeAll(async () => {
   await initI18n();

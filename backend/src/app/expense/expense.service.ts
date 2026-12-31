@@ -1,4 +1,4 @@
-import type { Expense, File } from '#generated/prisma/client';
+import type { Expense, File } from '#core/database/models';
 import { found } from '#core/database/found';
 import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';

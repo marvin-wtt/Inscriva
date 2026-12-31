@@ -3,7 +3,7 @@ import type {
   File,
   Message,
   MessageTemplate,
-} from '#generated/prisma/client.js';
+} from '#core/database/models';
 import { MessageTemplateService } from '#app/messageTemplate/message-template.service';
 import logger from '#core/logger';
 import { resolve } from '#core/ioc/container';

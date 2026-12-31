@@ -11,7 +11,7 @@ import { RESOURCE_VIEW_PERMISSION } from '@inscriva/common/realtime';
 import { inject, injectable } from 'inversify';
 import { OrganizationMemberService } from '#app/organizationMember/organization-member.service';
 import { AuditService } from '#app/audit/audit.service';
-import type { EventManager } from '#generated/prisma/client';
+import type { EventManager } from '#core/database/models';
 import type { ManagerWithRelationships } from '#app/eventManager/event-manager.resource';
 import type { VerifiedAccount } from '#app/user/account.lifecycle';
 import {

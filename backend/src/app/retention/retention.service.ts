@@ -10,7 +10,7 @@ import { InternalFieldDefinitions } from '#app/internalField/internal-field.defi
 import { eventRegistrationStatus } from '#app/event/event.util';
 import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
 import type { EventWithFreePlaces } from '#app/event/event.types';
-import type { Event, EventRetentionState } from '#generated/prisma/client.js';
+import type { Event, EventRetentionState } from '#core/database/models';
 import { getRequestContext } from '#core/context/requestContext';
 import { batchesById } from '#core/database/batches';
 import {

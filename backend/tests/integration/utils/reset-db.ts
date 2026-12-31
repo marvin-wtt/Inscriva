@@ -1,4 +1,1 @@
-import prisma from './prisma.js';
-import { truncateTables } from '../../../database/scripts/truncate.js';
-
-export default () => truncateTables(prisma);
+export { truncateTables as default } from '../../../database/scripts/truncate.js';

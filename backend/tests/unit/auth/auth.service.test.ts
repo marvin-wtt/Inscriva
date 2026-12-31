@@ -9,7 +9,7 @@ import { TokenService } from '#app/token/token.service';
 import { PasskeyService } from '#app/passkey/passkey.service';
 import { SessionService } from '#app/session/session.service';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
-import type { User } from '#generated/prisma/client.js';
+import type { User } from '#core/database/models';
 
 const buildUser = (overrides: Partial<User> = {}): User =>
   ({

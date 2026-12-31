@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
 import { mock } from 'vitest-mock-extended';
 import httpStatus from 'http-status';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 import { RegistrationService } from '#app/registration/registration.service';
 import { RealtimeService } from '#core/realtime/RealtimeService';
 import { FileService } from '#app/file/file.service';

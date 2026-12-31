@@ -5,7 +5,7 @@ import type {
   OrganizationMember,
   OrganizationVerificationStatus,
   User,
-} from '#generated/prisma/client.js';
+} from '#core/database/models';
 
 interface ProfileOrganizationMembership extends OrganizationMember {
   organization: {

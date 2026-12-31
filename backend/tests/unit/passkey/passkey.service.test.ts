@@ -8,7 +8,7 @@ import type {
   VerifiedAuthenticationResponse,
   VerifiedRegistrationResponse,
 } from '@simplewebauthn/server';
-import type { User, UserPasskey } from '#generated/prisma/client.js';
+import type { User, UserPasskey } from '#core/database/models';
 import type { AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import { createHash } from 'node:crypto';

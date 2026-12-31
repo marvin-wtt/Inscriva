@@ -4,7 +4,7 @@ import {
   composeDetails,
 } from '#app/audit/audit.diff';
 import type { AuditChangePolicy } from '#app/audit/audit.policy';
-import type { EventManager, EventInvitation } from '#generated/prisma/client';
+import type { EventManager, EventInvitation } from '#core/database/models';
 import type { AuditDetails } from '@inscriva/common/entities';
 import { maskEmail } from '#utils/maskEmail';
 

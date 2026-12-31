@@ -197,7 +197,6 @@ export class FinancePartyService {
    * one name throughout, so a rename in between doesn't split the person
    * (or make their statements look outdated).
    */
-  // Part of the account's deletion, which still runs on Prisma 7.
   async keepAccountName(account: { id: string; name: string }) {
     await ormTransaction(async () => {
       await models()

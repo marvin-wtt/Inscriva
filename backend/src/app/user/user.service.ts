@@ -1,4 +1,4 @@
-import type { User } from '#generated/prisma/client.js';
+import type { User } from '#core/database/models';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
 import { encryptPassword } from '#core/encryption';

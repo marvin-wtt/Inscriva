@@ -1,7 +1,7 @@
 import httpStatus from 'http-status';
 import { inject, injectable } from 'inversify';
 import { and } from '@prisma/orm-postgres/orm-client';
-import type { Payment, PaymentRefund } from '#generated/prisma/client';
+import type { Payment, PaymentRefund } from '#core/database/models';
 import { found } from '#core/database/found';
 import { models, ormTransaction } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';

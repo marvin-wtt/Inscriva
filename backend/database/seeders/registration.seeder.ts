@@ -1,9 +1,8 @@
 import { RegistrationFactory } from '../factories';
-import type { Event, Prisma } from '#generated/prisma/client.js';
+import { type Event, Prisma } from '#generated/prisma/client.js';
 import { faker } from '@faker-js/faker/locale/en';
 import moment from 'moment';
 import { RegistrationForm } from '#app/registration/registration.form.js';
-import { dbNullable } from '#core/database/json.js';
 import { registrationColumns } from '#app/registration/registration.columns.js';
 import { localeForCountry } from '@inscriva/common/locales';
 import { computeAmountDue } from '@inscriva/common/domain/payment';
@@ -219,11 +218,10 @@ export class RegistrationSeeder {
 
     return {
       ...columns,
-      // As Prisma 7 takes them, until the seeders are ported.
       dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
-      emails: dbNullable(emails),
-      phoneNumbers: dbNullable(phoneNumbers),
-      languageSkills: dbNullable(languageSkills),
+      emails: emails ?? Prisma.DbNull,
+      phoneNumbers: phoneNumbers ?? Prisma.DbNull,
+      languageSkills: languageSkills ?? Prisma.DbNull,
       group,
       // As the API stores it on submission: what the form showed.
       quotedAmount: computeAmountDue(this.event, form.paymentAmounts(), group),

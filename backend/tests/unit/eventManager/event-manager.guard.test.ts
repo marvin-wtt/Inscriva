@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request } from 'express';
 import { mock } from 'vitest-mock-extended';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 import * as container from '#core/ioc/container';
 import * as adminAccess from '#core/permission/admin-access';
 import { EventManagerService } from '#app/eventManager/event-manager.service';

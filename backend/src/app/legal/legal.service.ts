@@ -3,7 +3,7 @@ import { injectable } from 'inversify';
 import httpStatus from 'http-status';
 import { models } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
-import type { LegalDocumentVersion } from '#generated/prisma/client.js';
+import type { LegalDocumentVersion } from '#core/database/models';
 import {
   LEGAL_AGREEMENT_TYPES,
   LEGAL_DOCUMENT_TYPES,

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mock, mockReset } from 'vitest-mock-extended';
 import { modelMock } from '../utils/orm-mock.js';
-import type { InternalField } from '#generated/prisma/client.js';
+import type { InternalField } from '#core/database/models';
 import type { AuditService } from '#app/audit/audit.service';
 import type { RegistrationService } from '#app/registration/registration.service';
 import type { TableTemplateService } from '#app/tableTemplate/table-template.service';

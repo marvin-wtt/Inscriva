@@ -1,4 +1,4 @@
-import type { User } from '#generated/prisma/client.js';
+import type { User } from '#core/database/models';
 import { injectable } from 'inversify';
 import type { AccountDeletionBlocker } from '@inscriva/common/entities';
 

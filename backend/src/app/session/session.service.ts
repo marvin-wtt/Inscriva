@@ -1,5 +1,5 @@
 import { and, or } from '@prisma/orm-postgres/orm-client';
-import type { Session, User } from '#generated/prisma/client.js';
+import type { Session, User } from '#core/database/models';
 import { type AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';

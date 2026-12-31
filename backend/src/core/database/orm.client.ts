@@ -8,8 +8,8 @@ import type {
   ModelAccessor,
   ModelCallbackTools,
 } from '@prisma/orm-postgres/orm-client';
-import type { Contract } from '#generated/prisma8/contract';
-import contractJson from '#generated/prisma8/contract.json' with { type: 'json' };
+import type { Contract } from '#generated/database/contract';
+import contractJson from '#generated/database/contract.json' with { type: 'json' };
 import { typedJsonRuntime } from '#core/database/typed-json';
 import { retryConflicts } from '#core/database/transaction';
 import { recordQuery } from '#core/database/query-log';

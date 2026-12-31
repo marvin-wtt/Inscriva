@@ -2,8 +2,8 @@ import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { notRetentionPurged } from '#app/event/event.util';
 import { or } from '@prisma/orm-postgres/orm-client';
-import type { File, InternalField } from '#generated/prisma/client.js';
-import type { Registration } from '#app/registration/registration.types';
+import type { File, InternalField } from '#core/database/models';
+import type { Registration } from '#core/database/models';
 import type { RegistrationWithBed } from '#app/registration/registration.resource';
 import type {
   EventForRegistration,

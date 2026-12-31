@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Event } from '#generated/prisma/client';
+import type { Event } from '#core/database/models';
 import { formFileSlots } from '@inscriva/common/form';
 import { isSameSlot, type SlotFile } from '#app/file/file.utils';
 

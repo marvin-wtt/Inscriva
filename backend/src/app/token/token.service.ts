@@ -2,7 +2,7 @@ import moment, { type Moment } from 'moment';
 import httpStatus from 'http-status';
 import type { AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
-import { type Token, TokenType, type User } from '#generated/prisma/client.js';
+import { type Token, TokenType, type User } from '#core/database/models';
 import { found } from '#core/database/found';
 import { models } from '#core/database/orm.client';
 import { injectable } from 'inversify';

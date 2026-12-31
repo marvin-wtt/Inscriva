@@ -30,7 +30,7 @@ async function waitForRunningJobs(timeoutMs = 15_000): Promise<void> {
 /** Resets the database to the e2e fixture state. */
 export async function seedE2e(): Promise<void> {
   await waitForRunningJobs();
-  await truncateTables(prisma);
+  await truncateTables();
   await seedE2eUsers();
   await seedE2eOrganizations();
   await seedE2eLegalAgreements();

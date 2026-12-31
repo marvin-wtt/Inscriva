@@ -1,16 +1,16 @@
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '#generated/prisma/client.js';
-import { createPgAdapter } from '#core/database/database.adapter';
 import dotenv from 'dotenv';
 
 dotenv.config({ quiet: true });
 
-/**
- * Plain Prisma client shared by the database/ tooling (factories, seeders and
- * scripts). Unlike `#core/database`, it deliberately
- * omits the soft-delete extension so these tools operate on raw rows.
- */
+/** Prisma client shared by the factories, seeders, scripts and tests. */
 const prisma = new PrismaClient({
-  adapter: createPgAdapter(process.env.DATABASE_URL ?? ''),
+  adapter: new PrismaPg({
+    connectionString: process.env.DATABASE_URL ?? '',
+    // The columns hold UTC without a time zone.
+    options: '-c TimeZone=UTC',
+  }),
 });
 
 export default prisma;

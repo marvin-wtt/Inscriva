@@ -4,7 +4,7 @@ import {
   perGroupValue,
   translatable,
 } from '#core/validation/helper';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 import {
   DEFAULT_LOCALE_KEY,
   EVENT_PRESET_NAMES,

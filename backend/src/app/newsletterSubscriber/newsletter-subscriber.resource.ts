@@ -1,4 +1,4 @@
-import type { NewsletterSubscriber } from '#generated/prisma/client';
+import type { NewsletterSubscriber } from '#core/database/models';
 import type { NewsletterSubscriber as NewsletterSubscriberData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 

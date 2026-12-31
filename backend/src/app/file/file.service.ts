@@ -1,4 +1,4 @@
-import type { File } from '#generated/prisma/client.js';
+import type { File } from '#core/database/models';
 import { decodeTime, isValid } from 'ulidx';
 import moment from 'moment';
 import logger from '#core/logger';

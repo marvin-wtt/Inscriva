@@ -1,4 +1,4 @@
-import type { ProgramItem } from '#generated/prisma/client';
+import type { ProgramItem } from '#core/database/models';
 import type { ProgramItem as ProgramItemResourceData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 

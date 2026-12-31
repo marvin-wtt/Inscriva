@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AuditLog } from '#generated/prisma/client.js';
+import type { AuditLog } from '#core/database/models';
 import type { AuditDetails } from '@inscriva/common/entities';
 import { AuditService } from '#app/audit/audit.service';
 import type { AuditChangePolicy, AuditSubject } from '#app/audit/audit.policy';

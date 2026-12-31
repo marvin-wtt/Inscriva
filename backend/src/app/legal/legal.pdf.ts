@@ -2,7 +2,7 @@ import i18n from '#core/i18n/i18n.client';
 import { renderMarkdownPdf } from '#utils/markdownPdf';
 import { translate } from '@inscriva/common/utils';
 import type { AppLocale } from '@inscriva/common/locales';
-import type { LegalDocumentVersion } from '#generated/prisma/client.js';
+import type { LegalDocumentVersion } from '#core/database/models';
 
 /** The version's text in the locale, `null` for an emptied document. */
 export function legalDocumentText(

@@ -1,30 +1,20 @@
 import { pathToFileURL } from 'node:url';
-import type { PrismaClient } from '#generated/prisma/client.js';
-import { isTransactionConflict } from '#core/database/errors';
-import prisma from '../client.js';
+import { config } from 'dotenv';
+import { DatabaseError, Pool } from 'pg';
 
-type RawClient = Pick<PrismaClient, '$queryRaw' | '$executeRawUnsafe'>;
+const DEADLOCK = '40P01';
 
-const tableCache = new WeakMap<RawClient, string>();
+let pool: Pool | undefined;
+let tables: string | undefined;
 
-async function tableList(client: RawClient): Promise<string> {
-  const cached = tableCache.get(client);
-  if (cached !== undefined) return cached;
+async function tableList(client: Pool): Promise<string> {
+  const { rows } = await client.query<{ list: string | null }>(`
+    SELECT string_agg(format('%I.%I', schemaname, tablename), ', ') AS list
+    FROM pg_tables
+    WHERE schemaname = 'public'
+  `);
 
-  const rows = await client.$queryRaw<Array<{ table_name: string }>>`
-    SELECT table_name
-    FROM information_schema.tables
-    WHERE table_schema = 'public'
-      AND table_type = 'BASE TABLE'
-    ORDER BY table_name
-  `;
-
-  const list = rows
-    .map(({ table_name }) => `public."${table_name.replace(/"/g, '""')}"`)
-    .join(', ');
-  tableCache.set(client, list);
-
-  return list;
+  return rows[0]?.list ?? '';
 }
 
 /**
@@ -32,23 +22,26 @@ async function tableList(client: RawClient): Promise<string> {
  * running app can hold the same tables in another order (e.g. a queue poll),
  * so a deadlock is retried rather than failing the reset.
  */
-export async function truncateTables(client: RawClient): Promise<void> {
-  const tables = await tableList(client);
+export async function truncateTables(): Promise<void> {
+  pool ??= new Pool({
+    connectionString: process.env.DATABASE_URL,
+    // Lets a script end without closing the pool.
+    allowExitOnIdle: true,
+  });
+  tables ??= await tableList(pool);
   if (tables === '') return;
 
   for (let attempt = 1; ; attempt++) {
     try {
-      await client.$executeRawUnsafe(`TRUNCATE TABLE ${tables} RESTRICT`);
+      await pool.query(`TRUNCATE TABLE ${tables} RESTRICT`);
       return;
     } catch (error) {
-      if (!isTransactionConflict(error) || attempt >= 5) throw error;
+      const deadlock =
+        error instanceof DatabaseError && error.code === DEADLOCK;
+      if (!deadlock || attempt >= 5) throw error;
       await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
     }
   }
-}
-
-export async function main() {
-  await truncateTables(prisma);
 }
 
 const isMainModule =
@@ -56,13 +49,6 @@ const isMainModule =
   import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isMainModule) {
-  main()
-    .then(async () => {
-      await prisma.$disconnect();
-    })
-    .catch(async (e) => {
-      console.error(e);
-      await prisma.$disconnect();
-      process.exit(1);
-    });
+  config({ quiet: true });
+  await truncateTables();
 }

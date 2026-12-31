@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mock } from 'vitest-mock-extended';
 import { modelMock } from '../utils/orm-mock.js';
 import type { FileService } from '#app/file/file.service';
-import type { Registration } from '#app/registration/registration.types';
+import type { Registration } from '#core/database/models';
 
 const deliveries = modelMock();
 

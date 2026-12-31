@@ -1,5 +1,8 @@
-import { PasskeyChallengeType, type User } from '#generated/prisma/client.js';
-import type { Passkey } from './passkey.types.js';
+import {
+  PasskeyChallengeType,
+  type User,
+  type UserPasskey as Passkey,
+} from '#core/database/models';
 import {
   type AuthenticationResponseJSON,
   generateAuthenticationOptions,

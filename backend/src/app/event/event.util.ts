@@ -11,7 +11,7 @@ import {
 import { eventGroup, eventGroupFields } from '@inscriva/common/domain/event';
 import { groupPrice } from '@inscriva/common/domain/payment';
 import { localeForCountry } from '@inscriva/common/locales';
-import type { Event, Registration } from '#generated/prisma/client';
+import type { Event, Registration } from '#core/database/models';
 import { EVENT_LOGO_SLOT } from '@inscriva/common/form';
 import { generateApiUrl } from '#utils/url';
 

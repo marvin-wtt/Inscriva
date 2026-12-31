@@ -1,4 +1,4 @@
-import type { Organization } from '#generated/prisma/client.js';
+import type { Organization } from '#core/database/models';
 import type {
   Organization as OrganizationData,
   OrganizationDetails as OrganizationDetailsData,

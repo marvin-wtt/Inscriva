@@ -1,5 +1,4 @@
 import type { ErrorRequestHandler } from 'express';
-import { Prisma } from '#generated/prisma/client.js';
 import httpStatus from 'http-status';
 import config from '#config/index';
 import logger from '#core/logger';
@@ -28,12 +27,7 @@ const getCode = (err: unknown): string | undefined =>
 // faulty request. Their details must not leak to the client. A known code counts
 // too unless it names something the request can cause.
 const isInternalPrismaError = (err: unknown): boolean =>
-  err instanceof Prisma.PrismaClientUnknownRequestError ||
-  err instanceof Prisma.PrismaClientValidationError ||
-  err instanceof Prisma.PrismaClientRustPanicError ||
-  err instanceof Prisma.PrismaClientInitializationError ||
-  ((err instanceof Prisma.PrismaClientKnownRequestError || isOrmError(err)) &&
-    !isRejectedByData(err));
+  isOrmError(err) && !isRejectedByData(err);
 
 const toApiError = (err: unknown): ApiError => {
   if (err instanceof ApiError) {
@@ -57,9 +51,7 @@ const toApiError = (err: unknown): ApiError => {
     );
   }
 
-  // `findUniqueOrThrow` and friends throw a known request error (e.g. P2025)
-  // when the request targets a missing record — a client error, not a server
-  // fault. Map it to a client error without exposing the raw Prisma message.
+  // A client error, without exposing the raw database message.
   if (isRejectedByData(err)) {
     return new ApiError(
       httpStatus.BAD_REQUEST,

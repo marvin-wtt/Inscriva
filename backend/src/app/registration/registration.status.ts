@@ -1,7 +1,7 @@
 import type {
   ConfirmationMode,
   RegistrationStatus,
-} from '#generated/prisma/client.js';
+} from '#core/database/models';
 import type { PerGroup } from '@inscriva/common/entities';
 import { isParticipant } from '@inscriva/common/domain/registration';
 import { isFull } from './registration.capacity.js';

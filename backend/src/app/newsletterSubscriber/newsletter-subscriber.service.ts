@@ -11,7 +11,7 @@ import {
   NEWSLETTER_CONFIRMATION_RESEND_COOLDOWN_MS,
   type NewsletterSubscriberImportResult,
 } from '@inscriva/common/entities';
-import type { NewsletterSubscriber } from '#generated/prisma/client';
+import type { NewsletterSubscriber } from '#core/database/models';
 import { uniqueLowerCase } from '#utils/string';
 
 /** How long a confirmation link stays valid; pending entries are then deleted. */

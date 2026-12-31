@@ -1,17 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
-import { Prisma } from '#generated/prisma/client';
 import type ApiError from '#core/router/ApiError';
 import { errorConverter } from '#core/router/error.middleware';
 
-const known = (code: string, errno?: string) =>
-  new Prisma.PrismaClientKnownRequestError('Database detail', {
-    code,
-    clientVersion: 'test',
-    meta: errno
-      ? { driverAdapterError: { cause: { originalCode: errno } } }
-      : undefined,
-  });
+const databaseError = (sqlState: string) =>
+  Object.assign(new Error('Database detail'), { sqlState });
 
 function convert(error: unknown): ApiError {
   const next = vi.fn();
@@ -20,30 +13,26 @@ function convert(error: unknown): ApiError {
 }
 
 describe('errorConverter', () => {
-  it.each(['P2000', 'P2002', 'P2003', 'P2025'])(
+  it.each(['22001', '23502', '23503', '23505'])(
     'answers %s, which the request caused, with 400',
     (code) => {
-      const error = convert(known(code));
+      const error = convert(databaseError(code));
 
       expect(error.statusCode).toBe(400);
       expect(error.isFault).toBe(false);
     },
   );
 
-  it.each([
-    ['P2024', undefined],
-    ['P2028', undefined],
-    ['P2034', undefined],
-    ['P2039', '53300'],
-    ['P2039', '55P03'],
-    ['P2010', '40P01'],
-  ])('answers the transient %s (%s) with 503 as a fault', (code, errno) => {
-    const error = convert(known(code, errno));
+  it.each(['40001', '40P01', '53300', '55P03', '57P01'])(
+    'answers the transient %s with 503 as a fault',
+    (code) => {
+      const error = convert(databaseError(code));
 
-    expect(error.statusCode).toBe(503);
-    expect(error.isFault).toBe(true);
-    expect(error.message).not.toContain('Database detail');
-  });
+      expect(error.statusCode).toBe(503);
+      expect(error.isFault).toBe(true);
+      expect(error.message).not.toContain('Database detail');
+    },
+  );
 
   it('answers a busy connection pool with 503 as a fault', () => {
     const error = convert(new Error('timeout exceeded when trying to connect'));
@@ -62,13 +51,13 @@ describe('errorConverter', () => {
     expect(convert(new Error('Outer', { cause })).statusCode).toBe(503);
   });
 
-  it.each(['P2010', 'P2021', 'P2022', 'P2039'])(
-    'answers any other known error, such as %s, with 500',
-    (code) => {
-      const error = convert(known(code));
+  it.each([
+    databaseError('42P01'),
+    Object.assign(new Error('Database detail'), { code: 'ORM.INVALID' }),
+  ])('answers any other database error with 500', (cause) => {
+    const error = convert(cause);
 
-      expect(error.statusCode).toBe(500);
-      expect(error.isFault).toBe(true);
-    },
-  );
+    expect(error.statusCode).toBe(500);
+    expect(error.isFault).toBe(true);
+  });
 });

@@ -1,4 +1,4 @@
-import type { Registration } from '#app/registration/registration.types';
+import type { Registration } from '#core/database/models';
 import { type MailableCtor, MailBase } from '#core/mail/mail.base';
 import type { AddressLike } from '#core/mail/mail.types';
 

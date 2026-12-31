@@ -15,7 +15,7 @@ import type {
   OrganizationVerificationStatus,
 } from '@inscriva/common/entities';
 import { requiresReverification } from '@inscriva/common/domain/organization';
-import type { Organization } from '#generated/prisma/client.js';
+import type { Organization } from '#core/database/models';
 
 type OrganizationSortColumn =
   'name' | 'createdAt' | 'submittedAt' | 'verificationStatus';

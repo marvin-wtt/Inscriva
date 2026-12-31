@@ -1,6 +1,6 @@
 import type { InternalField as InternalFieldData } from '@inscriva/common/entities';
 import { type SpecialCategoryDataKey } from '@inscriva/common/privacy';
-import type { InternalField } from '#generated/prisma/client.js';
+import type { InternalField } from '#core/database/models';
 import { JsonResource } from '#core/resource/JsonResource';
 
 export class InternalFieldResource extends JsonResource<

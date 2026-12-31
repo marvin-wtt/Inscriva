@@ -1,4 +1,4 @@
-import type { MessageDelivery } from '#generated/prisma/client';
+import type { MessageDelivery } from '#core/database/models';
 
 export type MailDelivery = Pick<
   MessageDelivery,

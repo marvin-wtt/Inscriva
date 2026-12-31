@@ -1,5 +1,5 @@
 import { injectable } from 'inversify';
-import type { FeaturePause, User } from '#generated/prisma/client.js';
+import type { FeaturePause, User } from '#core/database/models';
 import { models } from '#core/database/orm.client';
 import logger from '#core/logger';
 import {

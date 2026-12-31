@@ -1,4 +1,4 @@
-import type { Event, File } from '#generated/prisma/client.js';
+import type { Event, File } from '#core/database/models';
 import type { ProofFile } from '@inscriva/common/entities';
 import { formFileSlots, linkedFileSlots } from '@inscriva/common/form';
 import { eventGroup } from '@inscriva/common/domain/event';

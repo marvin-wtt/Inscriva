@@ -12,7 +12,7 @@ import { BaseController } from '#core/base/BaseController';
 import { inject, injectable } from 'inversify';
 import { EventManagerService } from '#app/eventManager/event-manager.service';
 import { UserService } from '#app/user/user.service';
-import type { NewsletterSubscriber } from '#generated/prisma/client';
+import type { NewsletterSubscriber } from '#core/database/models';
 import type { NewsletterWithOrganization } from '#app/newsletter/newsletter.types';
 import type {
   NewsletterConfirmation,

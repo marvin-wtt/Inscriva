@@ -1,4 +1,4 @@
-import type { Registration } from '#app/registration/registration.types';
+import type { Registration } from '#core/database/models';
 import { and } from '@prisma/orm-postgres/orm-client';
 import httpStatus from 'http-status';
 import { inject, injectable } from 'inversify';
@@ -8,7 +8,7 @@ import type {
   Payment,
   PaymentRefund,
   PaymentRequest,
-} from '#generated/prisma/client';
+} from '#core/database/models';
 import type { AppConfig } from '#config';
 import { found } from '#core/database/found';
 import { models, ormTransaction } from '#core/database/orm.client';

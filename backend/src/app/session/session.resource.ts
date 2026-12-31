@@ -1,4 +1,4 @@
-import type { Session } from '#generated/prisma/client.js';
+import type { Session } from '#core/database/models';
 import type { UserSession } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 

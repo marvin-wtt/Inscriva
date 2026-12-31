@@ -1,5 +1,5 @@
 import type { ModelCallbackTools } from '@prisma/orm-postgres/orm-client';
-import type { Contract } from '#generated/prisma8/contract';
+import type { Contract } from '#generated/database/contract';
 import type { Condition } from '#core/database/orm.client';
 
 type Raw = ModelCallbackTools<Contract, 'User', 'public'>['fns']['raw'];

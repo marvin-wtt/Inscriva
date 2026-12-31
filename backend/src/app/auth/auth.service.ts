@@ -17,7 +17,7 @@ import {
   ConfirmEmailChangeMessage,
   SecurityNoticeMessage,
 } from '#app/auth/auth.messages';
-import type { User } from '#generated/prisma/client.js';
+import type { User } from '#core/database/models';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 
 // Per address, as the IP limiter does little against guesses spread over many

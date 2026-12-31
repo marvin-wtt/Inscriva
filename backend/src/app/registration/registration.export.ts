@@ -19,8 +19,8 @@ import type {
   PrivacyNoticeVersion,
   Room,
   LegalDocumentVersion,
-} from '#generated/prisma/client';
-import type { Registration } from '#app/registration/registration.types';
+} from '#core/database/models';
+import type { Registration } from '#core/database/models';
 
 export interface RegistrationExportData {
   registration: Registration & {

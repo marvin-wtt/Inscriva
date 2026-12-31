@@ -40,8 +40,8 @@ import {
 import type { Translatable } from '@inscriva/common/entities';
 import { mapTranslatable } from '@inscriva/common/utils';
 import { LegalService } from '#app/legal/legal.service';
-import type { PrivacyNoticeVersion } from '#generated/prisma/client.js';
-import type { PrivacyNoticeScope } from '#generated/prisma/enums';
+import type { PrivacyNoticeVersion } from '#core/database/models';
+import type { PrivacyNoticeScope } from '#core/database/models';
 
 /**
  * Which notice versions a registration must be stamped with. All three may be

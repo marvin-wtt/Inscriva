@@ -5,7 +5,7 @@ import { PrivacyNoticeService } from './privacy-notice.service.js';
 import { OrganizationService } from '#app/organization/organization.service';
 import { OrganizationReviewPendingMessage } from '#app/organization/organization.messages';
 import { UserService } from '#app/user/user.service';
-import type { Organization } from '#generated/prisma/client.js';
+import type { Organization } from '#core/database/models';
 import {
   EventPrivacyNoticeResource,
   OrganizationPrivacyNoticeResource,

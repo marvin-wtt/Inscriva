@@ -1,4 +1,4 @@
-import type { Bed, Room } from '#generated/prisma/client.js';
+import type { Bed, Room } from '#core/database/models';
 import type { Room as RoomData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 import { BedResource } from '#app/bed/bed.resource';

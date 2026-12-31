@@ -2,7 +2,7 @@ import { optionalFilters } from '@prisma/orm-postgres/orm-client';
 import { models } from '#core/database/orm.client';
 import { getRequestContext } from '#core/context/requestContext';
 import { injectable } from 'inversify';
-import type { AuditLog } from '#generated/prisma/client.js';
+import type { AuditLog } from '#core/database/models';
 import type {
   AuditActor,
   AuditDetails,

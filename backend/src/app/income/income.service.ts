@@ -1,5 +1,5 @@
 import { and, or } from '@prisma/orm-postgres/orm-client';
-import type { File, Income } from '#generated/prisma/client';
+import type { File, Income } from '#core/database/models';
 import { found } from '#core/database/found';
 import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';

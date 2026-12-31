@@ -1,4 +1,4 @@
-import type { User, UserTwoFactor } from '#generated/prisma/client.js';
+import type { User, UserTwoFactor } from '#core/database/models';
 import { or } from '@prisma/orm-postgres/orm-client';
 import * as OTPAuth from 'otpauth';
 import { decryptTotpSecret, encryptTotpSecret } from './totp.secret.js';

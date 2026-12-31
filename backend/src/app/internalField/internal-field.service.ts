@@ -1,6 +1,6 @@
 import httpStatus from 'http-status';
 import { inject, injectable } from 'inversify';
-import type { Event, InternalField } from '#generated/prisma/client';
+import type { Event, InternalField } from '#core/database/models';
 import { found } from '#core/database/found';
 import { models, ormTransaction } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';

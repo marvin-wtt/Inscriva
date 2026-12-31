@@ -1,4 +1,4 @@
-import type { File } from '#generated/prisma/client.js';
+import type { File } from '#core/database/models';
 import { selectFileByLocale } from '@inscriva/common/form';
 
 // Multer names the fields of a multi-file upload `files[<key>]`.

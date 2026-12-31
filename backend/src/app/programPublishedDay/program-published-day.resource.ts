@@ -1,4 +1,4 @@
-import type { ProgramPublishedDay } from '#generated/prisma/client';
+import type { ProgramPublishedDay } from '#core/database/models';
 import type { ProgramPublishedDay as ProgramPublishedDayResourceData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 

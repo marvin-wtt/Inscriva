@@ -9,7 +9,7 @@ import type {
   MessageTemplate,
   Organization,
   TableTemplate,
-} from '#generated/prisma/client.js';
+} from '#core/database/models';
 import type { InternalFieldSeed } from '#app/internalField/internal-field.service';
 import type { FinanceCategorySeed } from '#app/financeCategory/finance-category.service';
 import { ulid } from '#utils/ulid';

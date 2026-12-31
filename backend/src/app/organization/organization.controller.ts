@@ -8,7 +8,7 @@ import {
   OrganizationResource,
   OrganizationDetailsResource,
 } from './organization.resource.js';
-import type { Organization } from '#generated/prisma/client.js';
+import type { Organization } from '#core/database/models';
 import validator from './organization.validation.js';
 import { EventService } from '#app/event/event.service';
 import { EventResource } from '#app/event/event.resource';

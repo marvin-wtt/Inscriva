@@ -6,7 +6,7 @@ import {
   type Translatable,
 } from '@inscriva/common/entities';
 import { untranslated } from '@inscriva/common/utils';
-import type { AdminAccessGrant } from '#generated/prisma/client';
+import type { AdminAccessGrant } from '#core/database/models';
 import { and, optionalFilters, or } from '@prisma/orm-postgres/orm-client';
 import { containing } from '#core/database/like';
 import { models, ormTransaction } from '#core/database/orm.client';

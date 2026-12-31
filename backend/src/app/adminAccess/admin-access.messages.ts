@@ -4,7 +4,7 @@ import {
   type Translatable,
 } from '@inscriva/common/entities';
 import { translate } from '@inscriva/common/utils';
-import type { User } from '#generated/prisma/client.js';
+import type { User } from '#core/database/models';
 import { MailBase } from '#core/mail/mail.base';
 import { generateWebUrl } from '#utils/url';
 import type {

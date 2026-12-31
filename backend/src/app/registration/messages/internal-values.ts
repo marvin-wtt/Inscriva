@@ -1,7 +1,7 @@
 import { SurveyModel } from 'survey-core';
 // SurveyJS's own texts, such as yes and no, in the languages mails are in.
 import '../registration.form.js';
-import type { InternalField } from '#generated/prisma/client.js';
+import type { InternalField } from '#core/database/models';
 import {
   displayValueOf,
   internalFieldsForm,

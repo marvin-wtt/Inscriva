@@ -1,4 +1,4 @@
-import type { File } from '#generated/prisma/client.js';
+import type { File } from '#core/database/models';
 import type { ServiceFile as FileResourceData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 import config from '#config/index';

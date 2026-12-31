@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Event } from '#generated/prisma/client.js';
-import type { Registration } from '#app/registration/registration.types';
+import type { Event } from '#core/database/models';
+import type { Registration } from '#core/database/models';
 import i18n, { initI18n } from '#core/i18n/i18n.client';
 import { RegistrationNotifyMessage } from '#app/registration/messages/notify.mail';
 

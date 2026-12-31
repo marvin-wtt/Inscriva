@@ -1,7 +1,7 @@
 import { and, or } from '@prisma/orm-postgres/orm-client';
 import { found } from '#core/database/found';
 import { models, ormTransaction } from '#core/database/orm.client';
-import type { OrganizationMember } from '#generated/prisma/client.js';
+import type { OrganizationMember } from '#core/database/models';
 import type { MemberWithRelationships } from './organization-member.resource.js';
 import { injectable } from 'inversify';
 import type { VerifiedAccount } from '#app/user/account.lifecycle';

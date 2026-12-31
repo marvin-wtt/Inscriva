@@ -1,4 +1,4 @@
-import type { Registration } from '#app/registration/registration.types';
+import type { Registration } from '#core/database/models';
 import express from 'express';
 import type {
   User as UserModel,
@@ -20,7 +20,7 @@ import type {
   OrganizationInvitation,
   ProgramItem,
   Session,
-} from '../../src/generated/prisma/client.js';
+} from '../../src/core/database/models.js';
 import type { ZodObject, z } from 'zod';
 import type { JsonResource } from '#core/resource/JsonResource';
 import type { EventWithRelations } from '#app/event/event.types';
@@ -34,7 +34,7 @@ import type { ExpenseWithFiles } from '#app/expense/expense.service';
 import type { PayoutWithPrefix } from '#app/payout/payout.service';
 import type { IncomeView } from '#app/income/income.service';
 import type { FundTransferView } from '#app/fundTransfer/fund-transfer.service';
-import type { FinanceFund } from '#generated/prisma/client';
+import type { FinanceFund } from '#core/database/models';
 import type {
   PaymentWithRefunds,
   RegistrationFeeData,

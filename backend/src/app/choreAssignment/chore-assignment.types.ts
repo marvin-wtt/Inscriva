@@ -2,7 +2,7 @@ import type {
   Chore,
   ChoreAssignment,
   ChoreAssignmentMember,
-} from '#generated/prisma/client.js';
+} from '#core/database/models';
 
 export interface ChoreAssignmentWithRelations extends Omit<
   ChoreAssignment,

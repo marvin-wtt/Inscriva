@@ -1,4 +1,4 @@
-import type { User } from '#generated/prisma/client.js';
+import type { User } from '#core/database/models';
 import type { User as UserResourceData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 import {

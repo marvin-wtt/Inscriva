@@ -1,5 +1,5 @@
 import { inject, injectable } from 'inversify';
-import type { FinanceFund } from '#generated/prisma/client';
+import type { FinanceFund } from '#core/database/models';
 import { found } from '#core/database/found';
 import { models } from '#core/database/orm.client';
 import { FinanceFundService } from '#app/financeFund/finance-fund.service';

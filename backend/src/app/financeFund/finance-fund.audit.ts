@@ -4,7 +4,7 @@ import {
   composeDetails,
 } from '#app/audit/audit.diff';
 import type { AuditChangePolicy } from '#app/audit/audit.policy';
-import type { FinanceFund } from '#generated/prisma/client';
+import type { FinanceFund } from '#core/database/models';
 
 const FIELD_ALLOWLIST: (keyof FinanceFund)[] = [
   'name',

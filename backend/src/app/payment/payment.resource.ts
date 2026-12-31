@@ -8,7 +8,7 @@ import {
   amountDueReductions,
   refundableAmount,
 } from '@inscriva/common/domain/payment';
-import type { PaymentRefund } from '#generated/prisma/client';
+import type { PaymentRefund } from '#core/database/models';
 import { latestMailBounced } from '#app/paymentRequest/payment-request.bounce';
 import { JsonResource } from '#core/resource/JsonResource';
 import type {

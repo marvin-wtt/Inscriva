@@ -1,4 +1,4 @@
-import type { ProgramItem } from '#generated/prisma/client';
+import type { ProgramItem } from '#core/database/models';
 import { found } from '#core/database/found';
 import { models } from '#core/database/orm.client';
 import { injectable } from 'inversify';

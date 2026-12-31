@@ -1,4 +1,4 @@
-import type { Passkey as StoredPasskey } from './passkey.types.js';
+import type { UserPasskey as StoredPasskey } from '#core/database/models';
 import type { Passkey, PasskeyCeremonyJSON } from '@inscriva/common/entities';
 import type {
   PublicKeyCredentialCreationOptionsJSON,

@@ -1,4 +1,4 @@
-import type { Message, File, User } from '#generated/prisma/client.js';
+import type { Message, File, User } from '#core/database/models';
 import type {
   Message as MessageData,
   MessageRecipient,

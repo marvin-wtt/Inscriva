@@ -1,7 +1,7 @@
 import { changedKeysExcept, composeDetails } from '#app/audit/audit.diff';
 import { formFieldChanges } from '#app/audit/audit.surveyForm';
 import type { AuditChangePolicy } from '#app/audit/audit.policy';
-import type { Event } from '#generated/prisma/client';
+import type { Event } from '#core/database/models';
 
 // Every column is tracked by default so a new setting can't silently escape
 // the audit. Denied: metadata, cosmetics, system-written fields, and `form`,
