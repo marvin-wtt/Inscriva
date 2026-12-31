@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   OrganizationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
 import { generateAccessToken } from './utils/token.js';

@@ -9,7 +9,7 @@
   "include": [
     "src/**/*.ts",
     "@types/**/*.d.ts",
-    "prisma/**/*.ts",
+    "database/**/*.ts",
     "tests/**/*.ts",
     "**/*.test.ts",
     "**/*.spec.ts"

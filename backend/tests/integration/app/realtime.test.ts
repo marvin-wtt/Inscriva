@@ -9,7 +9,7 @@ import {
   RegistrationFactory,
   RoomFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
 import { app } from '../setup.js';

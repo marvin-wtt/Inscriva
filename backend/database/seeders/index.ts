@@ -41,7 +41,7 @@ async function main() {
       `Finished seeding with ${seeder.name()} seeder.`,
     );
   }
-  console.log(`Seeding finished. See prisma/seeders/README.md for the`);
+  console.log(`Seeding finished. See database/seeders/README.md for the`);
   console.log(`accounts and the scenario each seeded event covers.`);
   console.timeEnd('Seeding');
 }

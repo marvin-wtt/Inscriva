@@ -93,7 +93,7 @@ monorepo with four packages:
 
 5. **Set up the database:** apply the schema and data migrations, then load
    the development seed. Its accounts, including a system administrator, are
-   listed in the [seed README](./backend/prisma/seeders/README.md).
+   listed in the [seed README](./backend/database/seeders/README.md).
 
    ```bash
    npm run migrate --workspace backend

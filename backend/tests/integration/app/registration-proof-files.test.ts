@@ -6,7 +6,7 @@ import {
   FileFactory,
   OrganizationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { createForm } from './utils/form.js';
 import { generateAccessToken } from './utils/token.js';
 import { uploadFile } from './utils/file.js';

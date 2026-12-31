@@ -13,7 +13,7 @@ import {
   OrganizationFactory,
   EventSettingFactory,
   PrivacyNoticeFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { Event, Prisma } from '#generated/prisma/client.js';
 import { eventRegistrationStatus } from '#app/event/event.util';
 import { localesForCountries } from '@inscriva/common/locales';

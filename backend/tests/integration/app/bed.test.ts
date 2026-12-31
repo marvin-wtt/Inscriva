@@ -6,7 +6,7 @@ import {
   RegistrationFactory,
   RoomFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { Event, Room } from '#generated/prisma/client.js';
 import { request } from '../utils/request.js';

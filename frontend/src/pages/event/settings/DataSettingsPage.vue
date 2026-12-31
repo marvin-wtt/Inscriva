@@ -337,7 +337,7 @@ void retentionStore.fetchData();
 
 // What deleting an event takes with it, in the order a manager would miss it.
 // Keep in sync with the event's cascading relations (`model Event` in
-// backend/prisma/schema.prisma): a feature added or removed must be added or
+// backend/database/schema.prisma): a feature added or removed must be added or
 // removed here, with its text in all five locales.
 const EVENT_EFFECTS = [
   { key: 'registrations', icon: 'groups' },

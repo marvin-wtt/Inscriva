@@ -1,11 +1,11 @@
 ---
 name: prisma-migration
-description: Change the Prisma schema safely — planning a migration, backfilling a required column, and data changes. Use whenever backend/prisma/contract.prisma changes or a migration needs editing.
+description: Change the Prisma schema safely — planning a migration, backfilling a required column, and data changes. Use whenever backend/database/contract.prisma changes or a migration needs editing.
 ---
 
 # Prisma schema changes
 
-Migrations are Prisma 8's. Each is a folder in `backend/prisma/migrations/app/`:
+Migrations are Prisma 8's. Each is a folder in `backend/database/migrations/app/`:
 `migration.ts` is the source, `ops.json` the SQL it generates and the only part a
 deploy runs. `snapshots/` holds the schema each migration ends at. Commit all of it.
 
@@ -13,7 +13,7 @@ deploy runs. `snapshots/` holds the schema each migration ends at. Commit all of
 
 1. **Never edit a migration that has already been applied.** Databases that ran it
    refuse or miss the change. A PreToolUse hook asks before any write under
-   `prisma/migrations/` for this reason.
+   `database/migrations/` for this reason.
 2. **Never edit `ops.json`, `migration.json` or `snapshots/`.** Hashes cover them.
    Edit `migration.ts`, then run it to write them again.
 3. **The schema stands twice** until Prisma 7 is gone: change `contract.prisma` and
@@ -60,7 +60,7 @@ run: () => db.public.users.update((row) => ({ nickname: row.locale })).where((ro
 Then run it, which writes `ops.json`, and apply it:
 
 ```bash
-node prisma/migrations/app/<folder>/migration.ts
+node database/migrations/app/<folder>/migration.ts
 npm run db:migrate
 ```
 

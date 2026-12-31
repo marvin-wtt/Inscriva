@@ -3,7 +3,7 @@ import { test, expect } from '../support/fixtures';
 import { getAllMessages, waitForMessageBySentTo } from '../support/maildev';
 import { signIn } from '../support/auth';
 
-// Seeded in backend/prisma/seeders/e2e: Germany and France, a strict address
+// Seeded in backend/database/seeders/e2e: Germany and France, a strict address
 // (the default) and a nationality question that only warns.
 const GROUP_EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCG01';
 const SINGLE_EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCY38';

@@ -8,7 +8,7 @@ import type { Prisma } from '#generated/prisma/client.js';
  * Postgres database in DATABASE_URL, once, when moving an install over.
  *
  *   MYSQL_URL=mysql://user:password@host:3306/database \
- *     tsx prisma/scripts/import-mysql.ts [--dry-run]
+ *     tsx database/scripts/import-mysql.ts [--dry-run]
  *
  * The target must be migrated (`npm run db:migrate`) and empty. Everything
  * runs in one Postgres transaction, so a failed import leaves it empty;

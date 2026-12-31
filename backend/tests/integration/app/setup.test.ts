@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import argon2 from 'argon2';
 import prisma from '../utils/prisma.js';
-import { UserFactory } from '../../../prisma/factories/index.js';
+import { UserFactory } from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
 import { hashSessionToken } from './utils/token.js';
 import { fetchCsrf } from '../utils/csrf';

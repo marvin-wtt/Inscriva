@@ -1,5 +1,5 @@
 // use prisma-8
-// Printed from prisma/schema.prisma by `prisma contract print`.
+// Printed from database/schema.prisma by `prisma contract print`.
 
 capabilities {
   conn.interactiveTransactions

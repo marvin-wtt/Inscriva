@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { EventFactory, UserFactory } from '../../../prisma/factories/index.js';
+import {
+  EventFactory,
+  UserFactory,
+} from '../../../database/factories/index.js';
 import { EMAIL_TAKEN } from '@inscriva/common/entities';
 import { request } from '../utils/request.js';
 import { createEmailToken, generateAccessToken } from './utils/token.js';

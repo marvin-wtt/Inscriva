@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import * as OTPAuth from 'otpauth';
-import { UserFactory } from '../../../prisma/factories/index.js';
+import { UserFactory } from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
 import { generateAccessToken } from './utils/token.js';

@@ -13,7 +13,7 @@ stages (plus stage 1, which everything depends on). Otherwise run all of them.
    Everything downstream resolves types from `common/dist`; a stale build makes
    later stages fail for the wrong reason. If this fails, stop: the rest is noise.
 
-2. **Migrations reproduce the schema** (only if `backend/prisma/` changed) —
+2. **Migrations reproduce the schema** (only if `backend/database/` changed) —
    from `backend/`:
    `npx prisma contract emit`, `npx prisma migration check`, then `npx prisma db migrate --dry-run`,
    which fails when no migration leads to the current contract

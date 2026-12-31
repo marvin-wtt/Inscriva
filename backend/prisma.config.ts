@@ -7,9 +7,9 @@ dotenv.config({ quiet: true });
 
 export default definePrismaConfig({
   orm: defineConfig({
-    contract: './prisma/contract.prisma',
+    contract: './database/contract.prisma',
     output: 'src/generated/prisma8',
-    migrations: { dir: 'prisma/migrations' },
+    migrations: { dir: 'database/migrations' },
     extensions: [typedJsonControl],
     db: { connection: process.env.DATABASE_URL },
   }),

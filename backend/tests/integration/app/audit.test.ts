@@ -6,7 +6,7 @@ import {
   RegistrationFactory,
   UserFactory,
   EventManagerFactory,
-} from '../../../prisma/factories';
+} from '../../../database/factories';
 import { type Event, type Prisma } from '#generated/prisma/client.js';
 import { ulid } from 'ulidx';
 import moment from 'moment';

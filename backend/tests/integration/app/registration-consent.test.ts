@@ -4,7 +4,7 @@ import {
   OrganizationFactory,
   UserFactory,
   completePrivacyNoticeContent,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { createForm } from './utils/form.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';

@@ -5,7 +5,7 @@ import dotenv from 'dotenv';
 dotenv.config({ quiet: true });
 
 /**
- * Plain Prisma client shared by the prisma/ tooling (factories, seeders and
+ * Plain Prisma client shared by the database/ tooling (factories, seeders and
  * scripts). Unlike `#core/database`, it deliberately
  * omits the soft-delete extension so these tools operate on raw rows.
  */

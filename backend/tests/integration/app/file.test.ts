@@ -7,7 +7,7 @@ import {
   FileFactory,
   RegistrationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { uploadFile, verifyFileExists, stageUpload } from './utils/file.js';
 import { generateAccessToken } from './utils/token.js';
 import { Prisma } from '#generated/prisma/client.js';

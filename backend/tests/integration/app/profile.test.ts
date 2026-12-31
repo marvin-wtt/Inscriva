@@ -7,7 +7,7 @@ import {
   OrganizationFactory,
   TokenFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import {
   generateAccessToken,
   generateStaleAccessToken,

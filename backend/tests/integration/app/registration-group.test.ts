@@ -12,7 +12,7 @@ import {
   EventManagerFactory,
   RegistrationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import type { Event, Prisma } from '#generated/prisma/client.js';
 import {
   addressIn,

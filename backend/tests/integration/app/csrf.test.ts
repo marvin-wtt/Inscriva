@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { request } from '../utils/request.js';
 import { fetchCsrf } from '../utils/csrf.js';
-import { UserFactory } from '../../../prisma/factories/index.js';
+import { UserFactory } from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 
 describe('CSRF protection', () => {

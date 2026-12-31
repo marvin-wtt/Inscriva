@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../../prisma/client.js', () => ({ default: {} }));
+vi.mock('../../../database/client.js', () => ({ default: {} }));
 
-const { toParameter } = await import('../../../prisma/scripts/import-mysql.js');
+const { toParameter } =
+  await import('../../../database/scripts/import-mysql.js');
 
 const column = (typname: string) => ({ name: 'c', type: typname, typname });
 

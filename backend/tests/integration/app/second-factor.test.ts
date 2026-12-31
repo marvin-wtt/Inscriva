@@ -4,7 +4,7 @@ import {
   EventFactory,
   EventManagerFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import type { Prisma } from '#generated/prisma/client.js';
 import { request } from '../utils/request.js';
 import { generateAccessToken } from './utils/token.js';

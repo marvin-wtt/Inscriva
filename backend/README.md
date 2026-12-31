@@ -99,8 +99,8 @@ npm run format      # Format with Prettier
 ## Database
 
 Prisma manages the schema and migrations. The schema lives in
-`prisma/contract.prisma`, and until Prisma 7 is gone also in
-`prisma/schema.prisma`: change both.
+`database/contract.prisma`, and until Prisma 7 is gone also in
+`database/schema.prisma`: change both.
 
 ```bash
 npm run db:migrate   # Apply migrations (prisma db migrate)

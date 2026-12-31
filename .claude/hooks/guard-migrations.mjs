@@ -13,7 +13,7 @@ try {
 }
 
 const path = file.split('\\').join('/');
-if (!path.includes('/prisma/migrations/')) {
+if (!path.includes('/database/migrations/')) {
   process.exit(0);
 }
 

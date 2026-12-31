@@ -10,7 +10,7 @@ import {
   FileFactory,
   RegistrationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import type { Event } from '#generated/prisma/client.js';
 
 // Collects a binary response body instead of reading it as text.

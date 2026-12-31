@@ -1,7 +1,7 @@
 # Moving from MySQL / MariaDB to PostgreSQL
 
 Releases after v1.13.0 run on PostgreSQL only. An existing install moves its
-data over once, with `npm run db:import-mysql` (`backend/prisma/scripts/import-mysql.ts`).
+data over once, with `npm run db:import-mysql` (`backend/database/scripts/import-mysql.ts`).
 Uploaded files and Redis are not touched: only the database changes.
 
 ## What the import does

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EventFactory,
   OrganizationFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
 import config from '#config/index';
 

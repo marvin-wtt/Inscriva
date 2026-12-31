@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { generateTotp } from './totp';
 
-/** Every seeded account shares it (`backend/prisma/seeders/ids.ts`). */
+/** Every seeded account shares it (`backend/database/seeders/ids.ts`). */
 export const SEED_TOTP_SECRET = 'TMRUI6PADI7DGPJF5DPMLCWSXW32MKXM';
 
 const STEP_MS = 30_000;

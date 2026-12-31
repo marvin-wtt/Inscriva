@@ -13,7 +13,7 @@ import { ulid } from '#utils/ulid';
  *
  * Run with tsx, like the other Prisma scripts:
  *
- *   tsx prisma/scripts/transfer-storage.ts <source> <target> [options]
+ *   tsx database/scripts/transfer-storage.ts <source> <target> [options]
  *
  *   <source> / <target>   storage identifiers: `disk` or `s3`
  *

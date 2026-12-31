@@ -78,7 +78,7 @@ Review the resulting PNG diffs before committing them.
 - Use `otplib` (`support/totp.ts`) to generate TOTP codes when testing 2FA.
 - Tests share a single PostgreSQL database and reseed it per test through a
   long-lived seeder process per worker (`support/fixtures.ts`,
-  `backend/prisma/seeders/e2e/server.ts`), so the suite runs with
+  `backend/database/seeders/e2e/server.ts`), so the suite runs with
   `workers: 1` — don't
   parallelize without giving each worker its own database.
 

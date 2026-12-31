@@ -192,9 +192,8 @@ share a transaction.
       columns, constraints, indexes, enums and name collations. A migration can't run TypeScript over
       rows, as `runner.ts` did: complex JSON changes need SQL
 - [ ] **B5. Port the importer**, which uses the Prisma client and reads the target's columns
-- [ ] **B6. Rename `backend/prisma` to `backend/database`**: the folder also holds seeders, factories and
-      scripts, and Prisma 8 moves the config and migrations anyway. Update the package scripts,
-      `knip.json`, the migration guard hook, skills, docs and test imports
+- [x] **B6. Rename `backend/prisma` to `backend/database`**: the folder also holds seeders, factories and
+      scripts
 - [ ] **B7. Remove Prisma 7**, its adapter and `prisma-json-types-generator`
 - [ ] **B8. Repeat A5**, the production import above all: queries, schema and importer all changed
 

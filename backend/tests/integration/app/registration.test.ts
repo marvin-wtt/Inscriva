@@ -10,7 +10,7 @@ import {
   InternalFieldFactory,
   MessageDeliveryFactory,
   MessageTemplateFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import {
   Event,
   type InternalFieldType,

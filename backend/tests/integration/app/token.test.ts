@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { TokenFactory, UserFactory } from '../../../prisma/factories/index.js';
+import {
+  TokenFactory,
+  UserFactory,
+} from '../../../database/factories/index.js';
 import prisma from '../utils/prisma.js';
 import moment from 'moment';
 import { resolve } from '#core/ioc/container';

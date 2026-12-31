@@ -9,7 +9,7 @@ import {
   TokenFactory,
   EventManagerFactory,
   InvitationFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import {
   generateAccessToken,
   generateOTPToken,

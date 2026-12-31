@@ -7,7 +7,7 @@ import {
   OrganizationFactory,
   OrganizationMemberFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { expectEmailTo, mailer } from '../utils/mail.js';
 import { request } from '../utils/request.js';
 import prisma from '../utils/prisma.js';
