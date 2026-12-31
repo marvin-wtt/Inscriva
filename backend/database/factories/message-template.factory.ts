@@ -1,5 +1,5 @@
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 import { faker } from '@faker-js/faker/locale/en';
 
 const defaultTriggers = [
@@ -10,12 +10,14 @@ const defaultTriggers = [
   'registration_canceled',
 ];
 
+/** For a template created along with its event. */
+type NestedOverrides = Omit<Overrides<'MessageTemplate'>, 'eventId'>;
+
 export const MessageTemplateFactory = {
   build: (
-    data: Partial<Prisma.MessageTemplateCreateInput> = {},
-  ): Prisma.MessageTemplateCreateInput => {
+    data: NestedOverrides = {},
+  ): Omit<CreateInput<'MessageTemplate'>, 'eventId'> => {
     return {
-      event: data.event! ?? undefined,
       trigger: data.trigger ?? faker.lorem.slug(2),
       subject: data.subject ?? faker.lorem.sentence(),
       body: data.body ?? faker.lorem.paragraphs(1),
@@ -25,9 +27,7 @@ export const MessageTemplateFactory = {
 
   buildDefaults: (
     countries: string[],
-    builder?: (
-      trigger: string,
-    ) => Omit<Partial<Prisma.MessageTemplateCreateInput>, 'trigger'>,
+    builder?: (trigger: string) => Omit<NestedOverrides, 'trigger'>,
   ) => {
     return countries.flatMap((country) =>
       defaultTriggers.map((trigger) =>
@@ -40,9 +40,10 @@ export const MessageTemplateFactory = {
     );
   },
 
-  create: async (data: Partial<Prisma.MessageTemplateCreateInput> = {}) => {
-    return prisma.messageTemplate.create({
-      data: MessageTemplateFactory.build(data),
+  create: async (data: Overrides<'MessageTemplate', 'eventId'>) => {
+    return models().MessageTemplate.create({
+      ...MessageTemplateFactory.build(data),
+      eventId: data.eventId,
     });
   },
 };

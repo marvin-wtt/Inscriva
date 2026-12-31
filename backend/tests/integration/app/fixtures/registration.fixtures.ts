@@ -1,5 +1,6 @@
+import type { CreateInput } from '../../../../database/factories/overrides';
 import { createForm } from '../utils/form.js';
-import { Prisma } from '#generated/prisma/client';
+
 import { PAYMENT_AMOUNT_TAG } from '@inscriva/common/form';
 
 export const eventPrivate = {
@@ -13,7 +14,7 @@ export const eventPrivate = {
   ]),
 };
 
-export const eventListed: Partial<Prisma.EventCreateInput> = {
+export const eventListed: Partial<CreateInput<'Event'>> = {
   listed: false,
   confirmationMode: 'AUTOMATIC',
   form: createForm([

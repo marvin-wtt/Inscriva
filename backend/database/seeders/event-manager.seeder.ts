@@ -96,8 +96,8 @@ class EventManagerSeeder extends BaseSeeder {
   async run(): Promise<void> {
     for (const manager of MANAGERS) {
       await EventManagerFactory.create({
-        event: { connect: { id: manager.eventId } },
-        user: { connect: { id: manager.userId } },
+        eventId: manager.eventId,
+        userId: manager.userId,
         role: manager.role,
         expiresAt:
           manager.expiresInDays === undefined
@@ -112,8 +112,8 @@ class EventManagerSeeder extends BaseSeeder {
     });
 
     await EventManagerFactory.create({
-      event: { connect: { id: EVENT_IDS.summer } },
-      invitation: { connect: { id: invitation.id } },
+      eventId: EVENT_IDS.summer,
+      invitationId: invitation.id,
       role: 'COUNSELOR',
     });
   }

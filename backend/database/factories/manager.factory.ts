@@ -1,20 +1,17 @@
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 export const EventManagerFactory = {
   build: (
-    data: Partial<Prisma.EventManagerCreateInput> = {},
-  ): Prisma.EventManagerCreateInput => {
+    data: Overrides<'EventManager', 'eventId'>,
+  ): CreateInput<'EventManager'> => {
     return {
-      event: undefined as unknown as {}, // Must be overwritten
       role: 'DIRECTOR',
       ...data,
     };
   },
 
-  create: async (data: Partial<Prisma.EventManagerCreateInput> = {}) => {
-    return prisma.eventManager.create({
-      data: EventManagerFactory.build(data),
-    });
+  create: async (data: Overrides<'EventManager', 'eventId'>) => {
+    return models().EventManager.create(EventManagerFactory.build(data));
   },
 };

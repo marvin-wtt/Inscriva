@@ -8,7 +8,7 @@ import {
 } from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { ulid } from 'ulidx';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -25,7 +25,7 @@ const createNewsletterWithManager = async () => {
   const accessToken = await generateAccessToken(user);
 
   const newsletter = await NewsletterFactory.create({
-    managers: { create: { userId: user.id, role: 'OWNER' } },
+    managers: (managers) => managers.create({ userId: user.id, role: 'OWNER' }),
   });
 
   return { user, accessToken, newsletter };
@@ -35,7 +35,7 @@ const createNewsletterWithRole = async (role: NewsletterManagerRole) => {
   const user = await UserFactory.create();
   const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
-    managers: { create: { userId: user.id, role } },
+    managers: (managers) => managers.create({ userId: user.id, role }),
   });
   return { accessToken, newsletter };
 };
@@ -57,7 +57,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
 
       const message = await NewsletterMessageFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         subject: 'Test Subject',
         body: '<p>Hello</p>',
         recipientCount: 5,
@@ -83,11 +83,11 @@ describe(`${BASE}/:newsletterId/messages`, () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
 
       const first = await NewsletterMessageFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         sentAt: new Date('2024-01-01T10:00:00Z'),
       });
       const second = await NewsletterMessageFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         sentAt: new Date('2024-06-01T10:00:00Z'),
       });
 
@@ -105,10 +105,10 @@ describe(`${BASE}/:newsletterId/messages`, () => {
 
       const otherNewsletter = await NewsletterFactory.create();
       await NewsletterMessageFactory.create({
-        newsletter: { connect: { id: otherNewsletter.id } },
+        newsletterId: otherNewsletter.id,
       });
       const ownMessage = await NewsletterMessageFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       const { body } = await request()
@@ -165,10 +165,10 @@ describe(`${BASE}/:newsletterId/messages`, () => {
       const { user, accessToken, newsletter } =
         await createNewsletterWithManager();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       const { body } = await request()
@@ -192,13 +192,16 @@ describe(`${BASE}/:newsletterId/messages`, () => {
       const user = await UserFactory.create();
       const accessToken = await generateAccessToken(user);
       const newsletter = await NewsletterFactory.create({
-        organization: {
-          create: OrganizationFactory.build({ verificationStatus: 'PENDING' }),
-        },
-        managers: { create: { userId: user.id, role: 'OWNER' } },
+        organizationId: (
+          await models().Organization.create(
+            OrganizationFactory.build({ verificationStatus: 'PENDING' }),
+          )
+        ).id,
+        managers: (managers) =>
+          managers.create({ userId: user.id, role: 'OWNER' }),
       });
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       await request()
@@ -211,7 +214,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should record a message in the newsletter history', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       await request()
@@ -220,9 +223,9 @@ describe(`${BASE}/:newsletterId/messages`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
 
-      const message = await prisma.newsletterMessage.findFirst({
-        where: { newsletterId: newsletter.id },
-      });
+      const message = await models()
+        .NewsletterMessage.where({ newsletterId: newsletter.id })
+        .first();
       expect(message).not.toBeNull();
       expect(message?.subject).toBe('Test Subject');
       expect(message?.body).toBe('<p>Test Body</p>');
@@ -244,7 +247,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should send to subscribers with null name without error', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         name: null,
       });
 
@@ -262,10 +265,10 @@ describe(`${BASE}/:newsletterId/messages`, () => {
       const accessToken = await generateAccessToken(user);
       const newsletter = await NewsletterFactory.create({
         replyTo: null,
-        managers: { create: { userId: user.id } },
+        managers: (managers) => managers.create({ userId: user.id }),
       });
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       const { body } = await request()
@@ -280,12 +283,12 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should send a mail to each subscriber', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       const sub1 = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: 'alice@example.com',
         name: 'Alice',
       });
       const sub2 = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: 'bob@example.com',
         name: 'Bob',
       });
@@ -320,7 +323,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should send mails with the correct subject', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       await request()
@@ -337,7 +340,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should include an attachment in each email when an attachment id is provided', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       const sessionId = randomBytes(16).toString('hex');
@@ -376,7 +379,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should include multiple attachments in each email', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       const sessionId = randomBytes(16).toString('hex');
@@ -414,12 +417,12 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should send the same attachments to every subscriber', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       const sub1 = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: 'alice@example.com',
         name: null,
       });
       const sub2 = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: 'bob@example.com',
         name: null,
       });
@@ -461,7 +464,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should not include attachments in email when no attachmentIds are provided', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       await request()
@@ -496,9 +499,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
 
-      const file = await prisma.file.findUnique({
-        where: { id: fileBody.data.id },
-      });
+      const file = await models().File.where({ id: fileBody.data.id }).first();
       expect(file?.newsletterMessageId).toBe(body.data.id);
     });
 
@@ -573,7 +574,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
 
       const message = await NewsletterMessageFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       await request()
@@ -581,22 +582,21 @@ describe(`${BASE}/:newsletterId/messages`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const deleted = await prisma.newsletterMessage.findUnique({
-        where: { id: message.id },
-      });
+      const deleted = await models()
+        .NewsletterMessage.where({ id: message.id })
+        .first();
       expect(deleted).toBeNull();
     });
 
     it('should not delete messages belonging to other newsletters', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
 
+      const otherUser = await UserFactory.create();
       const otherNewsletter = await NewsletterFactory.create({
-        managers: {
-          create: { userId: (await UserFactory.create()).id },
-        },
+        managers: (managers) => managers.create({ userId: otherUser.id }),
       });
       const otherMessage = await NewsletterMessageFactory.create({
-        newsletter: { connect: { id: otherNewsletter.id } },
+        newsletterId: otherNewsletter.id,
       });
 
       await request()
@@ -604,16 +604,16 @@ describe(`${BASE}/:newsletterId/messages`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(404);
 
-      const still = await prisma.newsletterMessage.findUnique({
-        where: { id: otherMessage.id },
-      });
+      const still = await models()
+        .NewsletterMessage.where({ id: otherMessage.id })
+        .first();
       expect(still).not.toBeNull();
     });
 
     it('should respond with `401` when unauthenticated', async () => {
       const newsletter = await NewsletterFactory.create();
       const message = await NewsletterMessageFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       await request()
@@ -624,7 +624,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     it('should respond with `403` when user is not a manager of the newsletter', async () => {
       const newsletter = await NewsletterFactory.create();
       const message = await NewsletterMessageFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
       const user = await UserFactory.create();
       const accessToken = await generateAccessToken(user);
@@ -661,7 +661,7 @@ describe(`${BASE}/:newsletterId/messages`, () => {
     ] as const)('role %s → %i', async (role, status) => {
       const { accessToken, newsletter } = await createNewsletterWithRole(role);
       const message = await NewsletterMessageFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
       await request()
         .delete(`${BASE}/${newsletter.id}/messages/${message.id}`)

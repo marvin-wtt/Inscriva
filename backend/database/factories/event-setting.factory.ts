@@ -1,13 +1,12 @@
-import { Prisma } from '#generated/prisma/client.js';
 import { SETTING_KEYS } from '@inscriva/common/settings';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 export const EventSettingFactory = {
   build: (
-    data: Partial<Prisma.EventSettingCreateInput> = {},
-  ): Prisma.EventSettingCreateInput => {
+    data: Overrides<'EventSetting', 'eventId'>,
+  ): CreateInput<'EventSetting'> => {
     return {
-      event: {},
       key: SETTING_KEYS.ROOM_PLANNER,
       data: {
         skipGenderFilter: false,
@@ -17,9 +16,7 @@ export const EventSettingFactory = {
     };
   },
 
-  create: async (data: Partial<Prisma.EventSettingCreateInput> = {}) => {
-    return prisma.eventSetting.create({
-      data: EventSettingFactory.build(data),
-    });
+  create: async (data: Overrides<'EventSetting', 'eventId'>) => {
+    return models().EventSetting.create(EventSettingFactory.build(data));
   },
 };

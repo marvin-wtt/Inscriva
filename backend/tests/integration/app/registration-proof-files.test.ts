@@ -11,7 +11,7 @@ import { createForm } from './utils/form.js';
 import { generateAccessToken } from './utils/token.js';
 import { uploadFile } from './utils/file.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { eventListed } from './fixtures/registration.fixtures.js';
 
 const terms = {
@@ -38,12 +38,12 @@ const setup = async () => {
       terms,
       rules,
     ]),
-    organization: { connect: { id: organization.id } },
+    organizationId: organization.id,
   });
   const user = await UserFactory.create();
   await EventManagerFactory.create({
-    event: { connect: { id: event.id } },
-    user: { connect: { id: user.id } },
+    eventId: event.id,
+    userId: user.id,
     role: 'DIRECTOR',
   });
 
@@ -55,7 +55,7 @@ const eventFile = async (eventId: string, field: string) => {
   await uploadFile('blank.pdf', name);
 
   return FileFactory.create({
-    event: { connect: { id: eventId } },
+    eventId,
     field,
     accessLevel: 'public',
     originalName: `${field}.pdf`,
@@ -80,9 +80,9 @@ describe('files linked from proof texts', () => {
       data: { first_name: 'Jane', terms: true },
     }).expect(201);
 
-    const kept = await prisma.file.findMany({
-      where: { registrationId: body.data.id },
-    });
+    const kept = await models()
+      .File.where({ registrationId: body.data.id })
+      .all();
     // `rules` is linked by the form, but not from a text kept as proof.
     expect(kept).toEqual([
       expect.objectContaining({ field: 'proof:toc', name: toc.name }),

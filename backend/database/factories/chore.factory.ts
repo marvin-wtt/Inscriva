@@ -1,22 +1,21 @@
+import { models } from '#core/database/orm.client';
 import { fakerDE as faker } from '@faker-js/faker';
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+
+import type { CreateInput, Overrides } from './overrides';
 
 export const ChoreFactory = {
-  build: (
-    data: Partial<Prisma.ChoreCreateInput> = {},
-  ): Prisma.ChoreCreateInput => {
+  build: (data: Overrides<'Chore', 'eventId'>): CreateInput<'Chore'> => {
     return {
       name: { default: faker.lorem.words(2) },
-      event: {},
       ...data,
     };
   },
 
-  create: async (data: Partial<Prisma.ChoreCreateInput> = {}) => {
-    return prisma.chore.create({
-      data: ChoreFactory.build(data),
-      include: { slots: { orderBy: { sortOrder: 'asc' } } },
-    });
+  create: async (data: Overrides<'Chore', 'eventId'>) => {
+    return models()
+      .Chore.include('slots', (slots) =>
+        slots.orderBy((slot) => slot.sortOrder.asc()),
+      )
+      .create(ChoreFactory.build(data));
   },
 };

@@ -1,5 +1,4 @@
 // use prisma-8
-// Printed from database/schema.prisma by `prisma contract print`.
 
 capabilities {
   conn.interactiveTransactions
@@ -72,6 +71,8 @@ namespace public {
     @@map("users")
   }
 
+  /// Temporary access of a system administrator to an event, newsletter or
+  /// organization beyond their own role. See architecture/admin-access.md.
   model AdminAccessGrant {
     id        String(storage: char, length: 26)     @id @onCreate(ulid())
     userId    String(storage: char, length: 26)     @map("user_id")
@@ -89,6 +90,8 @@ namespace public {
     @@map("admin_access_grants")
   }
 
+  /// Name of a deleted account, so the audit log keeps naming who acted.
+  /// Purged after the audit retention window.
   model AuditDeletedUser {
     id        String(storage: char, length: 26)     @id
     name      String(storage: varchar, length: 255)
@@ -147,13 +150,21 @@ namespace public {
     startAt                  DateTime(storage: timestamp, precision: 0)  @map("start_at")
     endAt                    DateTime(storage: timestamp, precision: 0)  @map("end_at")
     timezone                 String(storage: varchar, length: 64)        @default("Europe/Berlin")
+    /// Minor units of `currency`: one for every group, or one per group.
     price                    json.NumberPerGroup
     currency                 String(storage: char, length: 3)            @default("EUR")
     location                 json.Translatable?
     form                     json.Object
     themes                   json.Object                        @default(json`{}`)
+    /// When deleting the answers to special-category questions began, for good
+    /// (architecture/privacy.md, 8): no edit brings them back. Implied by
+    /// `registrationDataPurgedAt`.
     sensitiveDataPurgedAt    DateTime(storage: timestamp, precision: 0)? @map("sensitive_data_purged_at")
+    /// When every registration's sensitive answers were cleared. Until then the
+    /// deletion is still open and can be run again.
     sensitiveDataClearedAt   DateTime(storage: timestamp, precision: 0)? @map("sensitive_data_cleared_at")
+    /// When all registration data was deleted for good. The event never takes
+    /// registrations again.
     registrationDataPurgedAt DateTime(storage: timestamp, precision: 0)? @map("registration_data_purged_at")
     archivedAt               DateTime(storage: timestamp)?               @map("archived_at")
     createdAt                DateTime(storage: timestamp)?               @default(now()) @onCreate(now()) @map("created_at")
@@ -211,6 +222,8 @@ namespace public {
     @@map("audit_logs")
   }
 
+  /// Append-only: every save of a legal document adds a version, and the current
+  /// text is the latest. Acceptances and registrations point at the exact text.
   model LegalDocumentVersion {
     id            String(storage: char, length: 26) @id @onCreate(ulid())
     type          pg.enum(LegalDocumentType)
@@ -225,6 +238,8 @@ namespace public {
     @@map("legal_document_versions")
   }
 
+  /// Append-only. A registration points at the exact version it was shown, so an
+  /// organization can still prove what the notice said months later.
   model PrivacyNoticeVersion {
     id                          String(storage: char, length: 26) @id @onCreate(ulid())
     scope                       pg.enum(PrivacyNoticeScope)
@@ -246,6 +261,7 @@ namespace public {
     eventId                            String(storage: char, length: 26)      @map("event_id")
     data                               json.Object
     customData                         json.Object?                  @map("custom_data")
+    // Computed fields
     firstName                          String?                                @map("first_name")
     lastName                           String?                                @map("last_name")
     role                               String?
@@ -257,21 +273,39 @@ namespace public {
     city                               String?
     zipCode                            String?                                @map("zip_code")
     country                            String?
+    // Each asked language's level, by ISO 639-1 code (`{ "de": "native" }`).
     languageSkills                     json.LanguageSkills?                  @map("language_skills")
+    // The group the registration belongs to, by its country code. The address's
+    // own country is `country`, and may differ.
     group                              String(storage: varchar, length: 2)?
     newsletterConsent                  Boolean?                               @map("newsletter_consent")
     locale                             String(storage: varchar, length: 5)    @default("en-GB")
     status                             pg.enum(RegistrationStatus)            @default("PENDING")
+    // What the server calculated — and the form showed — at submission, in
+    // minor units of `currency`, and never changes. Null on registrations
+    // predating it.
     quotedAmount                       Int?                                   @map("quoted_amount")
+    // The currency the registration's amounts are in: its event's at
+    // submission, so each amount says what it is in.
     currency                           String(storage: char, length: 3)?
+    // Set by hand in place of the quote; what is owed is this (or the quote)
+    // minus what refunds cancelled (architecture/payments.md).
     amountDueOverride                  Int?                                   @map("amount_due_override")
     amountDueNote                      String(storage: varchar, length: 255)? @map("amount_due_note")
     amountDueAdjustedAt                DateTime(storage: timestamp)?          @map("amount_due_adjusted_at")
+    // The transfer reference (`K7MX-0042`): the event's `referenceCode` and a
+    // number of the event's own.
     paymentReference                   String(storage: varchar, length: 16)   @map("payment_reference")
+    // Which privacy information this person was actually shown. Nullable because
+    // registrations predating the feature were shown none — do not backfill.
     organizationPrivacyNoticeVersionId String(storage: char, length: 26)?     @map("organization_privacy_notice_version_id")
     eventPrivacyNoticeVersionId        String(storage: char, length: 26)?     @map("event_privacy_notice_version_id")
     platformPrivacyPolicyVersionId     String(storage: char, length: 26)?     @map("platform_privacy_policy_version_id")
+    // The questions kept as proof — consents (Art. 7(1)) and marked ones — as
+    // shown, by answer path. Null when the form kept none.
     proofRecords                       json.Object?                  @map("proof_records")
+    /// The proof wording the browser showed, only where it differed. Flags the
+    /// registration for review (architecture/stale-forms.md).
     displayedProofRecords              Json(storage: jsonb)?                  @map("displayed_proof_records")
     createdAt                          DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
     updatedAt                          DateTime(storage: timestamp)?          @onCreate(now()) @onUpdate(now()) @map("updated_at")
@@ -293,6 +327,7 @@ namespace public {
     @@index([organizationPrivacyNoticeVersionId], map: "registrations_organization_privacy_notice_version_id_idx")
     @@index([platformPrivacyPolicyVersionId], map: "registrations_platform_privacy_policy_version_id_idx")
     @@index([eventPrivacyNoticeVersionId], map: "registrations_event_privacy_notice_version_id_idx")
+    // Counted per group on every registration, for its participant limit.
     @@index([eventId, group], map: "registrations_event_id_group_idx")
     @@map("registrations")
   }
@@ -367,9 +402,11 @@ namespace public {
     batchId         String(storage: char, length: 26)?     @map("batch_id")
     rotationUnit    pg.enum(ChoreRotationUnit)             @map("rotation_unit")
     date            Date
+    /// Legacy free-text slot, superseded by `slotId`. Drop in the next release.
     slot            String?
     status          pg.enum(ChoreAssignmentStatus)         @default("PLANNED")
     note            String(storage: varchar, length: 500)?
+    /// This duty's own counts; null inherits the slot's, then the chore's.
     headcount       Int?
     supervisorCount Int?                                   @map("supervisor_count")
     createdAt       DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
@@ -401,17 +438,28 @@ namespace public {
     @@map("chore_assignment_members")
   }
 
+  // An event's finance numbering, apart from the event so handing out a number
+  // isn't an event edit (no `updatedAt`). Created with the event.
   model EventFinance {
     eventId              String(storage: char, length: 26)   @id @map("event_id")
+    /// Shown before payout numbers (`P1`); fixed once the first payout exists.
     payoutNumberPrefix   String(storage: varchar, length: 8) @default("P") @map("payout_number_prefix")
+    /// Shown before income numbers (`I1`); fixed once the first income exists.
     incomeNumberPrefix   String(storage: varchar, length: 8) @default("I") @map("income_number_prefix")
+    /// Shown before transfer numbers (`T1`); fixed once the first transfer exists.
     transferNumberPrefix String(storage: varchar, length: 8) @default("T") @map("transfer_number_prefix")
+    /// The last receipt and payout numbers handed out. Counters rather than
+    /// `MAX() + 1`, so deleting the newest record never frees its number.
     lastReceiptNumber    Int                                 @default(0) @map("last_receipt_number")
     lastPayoutNumber     Int                                 @default(0) @map("last_payout_number")
     lastIncomeNumber     Int                                 @default(0) @map("last_income_number")
     lastTransferNumber   Int                                 @default(0) @map("last_transfer_number")
+    /// Starts every transfer reference of the event (`K7MX-0042`), so transfers
+    /// for several events on one bank account stay apart.
     referenceCode        String(storage: char, length: 4)    @map("reference_code")
     lastReferenceNumber  Int                                 @default(0) @map("last_reference_number")
+    /// Set while the books match what was handed in somewhere: see "Locking"
+    /// in architecture/finances.md.
     lockedAt             DateTime(storage: timestamp)?       @map("locked_at")
     incomes              Income[]
     payments             Payment[]
@@ -452,12 +500,14 @@ namespace public {
     @@map("event_managers")
   }
 
+  /// An entry on the event's noticeboard: practical information for the team.
   model EventNote {
     id              String(storage: char, length: 26)    @id @onCreate(ulid())
     eventId         String(storage: char, length: 26)    @map("event_id")
     title           json.Translatable
     body            json.Translatable?
     icon            String(storage: varchar, length: 64)
+    /// The group a note is about, by its country code; null for everyone.
     group           String(storage: varchar, length: 2)?
     pinned          Boolean                              @default(false)
     updatedByUserId String(storage: char, length: 26)?   @map("updated_by_user_id")
@@ -471,6 +521,10 @@ namespace public {
     @@map("event_notes")
   }
 
+  /// What an event's deadline of one kind cannot be computed from: its
+  /// postponement and the reminders sent (architecture/privacy.md, 8). The deadline
+  /// itself is derived from the stamped notices whenever it is needed. Dates are
+  /// calendar dates (`YYYY-MM-DD`) in the event's time zone.
   model EventRetentionState {
     id             String(storage: char, length: 26)           @id @onCreate(ulid())
     eventId        String(storage: char, length: 26)           @map("event_id")
@@ -479,7 +533,9 @@ namespace public {
     postponeReason String?                                     @map("postpone_reason")
     postponedAt    DateTime(storage: timestamp, precision: 0)? @map("postponed_at")
     postponedById  String(storage: char, length: 26)?          @map("postponed_by_id")
+    /// The deadline the last reminder was for: a moved deadline is reminded anew.
     remindedFor    String(storage: char, length: 10)?          @map("reminded_for")
+    /// The most urgent stage sent for `remindedFor` (days before).
     remindedStage  Int?                                        @map("reminded_stage")
     createdAt      DateTime(storage: timestamp)                @default(now()) @onCreate(now()) @map("created_at")
     updatedAt      DateTime(storage: timestamp)                @onCreate(now()) @onUpdate(now()) @map("updated_at")
@@ -504,6 +560,9 @@ namespace public {
     @@map("event_settings")
   }
 
+  // Per event, never shared: see architecture/finances.md. One level of grouping — a
+  // category with a `parentId` is a leaf, and only leaves hold records. Expense
+  // and income categories are separate lists, each grouped within itself.
   model FinanceCategory {
     id         String(storage: char, length: 26)  @id @onCreate(ulid())
     eventId    String(storage: char, length: 26)  @map("event_id")
@@ -512,6 +571,8 @@ namespace public {
     name       json.Translatable
     caption    json.Translatable?
     position   Int                                @default(0)
+    // Used categories are archived instead of deleted: hidden from the picker,
+    // kept on their expenses.
     archivedAt DateTime(storage: timestamp)?      @map("archived_at")
     createdAt  DateTime(storage: timestamp)       @default(now()) @onCreate(now()) @map("created_at")
     updatedAt  DateTime(storage: timestamp)?      @onCreate(now()) @onUpdate(now()) @map("updated_at")
@@ -531,10 +592,12 @@ namespace public {
     id                String(storage: char, length: 26)      @id @onCreate(ulid())
     eventId           String(storage: char, length: 26)      @map("event_id")
     name              Json(storage: jsonb)
+    // Transfers between two accounts go through the bank; any other is cash.
     kind              pg.enum(FinanceFundKind)               @default("ACCOUNT")
     bankAccountHolder String(storage: varchar, length: 255)? @map("bank_account_holder")
     bankIban          String(storage: varchar, length: 34)?  @map("bank_iban")
     bankBic           String(storage: varchar, length: 11)?  @map("bank_bic")
+    // What the fund held before the event's first record; only its own balance.
     openingBalance    Int                                    @default(0) @map("opening_balance")
     position          Int                                    @default(0)
     archivedAt        DateTime(storage: timestamp)?          @map("archived_at")
@@ -554,21 +617,29 @@ namespace public {
     @@map("finance_funds")
   }
 
+  // Amounts are positive minor units of the event's currency; `type` carries
+  // the direction. Neither payer column set means a fund paid: `fundId`.
   model Expense {
     id               String(storage: char, length: 26)      @id @onCreate(ulid())
     eventId          String(storage: char, length: 26)      @map("event_id")
     receiptNumber    Int                                    @map("receipt_number")
     type             pg.enum(ExpenseType)                   @default("EXPENSE")
     amount           Int
+    // What the receipt says, when it is in another currency; set together.
     originalAmount   Int?                                   @map("original_amount")
     originalCurrency String(storage: char, length: 3)?      @map("original_currency")
+    // The date on the receipt; `null` while the receipt is still to come.
     date             String(storage: char, length: 10)?
+    // When it was paid; `null` for an invoice still to pay.
     paidOn           String(storage: char, length: 10)?     @map("paid_on")
     description      String(storage: varchar, length: 255)
+    // Who was paid: a shop, a bus company. Free text, for the bookkeeping.
     vendor           String(storage: varchar, length: 255)?
     categoryId       String(storage: char, length: 26)?     @map("category_id")
     paidByUserId     String(storage: char, length: 26)?     @map("paid_by_user_id")
+    // A snapshot for a manager, the only identity for anyone else.
     paidByName       String(storage: varchar, length: 255)? @map("paid_by_name")
+    // The fund that paid (or received the refund); set exactly when no person did.
     fundId           String(storage: char, length: 26)?     @map("fund_id")
     createdByUserId  String(storage: char, length: 26)?     @map("created_by_user_id")
     createdAt        DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
@@ -589,8 +660,12 @@ namespace public {
     @@map("expenses")
   }
 
+  /// A row means the feature is paused for the whole instance; resuming deletes
+  /// it. See architecture/feature-pauses.md.
   model FeaturePause {
+    /// A PausableFeature from common; rows for unknown features are ignored
     feature        String(storage: varchar, length: 64) @id
+    /// Shown instead of the generic notice
     note           json.Translatable?
     pausedAt       DateTime(storage: timestamp)         @default(now()) @onCreate(now()) @map("paused_at")
     pausedByUserId String(storage: char, length: 26)?   @map("paused_by_user_id")
@@ -600,6 +675,8 @@ namespace public {
     @@map("feature_pauses")
   }
 
+  // Money moved between two of the event's funds: cash withdrawn into the cash
+  // box, takings paid into the account. Neither a cost nor income.
   model FundTransfer {
     id              String(storage: char, length: 26)      @id @onCreate(ulid())
     eventId         String(storage: char, length: 26)      @map("event_id")
@@ -607,14 +684,17 @@ namespace public {
     fromFundId      String(storage: char, length: 26)      @map("from_fund_id")
     toFundId        String(storage: char, length: 26)      @map("to_fund_id")
     amount          Int
+    // Empty while a bank transfer is ordered but the money hasn't moved.
     transferredOn   String(storage: char, length: 10)?     @map("transferred_on")
     note            String(storage: varchar, length: 255)?
+    // The slip's language, chosen when it is recorded.
     locale          String(storage: varchar, length: 10)
     createdByUserId String(storage: char, length: 26)?     @map("created_by_user_id")
     createdAt       DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
     updatedAt       DateTime(storage: timestamp)?          @onCreate(now()) @onUpdate(now()) @map("updated_at")
     files           File[]
     event           Event                                  @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "fund_transfers_event_id_number_key")
+    // The same event id: a transfer reads its number prefix from here.
     finance         EventFinance                           @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: Cascade, map: "fund_transfers_event_id_finance_fkey", index: "fund_transfers_event_id_number_key")
     fromFund        FinanceFund                            @relation(name: "FundTransfer_fromFund", fields: [fromFundId], references: [id], onDelete: Restrict, onUpdate: Cascade)
     toFund          FinanceFund                            @relation(name: "FundTransfer_toFund", fields: [toFundId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -628,15 +708,20 @@ namespace public {
     @@map("fund_transfers")
   }
 
+  // Money the event receives other than registration fees: grants, donations.
+  // See "Income" in architecture/finances.md. Lands in a fund, never a balance.
   model Income {
     id               String(storage: char, length: 26)      @id @onCreate(ulid())
     eventId          String(storage: char, length: 26)      @map("event_id")
     number           Int
     amount           Int
+    // What the grant letter says, when it is in another currency; set together.
     originalAmount   Int?                                   @map("original_amount")
     originalCurrency String(storage: char, length: 3)?      @map("original_currency")
+    // When the money arrived; `null` while it is promised but not yet paid.
     receivedOn       String(storage: char, length: 10)?     @map("received_on")
     description      String(storage: varchar, length: 255)
+    // Who gave it: a funder, a sponsor. Free text, for the bookkeeping.
     payerName        String(storage: varchar, length: 255)? @map("payer_name")
     categoryId       String(storage: char, length: 26)?     @map("category_id")
     fundId           String(storage: char, length: 26)      @map("fund_id")
@@ -645,6 +730,7 @@ namespace public {
     updatedAt        DateTime(storage: timestamp)?          @onCreate(now()) @onUpdate(now()) @map("updated_at")
     files            File[]
     event            Event                                  @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "incomes_event_id_number_key")
+    // The same event id: an income reads its number prefix from here.
     finance          EventFinance                           @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: Cascade, map: "incomes_event_id_finance_fkey", index: "incomes_event_id_number_key")
     category         FinanceCategory?                       @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Cascade)
     fund             FinanceFund                            @relation(fields: [fundId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -678,15 +764,18 @@ namespace public {
     @@map("messages")
   }
 
+  // Reusable, automated template keyed by a trigger event (and optional country).
   model MessageTemplate {
     id          String(storage: char, length: 26) @id @onCreate(ulid())
     eventId     String(storage: char, length: 26) @map("event_id")
+    // The group the template is for, by its country code; null for every group.
     group       String?
     trigger     String
     priority    String                            @default("normal")
     replyTo     String?                           @map("reply_to")
     subject     String
     body        String
+    // A paused template is kept but not sent.
     paused      Boolean                           @default(false)
     createdAt   DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("created_at")
     updatedAt   DateTime(storage: timestamp)?     @onCreate(now()) @onUpdate(now()) @map("updated_at")
@@ -700,11 +789,14 @@ namespace public {
     @@map("message_templates")
   }
 
+  // A single per-recipient rendered email produced from a Message (ad-hoc send)
+  // or a MessageTemplate (automated event template).
   model MessageDelivery {
     id                  String(storage: char, length: 26)  @id @onCreate(ulid())
     templateId          String(storage: char, length: 26)? @map("message_template_id")
     messageId           String(storage: char, length: 26)? @map("message_id")
     registrationId      String(storage: char, length: 26)  @map("registration_id")
+    // Shared by the per-address deliveries of one send to a registration.
     batchId             String(storage: char, length: 26)? @map("batch_id")
     to                  String?
     cc                  String?
@@ -714,12 +806,18 @@ namespace public {
     body                String
     priority            String                             @default("normal")
     createdAt           DateTime(storage: timestamp)       @default(now()) @onCreate(now()) @map("created_at")
+    // The rendered email's Message-ID, doubling as the DSN ENVID a bounce
+    // report is matched on. Not to be confused with `messageId` (the FK above).
     bounceCorrelationId String?                            @map("bounce_correlation_id")
     bouncedAt           DateTime(storage: timestamp)?      @map("bounced_at")
     bounceReason        String?                            @map("bounce_reason")
     attachments         File[]
     template            MessageTemplate?                   @relation(fields: [templateId], references: [id], onDelete: SetNull, onUpdate: Cascade)
     message             Message?                           @relation(fields: [messageId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+    // The durable owner: template and message are severed by their own deletions,
+    // so the registration is the only link that lives as long as the row. Erasing
+    // it — or the event above it — takes the mails rendered about that
+    // participant, which is what makes them erasable at all.
     registration        Registration                       @relation(fields: [registrationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
     @@index([id], map: "message_deliveries_id_key", unique: true)
@@ -736,6 +834,7 @@ namespace public {
     name           String(storage: varchar, length: 255)
     description    String?
     replyTo        String(storage: varchar, length: 255)? @map("reply_to")
+    // Whether anyone with the link may subscribe themselves (still double opt-in).
     publicSignup   Boolean                                @default(false) @map("public_signup")
     createdAt      DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
     updatedAt      DateTime(storage: timestamp)?          @onCreate(now()) @onUpdate(now()) @map("updated_at")
@@ -767,6 +866,8 @@ namespace public {
     @@map("newsletter_messages")
   }
 
+  // A transfer between one of the event's funds and a person, never a cost:
+  // `OUT` pays them, `IN` is money they hand back.
   model Payout {
     id                String(storage: char, length: 26)      @id @onCreate(ulid())
     eventId           String(storage: char, length: 26)      @map("event_id")
@@ -775,20 +876,30 @@ namespace public {
     recipientName     String(storage: varchar, length: 255)  @map("recipient_name")
     direction         pg.enum(PayoutDirection)
     amount            Int
+    // When the money moved; `null` while the payout is still to be made (the
+    // statement is usually signed first, the transfer follows).
     paidOn            String(storage: char, length: 10)?     @map("paid_on")
     note              String(storage: varchar, length: 255)?
+    // Paid from / back into. Not part of the statement, like `paidOn`.
     fundId            String(storage: char, length: 26)      @map("fund_id")
+    // Where an `OUT` payout is transferred to; all three unset otherwise. Not
+    // part of the statement, so changing them never makes it outdated.
     bankAccountHolder String(storage: varchar, length: 255)? @map("bank_account_holder")
     bankIban          String(storage: varchar, length: 34)?  @map("bank_iban")
     bankBic           String(storage: varchar, length: 11)?  @map("bank_bic")
+    // The recipient's signature under the statement, as SVG path data. A scan
+    // of a slip signed on paper is one of `files` instead.
     signature         String?
     signedAt          DateTime(storage: timestamp)?          @map("signed_at")
+    // `{ content, basis }`, frozen at creation and never written again: see
+    // "Frozen statements" in architecture/finances.md.
     statement         Json(storage: jsonb)
     createdByUserId   String(storage: char, length: 26)?     @map("created_by_user_id")
     createdAt         DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
     updatedAt         DateTime(storage: timestamp)?          @onCreate(now()) @onUpdate(now()) @map("updated_at")
     files             File[]
     event             Event                                  @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "payouts_event_id_number_key")
+    // The same event id: a payout reads its number prefix from here.
     finance           EventFinance                           @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: Cascade, map: "payouts_event_id_finance_fkey", index: "payouts_event_id_number_key")
     fund              FinanceFund                            @relation(fields: [fundId], references: [id], onDelete: Restrict, onUpdate: Cascade)
     recipient         User?                                  @relation(name: "Payout_recipient", fields: [recipientUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -804,20 +915,21 @@ namespace public {
 
   model File {
     id                  String(storage: char, length: 26)    @id @onCreate(ulid())
-    eventId             String(storage: char, length: 26)?   @map("event_id")
-    registrationId      String(storage: char, length: 26)?   @map("registration_id")
-    messageId           String(storage: char, length: 26)?   @map("message_id")
-    messageDeliveryId   String(storage: char, length: 26)?   @map("message_delivery_id")
-    messageTemplateId   String(storage: char, length: 26)?   @map("message_template_id")
-    newsletterMessageId String(storage: char, length: 26)?   @map("newsletter_message_id")
-    expenseId           String(storage: char, length: 26)?   @map("expense_id")
-    payoutId            String(storage: char, length: 26)?   @map("payout_id")
-    incomeId            String(storage: char, length: 26)?   @map("income_id")
-    fundTransferId      String(storage: char, length: 26)?   @map("fund_transfer_id")
+    eventId             String(storage: char, length: 26)?   @map("event_id") // Prisma does not support morth
+    registrationId      String(storage: char, length: 26)?   @map("registration_id") // Prisma does not support morth
+    messageId           String(storage: char, length: 26)?   @map("message_id") // Prisma does not support morth
+    messageDeliveryId   String(storage: char, length: 26)?   @map("message_delivery_id") // Prisma does not support morth
+    messageTemplateId   String(storage: char, length: 26)?   @map("message_template_id") // Prisma does not support morth
+    newsletterMessageId String(storage: char, length: 26)?   @map("newsletter_message_id") // Prisma does not support morth
+    expenseId           String(storage: char, length: 26)?   @map("expense_id") // Prisma does not support morth
+    payoutId            String(storage: char, length: 26)?   @map("payout_id") // Prisma does not support morth
+    incomeId            String(storage: char, length: 26)?   @map("income_id") // Prisma does not support morth
+    fundTransferId      String(storage: char, length: 26)?   @map("fund_transfer_id") // Prisma does not support morth
     name                String
     originalName        String                               @map("original_name")
     field               String?
     locale              String?
+    /// The group a file applies to, by its country code; null for every group.
     group               String(storage: varchar, length: 2)?
     type                String
     size                Int
@@ -851,6 +963,7 @@ namespace public {
     @@map("files")
   }
 
+  // The fund a group's registration fees go to by default; one per group.
   model FinanceFeeFund {
     eventId String(storage: char, length: 26)   @map("event_id")
     group   String(storage: varchar, length: 2)
@@ -863,14 +976,21 @@ namespace public {
     @@map("finance_fee_funds")
   }
 
+  // What the team notes about each participant. The values are the
+  // registrations' own: `customData.<key>`, or a file in the slot
+  // `custom:<key>`. See architecture/internal-fields.md.
   model InternalField {
     id              String(storage: char, length: 26)     @id @onCreate(ulid())
     eventId         String(storage: char, length: 26)     @map("event_id")
+    // Never changes: expressions and emails name the field by it.
     key             String
     label           json.Translatable
     type            pg.enum(InternalFieldType)
+    // The choices of a CHOICE field, null for every other type.
     options         json.InternalFieldOptions?
+    // The special category it holds (`common/src/privacy/catalogue.ts`).
     privacyCategory String(storage: varchar, length: 32)? @map("privacy_category")
+    // Hidden from every list, its values kept but read-only.
     archivedAt      DateTime(storage: timestamp)?         @map("archived_at")
     createdAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
     updatedAt       DateTime(storage: timestamp)?         @onCreate(now()) @onUpdate(now()) @map("updated_at")
@@ -910,6 +1030,8 @@ namespace public {
     @@map("job_rate_limits")
   }
 
+  /// Proof of a contract. Outlives the organization and the user, hence the name
+  /// snapshots; removed 3 years after the organization is deleted.
   model LegalAgreementAcceptance {
     id                    String(storage: char, length: 26)     @id @onCreate(ulid())
     versionId             String(storage: char, length: 26)     @map("version_id")
@@ -953,6 +1075,8 @@ namespace public {
     name               String(storage: varchar, length: 255)?
     locale             String(storage: varchar, length: 5)?
     unsubscribeToken   String(storage: char, length: 64)      @map("unsubscribe_token")
+    // Double opt-in: when the person agreed (e.g. their registration), and when
+    // they clicked the confirmation link. Only confirmed subscribers get mail.
     consentedAt        DateTime(storage: timestamp)           @map("consented_at")
     confirmedAt        DateTime(storage: timestamp)?          @map("confirmed_at")
     confirmationToken  String(storage: char, length: 64)?     @map("confirmation_token")
@@ -1000,11 +1124,16 @@ namespace public {
     @@map("organization_members")
   }
 
+  /// Single-use WebAuthn challenge, consumed on verification and purged once
+  /// expired.
   model PasskeyChallenge {
     id          String(storage: char, length: 26)     @id @onCreate(ulid())
     challenge   String(storage: varchar, length: 255)
     type        pg.enum(PasskeyChallengeType)
+    /// Set for registration; null for login, where the user is not yet known.
     userId      String(storage: char, length: 26)?    @map("user_id")
+    /// SHA-256 of the browser's `session` cookie; set for login, so a challenge
+    /// is only accepted from the browser it was issued to.
     sessionHash String(storage: char, length: 64)?    @map("session_hash")
     expiresAt   DateTime(storage: timestamp)          @map("expires_at")
     createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
@@ -1017,6 +1146,8 @@ namespace public {
     @@map("passkey_challenges")
   }
 
+  // A registration fee that came in. Outlives its registration as the
+  // accounting record, with its own snapshot of who paid.
   model Payment {
     id              String(storage: char, length: 26)      @id @onCreate(ulid())
     eventId         String(storage: char, length: 26)      @map("event_id")
@@ -1026,17 +1157,23 @@ namespace public {
     amount          Int
     currency        String(storage: char, length: 3)
     method          pg.enum(PaymentMethod)
+    // The booking date, a calendar date like `Payout.paidOn`.
     paidOn          String(storage: char, length: 10)      @map("paid_on")
     note            String(storage: varchar, length: 255)?
+    // The registration's name and id when the payment was recorded; the name
+    // is cleared once the accounting retention period is over.
     payerName       String(storage: varchar, length: 255)? @map("payer_name")
     registrationRef String(storage: char, length: 26)      @map("registration_ref")
     settlement      pg.enum(PaymentSettlement)?
+    // Where the money landed; its refunds go out of the same fund.
     fundId          String(storage: char, length: 26)      @map("fund_id")
     createdByUserId String(storage: char, length: 26)?     @map("created_by_user_id")
     createdAt       DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
     updatedAt       DateTime(storage: timestamp)?          @onCreate(now()) @onUpdate(now()) @map("updated_at")
     refunds         PaymentRefund[]
     event           Event                                  @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    // InnoDB cascades in constraint-name order: through `event_finances`, the
+    // payments go before `finance_funds`, whose key would otherwise refuse.
     finance         EventFinance                           @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: Cascade, map: "payments_event_id_finance_fkey")
     registration    Registration?                          @relation(fields: [registrationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
     fund            FinanceFund                            @relation(fields: [fundId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -1051,15 +1188,24 @@ namespace public {
     @@map("payments")
   }
 
+  // How an event asks its registrations to pay (architecture/payment-requests.md).
+  // Apart from `EventFinance`, which only hands out numbers. Both automations are
+  // off by default; the due-date settings also prefill manual requests.
   model PaymentCollection {
     eventId              String(storage: char, length: 26)     @id @map("event_id")
+    // Requests a registration when it is accepted, beside its confirmation.
     autoRequests         Boolean                               @default(false) @map("auto_requests")
+    // The ways to pay a request offers; null until chosen, then what the fee
+    // funds can take.
     methods              json.PaymentOptionKinds?
+    // What a transfer says after its reference; null for the event's name.
     referenceText        String(storage: varchar, length: 40)? @map("reference_text")
     dueRule              pg.enum(PaymentDueRule)               @default("AFTER_REQUEST") @map("due_rule")
     dueDays              Int(storage: int2)                    @default(14) @map("due_days")
     dueDate              String(storage: char, length: 10)?    @map("due_date")
     minDueDays           Int(storage: int2)                    @default(7) @map("min_due_days")
+    // When reminders were switched on; null while they are off. A request
+    // overdue before then is reminded as if it fell due then.
     autoRemindersSince   DateTime(storage: timestamp)?         @map("auto_reminders_since")
     reminderAfterDays    Int(storage: int2)                    @default(3) @map("reminder_after_days")
     reminderIntervalDays Int(storage: int2)                    @default(7) @map("reminder_interval_days")
@@ -1069,6 +1215,7 @@ namespace public {
     @@map("payment_collections")
   }
 
+  // A fee going back to a registrant — not an expense of type `REFUND`.
   model PaymentRefund {
     id                 String(storage: char, length: 26)      @id @onCreate(ulid())
     paymentId          String(storage: char, length: 26)      @map("payment_id")
@@ -1076,6 +1223,8 @@ namespace public {
     amount             Int
     refundedOn         String(storage: char, length: 10)      @map("refunded_on")
     reason             String(storage: varchar, length: 255)?
+    // What this refund took off the amount due (a cancellation); none for an
+    // overpayment. Derived, so deleting the refund gives it back.
     amountDueReduction Int                                    @default(0) @map("amount_due_reduction")
     createdByUserId    String(storage: char, length: 26)?     @map("created_by_user_id")
     createdAt          DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
@@ -1089,11 +1238,19 @@ namespace public {
     @@map("payment_refunds")
   }
 
+  // A registration was asked to pay by a date. It holds no money: the amount is
+  // read from the balance. The latest is the current one; earlier ones are
+  // history. Not an accounting record: it goes with its registration.
   model PaymentRequest {
     id              String(storage: char, length: 26)  @id @onCreate(ulid())
     registrationId  String(storage: char, length: 26)  @map("registration_id")
+    // Minor units a deposit adds to what was asked for before, including what was
+    // paid unasked; null for everything that is open.
     amount          Int?
+    // For a full request: the amount due when its mail last went out. One that
+    // was met stays met when the amount due is raised later.
     askedTotal      Int?                               @map("asked_total")
+    // A calendar date in the event's time zone.
     dueOn           String(storage: char, length: 10)  @map("due_on")
     requestedAt     DateTime(storage: timestamp)       @default(now()) @onCreate(now()) @map("requested_at")
     remindedAt      DateTime(storage: timestamp)?      @map("reminded_at")
@@ -1110,9 +1267,11 @@ namespace public {
 
   model ProgramItem {
     id          String(storage: char, length: 26) @id @onCreate(ulid())
-    eventId     String(storage: char, length: 26) @map("event_id")
+    eventId     String(storage: char, length: 26) @map("event_id") // Prisma does not support morth
     title       json.Translatable
+    // Shown on the public program
     description json.Translatable?
+    // Team only: never sent to the public program
     notes       json.Translatable?
     location    json.Translatable?
     date        String?
@@ -1139,11 +1298,14 @@ namespace public {
     @@map("program_published_days")
   }
 
+  // A directed wish: `from` wants to share a room with `to`.
   model RoommatePreference {
     id                 String(storage: char, length: 26)  @id @onCreate(ulid())
     eventId            String(storage: char, length: 26)  @map("event_id")
     fromRegistrationId String(storage: char, length: 26)  @map("from_registration_id")
+    // Null marks "nothing to link": the person's answers were read, but name no one.
     toRegistrationId   String(storage: char, length: 26)? @map("to_registration_id")
+    // SHA-256 of the form answers the wishes were made from, to spot later edits.
     answersFingerprint String(storage: char, length: 64)? @map("answers_fingerprint")
     createdAt          DateTime(storage: timestamp)       @default(now()) @onCreate(now()) @map("created_at")
     event              Event                              @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
@@ -1156,6 +1318,7 @@ namespace public {
     @@map("roommate_preferences")
   }
 
+  /// One row per scheduled tick that ran: the key lets a single instance claim it.
   model ScheduledJobRun {
     name  String(storage: varchar, length: 255)
     runAt DateTime(storage: timestamp, precision: 0) @map("run_at")
@@ -1164,15 +1327,21 @@ namespace public {
     @@map("scheduled_job_runs")
   }
 
+  /// A signed-in browser or client. The token itself is never stored, only its
+  /// SHA-256; deleting the row signs the session out.
   model Session {
     id              String(storage: char, length: 26)      @id @onCreate(ulid())
     userId          String(storage: char, length: 26)      @map("user_id")
     tokenHash       String(storage: char, length: 64)      @map("token_hash")
+    /// Selects the idle and absolute limits ("remember me").
     remember        Boolean
+    /// Coarse device label for the session list; no IP address is kept.
     userAgent       String(storage: varchar, length: 255)? @map("user_agent")
     startedAt       DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("started_at")
     lastUsedAt      DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("last_used_at")
+    /// Last time the user proved who they are (sign-in or confirmation).
     authenticatedAt DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("authenticated_at")
+    /// Signed in or confirmed with a passkey or an authenticator code.
     secondFactor    Boolean                                @default(false) @map("second_factor")
     user            User                                   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
@@ -1215,8 +1384,10 @@ namespace public {
   model Token {
     id          Int                                    @id @default(autoincrement())
     userId      String(storage: char, length: 26)      @map("user_id")
+    /// SHA-256 of the value, which is never stored
     tokenHash   String(storage: char, length: 64)      @map("token_hash")
     type        pg.enum(TokenType)
+    /// The new address, for CHANGE_EMAIL
     email       String(storage: varchar, length: 255)?
     expiresAt   DateTime(storage: timestamp)           @map("expires_at")
     blacklisted Boolean                                @default(false)
@@ -1244,10 +1415,13 @@ namespace public {
   model UserPasskey {
     id           String(storage: char, length: 26)     @id @onCreate(ulid())
     userId       String(storage: char, length: 26)     @map("user_id")
+    /// Base64url-encoded WebAuthn credential ID.
     credentialId String(storage: varchar, length: 512) @map("credential_id")
     publicKey    Bytes                                 @map("public_key")
+    /// Signature counter; many synced passkeys always report 0.
     counter      Int                                   @default(0)
     transports   json.StringList?
+    /// `singleDevice` or `multiDevice`, as reported at registration.
     deviceType   String(storage: varchar, length: 32)  @map("device_type")
     backedUp     Boolean                               @map("backed_up")
     name         String(storage: varchar, length: 255)
@@ -1264,9 +1438,12 @@ namespace public {
   model UserTwoFactor {
     userId         String(storage: char, length: 26)     @id @map("user_id")
     secret         String(storage: varchar, length: 128)
+    /// Set once the user confirmed the setup with a valid code; null while
+    /// setup is pending.
     confirmedAt    DateTime(storage: timestamp)?         @map("confirmed_at")
     failedAttempts Int                                   @default(0) @map("failed_attempts")
     lockedUntil    DateTime(storage: timestamp)?         @map("locked_until")
+    /// Time step of the last accepted code; a code is accepted only once.
     lastUsedStep   Int?                                  @map("last_used_step")
     createdAt      DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
     updatedAt      DateTime(storage: timestamp)?         @onCreate(now()) @onUpdate(now()) @map("updated_at")
@@ -1297,6 +1474,7 @@ namespace public {
   }
 
   native_enum OrganizationVerificationStatus {
+    // Created, not yet submitted: submission waits for a published privacy notice.
     DRAFT = "DRAFT"
     PENDING = "PENDING"
     VERIFIED = "VERIFIED"
@@ -1321,7 +1499,9 @@ namespace public {
   native_enum TokenType {
     RESET_PASSWORD = "RESET_PASSWORD"
     VERIFY_EMAIL = "VERIFY_EMAIL"
+    /// Sent to the new address
     CHANGE_EMAIL = "CHANGE_EMAIL"
+    /// Sign-in steps, held by the browser that passed the step before
     TOTP_STEP = "TOTP_STEP"
     RESEND_VERIFICATION = "RESEND_VERIFICATION"
   }
@@ -1336,6 +1516,9 @@ namespace public {
     INCOME = "INCOME"
   }
 
+  // Where an event's money is: a cash box, an account. Per event, like
+  // categories; used funds are archived instead of deleted. See "Funds" in
+  // architecture/finances.md.
   native_enum FinanceFundKind {
     CASH = "CASH"
     ACCOUNT = "ACCOUNT"
@@ -1351,10 +1534,13 @@ namespace public {
     IN = "IN"
   }
 
+  // Where a payment came from. Providers join `MANUAL` later (architecture/payments.md).
   native_enum PaymentSource {
     MANUAL = "MANUAL"
   }
 
+  // Manual payments are recorded once the money arrived. A provider's
+  // checkout adds the states before `PAID`; balances count only `PAID`.
   native_enum PaymentStatus {
     PAID = "PAID"
   }
@@ -1365,6 +1551,7 @@ namespace public {
     OTHER = "OTHER"
   }
 
+  // How money still held was settled when its registration was deleted.
   native_enum PaymentSettlement {
     RETAINED = "RETAINED"
   }
@@ -1375,6 +1562,7 @@ namespace public {
     BEFORE_START = "BEFORE_START"
   }
 
+  // Manual refunds are recorded once sent; providers add `PENDING` and `FAILED`.
   native_enum PaymentRefundStatus {
     REFUNDED = "REFUNDED"
   }
@@ -1426,6 +1614,7 @@ namespace public {
     EVENT = "EVENT"
   }
 
+  /// Mirrors `EVENT_RETENTION_DEADLINE_KINDS` (common/src/privacy).
   native_enum EventRetentionDeadlineKind {
     sensitive = "sensitive"
     registrations = "registrations"

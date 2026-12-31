@@ -1,8 +1,8 @@
-import { Prisma } from '#generated/prisma/client.js';
+import type { User } from '#core/database/models';
 
 type UpdateBodyData = {
   name: string;
-  user?: Partial<Prisma.UserCreateInput>;
+  user?: Partial<User>;
   data: object;
   expected: number;
 };

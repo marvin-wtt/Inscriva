@@ -7,17 +7,18 @@ import {
 } from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { SETTING_KEYS } from '@inscriva/common/settings';
-import { Event } from '#generated/prisma/client.js';
+import { Event } from '#core/database/models';
 
 describe('/api/v1/events/:eventId/settings', () => {
   const createEventWithManagerAndToken = async (role = 'DIRECTOR') => {
     const event = await EventFactory.create();
     const user = await UserFactory.create();
     const manager = await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
     const accessToken = await generateAccessToken(user);
@@ -32,7 +33,7 @@ describe('/api/v1/events/:eventId/settings', () => {
 
   const createRoomPlannerSettingWithEvent = async (event: Event) => {
     return EventSettingFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       key: SETTING_KEYS.ROOM_PLANNER,
       data: {
         skipGenderFilter: true,
@@ -149,7 +150,7 @@ describe('/api/v1/events/:eventId/settings', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(expectedStatus);
 
-        const settingCount = await prisma.eventSetting.count();
+        const settingCount = await countRows(models().EventSetting);
 
         if (expectedStatus === 200) {
           expect(response.body.data).toHaveProperty(
@@ -173,9 +174,12 @@ describe('/api/v1/events/:eventId/settings', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const setting = await prisma.eventSetting.findFirst({
-        where: { eventId: event.id, key: SETTING_KEYS.ROOM_PLANNER },
-      });
+      const setting = await models()
+        .EventSetting.where({
+          eventId: event.id,
+          key: SETTING_KEYS.ROOM_PLANNER,
+        })
+        .first();
       expect(setting).toBeDefined();
       expect(setting?.data).toEqual(validData.data);
     });
@@ -190,12 +194,15 @@ describe('/api/v1/events/:eventId/settings', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const settingCount = await prisma.eventSetting.count();
+      const settingCount = await countRows(models().EventSetting);
       expect(settingCount).toBe(1);
 
-      const setting = await prisma.eventSetting.findFirst({
-        where: { eventId: event.id, key: SETTING_KEYS.ROOM_PLANNER },
-      });
+      const setting = await models()
+        .EventSetting.where({
+          eventId: event.id,
+          key: SETTING_KEYS.ROOM_PLANNER,
+        })
+        .first();
       expect(setting?.data).toEqual(validData.data);
     });
 
@@ -208,7 +215,7 @@ describe('/api/v1/events/:eventId/settings', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(400);
 
-      const settingCount = await prisma.eventSetting.count();
+      const settingCount = await countRows(models().EventSetting);
       expect(settingCount).toBe(0);
     });
 
@@ -232,7 +239,7 @@ describe('/api/v1/events/:eventId/settings', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      const settingCount = await prisma.eventSetting.count();
+      const settingCount = await countRows(models().EventSetting);
       expect(settingCount).toBe(0);
     });
 
@@ -244,7 +251,7 @@ describe('/api/v1/events/:eventId/settings', () => {
         .send(validData)
         .expect(401);
 
-      const settingCount = await prisma.eventSetting.count();
+      const settingCount = await countRows(models().EventSetting);
       expect(settingCount).toBe(0);
     });
   });
@@ -276,7 +283,7 @@ describe('/api/v1/events/:eventId/settings', () => {
       const { event, accessToken } =
         await createEventWithManagerAndToken('COUNSELOR');
       await EventSettingFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         key: SETTING_KEYS.FINANCES,
         data: { flagMissingCategories: false },
       });
@@ -317,7 +324,7 @@ describe('/api/v1/events/:eventId/settings', () => {
       const { event, accessToken } =
         await createEventWithManagerAndToken('VIEWER');
       await EventSettingFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         key: SETTING_KEYS.TABLES,
         data: { showPlainTemplate: true },
       });
@@ -371,7 +378,7 @@ describe('/api/v1/events/:eventId/settings', () => {
       const { event, accessToken } =
         await createEventWithManagerAndToken('VIEWER');
       await EventSettingFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         key: SETTING_KEYS.ONBOARDING,
         data,
       });

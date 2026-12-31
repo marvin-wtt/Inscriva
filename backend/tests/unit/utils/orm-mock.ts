@@ -19,7 +19,7 @@ type ModelMock = Record<
 >;
 
 /**
- * A Prisma 8 model whose chain (`where`, `include`, …) returns itself, so a test
+ * A model whose chain (`where`, `include`, …) returns itself, so a test
  * sets and checks only what the query ends in. `where` can be checked too.
  */
 export function modelMock(): ModelMock {

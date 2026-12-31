@@ -1,12 +1,14 @@
+import type { JsonValue } from '@prisma/orm-framework/contract/types';
+import { models } from '#core/database/orm.client';
 import moment from 'moment';
-import type { PrismaClient } from '#generated/prisma/client.js';
+
 import { defaultFinanceCategoriesForCountries } from '#app/financeCategory/finance-category.defaults.js';
 import { BaseSeeder } from './BaseSeeder';
 import { EVENT_IDS, USER_IDS } from './ids';
 import { seedReceiptFile } from './file.seeder';
 import { initI18n } from '#core/i18n/i18n.client.js';
 import { freezeStatement } from '#app/payout/payout.statement.js';
-import type { Prisma } from '#generated/prisma/client.js';
+
 import type { PerGroup, Translatable } from '@inscriva/common/entities';
 
 type Payer = keyof typeof USER_IDS | { name: string } | null;
@@ -361,20 +363,18 @@ class FinanceSeeder extends BaseSeeder {
     return 'finance';
   }
 
-  async run(prisma: PrismaClient): Promise<void> {
+  async run(): Promise<void> {
     // Payout statements are frozen as formatted text.
     await initI18n();
     // Every event has categories, as on a real database after the migration.
-    const events = await prisma.event.findMany({
-      select: { id: true, countries: true },
-    });
+    const events = await models().Event.select('id', 'countries').all();
     // Each group's fees go to the event's fund, as an event created in the app.
-    const funds = await prisma.financeFund.findMany({
-      where: { eventId: { in: events.map((e) => e.id) } },
-      orderBy: { position: 'asc' },
-    });
-    await prisma.financeFeeFund.createMany({
-      data: events.flatMap((event) => {
+    const funds = await models()
+      .FinanceFund.where((row) => row.eventId.in(events.map((e) => e.id)))
+      .orderBy((row) => row.position.asc())
+      .all();
+    await models().FinanceFeeFund.createAndCount(
+      events.flatMap((event) => {
         const fund = funds.find((f) => f.eventId === event.id);
         return fund
           ? (event.countries as string[]).map((group) => ({
@@ -384,66 +384,59 @@ class FinanceSeeder extends BaseSeeder {
             }))
           : [];
       }),
-    });
+    );
     for (const event of events) {
       if (event.id === EVENT_IDS.spring) {
         continue;
       }
-      await prisma.financeCategory.createMany({
-        data: defaultFinanceCategoriesForCountries(
-          event.countries as string[],
-        ).map((category) => ({ eventId: event.id, ...category })),
-      });
+      await models().FinanceCategory.createAndCount(
+        defaultFinanceCategoriesForCountries(event.countries as string[]).map(
+          (category) => ({ eventId: event.id, ...category }),
+        ),
+      );
     }
 
-    await this.seedLedger(prisma, EVENT_IDS.spring, SPRING);
-    await this.seedLedger(prisma, EVENT_IDS.city, CITY);
-    await this.seedLedger(prisma, EVENT_IDS.summer, SUMMER);
+    await this.seedLedger(EVENT_IDS.spring, SPRING);
+    await this.seedLedger(EVENT_IDS.city, CITY);
+    await this.seedLedger(EVENT_IDS.summer, SUMMER);
   }
 
-  private async seedLedger(
-    prisma: PrismaClient,
-    eventId: string,
-    ledger: SeedLedger,
-  ): Promise<void> {
-    const event = await prisma.event.findUniqueOrThrow({
-      where: { id: eventId },
-      include: { eventManager: { include: { user: true } }, finance: true },
-    });
+  private async seedLedger(eventId: string, ledger: SeedLedger): Promise<void> {
+    const event = await models()
+      .Event.where({ id: eventId })
+      .include('eventManager', (managers) => managers.include('user'))
+      .include('finance')
+      .firstOrThrow();
     const finance = event.finance;
     if (!finance) {
       throw new Error(`Event ${eventId} has no finance row.`);
     }
-    const fund = await prisma.financeFund.findFirstOrThrow({
-      where: { eventId },
-      orderBy: { position: 'asc' },
-    });
+    const fund = await models()
+      .FinanceFund.where({ eventId })
+      .orderBy((row) => row.position.asc())
+      .firstOrThrow();
 
     // Custom categories replace nothing: only Spring defines its own.
     let position = 0;
     for (const set of ledger.categories) {
       const group = set.group
-        ? await prisma.financeCategory.create({
-            data: {
-              eventId,
-              name: { default: set.group },
-              position: position++,
-            },
+        ? await models().FinanceCategory.create({
+            eventId,
+            name: { default: set.group },
+            position: position++,
           })
         : null;
-      await prisma.financeCategory.createMany({
-        data: set.names.map((name, index) => ({
+      await models().FinanceCategory.createAndCount(
+        set.names.map((name, index) => ({
           eventId,
           parentId: group?.id ?? null,
           name: { default: name },
           position: group ? index : position++,
         })),
-      });
+      );
     }
 
-    const categories = await prisma.financeCategory.findMany({
-      where: { eventId },
-    });
+    const categories = await models().FinanceCategory.where({ eventId }).all();
     const categoryId = (name: string) => {
       const match = categories.find((c) =>
         typeof c.name === 'string'
@@ -478,23 +471,21 @@ class FinanceSeeder extends BaseSeeder {
     for (const item of ledger.expenses) {
       receiptNumber++;
       const payer = party(item.payer);
-      const expense = await prisma.expense.create({
-        data: {
-          eventId,
-          receiptNumber,
-          type: item.refund ? 'REFUND' : 'EXPENSE',
-          amount: minor(item.amount),
-          originalAmount: item.original ? minor(item.original.amount) : null,
-          originalCurrency: item.original?.currency ?? null,
-          date: item.day === null ? null : date(item.day),
-          description: item.description,
-          vendor: item.vendor ?? null,
-          categoryId: categoryId(item.category),
-          paidByUserId: payer.userId,
-          paidByName: payer.name,
-          fundId: payer.userId || payer.name ? null : fund.id,
-          createdByUserId: payer.userId ?? USER_IDS.john,
-        },
+      const expense = await models().Expense.create({
+        eventId,
+        receiptNumber,
+        type: item.refund ? 'REFUND' : 'EXPENSE',
+        amount: minor(item.amount),
+        originalAmount: item.original ? minor(item.original.amount) : null,
+        originalCurrency: item.original?.currency ?? null,
+        date: item.day === null ? null : date(item.day),
+        description: item.description,
+        vendor: item.vendor ?? null,
+        categoryId: categoryId(item.category),
+        paidByUserId: payer.userId,
+        paidByName: payer.name,
+        fundId: payer.userId || payer.name ? null : fund.id,
+        createdByUserId: payer.userId ?? USER_IDS.john,
       });
       if (item.file) {
         await seedReceiptFile(
@@ -506,10 +497,12 @@ class FinanceSeeder extends BaseSeeder {
       }
     }
 
-    if (ledger.deleted?.length) {
-      await prisma.expense.deleteMany({
-        where: { eventId, receiptNumber: { in: ledger.deleted } },
-      });
+    const { deleted } = ledger;
+    if (deleted?.length) {
+      await models()
+        .Expense.where({ eventId })
+        .where((row) => row.receiptNumber.in(deleted))
+        .deleteAndCount();
     }
 
     // Each statement is frozen from what exists when its payout is made.
@@ -518,8 +511,8 @@ class FinanceSeeder extends BaseSeeder {
       payoutNumber++;
       const recipient = party(item.recipient);
       const [expenses, payouts] = await Promise.all([
-        prisma.expense.findMany({ where: { eventId } }),
-        prisma.payout.findMany({ where: { eventId } }),
+        models().Expense.where({ eventId }).all(),
+        models().Payout.where({ eventId }).all(),
       ]);
       const createdAt = new Date();
       const statement = freezeStatement(
@@ -553,63 +546,54 @@ class FinanceSeeder extends BaseSeeder {
             })),
         },
       );
-      await prisma.payout.create({
-        data: {
-          statement: statement as unknown as Prisma.InputJsonValue,
-          createdAt,
-          eventId,
-          number: payoutNumber,
-          recipientUserId: recipient.userId,
-          recipientName: recipient.name ?? '',
-          direction: item.direction,
-          amount: minor(item.amount),
-          paidOn: item.day === null ? null : date(item.day),
-          note: item.note ?? null,
-          fundId: fund.id,
-          bankAccountHolder: item.iban ? (recipient.name ?? null) : null,
-          bankIban: item.iban ?? null,
-          signature: item.signed ? SEED_SIGNATURE : null,
-          signedAt: item.signed ? event.endAt : null,
-          createdByUserId: USER_IDS.john,
-        },
+      await models().Payout.create({
+        statement: statement as unknown as JsonValue,
+        createdAt,
+        eventId,
+        number: payoutNumber,
+        recipientUserId: recipient.userId,
+        recipientName: recipient.name ?? '',
+        direction: item.direction,
+        amount: minor(item.amount),
+        paidOn: item.day === null ? null : date(item.day),
+        note: item.note ?? null,
+        fundId: fund.id,
+        bankAccountHolder: item.iban ? (recipient.name ?? null) : null,
+        bankIban: item.iban ?? null,
+        signature: item.signed ? SEED_SIGNATURE : null,
+        signedAt: item.signed ? event.endAt : null,
+        createdByUserId: USER_IDS.john,
       });
     }
 
     let transferNumber = 0;
     if (ledger.cashBox) {
-      const cashBox = await prisma.financeFund.create({
-        data: {
-          eventId,
-          name: { en: 'Cash box', de: 'Barkasse' },
-          kind: 'CASH',
-          openingBalance: minor(ledger.cashBox.opening),
-          position: fund.position + 1,
-        },
+      const cashBox = await models().FinanceFund.create({
+        eventId,
+        name: { en: 'Cash box', de: 'Barkasse' },
+        kind: 'CASH',
+        openingBalance: minor(ledger.cashBox.opening),
+        position: fund.position + 1,
       });
       transferNumber++;
-      await prisma.fundTransfer.create({
-        data: {
-          eventId,
-          number: transferNumber,
-          fromFundId: fund.id,
-          toFundId: cashBox.id,
-          amount: minor(ledger.cashBox.transfer),
-          transferredOn: date(ledger.cashBox.day),
-          note: ledger.cashBox.note,
-          locale: 'de',
-          createdByUserId: USER_IDS.john,
-        },
+      await models().FundTransfer.create({
+        eventId,
+        number: transferNumber,
+        fromFundId: fund.id,
+        toFundId: cashBox.id,
+        amount: minor(ledger.cashBox.transfer),
+        transferredOn: date(ledger.cashBox.day),
+        note: ledger.cashBox.note,
+        locale: 'de',
+        createdByUserId: USER_IDS.john,
       });
     }
 
     // The counters remember every number handed out, deleted ones included.
-    await prisma.eventFinance.update({
-      where: { eventId },
-      data: {
-        lastReceiptNumber: receiptNumber,
-        lastPayoutNumber: payoutNumber,
-        lastTransferNumber: transferNumber,
-      },
+    await models().EventFinance.where({ eventId }).updateFirst({
+      lastReceiptNumber: receiptNumber,
+      lastPayoutNumber: payoutNumber,
+      lastTransferNumber: transferNumber,
     });
   }
 }

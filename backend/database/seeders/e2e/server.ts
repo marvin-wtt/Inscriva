@@ -1,5 +1,6 @@
+import { disconnectDatabase } from '#core/database/orm.client';
 import { createInterface } from 'node:readline';
-import prisma from '../../client.js';
+
 import { seedE2e } from './seed.js';
 
 /**
@@ -36,7 +37,7 @@ lines.on('line', (line) => {
 
 lines.on('close', () => {
   void queue.finally(async () => {
-    await prisma.$disconnect();
+    await disconnectDatabase();
     process.exit(0);
   });
 });

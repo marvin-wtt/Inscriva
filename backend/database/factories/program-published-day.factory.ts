@@ -1,21 +1,20 @@
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 export const ProgramPublishedDayFactory = {
   build: (
-    data: Partial<Prisma.ProgramPublishedDayCreateInput> = {},
-  ): Prisma.ProgramPublishedDayCreateInput => {
+    data: Overrides<'ProgramPublishedDay', 'eventId'>,
+  ): CreateInput<'ProgramPublishedDay'> => {
     return {
       date: new Date().toISOString().split('T')[0],
       plan: 'both',
-      event: {},
       ...data,
     };
   },
 
-  create: async (data: Partial<Prisma.ProgramPublishedDayCreateInput> = {}) => {
-    return prisma.programPublishedDay.create({
-      data: ProgramPublishedDayFactory.build(data),
-    });
+  create: async (data: Overrides<'ProgramPublishedDay', 'eventId'>) => {
+    return models().ProgramPublishedDay.create(
+      ProgramPublishedDayFactory.build(data),
+    );
   },
 };

@@ -6,9 +6,10 @@ import {
   UserFactory,
 } from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { ulid } from 'ulidx';
 
 describe('/api/v1/events/:eventId/roommate-preferences', () => {
@@ -16,8 +17,8 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
     const event = await EventFactory.create();
     const user = await UserFactory.create();
     await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
 
@@ -26,17 +27,15 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
 
   const createRegistration = (event: Event) => {
     return RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
   };
 
   const createPreference = (event: Event, fromId: string, toId: string) => {
-    return prisma.roommatePreference.create({
-      data: {
-        eventId: event.id,
-        fromRegistrationId: fromId,
-        toRegistrationId: toId,
-      },
+    return models().RoommatePreference.create({
+      eventId: event.id,
+      fromRegistrationId: fromId,
+      toRegistrationId: toId,
     });
   };
 
@@ -147,9 +146,9 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
         }),
       ]);
 
-      const rows = await prisma.roommatePreference.findMany({
-        where: { eventId: event.id },
-      });
+      const rows = await models()
+        .RoommatePreference.where({ eventId: event.id })
+        .all();
       expect(rows).toHaveLength(2);
       expect(rows.map((row) => row.id)).toContain(wishedBy.id);
     });
@@ -168,7 +167,7 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      expect(await prisma.roommatePreference.count()).toBe(0);
+      expect(await countRows(models().RoommatePreference)).toBe(0);
     });
 
     it('should replace the wishes with a single row on nothing to link', async () => {
@@ -197,7 +196,7 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
           answersFingerprint: fingerprint,
         }),
       ]);
-      expect(await prisma.roommatePreference.count()).toBe(1);
+      expect(await countRows(models().RoommatePreference)).toBe(1);
     });
 
     it('should replace nothing to link with the wishes saved later', async () => {
@@ -219,7 +218,7 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const rows = await prisma.roommatePreference.findMany();
+      const rows = await models().RoommatePreference.all();
       expect(rows.map((row) => row.toRegistrationId)).toEqual([b.id]);
     });
 
@@ -277,7 +276,7 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(400);
 
-      expect(await prisma.roommatePreference.count()).toBe(1);
+      expect(await countRows(models().RoommatePreference)).toBe(1);
     });
 
     it('should respond with `404` for an unknown registration', async () => {
@@ -299,9 +298,9 @@ describe('/api/v1/events/:eventId/roommate-preferences', () => {
       ]);
       await createPreference(event, a.id, b.id);
 
-      await prisma.registration.delete({ where: { id: b.id } });
+      await models().Registration.where({ id: b.id }).deleteFirst();
 
-      expect(await prisma.roommatePreference.count()).toBe(0);
+      expect(await countRows(models().RoommatePreference)).toBe(0);
     });
   });
 });

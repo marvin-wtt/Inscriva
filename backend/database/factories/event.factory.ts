@@ -1,15 +1,13 @@
 import { faker } from '@faker-js/faker/locale/en';
-import { Prisma } from '#generated/prisma/client.js';
 import type { PerGroup } from '@inscriva/common/entities';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 import { MessageTemplateFactory } from './message-template.factory';
-import { OrganizationFactory } from './organization.factory';
+import { createOwner } from './organization.factory';
 import { randomReferenceCode } from '#app/finance/finance.sequence';
 
 export const EventFactory = {
-  build: (
-    data: Partial<Prisma.EventCreateInput> = {},
-  ): Prisma.EventCreateInput => {
+  build: (data: Overrides<'Event', 'organizationId'>): CreateInput<'Event'> => {
     const minAge = faker.number.int({ min: 1, max: 20 });
     const maxAge = faker.number.int({ min: minAge, max: 21 });
 
@@ -26,15 +24,11 @@ export const EventFactory = {
 
     const maxParticipants = faker.number.int({ min: 1, max: 100 });
 
-    const countries = data.countries ?? ['de'];
+    const countries = (data.countries ?? ['de']) as string[];
     // Minor units.
     const price = (data.price ??
       faker.number.int({ min: 0, max: 1000 }) * 100) as PerGroup<number>;
     return {
-      // Give the event an owner unless the caller named one.
-      organization: data.organization ?? {
-        create: OrganizationFactory.build(),
-      },
       listed: faker.datatype.boolean(),
       countries,
       name: { default: faker.lorem.word() },
@@ -51,22 +45,23 @@ export const EventFactory = {
       themes: {},
       createdAt,
       updatedAt,
-      messageTemplates: data.messageTemplates ?? {
-        createMany: {
-          data: MessageTemplateFactory.buildDefaults(countries),
-        },
-      },
+      messageTemplates: (templates) =>
+        templates.create(MessageTemplateFactory.buildDefaults(countries)),
       registrationOpensAt: faker.date.past(),
-      finance: { create: { referenceCode: randomReferenceCode() } },
+      finance: (finance) =>
+        finance.create({ referenceCode: randomReferenceCode() }),
       // Fees without a group default fall back to the first fund.
-      financeFunds: { create: { name: { en: 'Shared funds' } } },
+      financeFunds: (funds) => funds.create({ name: { en: 'Shared funds' } }),
       ...data,
     };
   },
 
-  create: async (data: Partial<Prisma.EventCreateInput> = {}) => {
-    return prisma.event.create({
-      data: EventFactory.build(data),
-    });
+  create: async (data: Overrides<'Event'> = {}) => {
+    return models().Event.create(
+      EventFactory.build({
+        ...data,
+        organizationId: data.organizationId ?? (await createOwner()),
+      }),
+    );
   },
 };

@@ -1,5 +1,5 @@
 import { OrganizationFactory } from '../factories';
-import prisma from '../client';
+import { models } from '#core/database/orm.client';
 import { BaseSeeder } from './BaseSeeder';
 import { ORGANIZATION_IDS, USER_IDS } from './ids';
 import { seedDate } from './timeline';
@@ -26,33 +26,28 @@ class OrganizationSeeder extends BaseSeeder {
         country: 'gb',
         addressCity: 'Bristol',
         reviewedAt: seedDate(-200),
-        reviewedBy: { connect: { id: USER_IDS.admin } },
-        members: {
-          create: [
+        reviewedByUserId: USER_IDS.admin,
+        members: (members) =>
+          members.create([
             { userId: USER_IDS.john, role: 'ADMIN' },
             { userId: USER_IDS.erika, role: 'MEMBER' },
             { userId: USER_IDS.peter, role: 'MEMBER' },
-          ],
-        },
+          ]),
       },
       { privacyNotice: SEED_PRIVACY_NOTICE },
     );
 
     // Someone invited by email who has not registered yet: the members list
     // shows them as PENDING.
-    const invitation = await prisma.organizationInvitation.create({
-      data: {
-        organizationId: ORGANIZATION_IDS.youthAdventures,
-        email: 'newcomer@example.com',
-      },
+    const invitation = await models().OrganizationInvitation.create({
+      organizationId: ORGANIZATION_IDS.youthAdventures,
+      email: 'newcomer@example.com',
     });
 
-    await prisma.organizationMember.create({
-      data: {
-        organizationId: ORGANIZATION_IDS.youthAdventures,
-        invitationId: invitation.id,
-        role: 'MEMBER',
-      },
+    await models().OrganizationMember.create({
+      organizationId: ORGANIZATION_IDS.youthAdventures,
+      invitationId: invitation.id,
+      role: 'MEMBER',
     });
 
     // John is a plain MEMBER here: he may create events for the organization but
@@ -66,13 +61,12 @@ class OrganizationSeeder extends BaseSeeder {
         country: 'de',
         addressCity: 'Garmisch-Partenkirchen',
         reviewedAt: seedDate(-120),
-        reviewedBy: { connect: { id: USER_IDS.admin } },
-        members: {
-          create: [
+        reviewedByUserId: USER_IDS.admin,
+        members: (members) =>
+          members.create([
             { userId: USER_IDS.erika, role: 'ADMIN' },
             { userId: USER_IDS.john, role: 'MEMBER' },
-          ],
-        },
+          ]),
       },
       { privacyNotice: SEED_PRIVACY_NOTICE },
     );
@@ -90,9 +84,8 @@ class OrganizationSeeder extends BaseSeeder {
         country: 'fr',
         addressCity: 'Lyon',
         submittedAt: seedDate(-6),
-        members: {
-          create: { userId: USER_IDS.john, role: 'ADMIN' },
-        },
+        members: (members) =>
+          members.create({ userId: USER_IDS.john, role: 'ADMIN' }),
       },
       { privacyNotice: SEED_PRIVACY_NOTICE },
     );
@@ -105,13 +98,12 @@ class OrganizationSeeder extends BaseSeeder {
         verificationStatus: 'REJECTED',
         reviewNote: 'Registration number could not be verified.',
         reviewedAt: seedDate(-14),
-        reviewedBy: { connect: { id: USER_IDS.admin } },
+        reviewedByUserId: USER_IDS.admin,
         contactEmail: 'contact@harbour-trust.example.com',
         country: 'gb',
         addressCity: 'Plymouth',
-        members: {
-          create: { userId: USER_IDS.john, role: 'ADMIN' },
-        },
+        members: (members) =>
+          members.create({ userId: USER_IDS.john, role: 'ADMIN' }),
       },
       { privacyNotice: SEED_PRIVACY_NOTICE },
     );
@@ -127,10 +119,9 @@ class OrganizationSeeder extends BaseSeeder {
         country: 'gb',
         addressCity: 'Brighton',
         reviewedAt: seedDate(-90),
-        reviewedBy: { connect: { id: USER_IDS.admin } },
-        members: {
-          create: { userId: USER_IDS.tom, role: 'ADMIN' },
-        },
+        reviewedByUserId: USER_IDS.admin,
+        members: (members) =>
+          members.create({ userId: USER_IDS.tom, role: 'ADMIN' }),
       },
       { privacyNotice: SEED_PRIVACY_NOTICE },
     );
@@ -146,9 +137,8 @@ class OrganizationSeeder extends BaseSeeder {
         country: 'de',
         addressCity: 'Kempten',
         submittedAt: seedDate(-2),
-        members: {
-          create: { userId: USER_IDS.maria, role: 'ADMIN' },
-        },
+        members: (members) =>
+          members.create({ userId: USER_IDS.maria, role: 'ADMIN' }),
       },
       { privacyNotice: SEED_PRIVACY_NOTICE },
     );

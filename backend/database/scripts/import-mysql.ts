@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import * as mariadb from 'mariadb';
-import prisma from '../client.js';
-import type { Prisma } from '#generated/prisma/client.js';
+import { Client } from 'pg';
+import { config } from 'dotenv';
 
 /**
  * Copies every row of a MySQL / MariaDB database of release v1.13.0 into the
@@ -71,7 +71,6 @@ const EMAIL_COLUMNS = [
 // Postgres takes at most 65535 parameters per statement.
 const MAX_PARAMETERS = 30_000;
 const MAX_BATCH_ROWS = 500;
-const TRANSACTION_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 
 interface Column {
   name: string;
@@ -79,10 +78,6 @@ interface Column {
   type: string;
   typname: string;
 }
-
-type Tx = Prisma.TransactionClient;
-
-class DryRunRollback extends Error {}
 
 function quote(identifier: string): string {
   return `"${identifier.replace(/"/g, '""')}"`;
@@ -172,10 +167,13 @@ async function assertSourceRelease(source: mariadb.Connection): Promise<void> {
   }
 }
 
-async function targetColumns(): Promise<Map<string, Column[]>> {
-  const rows = await prisma.$queryRaw<
-    { table_name: string; column_name: string; type: string; typname: string }[]
-  >`
+async function targetColumns(target: Client): Promise<Map<string, Column[]>> {
+  const { rows } = await target.query<{
+    table_name: string;
+    column_name: string;
+    type: string;
+    typname: string;
+  }>(`
     SELECT c.relname AS table_name,
            a.attname AS column_name,
            format_type(a.atttypid, a.atttypmod) AS type,
@@ -186,7 +184,7 @@ async function targetColumns(): Promise<Map<string, Column[]>> {
     JOIN pg_type t ON t.oid = a.atttypid
     WHERE c.relkind = 'r'
     ORDER BY c.relname, a.attnum
-  `;
+  `);
 
   const tables = new Map<string, Column[]>();
   for (const row of rows) {
@@ -267,15 +265,18 @@ function assertSameShape(
   }
 }
 
-async function assertTargetEmpty(tables: string[]): Promise<void> {
+async function assertTargetEmpty(
+  target: Client,
+  tables: string[],
+): Promise<void> {
   for (const table of tables) {
     if (SELF_FILLED_TABLES.includes(table)) {
       continue;
     }
-    const [{ count }] = await prisma.$queryRawUnsafe<{ count: bigint }[]>(
-      `SELECT COUNT(*) AS count FROM ${quote(table)}`,
+    const { rowCount } = await target.query(
+      `SELECT 1 FROM ${quote(table)} LIMIT 1`,
     );
-    if (count > 0n) {
+    if (rowCount) {
       throw new Error(
         `Target table ${table} is not empty; import into a freshly migrated database.`,
       );
@@ -318,7 +319,7 @@ export function toParameter(value: unknown, column: Column): string | null {
 }
 
 async function copyTable(
-  tx: Tx,
+  target: Client,
   source: mariadb.Connection,
   table: string,
   columns: Column[],
@@ -345,9 +346,9 @@ async function copyTable(
       });
       return `(${placeholders.join(', ')})`;
     });
-    await tx.$executeRawUnsafe(
+    await target.query(
       `INSERT INTO ${quote(table)} (${columnList}) VALUES ${values.join(', ')}`,
-      ...params,
+      params,
     );
     copied += batch.length;
     batch = [];
@@ -368,16 +369,16 @@ async function copyTable(
   return copied;
 }
 
-async function lowercaseEmails(tx: Tx): Promise<void> {
+async function lowercaseEmails(target: Client): Promise<void> {
   for (const [table, column] of EMAIL_COLUMNS) {
     try {
-      const changed = await tx.$executeRawUnsafe(
+      const { rowCount } = await target.query(
         `UPDATE ${quote(table)} SET ${quote(column)} = lower(trim(${quote(column)}))
          WHERE ${quote(column)} <> lower(trim(${quote(column)}))`,
       );
-      if (changed > 0) {
+      if (rowCount) {
         console.log(
-          `  lowercased ${changed.toString()} address(es) in ${table}`,
+          `  lowercased ${rowCount.toString()} address(es) in ${table}`,
         );
       }
     } catch (cause) {
@@ -390,89 +391,97 @@ async function lowercaseEmails(tx: Tx): Promise<void> {
 }
 
 /** Serial columns continue after the highest imported id. */
-async function resetSequences(tx: Tx): Promise<void> {
-  const serials = await tx.$queryRaw<
-    { table_name: string; column_name: string }[]
-  >`
+async function resetSequences(target: Client): Promise<void> {
+  const { rows: serials } = await target.query<{
+    table_name: string;
+    column_name: string;
+  }>(`
     SELECT table_name, column_name
     FROM information_schema.columns
     WHERE table_schema = 'public' AND column_default LIKE 'nextval(%'
-  `;
+  `);
 
   for (const { table_name: table, column_name: column } of serials) {
-    await tx.$queryRawUnsafe(
+    await target.query(
       `SELECT setval(pg_get_serial_sequence($1, $2),
               COALESCE((SELECT MAX(${quote(column)}) FROM ${quote(table)}), 0) + 1,
               false)`,
-      quote(table),
-      column,
+      [quote(table), column],
     );
   }
 }
 
 async function importAll(
+  target: Client,
   source: mariadb.Connection,
   tables: Map<string, Column[]>,
   dryRun: boolean,
 ): Promise<void> {
-  await prisma.$transaction(
-    async (tx) => {
-      // Dropped while copying, so tables can be filled in any order, and
-      // re-added at the end, which checks every imported row against them.
-      const foreignKeys = await tx.$queryRaw<
-        { table_name: string; name: string; definition: string }[]
-      >`
+  await target.query('BEGIN');
+  try {
+    // Dropped while copying, so tables can be filled in any order, and
+    // re-added at the end, which checks every imported row against them.
+    const { rows: foreignKeys } = await target.query<{
+      table_name: string;
+      name: string;
+      definition: string;
+    }>(`
         SELECT conrelid::regclass::text AS table_name,
                conname AS name,
                pg_get_constraintdef(oid) AS definition
         FROM pg_constraint
         WHERE contype = 'f' AND connamespace = 'public'::regnamespace
-      `;
-      for (const fk of foreignKeys) {
-        await tx.$executeRawUnsafe(
-          `ALTER TABLE ${fk.table_name} DROP CONSTRAINT ${quote(fk.name)}`,
+      `);
+    for (const fk of foreignKeys) {
+      await target.query(
+        `ALTER TABLE ${fk.table_name} DROP CONSTRAINT ${quote(fk.name)}`,
+      );
+    }
+
+    for (const table of SELF_FILLED_TABLES) {
+      await target.query(`DELETE FROM ${quote(table)}`);
+    }
+
+    for (const [table, columns] of tables) {
+      const [{ count }] = await source.query<{ count: bigint }[]>(
+        `SELECT COUNT(*) AS count FROM \`${table}\``,
+      );
+      const copied = await copyTable(target, source, table, columns);
+      if (BigInt(copied) !== BigInt(count)) {
+        throw new Error(
+          `${table}: copied ${copied.toString()} of ${count.toString()} rows.`,
         );
       }
+      console.log(`  ${table}: ${copied.toString()}`);
+    }
 
-      for (const table of SELF_FILLED_TABLES) {
-        await tx.$executeRawUnsafe(`DELETE FROM ${quote(table)}`);
-      }
+    await lowercaseEmails(target);
+    await resetSequences(target);
 
-      for (const [table, columns] of tables) {
-        const [{ count }] = await source.query<{ count: bigint }[]>(
-          `SELECT COUNT(*) AS count FROM \`${table}\``,
-        );
-        const copied = await copyTable(tx, source, table, columns);
-        if (BigInt(copied) !== BigInt(count)) {
-          throw new Error(
-            `${table}: copied ${copied.toString()} of ${count.toString()} rows.`,
-          );
-        }
-        console.log(`  ${table}: ${copied.toString()}`);
-      }
+    for (const fk of foreignKeys) {
+      await target.query(
+        `ALTER TABLE ${fk.table_name} ADD CONSTRAINT ${quote(fk.name)} ${fk.definition}`,
+      );
+    }
 
-      await lowercaseEmails(tx);
-      await resetSequences(tx);
-
-      for (const fk of foreignKeys) {
-        await tx.$executeRawUnsafe(
-          `ALTER TABLE ${fk.table_name} ADD CONSTRAINT ${quote(fk.name)} ${fk.definition}`,
-        );
-      }
-
-      if (dryRun) {
-        throw new DryRunRollback();
-      }
-    },
-    { maxWait: 10_000, timeout: TRANSACTION_TIMEOUT_MS },
-  );
+    await target.query(dryRun ? 'ROLLBACK' : 'COMMIT');
+  } catch (error) {
+    await target.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  }
 }
 
 export async function main(argv = process.argv.slice(2)): Promise<void> {
   const { dryRun } = parseArgs(argv);
   const source = await connectSource();
+  // The columns hold UTC without a time zone, as the source's do.
+  const target = new Client({
+    connectionString: process.env.DATABASE_URL,
+    options: '-c TimeZone=UTC',
+  });
 
   try {
+    await target.connect();
     // One snapshot for every table, even if something still writes.
     await source.query(
       'SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ',
@@ -480,23 +489,20 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     await source.query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
 
     await assertSourceRelease(source);
-    const tables = await targetColumns();
+    const tables = await targetColumns(target);
     assertSameShape(tables, await sourceColumns(source));
-    await assertTargetEmpty([...tables.keys()]);
+    await assertTargetEmpty(target, [...tables.keys()]);
 
     console.log(`Importing ${tables.size.toString()} tables…`);
-    try {
-      await importAll(source, tables, dryRun);
-      console.log('Import complete.');
-    } catch (error) {
-      if (!(error instanceof DryRunRollback)) {
-        throw error;
-      }
-      console.log('Dry run complete: everything checked out, nothing kept.');
-    }
+    await importAll(target, source, tables, dryRun);
+    console.log(
+      dryRun
+        ? 'Dry run complete: everything checked out, nothing kept.'
+        : 'Import complete.',
+    );
   } finally {
     await source.end();
-    await prisma.$disconnect();
+    await target.end();
   }
 }
 
@@ -504,6 +510,7 @@ const isMainModule =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isMainModule) {
+  config({ quiet: true });
   main().catch((error: unknown) => {
     console.error(error);
     process.exit(1);

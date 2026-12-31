@@ -14,7 +14,7 @@ export async function seedE2eEvents(): Promise<void> {
     name: { default: 'Simple Event' },
     maxParticipants: 10,
     listed: true,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    organizationId: E2E_ORGANIZATION_ID,
     contactEmail: 'simple-event@example.com',
     form: {
       name: 'Simple test event',
@@ -40,9 +40,9 @@ export async function seedE2eEvents(): Promise<void> {
     name: { default: 'Files Event' },
     maxParticipants: 10,
     listed: true,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    organizationId: E2E_ORGANIZATION_ID,
     contactEmail: 'files-event@example.com',
-    registrationOpensAt: '2025-11-05T20:13:53.577Z',
+    registrationOpensAt: new Date('2025-11-05T20:13:53.577Z'),
     form: {
       name: 'Files test event',
       description: 'Event without special fields or translations',
@@ -68,13 +68,13 @@ export async function seedE2eEvents(): Promise<void> {
     id: '01JHP0CXJFR4MQS8SF1HQJCA10',
     name: { default: 'Upcoming Event' },
     // Shown on the status page, which has a visual baseline.
-    startAt: '2027-07-01T09:00:00.000Z',
-    endAt: '2027-07-14T17:00:00.000Z',
+    startAt: new Date('2027-07-01T09:00:00.000Z'),
+    endAt: new Date('2027-07-14T17:00:00.000Z'),
     location: { default: 'Lakeside Camp' },
     listed: true,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    organizationId: E2E_ORGANIZATION_ID,
     contactEmail: 'upcoming-event@example.com',
-    registrationOpensAt: '2999-01-01T09:00:00.000Z',
+    registrationOpensAt: new Date('2999-01-01T09:00:00.000Z'),
     registrationClosesAt: null,
     form: { name: 'Upcoming event', elements: [] },
   });
@@ -85,14 +85,14 @@ export async function seedE2eEvents(): Promise<void> {
     id: '01JHP0CXJFR4MQS8SF1HQJCA20',
     name: { default: 'Closed Event' },
     // Shown on the status page, which has a visual baseline.
-    startAt: '2027-07-01T09:00:00.000Z',
-    endAt: '2027-07-14T17:00:00.000Z',
+    startAt: new Date('2027-07-01T09:00:00.000Z'),
+    endAt: new Date('2027-07-14T17:00:00.000Z'),
     location: { default: 'Lakeside Camp' },
     listed: true,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    organizationId: E2E_ORGANIZATION_ID,
     contactEmail: 'closed-event@example.com',
     registrationOpensAt: null,
-    registrationClosesAt: '2020-06-01T09:00:00.000Z',
+    registrationClosesAt: new Date('2020-06-01T09:00:00.000Z'),
     form: { name: 'Closed event', elements: [] },
   });
 
@@ -103,13 +103,13 @@ export async function seedE2eEvents(): Promise<void> {
     price: E2E_EVENT_PRICE,
     id: E2E_PRIVACY_BLOCKED_EVENT_ID,
     name: { default: 'Privacy Blocked Event' },
-    startAt: '2027-07-01T09:00:00.000Z',
-    endAt: '2027-07-14T17:00:00.000Z',
+    startAt: new Date('2027-07-01T09:00:00.000Z'),
+    endAt: new Date('2027-07-14T17:00:00.000Z'),
     location: { default: 'Lakeside Camp' },
     listed: false,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    organizationId: E2E_ORGANIZATION_ID,
     contactEmail: 'privacy-event@example.com',
-    registrationOpensAt: '2020-06-01T09:00:00.000Z',
+    registrationOpensAt: new Date('2020-06-01T09:00:00.000Z'),
     registrationClosesAt: null,
     form: {
       name: 'Privacy blocked event',
@@ -128,7 +128,7 @@ export async function seedE2eEvents(): Promise<void> {
     name: { default: 'Consent File Event' },
     maxParticipants: 10,
     listed: false,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    organizationId: E2E_ORGANIZATION_ID,
     contactEmail: 'consent-file-event@example.com',
     form: {
       name: 'Consent file event',
@@ -152,11 +152,11 @@ export async function seedE2eEvents(): Promise<void> {
     id: E2E_GROUP_EVENT_ID,
     name: { default: 'Group Event' },
     listed: false,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    organizationId: E2E_ORGANIZATION_ID,
     contactEmail: 'group-event@example.com',
     // Shown on the group choice, which has a visual baseline.
-    startAt: '2027-07-01T09:00:00.000Z',
-    endAt: '2027-07-14T17:00:00.000Z',
+    startAt: new Date('2027-07-01T09:00:00.000Z'),
+    endAt: new Date('2027-07-14T17:00:00.000Z'),
     location: { default: 'Lakeside Camp' },
     countries: ['de', 'fr'],
     maxParticipants: { de: 10, fr: 10 },
@@ -183,11 +183,11 @@ export async function seedE2eEvents(): Promise<void> {
     id: E2E_GROUP_CLOSED_EVENT_ID,
     name: { default: 'Closed Group Event' },
     // Shown on the status page, which has a visual baseline.
-    startAt: '2027-07-01T09:00:00.000Z',
-    endAt: '2027-07-14T17:00:00.000Z',
+    startAt: new Date('2027-07-01T09:00:00.000Z'),
+    endAt: new Date('2027-07-14T17:00:00.000Z'),
     location: { default: 'Lakeside Camp' },
     listed: false,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    organizationId: E2E_ORGANIZATION_ID,
     countries: ['de', 'at', 'fr'],
     contactEmail: {
       de: 'de-group@example.com',
@@ -196,7 +196,7 @@ export async function seedE2eEvents(): Promise<void> {
     },
     maxParticipants: { de: 10, at: 10, fr: 10 },
     registrationOpensAt: null,
-    registrationClosesAt: '2020-06-01T09:00:00.000Z',
+    registrationClosesAt: new Date('2020-06-01T09:00:00.000Z'),
     form: { name: 'Closed group event', elements: [] },
   });
 
@@ -205,18 +205,18 @@ export async function seedE2eEvents(): Promise<void> {
     id: E2E_GROUP_UPCOMING_EVENT_ID,
     name: { default: 'Upcoming Group Event' },
     // Shown on the status page, which has a visual baseline.
-    startAt: '2027-07-01T09:00:00.000Z',
-    endAt: '2027-07-14T17:00:00.000Z',
+    startAt: new Date('2027-07-01T09:00:00.000Z'),
+    endAt: new Date('2027-07-14T17:00:00.000Z'),
     location: { default: 'Lakeside Camp' },
     listed: false,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    organizationId: E2E_ORGANIZATION_ID,
     countries: ['de', 'fr'],
     contactEmail: {
       de: 'de-group@example.com',
       fr: 'fr-group@example.com',
     },
     maxParticipants: { de: 10, fr: 10 },
-    registrationOpensAt: '2999-01-01T09:00:00.000Z',
+    registrationOpensAt: new Date('2999-01-01T09:00:00.000Z'),
     registrationClosesAt: null,
     form: { name: 'Upcoming group event', elements: [] },
   });
@@ -228,7 +228,7 @@ export async function seedE2eEvents(): Promise<void> {
     id: E2E_WAITLIST_EVENT_ID,
     name: { default: 'Waitlist Event' },
     listed: false,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    organizationId: E2E_ORGANIZATION_ID,
     contactEmail: 'waitlist-event@example.com',
     countries: ['de', 'fr'],
     maxParticipants: { de: 10, fr: 0 },
@@ -246,8 +246,8 @@ export async function seedE2eEvents(): Promise<void> {
         },
       ],
     },
-    messageTemplates: {
-      create: [
+    messageTemplates: (messageTemplates) =>
+      messageTemplates.create([
         {
           trigger: 'registration_waitlisted',
           group: 'fr',
@@ -260,8 +260,7 @@ export async function seedE2eEvents(): Promise<void> {
           subject: 'Confirmed France',
           body: 'You are registered.',
         },
-      ],
-    },
+      ]),
   });
 
   // A table with a repeated question's columns side by side, for the
@@ -271,7 +270,7 @@ export async function seedE2eEvents(): Promise<void> {
     id: E2E_CONTACTS_EVENT_ID,
     name: { default: 'Contacts Event' },
     listed: false,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    organizationId: E2E_ORGANIZATION_ID,
     contactEmail: 'contacts-event@example.com',
     form: {
       name: 'Contacts test event',
@@ -287,8 +286,8 @@ export async function seedE2eEvents(): Promise<void> {
         },
       ],
     },
-    tableTemplates: {
-      create: [
+    tableTemplates: (tableTemplates) =>
+      tableTemplates.create([
         {
           data: {
             title: { default: 'Emergency contacts' },
@@ -322,8 +321,7 @@ export async function seedE2eEvents(): Promise<void> {
             ],
           },
         },
-      ],
-    },
+      ]),
   });
 }
 

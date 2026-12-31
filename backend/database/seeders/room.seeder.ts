@@ -1,5 +1,5 @@
-import type { Event, Registration } from '#generated/prisma/client.js';
-import prisma from '../client';
+import type { Event, Registration } from '#core/database/models';
+import { models } from '#core/database/orm.client';
 import { RoomFactory } from '../factories';
 import { eventLocales, forLocales } from './locales';
 import { ulid } from '#utils/ulid';
@@ -61,10 +61,10 @@ export class RoomSeeder {
   constructor(private event: Event) {}
 
   async seed(): Promise<void> {
-    const registrations = await prisma.registration.findMany({
-      where: { eventId: this.event.id, status: 'ACCEPTED' },
-      orderBy: { createdAt: 'asc' },
-    });
+    const registrations = await models()
+      .Registration.where({ eventId: this.event.id, status: 'ACCEPTED' })
+      .orderBy((row) => row.createdAt.asc())
+      .all();
     const locales = eventLocales(this.event);
 
     const queues: Record<RoomData['occupants'], Registration[]> = {
@@ -124,14 +124,12 @@ export class RoomSeeder {
         // at the top — the generated default is not monotonic.
         return {
           id: ulid(),
-          ...(registration
-            ? { registration: { connect: { id: registration.id } } }
-            : {}),
+          ...(registration ? { registrationId: registration.id } : {}),
         };
       });
 
       await RoomFactory.create({
-        event: { connect: { id: this.event.id } },
+        eventId: this.event.id,
         name: forLocales(
           {
             en: `Room ${roomNumber}`,
@@ -141,7 +139,7 @@ export class RoomSeeder {
           locales,
         ),
         sortOrder: index,
-        beds: { create: beds },
+        beds: (relation) => relation.create(beds),
       });
     }
   }

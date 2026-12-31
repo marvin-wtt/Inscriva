@@ -51,11 +51,11 @@ Request → Router → Controller → Service (business logic) → Prisma → Re
 
 ## Database
 
-- **Prisma 8** with PostgreSQL. Services query through `models()` and open transactions with `ormTransaction()`, both
+- **Prisma** with PostgreSQL. Services query through `models()` and open transactions with `ormTransaction()`, both
   from `#core/database/orm.client`; whatever a transaction calls joins it. Await its queries one by one
 - `updateFirst` and `deleteFirst` return `null` for a missing row: wrap them in `found()` for a 404
-- Seeders, factories and tests are still on Prisma 7 (`architecture/postgres-prisma8-plan.md`), so the
-  schema stands twice until that is done: `database/schema.prisma` and `database/contract.prisma`
+- The schema is `database/contract.prisma`; row types come from `#core/database/models`. Tests and seeders query
+  through `models()` too, and create rows with `database/factories`
 - Primary keys are **ULID strings** (26 chars), never integers
 - Multilingual fields stored as **`jsonb` columns**, always a locale record (`Translatable`): either
   `{ default }` alone (untranslated) or locale keys alone, never both and never empty — validate them with

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as OTPAuth from 'otpauth';
 import { UserFactory } from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { generateAccessToken } from './utils/token.js';
 import { hashRecoveryCode } from './utils/recoveryCode.js';
 
@@ -98,9 +98,7 @@ describe('unverified email', () => {
     const user = await UserFactory.create({
       password: 'password',
       emailVerified: false,
-      twoFactor: {
-        create: { secret: TOTP_SECRET, confirmedAt: new Date() },
-      },
+      twoFactor: { secret: TOTP_SECRET, confirmedAt: new Date() },
     });
 
     const { body: step } = await login(user.email, 'password').expect(403);
@@ -115,10 +113,9 @@ describe('unverified email', () => {
   it('should end the sessions of an address that is no longer verified', async () => {
     const user = await UserFactory.create();
     const accessToken = await generateAccessToken(user);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { emailVerified: false },
-    });
+    await models()
+      .User.where({ id: user.id })
+      .updateFirst({ emailVerified: false });
 
     await request()
       .get('/api/v1/profile')
@@ -131,12 +128,11 @@ describe('TOTP replay', () => {
   it('should accept each sign-in step only once', async () => {
     const user = await UserFactory.create({
       password: 'password',
-      twoFactor: {
-        create: { secret: TOTP_SECRET, confirmedAt: new Date() },
-      },
+      twoFactor: { secret: TOTP_SECRET, confirmedAt: new Date() },
     });
-    await prisma.twoFactorRecoveryCode.create({
-      data: { userId: user.id, code: hashRecoveryCode('ABCDE12345') },
+    await models().TwoFactorRecoveryCode.create({
+      userId: user.id,
+      code: hashRecoveryCode('ABCDE12345'),
     });
 
     const { body: step } = await login(user.email, 'password').expect(403);
@@ -154,9 +150,7 @@ describe('TOTP replay', () => {
   it('should accept each code only once', async () => {
     const user = await UserFactory.create({
       password: 'password',
-      twoFactor: {
-        create: { secret: TOTP_SECRET, confirmedAt: new Date() },
-      },
+      twoFactor: { secret: TOTP_SECRET, confirmedAt: new Date() },
     });
     const otp = generateTOTP();
 

@@ -9,7 +9,7 @@ import {
 } from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { ulid } from 'ulidx';
 import crypto from 'crypto';
 import { uploadFile } from './utils/file.js';
@@ -21,8 +21,8 @@ const createEventWithManagerAndToken = async (
   const event = await EventFactory.create(eventData);
   const user = await UserFactory.create();
   await EventManagerFactory.create({
-    event: { connect: { id: event.id } },
-    user: { connect: { id: user.id } },
+    eventId: event.id,
+    userId: user.id,
     role,
   });
   const accessToken = await generateAccessToken(user);
@@ -41,7 +41,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
       'should respond with $expectedStatus status code when user is $role',
       async ({ role, expectedStatus }) => {
         const { event, accessToken } = await createEventWithManagerAndToken(
-          { messageTemplates: {} },
+          { messageTemplates: undefined },
           role,
         );
 
@@ -49,7 +49,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
           const numTemplates = 3;
           for (let i = 0; i < numTemplates; i++) {
             await MessageTemplateFactory.create({
-              event: { connect: { id: event.id } },
+              eventId: event.id,
               trigger: `test-event-${i}`,
             });
           }
@@ -77,7 +77,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
 
       await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
 
       const { body } = await request()
@@ -95,22 +95,22 @@ describe('/api/v1/events/:eventId/message-templates', () => {
 
     it('should only return event templates, not ad-hoc sent messages', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken({
-        messageTemplates: {},
+        messageTemplates: undefined,
       });
 
       await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'test-event-1',
       });
 
       await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'test-event-2',
       });
 
       // Ad-hoc sent messages live in a different table and must not surface here.
       await MessageFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
 
       const { body } = await request()
@@ -131,10 +131,10 @@ describe('/api/v1/events/:eventId/message-templates', () => {
 
     it('should not include recipients for event templates', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken({
-        messageTemplates: {},
+        messageTemplates: undefined,
       });
       await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'test-event',
       });
 
@@ -172,7 +172,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
     it('should respond with 200 status code when user is event manager', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const messageTemplate = await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'some-event',
       });
 
@@ -205,7 +205,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
     it('should respond with 403 status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const messageTemplate = await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'some-event',
       });
       const accessToken = await generateAccessToken(await UserFactory.create());
@@ -222,7 +222,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
     it('should respond with 401 status code when unauthenticated', async () => {
       const event = await EventFactory.create();
       const messageTemplate = await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'some-event',
       });
 
@@ -444,7 +444,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
     it('should respond with 409 status code when event for group already exists', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'some-event',
         group: 'gb',
       });
@@ -508,9 +508,9 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         expect(body.data).toHaveProperty('attachments');
         expect(body.data.attachments).toHaveLength(2);
 
-        const files = await prisma.file.findMany({
-          where: { messageTemplateId: body.data.id },
-        });
+        const files = await models()
+          .File.where({ messageTemplateId: body.data.id })
+          .all();
 
         expect(files.length).toBe(2);
       });
@@ -588,11 +588,11 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         const sessionId = crypto.randomUUID();
         const { event, accessToken } = await createEventWithManagerAndToken();
         const messageTemplate = await MessageTemplateFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           trigger: 'some-event',
         });
         const file1 = await FileFactory.create({
-          messageTemplate: { connect: { id: messageTemplate.id } },
+          messageTemplateId: messageTemplate.id,
           field: sessionId,
         });
         const file2 = await FileFactory.create({
@@ -632,7 +632,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
           role,
         );
         const messageTemplate = await MessageTemplateFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           trigger: 'some-event',
           subject: 'Old subject',
           body: 'Old body',
@@ -750,7 +750,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
     it('should pause and resume a template', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const messageTemplate = await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'some-event',
       });
       const url = `/api/v1/events/${event.id}/message-templates/${messageTemplate.id}`;
@@ -776,7 +776,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         const { event, accessToken } = await createEventWithManagerAndToken();
 
         const messageTemplate = await MessageTemplateFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           trigger: 'some-event',
         });
 
@@ -807,7 +807,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
     it('should respond with 403 status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const messageTemplate = await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'some-event',
       });
       const updateData = {
@@ -827,7 +827,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
     it('should respond with 401 status code when unauthenticated', async () => {
       const event = await EventFactory.create();
       const messageTemplate = await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'some-event',
       });
       const updateData = {
@@ -847,7 +847,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         const sessionId = crypto.randomUUID();
         const { event, accessToken } = await createEventWithManagerAndToken();
         const messageTemplate = await MessageTemplateFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           trigger: 'some-event',
         });
 
@@ -875,9 +875,9 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         expect(body.data).toHaveProperty('attachments');
         expect(body.data.attachments).toHaveLength(2);
 
-        const files = await prisma.file.findMany({
-          where: { messageTemplateId: body.data.id },
-        });
+        const files = await models()
+          .File.where({ messageTemplateId: body.data.id })
+          .all();
 
         expect(files.length).toBe(2);
       });
@@ -886,15 +886,15 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         const sessionId = crypto.randomUUID();
         const { event, accessToken } = await createEventWithManagerAndToken();
         const messageTemplate = await MessageTemplateFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           trigger: 'some-event',
         });
         await FileFactory.create({
           field: sessionId,
-          messageTemplate: { connect: { id: messageTemplate.id } },
+          messageTemplateId: messageTemplate.id,
         });
         await FileFactory.create({
-          messageTemplate: { connect: { id: messageTemplate.id } },
+          messageTemplateId: messageTemplate.id,
         });
         const file = await FileFactory.create({
           field: sessionId,
@@ -917,9 +917,9 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         expect(body.data.attachments).toHaveLength(1);
         expect(body.data.attachments[0]).toHaveProperty('id', file.id);
 
-        const files = await prisma.file.findMany({
-          where: { messageTemplateId: body.data.id },
-        });
+        const files = await models()
+          .File.where({ messageTemplateId: body.data.id })
+          .all();
 
         expect(files.length).toBe(1);
         expect(files[0].id).toBe(file.id);
@@ -928,11 +928,11 @@ describe('/api/v1/events/:eventId/message-templates', () => {
       it('should keep attachments when they are left out', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken();
         const messageTemplate = await MessageTemplateFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           trigger: 'some-event',
         });
         const file = await FileFactory.create({
-          messageTemplate: { connect: { id: messageTemplate.id } },
+          messageTemplateId: messageTemplate.id,
         });
 
         const { body } = await request()
@@ -951,7 +951,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         const sessionId = crypto.randomUUID();
         const { event, accessToken } = await createEventWithManagerAndToken();
         const messageTemplate = await MessageTemplateFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           trigger: 'some-event',
         });
 
@@ -971,9 +971,9 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         expect(body.data).toHaveProperty('attachments');
         expect(body.data.attachments).toHaveLength(0);
 
-        const files = await prisma.file.findMany({
-          where: { messageTemplateId: body.data.id },
-        });
+        const files = await models()
+          .File.where({ messageTemplateId: body.data.id })
+          .all();
 
         expect(files.length).toBe(0);
       });
@@ -982,7 +982,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         const sessionId = crypto.randomUUID();
         const { event, accessToken } = await createEventWithManagerAndToken();
         const messageTemplate = await MessageTemplateFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           trigger: 'some-event',
         });
         await FileFactory.create({
@@ -1007,7 +1007,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         const sessionId = crypto.randomUUID();
         const { event, accessToken } = await createEventWithManagerAndToken();
         const messageTemplate = await MessageTemplateFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           trigger: 'some-event',
         });
         const file1 = await FileFactory.create({
@@ -1035,16 +1035,16 @@ describe('/api/v1/events/:eventId/message-templates', () => {
         const sessionId = crypto.randomUUID();
         const { event, accessToken } = await createEventWithManagerAndToken();
         const messageTemplate = await MessageTemplateFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           trigger: 'some-event',
         });
         const file1 = await FileFactory.create({
-          messageTemplate: { connect: { id: messageTemplate.id } },
+          messageTemplateId: messageTemplate.id,
           field: sessionId,
         });
         await MessageTemplateFactory.create({
-          attachments: { connect: { id: file1.id } },
-          event: { connect: { id: event.id } },
+          attachments: (attachments) => attachments.connect({ id: file1.id }),
+          eventId: event.id,
         });
         const file2 = await FileFactory.create({
           field: sessionId,
@@ -1080,7 +1080,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
           role,
         );
         const messageTemplate = await MessageTemplateFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           trigger: 'some-event',
         });
 
@@ -1094,9 +1094,9 @@ describe('/api/v1/events/:eventId/message-templates', () => {
 
         // Verify that the message template is removed from the database if the request was successful
         if (expectedStatus === 204) {
-          const found = await prisma.messageTemplate.findUnique({
-            where: { id: messageTemplate.id },
-          });
+          const found = await models()
+            .MessageTemplate.where({ id: messageTemplate.id })
+            .first();
           expect(found).toBeNull();
         }
       },
@@ -1116,7 +1116,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
     it('should respond with 403 status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const messageTemplate = await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'some-event',
       });
       const accessToken = await generateAccessToken(await UserFactory.create());
@@ -1133,7 +1133,7 @@ describe('/api/v1/events/:eventId/message-templates', () => {
     it('should respond with 401 status code when unauthenticated', async () => {
       const event = await EventFactory.create();
       const messageTemplate = await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'some-event',
       });
 
@@ -1151,14 +1151,14 @@ describe('/api/v1/files/', () => {
   const createMessageTemplateWithFile = async () => {
     const { user, accessToken, event } = await createEventWithManagerAndToken();
     const messageTemplate = await MessageTemplateFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
 
     const fileName = crypto.randomUUID() + '.pdf';
     await uploadFile('blank.pdf', fileName);
 
     const file = await FileFactory.create({
-      messageTemplate: { connect: { id: messageTemplate.id } },
+      messageTemplateId: messageTemplate.id,
       name: fileName,
     });
 

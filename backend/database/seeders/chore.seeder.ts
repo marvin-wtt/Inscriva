@@ -1,10 +1,5 @@
-import type {
-  Chore,
-  ChoreEffort,
-  ChoreEligibility,
-  ChoreSlot,
-} from '#generated/prisma/client.js';
-import prisma from '../client';
+import type { Chore, ChoreSlot } from '#core/database/models';
+import { models } from '#core/database/orm.client';
 import { ChoreFactory, ChoreAssignmentFactory } from '../factories';
 import { BaseSeeder } from './BaseSeeder';
 import { EVENT_IDS } from './ids';
@@ -14,15 +9,15 @@ import { seedDate } from './timeline';
 interface ChoreSlotData {
   name: string | Record<string, string>;
   headcount?: number;
-  effort?: ChoreEffort;
+  effort?: Chore['effort'];
 }
 
 interface ChoreData {
   name: string | Record<string, string>;
   defaultCount?: number;
   supervisorCount?: number;
-  eligibility?: ChoreEligibility;
-  effort?: ChoreEffort;
+  eligibility?: Chore['eligibility'];
+  effort?: Chore['effort'];
   balanceGroups?: boolean;
   slots?: ChoreSlotData[];
 }
@@ -183,16 +178,15 @@ class ChoreSeeder extends BaseSeeder {
     chores: ChoreData[],
     assignments: ChoreAssignmentData[],
   ): Promise<void> {
-    const event = await prisma.event.findUniqueOrThrow({
-      where: { id: eventId },
-    });
+    const event = await models().Event.where({ id: eventId }).firstOrThrow();
     const locales = eventLocales(event);
 
     const createdChores: (Chore & { slots: ChoreSlot[] })[] = [];
     for (const [index, chore] of chores.entries()) {
+      const slots = chore.slots ?? [];
       createdChores.push(
         await ChoreFactory.create({
-          event: { connect: { id: eventId } },
+          eventId,
           name: forLocales(chore.name, locales),
           sortOrder: index,
           defaultCount: chore.defaultCount,
@@ -200,29 +194,31 @@ class ChoreSeeder extends BaseSeeder {
           eligibility: chore.eligibility,
           effort: chore.effort,
           balanceGroups: chore.balanceGroups,
-          slots: {
-            createMany: {
-              data: (chore.slots ?? []).map((slot, sortOrder) => ({
-                name: forLocales(slot.name, locales),
-                headcount: slot.headcount,
-                effort: slot.effort,
-                sortOrder,
-              })),
-            },
-          },
+          // An empty list is refused.
+          slots: slots.length
+            ? (relation) =>
+                relation.create(
+                  slots.map((slot, sortOrder) => ({
+                    name: forLocales(slot.name, locales),
+                    headcount: slot.headcount,
+                    effort: slot.effort,
+                    sortOrder,
+                  })),
+                )
+            : undefined,
         }),
       );
     }
 
-    const registrations = await prisma.registration.findMany({
-      where: { eventId, status: 'ACCEPTED' },
-      orderBy: { createdAt: 'asc' },
-    });
-    const rooms = await prisma.room.findMany({
-      where: { eventId },
-      include: { beds: true },
-      orderBy: { sortOrder: 'asc' },
-    });
+    const registrations = await models()
+      .Registration.where({ eventId, status: 'ACCEPTED' })
+      .orderBy((row) => row.createdAt.asc())
+      .all();
+    const rooms = await models()
+      .Room.where({ eventId })
+      .include('beds')
+      .orderBy((row) => row.sortOrder.asc())
+      .all();
     const occupiedRooms = rooms.filter((room) =>
       room.beds.some((bed) => bed.registrationId !== null),
     );
@@ -240,7 +236,7 @@ class ChoreSeeder extends BaseSeeder {
         registrationIds =
           room?.beds
             .map((bed) => bed.registrationId)
-            .filter((id): id is string => id !== null) ?? [];
+            .filter((id) => id !== null) ?? [];
       } else if (assignment.memberCount) {
         registrationIds = registrations
           .slice(participantCursor, participantCursor + assignment.memberCount)
@@ -253,18 +249,17 @@ class ChoreSeeder extends BaseSeeder {
           ? chore.slots[assignment.slot]
           : undefined;
       await ChoreAssignmentFactory.create({
-        event: { connect: { id: eventId } },
-        chore: { connect: { id: chore.id } },
+        eventId,
+        choreId: chore.id,
         rotationUnit: assignment.rotationUnit,
-        date: seedDate(assignment.day),
-        ...(slot ? { choreSlot: { connect: { id: slot.id } } } : {}),
-        members: {
-          createMany: {
-            data: registrationIds.map((registrationId) => ({
-              registrationId,
-            })),
-          },
-        },
+        date: seedDate(assignment.day).toISOString().slice(0, 10),
+        ...(slot ? { slotId: slot.id } : {}),
+        members: registrationIds.length
+          ? (members) =>
+              members.create(
+                registrationIds.map((registrationId) => ({ registrationId })),
+              )
+          : undefined,
       });
     }
   }

@@ -1,12 +1,13 @@
-import prisma from '../../client.js';
+import { disconnectDatabase } from '#core/database/orm.client';
+
 import { seedE2e } from './seed.js';
 
 seedE2e()
   .then(async () => {
-    await prisma.$disconnect();
+    await disconnectDatabase();
   })
   .catch(async (e) => {
     console.error(e);
-    await prisma.$disconnect();
+    await disconnectDatabase();
     process.exit(1);
   });

@@ -5,9 +5,9 @@ import { waitUntil, wait } from '../utils/wait.js';
 import { type JobContext, getJobContext } from '#core/context/jobContext';
 import { DatabaseQueue } from '#core/queue/DatabaseQueue';
 import { ormTransaction } from '#core/database/orm.client';
-import type { JobStatus } from '#generated/prisma/client.js';
 import moment from 'moment';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 
 const DEFAULTS = {
   retryDelay: 100,
@@ -494,7 +494,10 @@ describe('DatabaseQueue', () => {
 describe('DatabaseQueue.prune', () => {
   it('deletes only finished jobs past the default retention', async () => {
     const name = uniqueName('q-db-prune');
-    const jobs: { status: JobStatus; days: number }[] = [
+    const jobs: {
+      status: 'COMPLETED' | 'FAILED' | 'PENDING' | 'RUNNING';
+      days: number;
+    }[] = [
       { status: 'PENDING', days: 365 },
       { status: 'RUNNING', days: 365 },
       { status: 'COMPLETED', days: 29 },
@@ -504,51 +507,43 @@ describe('DatabaseQueue.prune', () => {
     ];
     for (const [i, { status, days }] of jobs.entries()) {
       const finished = status === 'COMPLETED' || status === 'FAILED';
-      await prisma.job.create({
-        data: {
-          queue: name,
-          name: `test-job-${i.toString()}`,
-          status,
-          createdAt: moment().subtract(400, 'days').toDate(),
-          finishedAt: finished
-            ? moment().subtract(days, 'days').toDate()
-            : null,
-          payload: {},
-        },
+      await models().Job.create({
+        queue: name,
+        name: `test-job-${i.toString()}`,
+        status,
+        createdAt: moment().subtract(400, 'days').toDate(),
+        finishedAt: finished ? moment().subtract(days, 'days').toDate() : null,
+        payload: {},
       });
     }
     // Another queue's jobs are its own to prune.
-    await prisma.job.create({
-      data: {
-        queue: `${name}-other`,
-        name: 'other',
-        status: 'COMPLETED',
-        finishedAt: moment().subtract(365, 'days').toDate(),
-        payload: {},
-      },
+    await models().Job.create({
+      queue: `${name}-other`,
+      name: 'other',
+      status: 'COMPLETED',
+      finishedAt: moment().subtract(365, 'days').toDate(),
+      payload: {},
     });
 
     const queue = new DatabaseQueue(name);
 
     expect(await queue.prune()).toEqual({ completed: 1, failed: 1 });
-    expect(await prisma.job.count({ where: { queue: name } })).toBe(4);
-    expect(await prisma.job.count({ where: { queue: `${name}-other` } })).toBe(
-      1,
-    );
+    expect(await countRows(models().Job.where({ queue: name }))).toBe(4);
+    expect(
+      await countRows(models().Job.where({ queue: `${name}-other` })),
+    ).toBe(1);
 
     await queue.close();
   });
 
   it('should prune finished jobs of queue names nobody registers', async () => {
     const finished = (queue: string, days: number) =>
-      prisma.job.create({
-        data: {
-          queue,
-          name: 'job',
-          status: 'COMPLETED',
-          finishedAt: moment().subtract(days, 'days').toDate(),
-          payload: {},
-        },
+      models().Job.create({
+        queue,
+        name: 'job',
+        status: 'COMPLETED',
+        finishedAt: moment().subtract(days, 'days').toDate(),
+        payload: {},
       });
     await finished('registered', 365);
     await finished('renamed-away', 365); // DELETED
@@ -557,8 +552,10 @@ describe('DatabaseQueue.prune', () => {
     // Other tests may leave old jobs under their own names, pruned here too.
     const pruned = await DatabaseQueue.pruneUnregistered(['registered']);
     expect(pruned.completed).toBeGreaterThanOrEqual(1);
-    expect(await prisma.job.count({ where: { queue: 'registered' } })).toBe(1);
-    expect(await prisma.job.count({ where: { queue: 'renamed-away' } })).toBe(
+    expect(await countRows(models().Job.where({ queue: 'registered' }))).toBe(
+      1,
+    );
+    expect(await countRows(models().Job.where({ queue: 'renamed-away' }))).toBe(
       1,
     );
   });
@@ -569,12 +566,15 @@ describe('DatabaseQueue reservations', () => {
     queue: string,
     data: { attempts: number; reservedAt: Date },
   ) =>
-    prisma.job.create({
-      data: { queue, name: 'test', status: 'RUNNING', payload: {}, ...data },
+    models().Job.create({
+      queue,
+      name: 'test',
+      status: 'RUNNING',
+      payload: {},
+      ...data,
     });
   const longAgo = () => moment().subtract(1, 'hour').toDate();
-  const jobOf = (queue: string) =>
-    prisma.job.findFirstOrThrow({ where: { queue } });
+  const jobOf = (queue: string) => models().Job.where({ queue }).firstOrThrow();
 
   it('should run the job of a crashed worker again', async () => {
     const name = uniqueName('q-db-stalled');
@@ -678,10 +678,12 @@ describe('DatabaseQueue reservations', () => {
     let finished = false;
     queue.process(async () => {
       // Another worker holds the job by the time this one finishes.
-      await prisma.job.updateMany({
-        where: { queue: name },
-        data: { attempts: 2, reservedAt: moment().add(1, 'hour').toDate() },
-      });
+      await models()
+        .Job.where({ queue: name })
+        .updateAndCount({
+          attempts: 2,
+          reservedAt: moment().add(1, 'hour').toDate(),
+        });
       finished = true;
     });
 

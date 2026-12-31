@@ -13,7 +13,7 @@ import {
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
 import { app } from '../setup.js';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 
 interface SseClient {
   status: number;
@@ -139,8 +139,8 @@ describe('/api/v1/events/:eventId/events (SSE)', () => {
   const createManagerWithToken = async (event: Event, role: string) => {
     const user = await UserFactory.create();
     const manager = await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
 
@@ -264,7 +264,7 @@ describe('/api/v1/events/:eventId/events (SSE)', () => {
     const counselor = await createManagerWithToken(event, 'COUNSELOR');
     const viewer = await createManagerWithToken(event, 'VIEWER');
     const registration = await RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       emails: ['recipient@example.com'],
     });
 
@@ -349,7 +349,7 @@ describe('/api/v1/events/:eventId/events (SSE)', () => {
     const director = await createManagerWithToken(event, 'DIRECTOR');
     const victim = await createManagerWithToken(event, 'COORDINATOR');
     const registration = await RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       emails: ['recipient@example.com'],
     });
 
@@ -424,7 +424,7 @@ describe('/api/v1/events/:eventId/events (SSE)', () => {
     const event = await EventFactory.create();
     const director = await createManagerWithToken(event, 'DIRECTOR');
     const room = await RoomFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
 
     const stream = await openStream(port, event.id, director.accessToken);
@@ -445,10 +445,10 @@ describe('/api/v1/events/:eventId/events (SSE)', () => {
     const event = await EventFactory.create();
     const director = await createManagerWithToken(event, 'DIRECTOR');
     const roomA = await RoomFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
     const roomB = await RoomFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
 
     const stream = await openStream(port, event.id, director.accessToken);
@@ -478,7 +478,7 @@ describe('/api/v1/events/:eventId/events (SSE)', () => {
     const event = await EventFactory.create();
     const director = await createManagerWithToken(event, 'DIRECTOR');
     const registration = await RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
 
     const stream = await openStream(port, event.id, director.accessToken);

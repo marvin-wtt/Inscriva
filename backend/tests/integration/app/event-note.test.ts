@@ -6,17 +6,17 @@ import {
   UserFactory,
 } from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { generateAccessToken } from './utils/token.js';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 
 describe('/api/v1/events/:eventId/notes', () => {
   const createEventWithManager = async (role = 'DIRECTOR') => {
     const event = await EventFactory.create({ countries: ['de', 'fr'] });
     const user = await UserFactory.create();
     await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
 
@@ -26,8 +26,7 @@ describe('/api/v1/events/:eventId/notes', () => {
   const createNote = (
     event: Event,
     data?: Partial<Parameters<typeof EventNoteFactory.create>[0]>,
-  ) =>
-    EventNoteFactory.create({ event: { connect: { id: event.id } }, ...data });
+  ) => EventNoteFactory.create({ eventId: event.id, ...data });
 
   describe('GET /', () => {
     it.each(['DIRECTOR', 'COORDINATOR', 'COUNSELOR', 'VIEWER'])(
@@ -189,7 +188,7 @@ describe('/api/v1/events/:eventId/notes', () => {
         .expect(204);
 
       expect(
-        await prisma.eventNote.findUnique({ where: { id: note.id } }),
+        await models().EventNote.where({ id: note.id }).first(),
       ).toBeNull();
     });
 

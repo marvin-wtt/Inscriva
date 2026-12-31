@@ -1,4 +1,5 @@
-import prisma from '../../client.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../count-rows';
 import { seedE2eUsers } from './user.seeder.js';
 import { seedE2eOrganizations } from './organization.seeder.js';
 import { seedE2eEvents } from './event.seeder.js';
@@ -18,7 +19,7 @@ import { truncateTables } from '../../scripts/truncate.js';
 async function waitForRunningJobs(timeoutMs = 15_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
 
-  while ((await prisma.job.count({ where: { status: 'RUNNING' } })) > 0) {
+  while ((await countRows(models().Job.where({ status: 'RUNNING' }))) > 0) {
     if (Date.now() > deadline) {
       // Better a reset that races a job than a test that never starts.
       return;

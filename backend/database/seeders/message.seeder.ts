@@ -1,6 +1,6 @@
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 import { MessageFactory } from '../factories';
-import prisma from '../client';
+import { models } from '#core/database/orm.client';
 import { USER_IDS } from './ids';
 import { seedDate } from './timeline';
 
@@ -41,10 +41,10 @@ export class MessageSeeder {
   constructor(private event: Event) {}
 
   async seed(): Promise<void> {
-    const registrations = await prisma.registration.findMany({
-      where: { eventId: this.event.id, status: 'ACCEPTED' },
-      take: 30,
-    });
+    const registrations = await models()
+      .Registration.where({ eventId: this.event.id, status: 'ACCEPTED' })
+      .limit(30)
+      .all();
 
     if (registrations.length === 0) {
       return;
@@ -54,8 +54,8 @@ export class MessageSeeder {
       const createdAt = seedDate(-message.sentDaysAgo, '10:00');
 
       const sentMessage = await MessageFactory.create({
-        event: { connect: { id: this.event.id } },
-        sentBy: { connect: { id: message.sentByUserId } },
+        eventId: this.event.id,
+        sentByUserId: message.sentByUserId,
         subject: message.subject,
         body: message.body,
         createdAt,
@@ -63,8 +63,8 @@ export class MessageSeeder {
 
       const recipients = registrations.slice(0, message.count);
 
-      await prisma.messageDelivery.createMany({
-        data: recipients.map((registration) => {
+      await models().MessageDelivery.createAndCount(
+        recipients.map((registration) => {
           const emails = registration.emails as string[] | null;
 
           return {
@@ -76,7 +76,7 @@ export class MessageSeeder {
             createdAt,
           };
         }),
-      });
+      );
     }
   }
 }

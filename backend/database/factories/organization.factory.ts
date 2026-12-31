@@ -1,11 +1,12 @@
 import { fakerEN as faker } from '@faker-js/faker';
-import { Prisma } from '#generated/prisma/client.js';
+
 import type { PrivacyNoticeContent } from '@inscriva/common/privacy';
 import {
   PrivacyNoticeFactory,
   completePrivacyNoticeContent,
 } from './privacy-notice.factory.js';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 interface OrganizationFactoryOptions {
   /**
@@ -19,8 +20,8 @@ interface OrganizationFactoryOptions {
 
 export const OrganizationFactory = {
   build: (
-    data: Partial<Prisma.OrganizationCreateInput> = {},
-  ): Prisma.OrganizationCreateInput => {
+    data: Overrides<'Organization'> = {},
+  ): CreateInput<'Organization'> => {
     return {
       name: faker.company.name(),
       verificationStatus: 'VERIFIED',
@@ -39,12 +40,12 @@ export const OrganizationFactory = {
   },
 
   create: async (
-    data: Partial<Prisma.OrganizationCreateInput> = {},
+    data: Overrides<'Organization'> = {},
     options: OrganizationFactoryOptions = {},
   ) => {
-    const organization = await prisma.organization.create({
-      data: OrganizationFactory.build(data),
-    });
+    const organization = await models().Organization.create(
+      OrganizationFactory.build(data),
+    );
 
     const { privacyNotice = completePrivacyNoticeContent() } = options;
     if (privacyNotice) {
@@ -57,3 +58,10 @@ export const OrganizationFactory = {
     return organization;
   },
 };
+
+/** An organization for a row whose caller named none. Returns its id. */
+export async function createOwner(): Promise<string> {
+  const { id } = await OrganizationFactory.create({}, { privacyNotice: null });
+
+  return id;
+}

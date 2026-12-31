@@ -1,21 +1,17 @@
 import { fakerDE as faker } from '@faker-js/faker';
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 export const RoomFactory = {
-  build: (
-    data: Partial<Prisma.RoomCreateInput> = {},
-  ): Prisma.RoomCreateInput => {
+  build: (data: Overrides<'Room', 'eventId'>): CreateInput<'Room'> => {
     return {
       name: { default: faker.string.alpha() },
-      event: {},
       ...data,
     };
   },
 
-  create: async (data: Partial<Prisma.RoomCreateInput> = {}) => {
-    return prisma.room.create({
-      data: RoomFactory.build(data),
-    });
+  create: async (data: Overrides<'Room', 'eventId'>) => {
+    return models().Room.create(RoomFactory.build(data));
   },
 };

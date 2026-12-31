@@ -1,4 +1,4 @@
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 import { SETTING_KEYS } from '@inscriva/common/settings';
 import type {
   ProgramPlannerSettings,
@@ -28,16 +28,16 @@ export class EventSettingSeeder {
   constructor(private event: Event) {}
 
   async seed(): Promise<void> {
-    const event = { connect: { id: this.event.id } };
+    const eventId = this.event.id;
 
     await EventSettingFactory.create({
-      event,
+      eventId,
       key: SETTING_KEYS.ROOM_PLANNER,
       data: roomPlanner,
     });
 
     await EventSettingFactory.create({
-      event,
+      eventId,
       key: SETTING_KEYS.PROGRAM_PLANNER,
       data: programPlanner,
     });

@@ -1,5 +1,6 @@
 import * as OTPAuth from 'otpauth';
-import prisma from '../client.js';
+import { disconnectDatabase, models } from '#core/database/orm.client';
+import { containing } from '#core/database/like';
 import { decryptTotpSecret } from '#app/totp/totp.secret';
 
 // Prints the current TOTP code of every account with an authenticator app, for
@@ -14,18 +15,21 @@ async function main() {
   }
 
   const filter = process.argv[2];
-  const rows = await prisma.userTwoFactor.findMany({
-    where: {
-      confirmedAt: { not: null },
-      user: filter ? { email: { contains: filter } } : undefined,
-    },
-    select: { secret: true, user: { select: { email: true } } },
-    orderBy: { user: { email: 'asc' } },
-  });
+  const matching = models()
+    .UserTwoFactor.where((row) => row.confirmedAt.isNotNull())
+    .include('user', (user) => user.select('email'));
+  const rows = await (
+    filter
+      ? matching.where((row) =>
+          row.user.some((user) => user.email.like(containing(filter))),
+        )
+      : matching
+  ).all();
+  rows.sort((a, b) => a.user!.email.localeCompare(b.user!.email));
 
   const now = Date.now();
   const remaining = 30 - (Math.floor(now / 1000) % 30);
-  const width = Math.max(0, ...rows.map((row) => row.user.email.length));
+  const width = Math.max(0, ...rows.map((row) => row.user!.email.length));
   for (const { secret, user } of rows) {
     const totp = new OTPAuth.TOTP({
       secret: OTPAuth.Secret.fromBase32(
@@ -36,7 +40,7 @@ async function main() {
       period: 30,
     });
     console.log(
-      `${user.email.padEnd(width)}  ${totp.generate({ timestamp: now })}`,
+      `${user!.email.padEnd(width)}  ${totp.generate({ timestamp: now })}`,
     );
   }
   console.log(
@@ -51,4 +55,4 @@ main()
     console.error(e instanceof Error ? e.message : e);
     process.exitCode = 1;
   })
-  .finally(() => prisma.$disconnect());
+  .finally(() => disconnectDatabase());

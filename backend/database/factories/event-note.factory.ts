@@ -1,23 +1,21 @@
 import { fakerDE as faker } from '@faker-js/faker';
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 export const EventNoteFactory = {
   build: (
-    data: Partial<Prisma.EventNoteCreateInput> = {},
-  ): Prisma.EventNoteCreateInput => {
+    data: Overrides<'EventNote', 'eventId'>,
+  ): CreateInput<'EventNote'> => {
     return {
       title: { default: faker.lorem.words(3) },
       body: { default: faker.lorem.paragraph() },
       icon: 'info',
-      event: {},
       ...data,
     };
   },
 
-  create: async (data: Partial<Prisma.EventNoteCreateInput> = {}) => {
-    return prisma.eventNote.create({
-      data: EventNoteFactory.build(data),
-    });
+  create: async (data: Overrides<'EventNote', 'eventId'>) => {
+    return models().EventNote.create(EventNoteFactory.build(data));
   },
 };

@@ -1,5 +1,5 @@
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 import { faker } from '@faker-js/faker/locale/en';
 import {
   nextPaymentReference,
@@ -8,18 +8,21 @@ import {
 
 export const RegistrationFactory = {
   build: (
-    data: Partial<Prisma.RegistrationCreateInput> = {},
-  ): Prisma.RegistrationCreateInput => {
+    data: Overrides<'Registration', 'eventId'>,
+  ): CreateInput<'Registration'> => {
     return {
       firstName: faker.person.firstName(),
       lastName: faker.person.lastName(),
       role: 'participant',
       gender: faker.helpers.arrayElement(['m', 'f']),
-      dateOfBirth: faker.date.birthdate({
-        mode: 'age',
-        min: 6,
-        max: 17,
-      }),
+      dateOfBirth: faker.date
+        .birthdate({
+          mode: 'age',
+          min: 6,
+          max: 17,
+        })
+        .toISOString()
+        .slice(0, 10),
       emails: [faker.internet.exampleEmail().toLowerCase()],
       phoneNumbers: [faker.phone.number({ style: 'international' })],
       street: faker.location.street(),
@@ -30,22 +33,20 @@ export const RegistrationFactory = {
       // Unique for a new event; `create` takes the event's next reference.
       paymentReference: `${randomReferenceCode()}-0001`,
       data: {},
-      event: {},
       ...data,
     };
   },
 
-  create: async (data: Partial<Prisma.RegistrationCreateInput> = {}) => {
-    const eventId = data.event?.connect?.id;
+  create: async (data: Overrides<'Registration', 'eventId'>) => {
+    const { eventId } = data;
     const paymentReference =
-      data.paymentReference ??
-      (eventId ? await nextPaymentReference(eventId) : undefined);
+      data.paymentReference ?? (await nextPaymentReference(eventId));
 
-    return prisma.registration.create({
-      data: RegistrationFactory.build({
+    return models().Registration.create(
+      RegistrationFactory.build({
         ...data,
-        ...(paymentReference ? { paymentReference } : {}),
+        paymentReference,
       }),
-    });
+    );
   },
 };

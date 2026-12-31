@@ -14,7 +14,7 @@ import {
   type LanguageLevel,
   type LanguageSkills,
 } from '@inscriva/common/entities';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 
 /** A registrant as the seeder invents them, before any form is involved. */
 export interface Registrant {

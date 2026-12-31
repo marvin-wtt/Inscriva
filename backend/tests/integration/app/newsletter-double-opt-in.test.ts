@@ -10,7 +10,7 @@ import {
 } from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { expectEmailCount, expectEmailWith, mailer } from '../utils/mail.js';
 import { resolve } from '#core/ioc/container';
 import { NewsletterSubscriberService } from '#app/newsletterSubscriber/newsletter-subscriber.service';
@@ -25,10 +25,12 @@ const createNewsletterWithManager = async (
   const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
     name: 'Summer News',
-    organization: {
-      create: OrganizationFactory.build({ verificationStatus }),
-    },
-    managers: { create: { userId: user.id, role: 'OWNER' } },
+    organizationId: (
+      await models().Organization.create(
+        OrganizationFactory.build({ verificationStatus }),
+      )
+    ).id,
+    managers: (managers) => managers.create({ userId: user.id, role: 'OWNER' }),
   });
   return { user, accessToken, newsletter };
 };
@@ -56,9 +58,9 @@ describe('newsletter double opt-in', () => {
         confirmationSentAt: expect.any(String),
       });
 
-      const record = await prisma.newsletterSubscriber.findUniqueOrThrow({
-        where: { id: body.data.id },
-      });
+      const record = await models()
+        .NewsletterSubscriber.where({ id: body.data.id })
+        .firstOrThrow();
       expect(record.locale).toBe('de-DE');
       expect(record.confirmationToken).toHaveLength(64);
 
@@ -118,8 +120,8 @@ describe('newsletter double opt-in', () => {
       const context = await createNewsletterWithManager(verificationStatus);
       const event = await EventFactory.create();
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { connect: { id: context.user.id } },
+        eventId: event.id,
+        userId: context.user.id,
       });
       return { ...context, event };
     };
@@ -128,7 +130,7 @@ describe('newsletter double opt-in', () => {
       const { accessToken, newsletter, event } = await setup();
       const createdAt = new Date('2026-02-01T10:00:00Z');
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         newsletterConsent: true,
         emails: ['import@example.com'],
         locale: 'fr-FR',
@@ -141,9 +143,9 @@ describe('newsletter double opt-in', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const record = await prisma.newsletterSubscriber.findFirstOrThrow({
-        where: { newsletterId: newsletter.id },
-      });
+      const record = await models()
+        .NewsletterSubscriber.where({ newsletterId: newsletter.id })
+        .firstOrThrow();
       expect(record.confirmedAt).toBeNull();
       expect(record.consentedAt).toEqual(createdAt);
       expect(record.locale).toBe('fr-FR');
@@ -158,13 +160,13 @@ describe('newsletter double opt-in', () => {
       const { accessToken, newsletter, event } = await setup();
       const earlier = new Date('2026-01-01T10:00:00Z');
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         newsletterConsent: true,
         emails: ['shared@example.com'],
         createdAt: new Date('2026-04-01T10:00:00Z'),
       });
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         newsletterConsent: true,
         emails: ['shared@example.com'],
         createdAt: earlier,
@@ -176,20 +178,20 @@ describe('newsletter double opt-in', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const record = await prisma.newsletterSubscriber.findFirstOrThrow({
-        where: { newsletterId: newsletter.id },
-      });
+      const record = await models()
+        .NewsletterSubscriber.where({ newsletterId: newsletter.id })
+        .firstOrThrow();
       expect(record.consentedAt).toEqual(earlier);
     });
 
     it('should only email addresses that are new to the newsletter', async () => {
       const { accessToken, newsletter, event } = await setup();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: 'existing@example.com',
       });
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         newsletterConsent: true,
         emails: ['existing@example.com', 'fresh@example.com'],
       });
@@ -225,7 +227,7 @@ describe('newsletter double opt-in', () => {
     it('should issue a new link and send it', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       const subscriber = await NewsletterSubscriberFactory.pending({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         subscribedAt: new Date(Date.now() - 2 * DAY),
       });
 
@@ -234,9 +236,9 @@ describe('newsletter double opt-in', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const record = await prisma.newsletterSubscriber.findUniqueOrThrow({
-        where: { id: subscriber.id },
-      });
+      const record = await models()
+        .NewsletterSubscriber.where({ id: subscriber.id })
+        .firstOrThrow();
       expect(record.confirmationToken).not.toBe(subscriber.confirmationToken);
       expect(record.confirmationSentAt!.getTime()).toBeGreaterThan(
         subscriber.confirmationSentAt!.getTime(),
@@ -250,7 +252,7 @@ describe('newsletter double opt-in', () => {
     it('should respond with `429` right after a confirmation was sent', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       const subscriber = await NewsletterSubscriberFactory.pending({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       await request()
@@ -264,7 +266,7 @@ describe('newsletter double opt-in', () => {
     it('should respond with `409` when the subscriber already confirmed', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       const subscriber = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       await request()
@@ -278,7 +280,7 @@ describe('newsletter double opt-in', () => {
     it('should describe the newsletter without confirming', async () => {
       const { newsletter } = await createNewsletterWithManager();
       const subscriber = await NewsletterSubscriberFactory.pending({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       const { body } = await request()
@@ -290,39 +292,39 @@ describe('newsletter double opt-in', () => {
         organizationName: expect.any(String),
         confirmed: false,
       });
-      const record = await prisma.newsletterSubscriber.findUniqueOrThrow({
-        where: { id: subscriber.id },
-      });
+      const record = await models()
+        .NewsletterSubscriber.where({ id: subscriber.id })
+        .firstOrThrow();
       expect(record.confirmedAt).toBeNull();
     });
 
     it('should confirm the subscriber, and accept a second click', async () => {
       const { newsletter } = await createNewsletterWithManager();
       const subscriber = await NewsletterSubscriberFactory.pending({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
       const path = `${BASE}/confirm/${subscriber.confirmationToken}`;
 
       await request().post(path).expect(204);
-      const confirmed = await prisma.newsletterSubscriber.findUniqueOrThrow({
-        where: { id: subscriber.id },
-      });
+      const confirmed = await models()
+        .NewsletterSubscriber.where({ id: subscriber.id })
+        .firstOrThrow();
       expect(confirmed.confirmedAt).not.toBeNull();
 
       await request().post(path).expect(204);
       const { body } = await request().get(path).expect(200);
       expect(body.data.confirmed).toBe(true);
 
-      const again = await prisma.newsletterSubscriber.findUniqueOrThrow({
-        where: { id: subscriber.id },
-      });
+      const again = await models()
+        .NewsletterSubscriber.where({ id: subscriber.id })
+        .firstOrThrow();
       expect(again.confirmedAt).toEqual(confirmed.confirmedAt);
     });
 
     it('should respond with `404` for an expired link', async () => {
       const { newsletter } = await createNewsletterWithManager();
       const subscriber = await NewsletterSubscriberFactory.pending({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         subscribedAt: new Date(Date.now() - 31 * DAY),
       });
 
@@ -342,11 +344,11 @@ describe('newsletter double opt-in', () => {
     it('should skip subscribers who have not confirmed', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: 'confirmed@example.com',
       });
       await NewsletterSubscriberFactory.pending({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: 'pending@example.com',
       });
 
@@ -369,14 +371,14 @@ describe('newsletter double opt-in', () => {
       const newsletter = await NewsletterFactory.create();
       const old = new Date(Date.now() - 31 * DAY);
       const expired = await NewsletterSubscriberFactory.pending({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         subscribedAt: old,
       });
       const recent = await NewsletterSubscriberFactory.pending({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
       const confirmed = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         subscribedAt: old,
       });
 
@@ -385,10 +387,10 @@ describe('newsletter double opt-in', () => {
       ).deleteExpiredPendingSubscribers();
 
       expect(count).toBe(1);
-      const remaining = await prisma.newsletterSubscriber.findMany({
-        where: { newsletterId: newsletter.id },
-        select: { id: true },
-      });
+      const remaining = await models()
+        .NewsletterSubscriber.where({ newsletterId: newsletter.id })
+        .select('id')
+        .all();
       expect(remaining.map((r) => r.id).sort()).toEqual(
         [recent.id, confirmed.id].sort(),
       );

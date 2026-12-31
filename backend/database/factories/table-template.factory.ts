@@ -1,13 +1,12 @@
-import { Prisma } from '#generated/prisma/client.js';
 import { faker } from '@faker-js/faker/locale/en';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 export const TableTemplateFactory = {
   build: (
-    data: Partial<Prisma.TableTemplateCreateInput> = {},
-  ): Prisma.TableTemplateCreateInput => {
+    data: Overrides<'TableTemplate', 'eventId'>,
+  ): CreateInput<'TableTemplate'> => {
     return {
-      event: {},
       data: {
         title: {
           en: faker.commerce.productName(),
@@ -52,9 +51,7 @@ export const TableTemplateFactory = {
     };
   },
 
-  create: async (data: Partial<Prisma.TableTemplateCreateInput> = {}) => {
-    return prisma.tableTemplate.create({
-      data: TableTemplateFactory.build(data),
-    });
+  create: async (data: Overrides<'TableTemplate', 'eventId'>) => {
+    return models().TableTemplate.create(TableTemplateFactory.build(data));
   },
 };

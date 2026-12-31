@@ -1,23 +1,23 @@
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
-import { OrganizationFactory } from './organization.factory';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
+import { createOwner } from './organization.factory';
 
 export const OrganizationMemberFactory = {
   build: (
-    data: Partial<Prisma.OrganizationMemberCreateInput> = {},
-  ): Prisma.OrganizationMemberCreateInput => {
+    data: Overrides<'OrganizationMember', 'organizationId'>,
+  ): CreateInput<'OrganizationMember'> => {
     return {
       role: 'MEMBER',
-      organization: data.organization ?? {
-        create: OrganizationFactory.build(),
-      },
       ...data,
     };
   },
 
-  create: async (data: Partial<Prisma.OrganizationMemberCreateInput> = {}) => {
-    return prisma.organizationMember.create({
-      data: OrganizationMemberFactory.build(data),
-    });
+  create: async (data: Overrides<'OrganizationMember'> = {}) => {
+    return models().OrganizationMember.create(
+      OrganizationMemberFactory.build({
+        ...data,
+        organizationId: data.organizationId ?? (await createOwner()),
+      }),
+    );
   },
 };

@@ -10,7 +10,8 @@ import {
   UserFactory,
   completePrivacyNoticeContent,
 } from '../../../database/factories/index.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { request } from '../utils/request.js';
 import { mailer } from '../utils/mailer.js';
 import { generateAccessToken } from './utils/token.js';
@@ -70,7 +71,7 @@ async function eventDue(
   });
   const endAt = zonedInstant(`${endDay}T12:00:00`, timezone);
   const event = await EventFactory.create({
-    organization: { connect: { id: organization.id } },
+    organizationId: organization.id,
     startAt: moment(endAt).subtract(7, 'days').toDate(),
     endAt,
     timezone,
@@ -81,14 +82,16 @@ async function eventDue(
     registrationClosesAt: moment(endAt).subtract(14, 'days').toDate(),
   });
   const registration = await RegistrationFactory.create({
-    event: { connect: { id: event.id } },
+    eventId: event.id,
     data: { first_name: 'Ada', allergies: 'Peanuts' },
-    organizationPrivacyNotice: { connect: { id: version.id } },
+    organizationPrivacyNoticeVersionId: version.id,
   });
 
   const user = await UserFactory.create();
-  await prisma.eventManager.create({
-    data: { eventId: event.id, userId: user.id, role },
+  await models().EventManager.create({
+    eventId: event.id,
+    userId: user.id,
+    role,
   });
 
   return {
@@ -103,9 +106,7 @@ async function eventDue(
 const run = () => resolve(RetentionReminderService).run();
 
 const state = (eventId: string, kind: EventRetentionDeadlineKind) =>
-  prisma.eventRetentionState.findUnique({
-    where: { eventId_kind: { eventId, kind } },
-  });
+  models().EventRetentionState.where({ eventId, kind }).first();
 
 /** Today, moved by `days`, in the event's time zone. */
 const inDays = (event: { timezone: string }, days: number) =>
@@ -122,7 +123,9 @@ const mailsTo = (email: string) =>
 
 describe('retention workflow', () => {
   beforeEach(async () => {
-    await prisma.event.deleteMany();
+    await models()
+      .Event.where((row) => row.id.isNotNull())
+      .deleteAndCount();
   });
 
   describe('GET /api/v1/events/:eventId/retention', () => {
@@ -175,16 +178,15 @@ describe('retention workflow', () => {
           .expect(200);
       await show();
 
-      await prisma.event.update({
-        where: { id: event.id },
-        data: {
+      await models()
+        .Event.where({ id: event.id })
+        .updateFirst({
           form: {
             pages: [
               { name: 'p', elements: [{ type: 'text', name: 'first_name' }] },
             ],
           },
-        },
-      });
+        });
       const { body } = await show();
 
       expect(body.data.deadlines.map((d: { kind: string }) => d.kind)).toEqual([
@@ -283,9 +285,9 @@ describe('retention workflow', () => {
       await run();
       expect(mailsTo(user.email)).toHaveLength(2);
 
-      const audit = await prisma.auditLog.findFirstOrThrow({
-        where: { eventId: event.id, action: 'postponed' },
-      });
+      const audit = await models()
+        .AuditLog.where({ eventId: event.id, action: 'postponed' })
+        .firstOrThrow();
       expect(JSON.stringify(audit.details)).not.toContain('insurance');
     });
 
@@ -350,22 +352,21 @@ describe('retention workflow', () => {
           ],
         },
       });
-      const owned = { registration: { connect: { id: registration.id } } };
+      const owned = { registrationId: registration.id };
       const passport = await FileFactory.create(owned);
       const vaccination = await FileFactory.create(owned);
       // Answered under a question removed from the form since: not sensitive
       // by any tag the form still has, so it stays like the other answers.
       const removed = await FileFactory.create(owned);
-      await prisma.registration.update({
-        where: { id: registration.id },
-        data: {
+      await models()
+        .Registration.where({ id: registration.id })
+        .updateFirst({
           data: {
             passport: passport.id,
             vaccination: vaccination.id,
             removed_upload: removed.id,
           },
-        },
-      });
+        });
 
       await request()
         .post(`/api/v1/events/${event.id}/retention/sensitive/purge`)
@@ -373,10 +374,12 @@ describe('retention workflow', () => {
         .auth(token, { type: 'bearer' })
         .expect(204);
 
-      const files = await prisma.file.findMany({
-        where: { id: { in: [passport.id, vaccination.id, removed.id] } },
-        select: { id: true, registrationId: true },
-      });
+      const files = await models()
+        .File.where((row) =>
+          row.id.in([passport.id, vaccination.id, removed.id]),
+        )
+        .select('id', 'registrationId')
+        .all();
       // Detached files are removed by the nightly unassigned-file cleanup.
       expect(
         files.find((f) => f.id === vaccination.id)?.registrationId,
@@ -387,9 +390,9 @@ describe('retention workflow', () => {
       expect(files.find((f) => f.id === removed.id)?.registrationId).toBe(
         registration.id,
       );
-      const stored = await prisma.registration.findUniqueOrThrow({
-        where: { id: registration.id },
-      });
+      const stored = await models()
+        .Registration.where({ id: registration.id })
+        .firstOrThrow();
       expect(stored.data).toEqual({
         passport: passport.id,
         removed_upload: removed.id,
@@ -400,7 +403,7 @@ describe('retention workflow', () => {
       const { event, registration, token } = await eventDue(-1, {
         form: { pages: [{ elements: [{ type: 'text', name: 'name' }] }] },
       });
-      const field = { event: { connect: { id: event.id } } };
+      const field = { eventId: event.id };
       const sensitive = { ...field, privacyCategory: 'health' };
       await InternalFieldFactory.create({ ...sensitive, key: 'meds' });
       await InternalFieldFactory.create({
@@ -409,12 +412,11 @@ describe('retention workflow', () => {
         type: 'FILE',
       });
       await InternalFieldFactory.create({ ...field, key: 'bus' });
-      await prisma.registration.update({
-        where: { id: registration.id },
-        data: { customData: { meds: 'Insulin', bus: 'North' } },
-      });
+      await models()
+        .Registration.where({ id: registration.id })
+        .updateFirst({ customData: { meds: 'Insulin', bus: 'North' } });
       const file = await FileFactory.create({
-        registration: { connect: { id: registration.id } },
+        registrationId: registration.id,
         field: 'custom:scan',
       });
 
@@ -424,15 +426,13 @@ describe('retention workflow', () => {
         .auth(token, { type: 'bearer' })
         .expect(204);
 
-      const stored = await prisma.registration.findUniqueOrThrow({
-        where: { id: registration.id },
-        include: { files: true },
-      });
+      const stored = await models()
+        .Registration.where({ id: registration.id })
+        .include('files')
+        .firstOrThrow();
       expect(stored.customData).toEqual({ bus: 'North' });
       expect(stored.files).toEqual([]);
-      expect(
-        await prisma.file.findUnique({ where: { id: file.id } }),
-      ).not.toBeNull();
+      expect(await models().File.where({ id: file.id }).first()).not.toBeNull();
 
       const url = `/api/v1/events/${event.id}/registrations/${registration.id}`;
       await request()
@@ -465,10 +465,9 @@ describe('retention workflow', () => {
           ],
         },
       });
-      await prisma.registration.update({
-        where: { id: registration.id },
-        data: { data: { gender: 'female' }, gender: 'female' },
-      });
+      await models()
+        .Registration.where({ id: registration.id })
+        .updateFirst({ data: { gender: 'female' }, gender: 'female' });
 
       await request()
         .post(`/api/v1/events/${event.id}/retention/sensitive/purge`)
@@ -476,18 +475,18 @@ describe('retention workflow', () => {
         .auth(token, { type: 'bearer' })
         .expect(204);
 
-      const stored = await prisma.registration.findUniqueOrThrow({
-        where: { id: registration.id },
-      });
+      const stored = await models()
+        .Registration.where({ id: registration.id })
+        .firstOrThrow();
       expect(stored.data).toEqual({});
       expect(stored.gender).toBeNull();
     });
 
     it('should clear the proof copy of an answer tagged sensitive since', async () => {
       const { event, registration, token } = await eventDue(-1);
-      await prisma.registration.update({
-        where: { id: registration.id },
-        data: {
+      await models()
+        .Registration.where({ id: registration.id })
+        .updateFirst({
           data: { first_name: 'Ada', allergies: 'Nuts' },
           proofRecords: {
             first_name: {
@@ -501,8 +500,7 @@ describe('retention workflow', () => {
               answer: [{ value: 'Nuts' }],
             },
           },
-        },
-      });
+        });
 
       await request()
         .post(`/api/v1/events/${event.id}/retention/sensitive/purge`)
@@ -510,9 +508,9 @@ describe('retention workflow', () => {
         .auth(token, { type: 'bearer' })
         .expect(204);
 
-      const stored = await prisma.registration.findUniqueOrThrow({
-        where: { id: registration.id },
-      });
+      const stored = await models()
+        .Registration.where({ id: registration.id })
+        .firstOrThrow();
       expect(stored.proofRecords).toEqual({
         first_name: {
           context: [],
@@ -532,9 +530,9 @@ describe('retention workflow', () => {
         .auth(token, { type: 'bearer' })
         .expect(204);
 
-      const stored = await prisma.registration.findUniqueOrThrow({
-        where: { id: registration.id },
-      });
+      const stored = await models()
+        .Registration.where({ id: registration.id })
+        .firstOrThrow();
       expect(stored.data).toEqual({ first_name: 'Ada' });
 
       const { body } = await request()
@@ -574,9 +572,9 @@ describe('retention workflow', () => {
         .send({ data: { first_name: 'Grace' } })
         .auth(token, { type: 'bearer' })
         .expect(200);
-      const stored = await prisma.registration.findUniqueOrThrow({
-        where: { id: registration.id },
-      });
+      const stored = await models()
+        .Registration.where({ id: registration.id })
+        .firstOrThrow();
       expect(stored.data).toEqual({ first_name: 'Grace' });
     });
 
@@ -590,11 +588,11 @@ describe('retention workflow', () => {
         .expect(204);
 
       expect(
-        await prisma.registration.count({ where: { eventId: event.id } }),
+        await countRows(models().Registration.where({ eventId: event.id })),
       ).toBe(0);
-      const stored = await prisma.event.findUniqueOrThrow({
-        where: { id: event.id },
-      });
+      const stored = await models()
+        .Event.where({ id: event.id })
+        .firstOrThrow();
       expect(stored.registrationDataPurgedAt).not.toBeNull();
       expect(stored.sensitiveDataPurgedAt).not.toBeNull();
 
@@ -627,7 +625,7 @@ describe('retention workflow', () => {
       'should refuse to delete while registration is %s',
       async (_label, window) => {
         const { event, token } = await eventDue(-1);
-        await prisma.event.update({ where: { id: event.id }, data: window });
+        await models().Event.where({ id: event.id }).updateFirst(window);
 
         for (const kind of ['sensitive', 'registrations']) {
           await request()
@@ -637,13 +635,13 @@ describe('retention workflow', () => {
             .expect(409);
         }
 
-        const stored = await prisma.event.findUniqueOrThrow({
-          where: { id: event.id },
-        });
+        const stored = await models()
+          .Event.where({ id: event.id })
+          .firstOrThrow();
         expect(stored.sensitiveDataPurgedAt).toBeNull();
         expect(stored.registrationDataPurgedAt).toBeNull();
         expect(
-          await prisma.registration.count({ where: { eventId: event.id } }),
+          await countRows(models().Registration.where({ eventId: event.id })),
         ).toBe(1);
       },
     );
@@ -651,15 +649,14 @@ describe('retention workflow', () => {
     it('should refuse to delete before the event has ended', async () => {
       const { event, token } = await eventDue(-1);
       // Registration closed, but the event still running.
-      await prisma.event.update({
-        where: { id: event.id },
-        data: {
+      await models()
+        .Event.where({ id: event.id })
+        .updateFirst({
           registrationOpensAt: moment().subtract(2, 'months').toDate(),
           registrationClosesAt: moment().subtract(1, 'week').toDate(),
           startAt: moment().subtract(1, 'day').toDate(),
           endAt: moment().add(1, 'week').toDate(),
-        },
-      });
+        });
 
       for (const kind of ['sensitive', 'registrations']) {
         const { body } = await request()
@@ -670,16 +667,16 @@ describe('retention workflow', () => {
         expect(body.message).toContain('ended');
       }
 
-      const stored = await prisma.event.findUniqueOrThrow({
-        where: { id: event.id },
-      });
+      const stored = await models()
+        .Event.where({ id: event.id })
+        .firstOrThrow();
       expect(stored.sensitiveDataPurgedAt).toBeNull();
       expect(stored.registrationDataPurgedAt).toBeNull();
       expect(
-        await prisma.registration.findMany({
-          where: { eventId: event.id },
-          select: { data: true },
-        }),
+        await models()
+          .Registration.where({ eventId: event.id })
+          .select('data')
+          .all(),
       ).toEqual([{ data: { first_name: 'Ada', allergies: 'Peanuts' } }]);
     });
 
@@ -737,7 +734,7 @@ describe('retention workflow', () => {
         .auth(token, { type: 'bearer' })
         .expect(409);
       expect(
-        await prisma.registration.count({ where: { eventId: event.id } }),
+        await countRows(models().Registration.where({ eventId: event.id })),
       ).toBe(0);
     });
 
@@ -774,12 +771,10 @@ describe('retention workflow', () => {
     it('should list open deadlines for organization members', async () => {
       const { event, organization } = await eventDue(10);
       const member = await UserFactory.create();
-      await prisma.organizationMember.create({
-        data: {
-          organizationId: organization.id,
-          userId: member.id,
-          role: 'ADMIN',
-        },
+      await models().OrganizationMember.create({
+        organizationId: organization.id,
+        userId: member.id,
+        role: 'ADMIN',
       });
 
       const { body } = await request()
@@ -795,12 +790,10 @@ describe('retention workflow', () => {
     it('should refuse members who cannot see the organization’s events', async () => {
       const { organization } = await eventDue(10);
       const member = await UserFactory.create();
-      await prisma.organizationMember.create({
-        data: {
-          organizationId: organization.id,
-          userId: member.id,
-          role: 'MEMBER',
-        },
+      await models().OrganizationMember.create({
+        organizationId: organization.id,
+        userId: member.id,
+        role: 'MEMBER',
       });
 
       await request()

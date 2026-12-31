@@ -1,8 +1,9 @@
 import { PASSWORD_TOO_COMMON } from '@inscriva/common/domain/password';
 import { beforeEach, describe, expect, it } from 'vitest';
 import argon2 from 'argon2';
-import prisma from '../utils/prisma.js';
-import { TokenType, User } from '#generated/prisma/client.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
+import { TokenType, User } from '#core/database/models';
 import {
   EventFactory,
   UserFactory,
@@ -58,7 +59,7 @@ describe('/api/v1/auth', async () => {
         .expect(400);
 
       expect(body.errorCode).toBe(PASSWORD_TOO_COMMON);
-      expect(await prisma.user.count()).toBe(0);
+      expect(await countRows(models().User)).toBe(0);
     });
 
     it('should respond with the user profile when successful', async () => {
@@ -71,7 +72,7 @@ describe('/api/v1/auth', async () => {
         })
         .expect(201);
 
-      const newUser = await prisma.user.findFirst();
+      const newUser = await models().User.first();
 
       expect(newUser).not.toBeNull();
       expect(body).toStrictEqual({
@@ -83,10 +84,11 @@ describe('/api/v1/auth', async () => {
 
     it('should keep invitations pending until the email is verified', async () => {
       const pending = await EventManagerFactory.create({
-        event: { create: EventFactory.build() },
-        invitation: {
-          create: InvitationFactory.build({ email: 'test@email.net' }),
-        },
+        eventId: (await EventFactory.create()).id,
+        invitation: (invitation) =>
+          invitation.create(
+            InvitationFactory.build({ email: 'test@email.net' }),
+          ),
       });
 
       await request()
@@ -98,9 +100,9 @@ describe('/api/v1/auth', async () => {
         })
         .expect(201);
 
-      const manager = await prisma.eventManager.findUniqueOrThrow({
-        where: { id: pending.id },
-      });
+      const manager = await models()
+        .EventManager.where({ id: pending.id })
+        .firstOrThrow();
       expect(manager.userId).toBeNull();
       expect(manager.invitationId).not.toBeNull();
     });
@@ -115,11 +117,9 @@ describe('/api/v1/auth', async () => {
         })
         .expect(201);
 
-      const user = await prisma.user.findFirst({
-        where: {
-          email: 'test@email.net',
-        },
-      });
+      const user = await models()
+        .User.where({ email: 'test@email.net' })
+        .first();
 
       expect(user?.role).toBe('USER');
     });
@@ -134,7 +134,7 @@ describe('/api/v1/auth', async () => {
         })
         .expect(400);
 
-      const userCount = await prisma.user.count();
+      const userCount = await countRows(models().User);
       expect(userCount).toBe(0);
     });
 
@@ -148,7 +148,7 @@ describe('/api/v1/auth', async () => {
         })
         .expect(400);
 
-      const userCount = await prisma.user.count();
+      const userCount = await countRows(models().User);
 
       expect(userCount).toBe(0);
     });
@@ -170,7 +170,7 @@ describe('/api/v1/auth', async () => {
         .expect(201);
 
       expect(body).toMatchObject({ name: 'testuser', email: 'test@email.net' });
-      expect(await prisma.user.count()).toBe(1);
+      expect(await countRows(models().User)).toBe(1);
       expectEmailTo('test@email.net', 'test');
     });
 
@@ -219,11 +219,9 @@ describe('/api/v1/auth', async () => {
         })
         .expect(201);
 
-      const user = await prisma.user.findFirst({
-        where: {
-          email: 'test@email.net',
-        },
-      });
+      const user = await models()
+        .User.where({ email: 'test@email.net' })
+        .first();
 
       expect(user?.role).toBe('USER');
     });
@@ -237,9 +235,9 @@ describe('/api/v1/auth', async () => {
 
       await request().post('/api/v1/auth/register').send(data).expect(201);
 
-      const user = await prisma.user.findUniqueOrThrow({
-        where: { email: data.email },
-      });
+      const user = await models()
+        .User.where({ email: data.email })
+        .firstOrThrow();
 
       expect(user).toBeDefined();
       expect(await argon2.verify(user.password, data.password)).toBeTruthy();
@@ -255,7 +253,7 @@ describe('/api/v1/auth', async () => {
         })
         .expect(201);
 
-      const user = (await prisma.user.findFirst()) as User;
+      const user = (await models().User.first()) as User;
 
       expect(user.role).toEqual('USER');
     });
@@ -385,7 +383,7 @@ describe('/api/v1/auth', async () => {
         })
         .expect(200);
 
-      const session = await prisma.session.findFirstOrThrow();
+      const session = await models().Session.firstOrThrow();
       expect(session.tokenHash).toBe(
         hashSessionToken(body.tokens.access.token),
       );
@@ -465,9 +463,7 @@ describe('/api/v1/auth', async () => {
         })
         .expect(200);
 
-      const user = await prisma.user.findUnique({
-        where: { id },
-      });
+      const user = await models().User.where({ id }).first();
 
       expect(user?.lastSeen?.getTime()).toBeGreaterThanOrEqual(timestamp);
     });
@@ -477,10 +473,8 @@ describe('/api/v1/auth', async () => {
         email: 'test@email.net',
         password: 'password',
         twoFactor: {
-          create: {
-            secret: new OTPAuth.Secret().base32,
-            confirmedAt: new Date(),
-          },
+          secret: new OTPAuth.Secret().base32,
+          confirmedAt: new Date(),
         },
       });
 
@@ -574,9 +568,7 @@ describe('/api/v1/auth', async () => {
     it('should rehash the password to argon2 when logging in with a legacy bcrypt hash', async () => {
       const { id } = await createUser();
 
-      const userBefore = await prisma.user.findUniqueOrThrow({
-        where: { id },
-      });
+      const userBefore = await models().User.where({ id }).firstOrThrow();
       expect(userBefore.password.startsWith('$2')).toBe(true);
 
       await request()
@@ -587,9 +579,7 @@ describe('/api/v1/auth', async () => {
         })
         .expect(200);
 
-      const userAfter = await prisma.user.findUniqueOrThrow({
-        where: { id },
-      });
+      const userAfter = await models().User.where({ id }).firstOrThrow();
 
       expect(userAfter.password.startsWith('$argon2')).toBe(true);
       expect(await argon2.verify(userAfter.password, 'password')).toBeTruthy();
@@ -599,10 +589,7 @@ describe('/api/v1/auth', async () => {
       const { id } = await createUser();
       const argon2Hash = await argon2.hash('password');
 
-      await prisma.user.update({
-        where: { id },
-        data: { password: argon2Hash },
-      });
+      await models().User.where({ id }).updateFirst({ password: argon2Hash });
 
       await request()
         .post('/api/v1/auth/login')
@@ -612,9 +599,7 @@ describe('/api/v1/auth', async () => {
         })
         .expect(200);
 
-      const userAfter = await prisma.user.findUniqueOrThrow({
-        where: { id },
-      });
+      const userAfter = await models().User.where({ id }).firstOrThrow();
 
       expect(userAfter.password).toBe(argon2Hash);
     });
@@ -642,10 +627,8 @@ describe('/api/v1/auth', async () => {
         email: 'test@email.net',
         password: 'password',
         twoFactor: {
-          create: {
-            secret: TOTP_SECRET,
-            confirmedAt: new Date(),
-          },
+          secret: TOTP_SECRET,
+          confirmedAt: new Date(),
         },
       });
     };
@@ -712,9 +695,9 @@ describe('/api/v1/auth', async () => {
           })
           .expect(200);
 
-        const session = await prisma.session.findFirstOrThrow({
-          where: { userId: user.id },
-        });
+        const session = await models()
+          .Session.where({ userId: user.id })
+          .firstOrThrow();
         expect(session.remember).toBe(true);
         expect(session.tokenHash).toBe(
           hashSessionToken(body.tokens.access.token),
@@ -755,11 +738,9 @@ describe('/api/v1/auth', async () => {
       const token = await generateOTPToken(user);
 
       // Stored hashes use the normalized (dash-stripped, upper-cased) form.
-      const recoveryCode = await prisma.twoFactorRecoveryCode.create({
-        data: {
-          userId: user.id,
-          code: hashRecoveryCode('ABCDE12345'),
-        },
+      const recoveryCode = await models().TwoFactorRecoveryCode.create({
+        userId: user.id,
+        code: hashRecoveryCode('ABCDE12345'),
       });
 
       await request()
@@ -771,9 +752,9 @@ describe('/api/v1/auth', async () => {
         })
         .expect(200);
 
-      const dbCode = await prisma.twoFactorRecoveryCode.findUnique({
-        where: { id: recoveryCode.id },
-      });
+      const dbCode = await models()
+        .TwoFactorRecoveryCode.where({ id: recoveryCode.id })
+        .first();
       expect(dbCode?.usedAt).not.toBeNull();
     });
 
@@ -781,12 +762,10 @@ describe('/api/v1/auth', async () => {
       const user = await createUser();
       const token = await generateOTPToken(user);
 
-      await prisma.twoFactorRecoveryCode.create({
-        data: {
-          userId: user.id,
-          code: hashRecoveryCode('ABCDE12345'),
-          usedAt: new Date(),
-        },
+      await models().TwoFactorRecoveryCode.create({
+        userId: user.id,
+        code: hashRecoveryCode('ABCDE12345'),
+        usedAt: new Date(),
       });
 
       await request()
@@ -834,9 +813,9 @@ describe('/api/v1/auth', async () => {
         })
         .expect(429);
 
-      const dbTwoFactor = await prisma.userTwoFactor.findUnique({
-        where: { userId: user.id },
-      });
+      const dbTwoFactor = await models()
+        .UserTwoFactor.where({ userId: user.id })
+        .first();
       expect(dbTwoFactor?.lockedUntil).not.toBeNull();
       expect(dbTwoFactor?.failedAttempts).toBe(0);
     });
@@ -863,9 +842,9 @@ describe('/api/v1/auth', async () => {
         })
         .expect(200);
 
-      const dbTwoFactor = await prisma.userTwoFactor.findUnique({
-        where: { userId: user.id },
-      });
+      const dbTwoFactor = await models()
+        .UserTwoFactor.where({ userId: user.id })
+        .first();
       expect(dbTwoFactor?.failedAttempts).toBe(0);
     });
 
@@ -873,10 +852,9 @@ describe('/api/v1/auth', async () => {
       const user = await createUser();
       const token = await generateOTPToken(user);
 
-      await prisma.userTwoFactor.update({
-        where: { userId: user.id },
-        data: { lockedUntil: new Date(Date.now() - 1000) },
-      });
+      await models()
+        .UserTwoFactor.where({ userId: user.id })
+        .updateFirst({ lockedUntil: new Date(Date.now() - 1000) });
 
       await request()
         .post('/api/v1/auth/verify-otp')
@@ -886,9 +864,9 @@ describe('/api/v1/auth', async () => {
         })
         .expect(200);
 
-      const dbTwoFactor = await prisma.userTwoFactor.findUnique({
-        where: { userId: user.id },
-      });
+      const dbTwoFactor = await models()
+        .UserTwoFactor.where({ userId: user.id })
+        .first();
       expect(dbTwoFactor?.lockedUntil).toBeNull();
     });
   });
@@ -947,10 +925,7 @@ describe('/api/v1/auth', async () => {
     ) => {
       const user = await UserFactory.create();
       const accessToken = await generateAccessToken(user, { remember });
-      await prisma.session.updateMany({
-        where: { userId: user.id },
-        data: times,
-      });
+      await models().Session.where({ userId: user.id }).updateAndCount(times);
 
       return { user, accessToken };
     };
@@ -965,7 +940,7 @@ describe('/api/v1/auth', async () => {
       });
 
       await profile(accessToken).expect(401);
-      expect(await prisma.session.count({ where: { userId: user.id } })).toBe(
+      expect(await countRows(models().Session.where({ userId: user.id }))).toBe(
         0,
       );
     });
@@ -1011,9 +986,9 @@ describe('/api/v1/auth', async () => {
 
       await profile(accessToken).expect(200);
 
-      const session = await prisma.session.findFirstOrThrow({
-        where: { userId: user.id },
-      });
+      const session = await models()
+        .Session.where({ userId: user.id })
+        .firstOrThrow();
       expect(Date.now() - session.lastUsedAt.getTime()).toBeLessThan(MINUTE);
     });
 
@@ -1022,26 +997,22 @@ describe('/api/v1/auth', async () => {
         startedAt: new Date(Date.now() - 20 * MINUTE),
         lastUsedAt: new Date(Date.now() - 20 * MINUTE),
       });
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { lastSeen: new Date(Date.now() - 20 * MINUTE) },
-      });
+      await models()
+        .User.where({ id: user.id })
+        .updateFirst({ lastSeen: new Date(Date.now() - 20 * MINUTE) });
 
       await profile(accessToken).expect(200);
 
-      const { lastSeen } = await prisma.user.findUniqueOrThrow({
-        where: { id: user.id },
-      });
+      const { lastSeen } = await models()
+        .User.where({ id: user.id })
+        .firstOrThrow();
       expect(Date.now() - lastSeen!.getTime()).toBeLessThan(MINUTE);
     });
 
     it('should refuse a locked user at once', async () => {
       const user = await UserFactory.create();
       const accessToken = await generateAccessToken(user);
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { locked: true },
-      });
+      await models().User.where({ id: user.id }).updateFirst({ locked: true });
 
       await profile(accessToken).expect(401);
     });
@@ -1086,12 +1057,12 @@ describe('/api/v1/auth', async () => {
         })
         .expect(204);
 
-      const count = await prisma.token.count({
-        where: {
+      const count = await countRows(
+        models().Token.where({
           userId: user.id,
           type: TokenType.RESET_PASSWORD,
-        },
-      });
+        }),
+      );
 
       expect(count).toBe(1);
     });
@@ -1174,14 +1145,14 @@ describe('/api/v1/auth', async () => {
         .expect(204);
 
       expect(
-        await prisma.session.count({ where: { userId: context.user.id } }),
+        await countRows(models().Session.where({ userId: context.user.id })),
       ).toBe(0);
     });
 
     it<ResetPasswordContext>('should revoke all tokens of the user', async (context) => {
       await TokenFactory.create({
         type: TokenType.RESET_PASSWORD,
-        user: { connect: { id: context.user.id } },
+        userId: context.user.id,
       });
 
       const data = {
@@ -1195,12 +1166,9 @@ describe('/api/v1/auth', async () => {
         .send(data)
         .expect(204);
 
-      const count = await prisma.token.count({
-        where: {
-          userId: context.user.id,
-          blacklisted: false,
-        },
-      });
+      const count = await countRows(
+        models().Token.where({ userId: context.user.id, blacklisted: false }),
+      );
 
       expect(count).toBe(0);
     });
@@ -1291,9 +1259,7 @@ describe('/api/v1/auth', async () => {
       });
       const token = await generateSendVerifyEmailToken(user);
       // Delete user to simulate expired token
-      await prisma.user.delete({
-        where: { id: user.id },
-      });
+      await models().User.where({ id: user.id }).deleteFirst();
 
       await request()
         .post(`/api/v1/auth/send-verification-email/`)
@@ -1371,10 +1337,11 @@ describe('/api/v1/auth', async () => {
 
     it('should make the user event manager if the user has pending invitations', async () => {
       const pending = await EventManagerFactory.create({
-        event: { create: EventFactory.build() },
-        invitation: {
-          create: InvitationFactory.build({ email: 'test@email.net' }),
-        },
+        eventId: (await EventFactory.create()).id,
+        invitation: (invitation) =>
+          invitation.create(
+            InvitationFactory.build({ email: 'test@email.net' }),
+          ),
       });
       const user = await UserFactory.create({
         email: 'test@email.net',
@@ -1383,12 +1350,12 @@ describe('/api/v1/auth', async () => {
 
       await verifyEmail(user);
 
-      const manager = await prisma.eventManager.findUniqueOrThrow({
-        where: { id: pending.id },
-      });
+      const manager = await models()
+        .EventManager.where({ id: pending.id })
+        .firstOrThrow();
       expect(manager.userId).toBe(user.id);
       expect(manager.invitationId).toBeNull();
-      await expect(prisma.eventInvitation.count()).resolves.toBe(0);
+      await expect(countRows(models().EventInvitation)).resolves.toBe(0);
     });
 
     it('should respond with `204` status code when provided with valid token', async () => {

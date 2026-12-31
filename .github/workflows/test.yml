@@ -115,16 +115,6 @@ jobs:
           npm run db:migrate
           npx prisma db verify --strict
 
-      # The seeders and tests still use Prisma 7's schema.
-      - name: Verify the Prisma 7 schema
-        working-directory: backend
-        run: >
-          npx prisma7 migrate diff
-          --config prisma7.config.ts
-          --exit-code
-          --from-config-datasource
-          --to-schema database/schema.prisma
-
   test-common:
     runs-on: ubuntu-24.04
     if: ${{ !startsWith(github.head_ref, 'release-please--') }}
@@ -221,7 +211,7 @@ jobs:
       # compiled email views. Typecheck below covers the `tsc` half.
       - name: Generate Prisma client
         working-directory: backend
-        run: npx prisma7 generate && npx prisma contract emit
+        run: npx prisma contract emit
 
       - name: Build email views
         run: npm run build:views --workspace backend

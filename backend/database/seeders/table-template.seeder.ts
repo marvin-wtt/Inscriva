@@ -35,7 +35,7 @@ class TableTemplateSeeder extends BaseSeeder {
         actions: true,
         sortBy: 'first_name',
       },
-      event: { connect: { id: EVENT_IDS.simple } },
+      eventId: EVENT_IDS.simple,
     });
 
     // Summer Camp – Participants
@@ -98,7 +98,7 @@ class TableTemplateSeeder extends BaseSeeder {
         actions: true,
         sortBy: 'first_name',
       },
-      event: { connect: { id: EVENT_IDS.summer } },
+      eventId: EVENT_IDS.summer,
     });
 
     // Summer Camp – Waiting List
@@ -157,7 +157,7 @@ class TableTemplateSeeder extends BaseSeeder {
         // Once the camp runs, it moves to the end of the template picker.
         phases: ['registration', 'preparation'],
       },
-      event: { connect: { id: EVENT_IDS.summer } },
+      eventId: EVENT_IDS.summer,
     });
 
     // Summer Camp – Medical
@@ -211,7 +211,7 @@ class TableTemplateSeeder extends BaseSeeder {
         indexed: true,
         sortBy: 'first_name',
       },
-      event: { connect: { id: EVENT_IDS.summer } },
+      eventId: EVENT_IDS.summer,
     });
 
     // Summer Camp – Permissions
@@ -291,7 +291,7 @@ class TableTemplateSeeder extends BaseSeeder {
         indexed: true,
         sortBy: 'first_name',
       },
-      event: { connect: { id: EVENT_IDS.summer } },
+      eventId: EVENT_IDS.summer,
     });
 
     // Summer Camp – Emergency contacts: name and number side by side, so a
@@ -344,7 +344,7 @@ class TableTemplateSeeder extends BaseSeeder {
         actions: true,
         sortBy: 'first_name',
       },
-      event: { connect: { id: EVENT_IDS.summer } },
+      eventId: EVENT_IDS.summer,
     });
   }
 }

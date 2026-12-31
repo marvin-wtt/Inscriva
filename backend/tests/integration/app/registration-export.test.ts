@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'crypto';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { request } from '../utils/request.js';
 import { generateAccessToken } from './utils/token.js';
 import { uploadFile } from './utils/file.js';
@@ -11,7 +11,7 @@ import {
   RegistrationFactory,
   UserFactory,
 } from '../../../database/factories/index.js';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 
 // Collects a binary response body instead of reading it as text.
 const binary = (
@@ -29,8 +29,8 @@ const binaryParser = binary as Parameters<
 const managerToken = async (event: Event, role = 'DIRECTOR') => {
   const user = await UserFactory.create();
   await EventManagerFactory.create({
-    event: { connect: { id: event.id } },
-    user: { connect: { id: user.id } },
+    eventId: event.id,
+    userId: user.id,
     role,
   });
 
@@ -40,7 +40,7 @@ const managerToken = async (event: Event, role = 'DIRECTOR') => {
 const setup = async (role = 'DIRECTOR') => {
   const event = await EventFactory.create();
   const registration = await RegistrationFactory.create({
-    event: { connect: { id: event.id } },
+    eventId: event.id,
     firstName: 'Ada',
     lastName: 'Lovelace',
   });
@@ -79,7 +79,7 @@ describe('GET /api/v1/events/:eventId/registrations/:registrationId/export', () 
     const name = crypto.randomUUID() + '.pdf';
     await uploadFile('blank.pdf', name);
     await FileFactory.create({
-      registration: { connect: { id: registration.id } },
+      registrationId: registration.id,
       name,
       originalName: 'passport.pdf',
     });
@@ -104,9 +104,9 @@ describe('GET /api/v1/events/:eventId/registrations/:registrationId/export', () 
       .parse(binaryParser)
       .expect(200);
 
-    const entry = await prisma.auditLog.findFirst({
-      where: { entityId: registration.id, action: 'exported' },
-    });
+    const entry = await models()
+      .AuditLog.where({ entityId: registration.id, action: 'exported' })
+      .first();
     expect(entry).not.toBeNull();
     expect(entry?.eventId).toBe(event.id);
   });
@@ -131,12 +131,10 @@ describe('GET /api/v1/events/:eventId/registrations/:registrationId/export', () 
   it('responds with `403` for an organization admin', async () => {
     const { event, registration } = await setup();
     const user = await UserFactory.create();
-    await prisma.organizationMember.create({
-      data: {
-        organizationId: event.organizationId,
-        userId: user.id,
-        role: 'ADMIN',
-      },
+    await models().OrganizationMember.create({
+      organizationId: event.organizationId,
+      userId: user.id,
+      role: 'ADMIN',
     });
 
     await request()
@@ -148,7 +146,7 @@ describe('GET /api/v1/events/:eventId/registrations/:registrationId/export', () 
   it('responds with `404` for a registration of another event', async () => {
     const { event, accessToken } = await setup();
     const other = await RegistrationFactory.create({
-      event: { connect: { id: (await EventFactory.create()).id } },
+      eventId: (await EventFactory.create()).id,
     });
 
     await request()

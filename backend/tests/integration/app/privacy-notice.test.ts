@@ -10,7 +10,8 @@ import {
 } from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import {
   emptyPrivacyNoticeContent,
   type PrivacyNoticeContent,
@@ -31,8 +32,10 @@ const adminToken = async () => {
 
 const organizationAdmin = async (organizationId: string) => {
   const user = await UserFactory.create();
-  await prisma.organizationMember.create({
-    data: { organizationId, userId: user.id, role: 'ADMIN' },
+  await models().OrganizationMember.create({
+    organizationId,
+    userId: user.id,
+    role: 'ADMIN',
   });
 
   return await generateAccessToken(user);
@@ -40,8 +43,10 @@ const organizationAdmin = async (organizationId: string) => {
 
 const eventManagerToken = async (eventId: string) => {
   const user = await UserFactory.create();
-  await prisma.eventManager.create({
-    data: { eventId, userId: user.id, role: 'DIRECTOR' },
+  await models().EventManager.create({
+    eventId,
+    userId: user.id,
+    role: 'DIRECTOR',
   });
 
   return await generateAccessToken(user);
@@ -117,9 +122,12 @@ describe('privacy notices', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(422);
 
-      const versions = await prisma.privacyNoticeVersion.count({
-        where: { scope: 'ORGANIZATION', scopeId: organization.id },
-      });
+      const versions = await countRows(
+        models().PrivacyNoticeVersion.where({
+          scope: 'ORGANIZATION',
+          scopeId: organization.id,
+        }),
+      );
       expect(versions).toBe(0);
     });
 
@@ -173,9 +181,12 @@ describe('privacy notices', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const version = await prisma.privacyNoticeVersion.findFirstOrThrow({
-        where: { scope: 'ORGANIZATION', scopeId: organization.id },
-      });
+      const version = await models()
+        .PrivacyNoticeVersion.where({
+          scope: 'ORGANIZATION',
+          scopeId: organization.id,
+        })
+        .firstOrThrow();
       expect(version.content).toMatchObject({ framework: null });
       expect(version.content).not.toHaveProperty('frameworkVersion');
       expect(version.content).not.toHaveProperty('supervisoryAuthority');
@@ -271,9 +282,12 @@ describe('privacy notices', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(200);
 
-        const version = await prisma.privacyNoticeVersion.findFirstOrThrow({
-          where: { scope: 'ORGANIZATION', scopeId: organization.id },
-        });
+        const version = await models()
+          .PrivacyNoticeVersion.where({
+            scope: 'ORGANIZATION',
+            scopeId: organization.id,
+          })
+          .firstOrThrow();
         expect(version.content).toMatchObject({
           framework: 'kdg',
           frameworkVersion: 'kdg-2025-11-24',
@@ -343,9 +357,12 @@ describe('privacy notices', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(200);
 
-        const version = await prisma.privacyNoticeVersion.findFirstOrThrow({
-          where: { scope: 'ORGANIZATION', scopeId: organization.id },
-        });
+        const version = await models()
+          .PrivacyNoticeVersion.where({
+            scope: 'ORGANIZATION',
+            scopeId: organization.id,
+          })
+          .firstOrThrow();
         expect(version.content).not.toHaveProperty('supervisoryAuthority');
         expect(version.content).toMatchObject({
           frameworkVersion: 'gdpr-2016-679',
@@ -446,10 +463,13 @@ describe('privacy notices', () => {
         .expect(200);
       expect(second.body.data.publishedVersion).toBe(2);
 
-      const versions = await prisma.privacyNoticeVersion.findMany({
-        where: { scope: 'ORGANIZATION', scopeId: organization.id },
-        orderBy: { version: 'asc' },
-      });
+      const versions = await models()
+        .PrivacyNoticeVersion.where({
+          scope: 'ORGANIZATION',
+          scopeId: organization.id,
+        })
+        .orderBy((row) => row.version.asc())
+        .all();
 
       expect(versions).toHaveLength(2);
       expect(versions[0]?.content).toMatchObject({
@@ -493,9 +513,12 @@ describe('privacy notices', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const version = await prisma.privacyNoticeVersion.findFirstOrThrow({
-        where: { scope: 'ORGANIZATION', scopeId: organization.id },
-      });
+      const version = await models()
+        .PrivacyNoticeVersion.where({
+          scope: 'ORGANIZATION',
+          scopeId: organization.id,
+        })
+        .firstOrThrow();
       expect(JSON.stringify(version.content)).not.toContain('anchor');
     });
 
@@ -513,9 +536,12 @@ describe('privacy notices', () => {
 
       // Publishing twice says the same thing twice; a version number the
       // registrant is told must mean a real change.
-      const versions = await prisma.privacyNoticeVersion.count({
-        where: { scope: 'ORGANIZATION', scopeId: organization.id },
-      });
+      const versions = await countRows(
+        models().PrivacyNoticeVersion.where({
+          scope: 'ORGANIZATION',
+          scopeId: organization.id,
+        }),
+      );
       expect(versions).toBe(1);
     });
 
@@ -533,9 +559,9 @@ describe('privacy notices', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const updated = await prisma.organization.findUnique({
-        where: { id: organization.id },
-      });
+      const updated = await models()
+        .Organization.where({ id: organization.id })
+        .first();
       expect(updated?.verificationStatus).toBe('PENDING');
       expect(updated?.submittedAt).not.toBeNull();
 
@@ -555,9 +581,9 @@ describe('privacy notices', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const updated = await prisma.organization.findUnique({
-        where: { id: organization.id },
-      });
+      const updated = await models()
+        .Organization.where({ id: organization.id })
+        .first();
       // Resubmitting after a rejection stays the owner's explicit request.
       expect(updated?.verificationStatus).toBe('REJECTED');
     });
@@ -582,9 +608,9 @@ describe('privacy notices', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const updated = await prisma.organization.findUnique({
-        where: { id: organization.id },
-      });
+      const updated = await models()
+        .Organization.where({ id: organization.id })
+        .first();
 
       // Editing the notice must not pull the organization's live events into a
       // pending state — that would teach everyone never to touch it again.
@@ -594,12 +620,10 @@ describe('privacy notices', () => {
     it('should respond with `403` for a plain member', async () => {
       const organization = await organizationWithoutNotice();
       const user = await UserFactory.create();
-      await prisma.organizationMember.create({
-        data: {
-          organizationId: organization.id,
-          userId: user.id,
-          role: 'MEMBER',
-        },
+      await models().OrganizationMember.create({
+        organizationId: organization.id,
+        userId: user.id,
+        role: 'MEMBER',
       });
 
       await request()
@@ -622,9 +646,9 @@ describe('privacy notices', () => {
 
       expect(body.message).toMatch(/privacy notice/i);
 
-      const updated = await prisma.organization.findUnique({
-        where: { id: organization.id },
-      });
+      const updated = await models()
+        .Organization.where({ id: organization.id })
+        .first();
       expect(updated?.verificationStatus).toBe('PENDING');
     });
 
@@ -643,7 +667,7 @@ describe('privacy notices', () => {
     it('should return the published addendum with the organization baseline', async () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
       await PrivacyNoticeFactory.createEventAddendum(event.id, {
         recipients: [{ key: 'transport_provider', name: 'Bus Co' }],
@@ -671,7 +695,7 @@ describe('privacy notices', () => {
     it('should return an empty addendum for a event that added nothing', async () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       const { body } = await request()
@@ -687,7 +711,7 @@ describe('privacy notices', () => {
     it('should report a null baseline when the organization published none', async () => {
       const organization = await organizationWithoutNotice('VERIFIED');
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       const { body } = await request()
@@ -702,7 +726,7 @@ describe('privacy notices', () => {
     it('should respond with `403` for a stranger', async () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
       const stranger = await UserFactory.create();
 
@@ -717,7 +741,7 @@ describe('privacy notices', () => {
     it('should refuse an empty addendum', async () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       await request()
@@ -730,7 +754,7 @@ describe('privacy notices', () => {
     it('should accept an empty addendum that withdraws published additions', async () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
       await PrivacyNoticeFactory.createEventAddendum(event.id, {
         recipients: [{ key: 'transport_provider', name: 'Bus Co' }],
@@ -762,7 +786,7 @@ describe('privacy notices', () => {
     it('should refuse a special category the event adds with no Art. 9 basis', async () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       await request()
@@ -775,7 +799,7 @@ describe('privacy notices', () => {
     it('should accept the same category once the event names its basis', async () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       await request()
@@ -794,7 +818,7 @@ describe('privacy notices', () => {
     it('should refuse a legitimate interest the event relies on but does not name', async () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       await request()
@@ -816,7 +840,7 @@ describe('privacy notices', () => {
     it('should not hold a event to gaps its organization never closed', async () => {
       const organization = await organizationWithoutNotice();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       await request()
@@ -846,7 +870,7 @@ describe('privacy notices', () => {
         );
 
         return EventFactory.create({
-          organization: { connect: { id: organization.id } },
+          organizationId: organization.id,
         });
       };
 
@@ -933,7 +957,7 @@ describe('privacy notices', () => {
         );
 
         return EventFactory.create({
-          organization: { connect: { id: organization.id } },
+          organizationId: organization.id,
         });
       };
 
@@ -977,7 +1001,7 @@ describe('privacy notices', () => {
     it('should sanitize the addendum free text', async () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       const { body } = await request()
@@ -996,7 +1020,7 @@ describe('privacy notices', () => {
     it('should compose the organization notice with the event addendum', async () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       const beforePublish = await request()
@@ -1047,7 +1071,7 @@ describe('privacy notices', () => {
         },
       );
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       const { body } = await request()
@@ -1074,7 +1098,7 @@ describe('privacy notices', () => {
         },
       );
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       const { body } = await request()
@@ -1103,7 +1127,7 @@ describe('privacy notices', () => {
         },
       );
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       await request()
@@ -1136,7 +1160,7 @@ describe('privacy notices', () => {
     it('should report a null notice when the organization published none', async () => {
       const organization = await organizationWithoutNotice('VERIFIED');
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       const { body } = await request()
@@ -1154,7 +1178,7 @@ describe('privacy notices', () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
         ...eventListed,
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       const { body } = await request()
@@ -1162,10 +1186,10 @@ describe('privacy notices', () => {
         .send({ data: { first_name: 'Ada', last_name: 'Lovelace' } })
         .expect(201);
 
-      const registration = await prisma.registration.findUniqueOrThrow({
-        where: { id: body.data.id },
-        include: { organizationPrivacyNotice: true },
-      });
+      const registration = await models()
+        .Registration.where({ id: body.data.id })
+        .include('organizationPrivacyNotice')
+        .firstOrThrow();
 
       expect(registration.organizationPrivacyNoticeVersionId).not.toBeNull();
       expect(registration.organizationPrivacyNotice?.version).toBe(1);
@@ -1176,7 +1200,7 @@ describe('privacy notices', () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
         ...eventListed,
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
       const accessToken = await organizationAdmin(organization.id);
 
@@ -1199,10 +1223,10 @@ describe('privacy notices', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const registration = await prisma.registration.findUniqueOrThrow({
-        where: { id: body.data.id },
-        include: { organizationPrivacyNotice: true },
-      });
+      const registration = await models()
+        .Registration.where({ id: body.data.id })
+        .include('organizationPrivacyNotice')
+        .firstOrThrow();
 
       // The proof of what this person was shown must survive later edits.
       expect(registration.organizationPrivacyNotice?.content).toMatchObject({

@@ -1,17 +1,13 @@
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
-type AdminAccessGrantFactoryInput =
-  Partial<Prisma.AdminAccessGrantUncheckedCreateInput> &
-    Pick<
-      Prisma.AdminAccessGrantUncheckedCreateInput,
-      'userId' | 'scope' | 'scopeId'
-    >;
+type AdminAccessGrantFactoryInput = Overrides<'AdminAccessGrant'> &
+  Pick<CreateInput<'AdminAccessGrant'>, 'userId' | 'scope' | 'scopeId'>;
 
 export const AdminAccessGrantFactory = {
   build: (
     data: AdminAccessGrantFactoryInput,
-  ): Prisma.AdminAccessGrantUncheckedCreateInput => {
+  ): CreateInput<'AdminAccessGrant'> => {
     return {
       reason: 'Support request',
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
@@ -20,8 +16,8 @@ export const AdminAccessGrantFactory = {
   },
 
   create: async (data: AdminAccessGrantFactoryInput) => {
-    return prisma.adminAccessGrant.create({
-      data: AdminAccessGrantFactory.build(data),
-    });
+    return models().AdminAccessGrant.create(
+      AdminAccessGrantFactory.build(data),
+    );
   },
 };

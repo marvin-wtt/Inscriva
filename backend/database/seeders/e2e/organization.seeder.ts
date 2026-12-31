@@ -42,7 +42,7 @@ export async function seedE2eOrganizations(): Promise<void> {
 
   await OrganizationMemberFactory.create({
     role: 'ADMIN',
-    user: { connect: { id: E2E_ROLE_USERS.ORGANIZATION_ADMIN } },
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
+    userId: E2E_ROLE_USERS.ORGANIZATION_ADMIN,
+    organizationId: E2E_ORGANIZATION_ID,
   });
 }

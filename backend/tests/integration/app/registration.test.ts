@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
+import type { CreateInput } from '../../../database/factories/overrides';
 import { generateAccessToken } from './utils/token.js';
 import {
   EventFactory,
@@ -11,11 +13,7 @@ import {
   MessageDeliveryFactory,
   MessageTemplateFactory,
 } from '../../../database/factories/index.js';
-import {
-  Event,
-  type InternalFieldType,
-  Prisma,
-} from '#generated/prisma/client.js';
+import { type Event, type InternalField } from '#core/database/models';
 import { ulid } from 'ulidx';
 import crypto from 'crypto';
 import {
@@ -60,23 +58,24 @@ const mailer = NoOpMailer.prototype;
 const createRegistrationWithFile = async () => {
   const event = await EventFactory.create();
   const registration = await RegistrationFactory.create({
-    event: { connect: { id: event.id } },
+    eventId: event.id,
   });
 
   const fileName = crypto.randomUUID() + '.pdf';
   await uploadFile('blank.pdf', fileName);
 
   const file = await FileFactory.create({
-    registration: { connect: { id: registration.id } },
+    registrationId: registration.id,
     name: fileName,
   });
 
   const user = await UserFactory.create({
-    eventRoles: {
-      create: EventManagerFactory.build({
-        event: { connect: { id: event.id } },
-      }),
-    },
+    eventRoles: (eventRoles) =>
+      eventRoles.create(
+        EventManagerFactory.build({
+          eventId: event.id,
+        }),
+      ),
   });
 
   const accessToken = await generateAccessToken(user);
@@ -86,14 +85,14 @@ const createRegistrationWithFile = async () => {
 
 describe('/api/v1/events/:eventId/registrations', () => {
   const createEventWithManagerAndToken = async (
-    eventData: Partial<Prisma.EventCreateInput> = {},
+    eventData: Partial<CreateInput<'Event'>> = {},
     role = 'DIRECTOR',
   ) => {
     const event = await EventFactory.create(eventData);
     const user = await UserFactory.create();
     const manager = await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
     const accessToken = await generateAccessToken(user);
@@ -108,20 +107,16 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
   const createRegistration = async (
     event: Event,
-    data?: Partial<Prisma.RegistrationCreateInput>,
+    data?: Partial<CreateInput<'Registration'>>,
   ) => {
     return RegistrationFactory.create({
       ...data,
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
   };
 
   const countRegistrations = async (event: Event) => {
-    return prisma.registration.count({
-      where: {
-        eventId: event.id,
-      },
-    });
+    return countRows(models().Registration.where({ eventId: event.id }));
   };
 
   describe('GET /api/v1/events/:eventId/registrations/', () => {
@@ -518,10 +513,10 @@ describe('/api/v1/events/:eventId/registrations', () => {
           .send({ data: { first_name: 'Jhon', ...data }, ...extra });
 
       const quoteOf = async (id: string) =>
-        prisma.registration.findUniqueOrThrow({
-          where: { id },
-          select: { quotedAmount: true, currency: true },
-        });
+        models()
+          .Registration.where({ id })
+          .select('quotedAmount', 'currency')
+          .firstOrThrow();
 
       it('should store the event price as the quote', async () => {
         const event = await EventFactory.create(eventWithPrice);
@@ -609,10 +604,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should refuse a form whose price changed since it was opened', async () => {
         const event = await EventFactory.create(eventWithPrice);
         const formVersion = await formVersionOf(event);
-        await prisma.event.update({
-          where: { id: event.id },
-          data: { price: 15000 },
-        });
+        await models()
+          .Event.where({ id: event.id })
+          .updateFirst({ price: 15000 });
 
         const { body } = await register(
           event,
@@ -717,9 +711,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
         expect(body.data.data.some_file).toBe(file.id);
 
-        const updatedFile = await prisma.file.findFirst({
-          where: { id: file.id },
-        });
+        const updatedFile = await models().File.where({ id: file.id }).first();
 
         expect(updatedFile?.registrationId).toBe(body.data.id);
       });
@@ -757,9 +749,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
         expect(body.data.data.some_files[0]).toBe(file1.id);
         expect(body.data.data.some_files[1]).toBe(file2.id);
 
-        const updatedFiles = await prisma.file.findMany({
-          where: { registrationId: body.data.id },
-        });
+        const updatedFiles = await models()
+          .File.where({ registrationId: body.data.id })
+          .all();
 
         expect(updatedFiles).toHaveLength(2);
       });
@@ -837,12 +829,12 @@ describe('/api/v1/events/:eventId/registrations', () => {
         const sessionId = crypto.randomUUID();
         const event = await EventFactory.create(eventWithFileRequired);
         const registration = await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
         });
         const file = await FileFactory.create({
           field: sessionId,
           accessLevel: 'private',
-          registration: { connect: { id: registration.id } },
+          registrationId: registration.id,
         });
 
         const data = {
@@ -992,11 +984,14 @@ describe('/api/v1/events/:eventId/registrations', () => {
         expect(statuses.filter((s) => s === 'ACCEPTED')).toHaveLength(5);
         expect(statuses.filter((s) => s === 'WAITLISTED')).toHaveLength(7);
 
-        const references = await prisma.registration.findMany({
-          where: { eventId: event.id },
-          distinct: ['paymentReference'],
-        });
-        expect(references).toHaveLength(12);
+        const registrations = await models()
+          .Registration.where({ eventId: event.id })
+          .select('paymentReference')
+          .all();
+        const references = new Set(
+          registrations.map((row) => row.paymentReference),
+        );
+        expect(references.size).toBe(12);
       });
 
       it('should store an answer without its NUL characters', async () => {
@@ -1009,7 +1004,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
           .send({ data: { first_name: 'Jh\0on' } })
           .expect(201);
 
-        const { data } = await prisma.registration.findFirstOrThrow();
+        const { data } = await models().Registration.firstOrThrow();
         expect(data).toMatchObject({ first_name: 'Jhon' });
       });
 
@@ -1328,54 +1323,52 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
     describe('sends messages', () => {
       const createEventWithTemplates = async (
-        data: Partial<Prisma.EventCreateInput>,
+        data: Partial<CreateInput<'Event'>>,
       ) => {
         return EventFactory.create({
           ...data,
-          messageTemplates: {
-            createMany: {
-              data: [
-                MessageTemplateFactory.build({
-                  group: 'fr',
-                  trigger: 'registration_submitted',
-                  subject: 'Registration received',
-                }),
-                MessageTemplateFactory.build({
-                  trigger: 'registration_confirmed',
-                  subject: 'Registration confirmed',
-                  group: 'fr',
-                }),
-                MessageTemplateFactory.build({
-                  group: 'fr',
-                  trigger: 'registration_waitlisted',
-                  subject: 'Registration on waiting list',
-                }),
-                MessageTemplateFactory.build({
-                  group: 'fr',
-                  trigger: 'registration_updated',
-                  subject: 'Registration updated',
-                }),
-                MessageTemplateFactory.build({
-                  group: 'fr',
-                  trigger: 'registration_canceled',
-                  subject: 'Registration canceled',
-                }),
-              ],
-            },
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create([
+              MessageTemplateFactory.build({
+                group: 'fr',
+                trigger: 'registration_submitted',
+                subject: 'Registration received',
+              }),
+              MessageTemplateFactory.build({
+                trigger: 'registration_confirmed',
+                subject: 'Registration confirmed',
+                group: 'fr',
+              }),
+              MessageTemplateFactory.build({
+                group: 'fr',
+                trigger: 'registration_waitlisted',
+                subject: 'Registration on waiting list',
+              }),
+              MessageTemplateFactory.build({
+                group: 'fr',
+                trigger: 'registration_updated',
+                subject: 'Registration updated',
+              }),
+              MessageTemplateFactory.build({
+                group: 'fr',
+                trigger: 'registration_canceled',
+                subject: 'Registration canceled',
+              }),
+            ]),
         });
       };
 
       it('should not send a message when message template for group is missing', async () => {
         const event = await EventFactory.create({
           ...eventWithEmailAndCountry,
-          messageTemplates: {
-            create: MessageTemplateFactory.build({
-              trigger: 'registration_confirmed',
-              subject: 'Registration confirmed',
-              group: 'de',
-            }),
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create(
+              MessageTemplateFactory.build({
+                trigger: 'registration_confirmed',
+                subject: 'Registration confirmed',
+                group: 'de',
+              }),
+            ),
         });
 
         const data = {
@@ -1394,14 +1387,15 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should not send a message when message template is paused', async () => {
         const event = await EventFactory.create({
           ...eventWithEmailAndCountry,
-          messageTemplates: {
-            create: MessageTemplateFactory.build({
-              trigger: 'registration_confirmed',
-              subject: 'Registration confirmed',
-              group: 'fr',
-              paused: true,
-            }),
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create(
+              MessageTemplateFactory.build({
+                trigger: 'registration_confirmed',
+                subject: 'Registration confirmed',
+                group: 'fr',
+                paused: true,
+              }),
+            ),
         });
 
         const data = {
@@ -1631,7 +1625,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
             some_field: 'Test',
             some_file: file.id,
           },
-          files: { connect: { id: file.id } },
+          files: (files) => files.connect({ id: file.id }),
         });
 
         const { body } = await request()
@@ -1648,11 +1642,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
         expect(body.data.data).toHaveProperty('some_field', 'Test');
         expect(body.data.data).toHaveProperty('some_file', file.id);
 
-        const files = await prisma.file.findMany({
-          where: {
-            registrationId: registration.id,
-          },
-        });
+        const files = await models()
+          .File.where({ registrationId: registration.id })
+          .all();
 
         expect(files).toHaveLength(1);
         expect(files[0].id).toBe(file.id);
@@ -1692,11 +1684,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
         expect(body.data.data).toHaveProperty('some_field', 'Test');
         expect(body.data.data).toHaveProperty('some_file', file.id);
 
-        const files = await prisma.file.findMany({
-          where: {
-            registrationId: registration.id,
-          },
-        });
+        const files = await models()
+          .File.where({ registrationId: registration.id })
+          .all();
 
         expect(files).toHaveLength(1);
         expect(files[0].id).toBe(file.id);
@@ -1716,7 +1706,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
             some_field: 'Test',
             some_file: oldFile.id,
           },
-          files: { connect: { id: oldFile.id } },
+          files: (files) => files.connect({ id: oldFile.id }),
         });
         const file = await FileFactory.create({
           field: sessionId,
@@ -1741,11 +1731,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
         expect(body.data.data).toHaveProperty('some_field', 'Test');
         expect(body.data.data).toHaveProperty('some_file', file.id);
 
-        const files = await prisma.file.findMany({
-          where: {
-            registrationId: registration.id,
-          },
-        });
+        const files = await models()
+          .File.where({ registrationId: registration.id })
+          .all();
 
         expect(files).toHaveLength(1);
         expect(files[0].id).toBe(file.id);
@@ -1762,7 +1750,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
         });
         const registration = await createRegistration(event, {
           data: { some_field: 'Test', removed_file: file.id },
-          files: { connect: { id: file.id } },
+          files: (files) => files.connect({ id: file.id }),
         });
 
         const { body } = await request()
@@ -1772,9 +1760,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
           .expect(200);
 
         expect(body.data.data).toHaveProperty('removed_file', file.id);
-        const files = await prisma.file.findMany({
-          where: { registrationId: registration.id },
-        });
+        const files = await models()
+          .File.where({ registrationId: registration.id })
+          .all();
         expect(files.map((f) => f.id)).toEqual([file.id]);
       });
 
@@ -1848,14 +1836,14 @@ describe('/api/v1/events/:eventId/registrations', () => {
           },
         });
 
+        const otherEvent = await EventFactory.create();
+        const otherRegistration = await RegistrationFactory.create({
+          eventId: otherEvent.id,
+        });
         const file = await FileFactory.create({
           field: sessionId,
           accessLevel: 'private',
-          registration: {
-            create: RegistrationFactory.build({
-              event: { create: EventFactory.build() },
-            }),
-          },
+          registrationId: otherRegistration.id,
         });
 
         await request()
@@ -1879,7 +1867,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should respond with `200` status code when message template is missing', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken({
           ...eventWithEmail,
-          messageTemplates: {},
+          messageTemplates: undefined,
         });
         const registration = await createRegistration(event);
 
@@ -1899,12 +1887,13 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should send update email', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken({
           ...eventWithEmail,
-          messageTemplates: {
-            create: MessageTemplateFactory.build({
-              trigger: 'registration_updated',
-              subject: 'Registration updated',
-            }),
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create(
+              MessageTemplateFactory.build({
+                trigger: 'registration_updated',
+                subject: 'Registration updated',
+              }),
+            ),
         });
         const registration = await createRegistration(event);
 
@@ -1930,13 +1919,14 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should list the changed fields with their new values', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken({
           ...eventWithEmail,
-          messageTemplates: {
-            create: MessageTemplateFactory.build({
-              trigger: 'registration_updated',
-              subject: 'Registration updated',
-              body: '<p>{{ registration.changes }}</p>',
-            }),
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create(
+              MessageTemplateFactory.build({
+                trigger: 'registration_updated',
+                subject: 'Registration updated',
+                body: '<p>{{ registration.changes }}</p>',
+              }),
+            ),
         });
         const registration = await createRegistration(event);
 
@@ -1969,9 +1959,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
         });
 
         // The durable copy names what moved without repeating what it now says.
-        const delivery = await prisma.messageDelivery.findFirst({
-          where: { registrationId: registration.id },
-        });
+        const delivery = await models()
+          .MessageDelivery.where({ registrationId: registration.id })
+          .first();
         expect(delivery?.body).toContain('first_name');
         expect(delivery?.body).not.toContain('Jhon');
       });
@@ -1979,13 +1969,14 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should not add a change list when the template has no token', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken({
           ...eventWithEmail,
-          messageTemplates: {
-            create: MessageTemplateFactory.build({
-              trigger: 'registration_updated',
-              subject: 'Registration updated',
-              body: '<p>Your registration was updated.</p>',
-            }),
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create(
+              MessageTemplateFactory.build({
+                trigger: 'registration_updated',
+                subject: 'Registration updated',
+                body: '<p>Your registration was updated.</p>',
+              }),
+            ),
         });
         const registration = await createRegistration(event);
 
@@ -2005,13 +1996,14 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should not send update email when suppressed', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken({
           ...eventWithEmail,
-          messageTemplates: {
-            create: MessageTemplateFactory.build({
-              trigger: 'registration_updated',
-              group: 'fr',
-              subject: 'Registration updated',
-            }),
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create(
+              MessageTemplateFactory.build({
+                trigger: 'registration_updated',
+                group: 'fr',
+                subject: 'Registration updated',
+              }),
+            ),
         });
         const registration = await createRegistration(event, {
           group: 'bg',
@@ -2037,13 +2029,14 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should send waiting list confirmation', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken({
           ...eventWithEmailAndCountry,
-          messageTemplates: {
-            create: MessageTemplateFactory.build({
-              trigger: 'registration_waitlist_accepted',
-              group: 'fr',
-              subject: 'Registration accepted',
-            }),
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create(
+              MessageTemplateFactory.build({
+                trigger: 'registration_waitlist_accepted',
+                group: 'fr',
+                subject: 'Registration accepted',
+              }),
+            ),
         });
         const registration = await createRegistration(event, {
           status: 'WAITLISTED',
@@ -2077,13 +2070,14 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should send the waiting list message when a pending registration is waitlisted', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken({
           ...eventWithEmailAndCountry,
-          messageTemplates: {
-            create: MessageTemplateFactory.build({
-              trigger: 'registration_waitlisted',
-              group: 'fr',
-              subject: 'Registration on waiting list',
-            }),
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create(
+              MessageTemplateFactory.build({
+                trigger: 'registration_waitlisted',
+                group: 'fr',
+                subject: 'Registration on waiting list',
+              }),
+            ),
         });
         const registration = await createRegistration(event, {
           status: 'PENDING',
@@ -2219,10 +2213,10 @@ describe('/api/v1/events/:eventId/registrations', () => {
         ),
         consent_form: 'FILE',
         payment_receipt: 'FILE',
-      } as Record<string, InternalFieldType>;
+      } as Record<string, InternalField['type']>;
       for (const [key, type] of Object.entries(types)) {
         await InternalFieldFactory.create({
-          event: { connect: { id: result.event.id } },
+          eventId: result.event.id,
           key,
           type,
         });
@@ -2334,9 +2328,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
           ),
         );
 
-        const { customData } = await prisma.registration.findUniqueOrThrow({
-          where: { id: registration.id },
-        });
+        const { customData } = await models()
+          .Registration.where({ id: registration.id })
+          .firstOrThrow();
         expect(customData).toEqual(
           Object.fromEntries(keys.map((key) => [key, key])),
         );
@@ -2382,10 +2376,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
       it('should respond with `400` status code when the field is archived', async () => {
         const { event, accessToken } = await createEventWithInternalFields();
-        await prisma.internalField.updateMany({
-          where: { eventId: event.id, key: 'someKey' },
-          data: { archivedAt: new Date() },
-        });
+        await models()
+          .InternalField.where({ eventId: event.id, key: 'someKey' })
+          .updateAndCount({ archivedAt: new Date() });
         const registration = await createRegistration(event);
 
         await request()
@@ -2427,9 +2420,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
           consent_form: file.id,
         });
 
-        const updatedFile = await prisma.file.findUniqueOrThrow({
-          where: { id: file.id },
-        });
+        const updatedFile = await models()
+          .File.where({ id: file.id })
+          .firstOrThrow();
         expect(updatedFile.registrationId).toBe(registration.id);
         expect(updatedFile.field).toBe('custom:consent_form');
       });
@@ -2442,7 +2435,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
         const oldFile = await FileFactory.create({
           field: 'custom:consent_form',
           accessLevel: 'private',
-          registration: { connect: { id: registration.id } },
+          registrationId: registration.id,
         });
         const file = await FileFactory.create({
           field: sessionId,
@@ -2464,15 +2457,15 @@ describe('/api/v1/events/:eventId/registrations', () => {
           consent_form: file.id,
         });
 
-        const updatedOldFile = await prisma.file.findUniqueOrThrow({
-          where: { id: oldFile.id },
-        });
+        const updatedOldFile = await models()
+          .File.where({ id: oldFile.id })
+          .firstOrThrow();
         expect(updatedOldFile.registrationId).toBeNull();
         expect(updatedOldFile.field).toBeNull();
 
-        const updatedFile = await prisma.file.findUniqueOrThrow({
-          where: { id: file.id },
-        });
+        const updatedFile = await models()
+          .File.where({ id: file.id })
+          .firstOrThrow();
         expect(updatedFile.registrationId).toBe(registration.id);
         expect(updatedFile.field).toBe('custom:consent_form');
       });
@@ -2484,7 +2477,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
         const file = await FileFactory.create({
           field: 'custom:consent_form',
           accessLevel: 'private',
-          registration: { connect: { id: registration.id } },
+          registrationId: registration.id,
         });
 
         const { body } = await request()
@@ -2499,9 +2492,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
         expect(body).toHaveProperty('data.customFiles', {});
 
-        const updatedFile = await prisma.file.findUniqueOrThrow({
-          where: { id: file.id },
-        });
+        const updatedFile = await models()
+          .File.where({ id: file.id })
+          .firstOrThrow();
         expect(updatedFile.registrationId).toBeNull();
         expect(updatedFile.field).toBeNull();
       });
@@ -2513,7 +2506,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
         const file = await FileFactory.create({
           field: 'custom:consent_form',
           accessLevel: 'private',
-          registration: { connect: { id: registration.id } },
+          registrationId: registration.id,
         });
 
         const { body } = await request()
@@ -2530,9 +2523,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
           consent_form: file.id,
         });
 
-        const updatedFile = await prisma.file.findUniqueOrThrow({
-          where: { id: file.id },
-        });
+        const updatedFile = await models()
+          .File.where({ id: file.id })
+          .firstOrThrow();
         expect(updatedFile.registrationId).toBe(registration.id);
         expect(updatedFile.field).toBe('custom:consent_form');
       });
@@ -2544,12 +2537,12 @@ describe('/api/v1/events/:eventId/registrations', () => {
         const otherFile = await FileFactory.create({
           field: 'custom:payment_receipt',
           accessLevel: 'private',
-          registration: { connect: { id: registration.id } },
+          registrationId: registration.id,
         });
         const file = await FileFactory.create({
           field: 'custom:consent_form',
           accessLevel: 'private',
-          registration: { connect: { id: registration.id } },
+          registrationId: registration.id,
         });
 
         const { body } = await request()
@@ -2566,15 +2559,15 @@ describe('/api/v1/events/:eventId/registrations', () => {
           payment_receipt: otherFile.id,
         });
 
-        const unchangedFile = await prisma.file.findUniqueOrThrow({
-          where: { id: otherFile.id },
-        });
+        const unchangedFile = await models()
+          .File.where({ id: otherFile.id })
+          .firstOrThrow();
         expect(unchangedFile.registrationId).toBe(registration.id);
         expect(unchangedFile.field).toBe('custom:payment_receipt');
 
-        const removedFile = await prisma.file.findUniqueOrThrow({
-          where: { id: file.id },
-        });
+        const removedFile = await models()
+          .File.where({ id: file.id })
+          .firstOrThrow();
         expect(removedFile.registrationId).toBeNull();
       });
 
@@ -2599,9 +2592,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(400);
 
-        const unchangedFile = await prisma.file.findUniqueOrThrow({
-          where: { id: file.id },
-        });
+        const unchangedFile = await models()
+          .File.where({ id: file.id })
+          .firstOrThrow();
         expect(unchangedFile.registrationId).toBeNull();
       });
 
@@ -2633,7 +2626,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
             some_field: 'Test',
             some_file: formFile.id,
           },
-          files: { connect: { id: formFile.id } },
+          files: (files) => files.connect({ id: formFile.id }),
         });
 
         await request()
@@ -2646,9 +2639,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(400);
 
-        const unchangedFile = await prisma.file.findUniqueOrThrow({
-          where: { id: formFile.id },
-        });
+        const unchangedFile = await models()
+          .File.where({ id: formFile.id })
+          .firstOrThrow();
         expect(unchangedFile.registrationId).toBe(registration.id);
         expect(unchangedFile.field).not.toBe('custom:consent_form');
       });
@@ -2688,7 +2681,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
         const customFile = await FileFactory.create({
           field: 'custom:consent_form',
           accessLevel: 'private',
-          registration: { connect: { id: registration.id } },
+          registrationId: registration.id,
         });
 
         await request()
@@ -2702,9 +2695,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(200);
 
-        const unchangedFile = await prisma.file.findUniqueOrThrow({
-          where: { id: customFile.id },
-        });
+        const unchangedFile = await models()
+          .File.where({ id: customFile.id })
+          .firstOrThrow();
         expect(unchangedFile.registrationId).toBe(registration.id);
         expect(unchangedFile.field).toBe('custom:consent_form');
       });
@@ -2723,7 +2716,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
             some_field: 'Test',
             some_file: formFile.id,
           },
-          files: { connect: { id: formFile.id } },
+          files: (files) => files.connect({ id: formFile.id }),
         });
         const file = await FileFactory.create({
           field: sessionId,
@@ -2741,9 +2734,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(200);
 
-        const unchangedFile = await prisma.file.findUniqueOrThrow({
-          where: { id: formFile.id },
-        });
+        const unchangedFile = await models()
+          .File.where({ id: formFile.id })
+          .firstOrThrow();
         expect(unchangedFile.registrationId).toBe(registration.id);
       });
 
@@ -2754,7 +2747,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
         const file = await FileFactory.create({
           field: 'custom:consent_form',
           accessLevel: 'private',
-          registration: { connect: { id: registration.id } },
+          registrationId: registration.id,
         });
 
         const { body } = await request()
@@ -2791,11 +2784,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(expectedStatus);
 
-        const registrationCount = await prisma.registration.count({
-          where: {
-            eventId: event.id,
-          },
-        });
+        const registrationCount = await countRows(
+          models().Registration.where({ eventId: event.id }),
+        );
         expect(registrationCount).toBe(expectedCount);
       },
     );
@@ -2812,9 +2803,9 @@ describe('/api/v1/events/:eventId/registrations', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const entry = await prisma.auditLog.findFirst({
-        where: { entityId: registration.id, action: 'deleted' },
-      });
+      const entry = await models()
+        .AuditLog.where({ entityId: registration.id, action: 'deleted' })
+        .first();
       expect(entry?.details).toEqual({
         reason: 'duplicate',
         context: { status: registration.status },
@@ -2838,7 +2829,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const registration = await createRegistration(event);
       await MessageDeliveryFactory.create({
-        registration: { connect: { id: registration.id } },
+        registrationId: registration.id,
       });
 
       await request()
@@ -2849,7 +2840,7 @@ describe('/api/v1/events/:eventId/registrations', () => {
 
       // Erasing a participant erases what was mailed about them; a delivery row
       // that outlived its registration used to keep their data indefinitely.
-      const deliveries = await prisma.messageDelivery.count();
+      const deliveries = await countRows(models().MessageDelivery);
       expect(deliveries).toBe(0);
     });
 
@@ -2894,10 +2885,10 @@ describe('/api/v1/events/:eventId/registrations', () => {
     describe('sends messages', () => {
       it('should respond with `204` status code when message template is missing', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken({
-          messageTemplates: {},
+          messageTemplates: undefined,
         });
         const registration = await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           emails: ['test@email.com'],
         });
 
@@ -2911,25 +2902,22 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should send update email', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken({
           ...eventWithEmail,
-          messageTemplates: {
-            createMany: {
-              data: [
-                MessageTemplateFactory.build({
-                  trigger: 'registration_canceled',
-                  group: 'us',
-                  subject: 'Oops',
-                }),
-                MessageTemplateFactory.build({
-                  trigger: 'registration_canceled',
-                  group: 'fr',
-                  subject: 'Registration canceled',
-                }),
-              ],
-            },
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create([
+              MessageTemplateFactory.build({
+                trigger: 'registration_canceled',
+                group: 'us',
+                subject: 'Oops',
+              }),
+              MessageTemplateFactory.build({
+                trigger: 'registration_canceled',
+                group: 'fr',
+                subject: 'Registration canceled',
+              }),
+            ]),
         });
         const registration = await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           emails: ['test@email.com'],
           group: 'fr',
         });
@@ -2951,25 +2939,22 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should send update email when not suppressed', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken({
           ...eventWithEmail,
-          messageTemplates: {
-            createMany: {
-              data: [
-                MessageTemplateFactory.build({
-                  trigger: 'registration_canceled',
-                  group: 'us',
-                  subject: 'Oops',
-                }),
-                MessageTemplateFactory.build({
-                  trigger: 'registration_canceled',
-                  group: 'fr',
-                  subject: 'Registration canceled',
-                }),
-              ],
-            },
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create([
+              MessageTemplateFactory.build({
+                trigger: 'registration_canceled',
+                group: 'us',
+                subject: 'Oops',
+              }),
+              MessageTemplateFactory.build({
+                trigger: 'registration_canceled',
+                group: 'fr',
+                subject: 'Registration canceled',
+              }),
+            ]),
         });
         const registration = await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           emails: ['test@email.com'],
           group: 'fr',
         });
@@ -2993,16 +2978,17 @@ describe('/api/v1/events/:eventId/registrations', () => {
       it('should not send email when suppressed', async () => {
         const { event, accessToken } = await createEventWithManagerAndToken({
           ...eventWithEmail,
-          messageTemplates: {
-            create: MessageTemplateFactory.build({
-              trigger: 'registration_canceled',
-              subject: 'Registration canceled',
-              group: 'fr',
-            }),
-          },
+          messageTemplates: (messageTemplates) =>
+            messageTemplates.create(
+              MessageTemplateFactory.build({
+                trigger: 'registration_canceled',
+                subject: 'Registration canceled',
+                group: 'fr',
+              }),
+            ),
         });
         const registration = await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           emails: ['test@email.com'],
           group: 'fr',
         });

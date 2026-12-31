@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import fse from 'fs-extra';
-import prisma from '../client.js';
+import { disconnectDatabase, models } from '#core/database/orm.client';
 import config from '#config/index';
 import { StorageRegistry } from '#core/storage/storage.registry';
 import type { StorageFile } from '#core/storage/storage';
@@ -86,20 +86,11 @@ interface FileGroup {
  * representative row used to read the bytes and to describe the upload.
  */
 async function loadSourceGroups(source: string): Promise<FileGroup[]> {
-  const rows = await prisma.file.findMany({
-    where: {
-      storageLocation: source,
-      uploadStatus: 'READY',
-    },
-    select: {
-      id: true,
-      name: true,
-      originalName: true,
-      type: true,
-      encryption: true,
-    },
-    orderBy: { name: 'asc' },
-  });
+  const rows = await models()
+    .File.where({ storageLocation: source, uploadStatus: 'READY' })
+    .select('id', 'name', 'originalName', 'type', 'encryption')
+    .orderBy((row) => row.name.asc())
+    .all();
 
   const groups = new Map<string, FileGroup>();
   for (const row of rows) {
@@ -204,14 +195,10 @@ async function main(): Promise<void> {
       }
 
       // Repoint every row that pointed at the source copy.
-      const updated = await prisma.file.updateMany({
-        where: {
-          name: group.name,
-          storageLocation: options.source,
-        },
-        data: { storageLocation: options.target },
-      });
-      repointedRows += updated.count;
+      const updated = await models()
+        .File.where({ name: group.name, storageLocation: options.source })
+        .updateAndCount({ storageLocation: options.target });
+      repointedRows += updated;
 
       if (options.deleteSource) {
         await sourceStorage.removeFile(group.name);
@@ -245,5 +232,5 @@ main()
     process.exit(1);
   })
   .finally(() => {
-    void prisma.$disconnect();
+    void disconnectDatabase();
   });

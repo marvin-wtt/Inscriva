@@ -5,18 +5,18 @@ import {
   UserFactory,
 } from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { generateAccessToken } from './utils/token.js';
 import { resolve } from '#core/ioc/container';
 import { IncomeService } from '#app/income/income.service';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 
 describe('income', () => {
   const addManager = async (event: Event, role: string) => {
     const user = await UserFactory.create();
     await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
 
@@ -83,11 +83,15 @@ describe('income', () => {
 
   it('files income only under an income category', async () => {
     const { event, token } = await setup();
-    const expenseCategory = await prisma.financeCategory.create({
-      data: { eventId: event.id, kind: 'EXPENSE', name: { default: 'Food' } },
+    const expenseCategory = await models().FinanceCategory.create({
+      eventId: event.id,
+      kind: 'EXPENSE',
+      name: { default: 'Food' },
     });
-    const grants = await prisma.financeCategory.create({
-      data: { eventId: event.id, kind: 'INCOME', name: { default: 'Grants' } },
+    const grants = await models().FinanceCategory.create({
+      eventId: event.id,
+      kind: 'INCOME',
+      name: { default: 'Grants' },
     });
 
     await request()
@@ -160,9 +164,9 @@ describe('income', () => {
       1,
     );
 
-    const stored = await prisma.income.findUniqueOrThrow({
-      where: { id: income.id },
-    });
+    const stored = await models()
+      .Income.where({ id: income.id })
+      .firstOrThrow();
     expect(stored).toMatchObject({ payerName: null, amount: 300000 });
   });
 });

@@ -1,5 +1,5 @@
 import { TaskFactory } from '../factories/task.factory';
-import prisma from '../client';
+import { models } from '#core/database/orm.client';
 import { BaseSeeder } from './BaseSeeder';
 import { EVENT_IDS, USER_IDS } from './ids';
 import moment from 'moment';
@@ -92,10 +92,8 @@ class TaskSeeder extends BaseSeeder {
   }
 
   private async seedEvent(eventId: string, tasks: TaskData[]): Promise<void> {
-    const event = await prisma.event.findUniqueOrThrow({
-      where: { id: eventId },
-    });
-    const managers = await prisma.eventManager.findMany({ where: { eventId } });
+    const event = await models().Event.where({ id: eventId }).firstOrThrow();
+    const managers = await models().EventManager.where({ eventId }).all();
 
     const managerIdOf = (userId: string | undefined) =>
       managers.find((manager) => manager.userId === userId)?.id;
@@ -105,7 +103,7 @@ class TaskSeeder extends BaseSeeder {
       const assigneeId = managerIdOf(assigneeUserId);
 
       await TaskFactory.create({
-        event: { connect: { id: eventId } },
+        eventId,
         dueDate:
           dueDaysBeforeStart == null
             ? null
@@ -115,7 +113,7 @@ class TaskSeeder extends BaseSeeder {
         completed: false,
         notes: null,
         ...rest,
-        ...(assigneeId ? { assignee: { connect: { id: assigneeId } } } : {}),
+        ...(assigneeId ? { assigneeId } : {}),
       });
     }
   }

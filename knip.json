@@ -14,7 +14,6 @@
         "src/views/emails/*.vue",
         "database/migrations/app/*/migration.ts",
         "database/seeders/index.ts",
-        "prisma7.config.ts",
         "database/seeders/e2e/server.ts"
       ],
       "project": [
@@ -23,12 +22,7 @@
         "!database/migrations/snapshots/**",
         "scripts/**/*.mjs"
       ],
-      "ignoreDependencies": [
-        "reflect-metadata",
-        "@inscriva/web",
-        "@prisma/client",
-        "prisma-json-types-generator"
-      ]
+      "ignoreDependencies": ["reflect-metadata", "@inscriva/web"]
     },
     "frontend": {
       "entry": [

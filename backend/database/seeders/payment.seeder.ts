@@ -1,5 +1,6 @@
+import { models } from '#core/database/orm.client';
 import moment from 'moment';
-import type { PrismaClient } from '#generated/prisma/client.js';
+
 import { BaseSeeder } from './BaseSeeder';
 import type { PaymentOptionKind } from '@inscriva/common/entities';
 import general from '#app/event/presets/general/messageTemplates';
@@ -70,64 +71,54 @@ class PaymentSeeder extends BaseSeeder {
     return 'payment';
   }
 
-  async run(prisma: PrismaClient): Promise<void> {
-    await this.seedFees(prisma, EVENT_IDS.spring);
-    await this.seedFees(prisma, EVENT_IDS.summer);
-    await this.seedCollection(prisma, EVENT_IDS.spring, [
-      'bank_transfer',
-      'cash',
-    ]);
-    await this.seedCollection(prisma, EVENT_IDS.summer, ['bank_transfer']);
+  async run(): Promise<void> {
+    await this.seedFees(EVENT_IDS.spring);
+    await this.seedFees(EVENT_IDS.summer);
+    await this.seedCollection(EVENT_IDS.spring, ['bank_transfer', 'cash']);
+    await this.seedCollection(EVENT_IDS.summer, ['bank_transfer']);
   }
 
   /** Makes payment requests work: an account, the ways to pay, the emails. */
-  private async seedCollection(
-    prisma: PrismaClient,
-    eventId: string,
-    methods: PaymentOptionKind[],
-  ) {
+  private async seedCollection(eventId: string, methods: PaymentOptionKind[]) {
     // The shared funds, which every group's fees go to.
-    const fund = await prisma.financeFund.findFirstOrThrow({
-      where: { eventId },
-      orderBy: { position: 'asc' },
+    const fund = await models()
+      .FinanceFund.where({ eventId })
+      .orderBy((row) => row.position.asc())
+      .firstOrThrow();
+    await models().FinanceFund.where({ id: fund.id }).updateFirst({
+      bankAccountHolder: 'Youth Events Association',
+      bankIban: 'DE89370400440532013000',
+      bankBic: 'COBADEFFXXX',
     });
-    await prisma.financeFund.update({
-      where: { id: fund.id },
-      data: {
-        bankAccountHolder: 'Youth Events Association',
-        bankIban: 'DE89370400440532013000',
-        bankBic: 'COBADEFFXXX',
-      },
-    });
-    await prisma.paymentCollection.create({ data: { eventId, methods } });
+    await models().PaymentCollection.create({ eventId, methods });
     // Without its emails, no payment can be requested.
-    const event = await prisma.event.findUniqueOrThrow({
-      where: { id: eventId },
-      select: {
-        id: true,
-        countries: true,
-        messageTemplates: { select: { trigger: true, group: true } },
-      },
-    });
-    await prisma.messageTemplate.createMany({
-      data: missingPaymentTemplates(event),
-    });
+    const event = await models()
+      .Event.where({ id: eventId })
+      .select('id', 'countries')
+      .include('messageTemplates', (templates) =>
+        templates.select('trigger', 'group'),
+      )
+      .firstOrThrow();
+    await models().MessageTemplate.createAndCount(
+      missingPaymentTemplates(event),
+    );
   }
 
-  private async seedFees(prisma: PrismaClient, eventId: string) {
-    const event = await prisma.event.findUniqueOrThrow({
-      where: { id: eventId },
-      select: { startAt: true, currency: true },
-    });
-    const registrations = await prisma.registration.findMany({
-      where: { eventId, status: 'ACCEPTED', quotedAmount: { gt: 0 } },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    });
+  private async seedFees(eventId: string) {
+    const event = await models()
+      .Event.where({ id: eventId })
+      .select('startAt', 'currency')
+      .firstOrThrow();
+    const registrations = await models()
+      .Registration.where({ eventId, status: 'ACCEPTED' })
+      .where((row) => row.quotedAmount.gt(0))
+      .orderBy([(row) => row.createdAt.asc(), (row) => row.id.asc()])
+      .all();
     // Cash goes into the cash box where the finance seeder made one.
-    const funds = await prisma.financeFund.findMany({
-      where: { eventId },
-      orderBy: { position: 'asc' },
-    });
+    const funds = await models()
+      .FinanceFund.where({ eventId })
+      .orderBy((row) => row.position.asc())
+      .all();
     const fundFor = (method: string) =>
       (method === 'CASH' && funds[1]) || funds[0]!;
     const day = (offset: number) =>
@@ -147,14 +138,12 @@ class PaymentSeeder extends BaseSeeder {
         createdByUserId: USER_IDS.john,
       };
       const pay = (amount: number, offset: number, method = 'BANK_TRANSFER') =>
-        prisma.payment.create({
-          data: {
-            ...base,
-            amount,
-            method: method as 'BANK_TRANSFER' | 'CASH',
-            paidOn: day(offset),
-            fundId: fundFor(method).id,
-          },
+        models().Payment.create({
+          ...base,
+          amount,
+          method: method as 'BANK_TRANSFER' | 'CASH',
+          paidOn: day(offset),
+          fundId: fundFor(method).id,
         });
 
       switch (scenario) {
@@ -176,32 +165,29 @@ class PaymentSeeder extends BaseSeeder {
           break;
         }
         case 'adjusted':
-          await prisma.registration.update({
-            where: { id: registration.id },
-            data: {
+          await models()
+            .Registration.where({ id: registration.id })
+            .updateFirst({
               amountDueOverride: Math.round(due * 0.8),
               amountDueNote: 'Sibling discount',
               amountDueAdjustedAt: moment
                 .utc(event.startAt)
                 .subtract(50, 'days')
                 .toDate(),
-            },
-          });
+            });
           await pay(Math.round(due * 0.8), -20);
           break;
         case 'cancelled': {
           // Paid, then cancelled with a cancellation fee kept.
           const payment = await pay(due, -45);
           const fee = Math.round(due * 0.2);
-          await prisma.paymentRefund.create({
-            data: {
-              paymentId: payment.id,
-              amount: due - fee,
-              amountDueReduction: due - fee,
-              refundedOn: day(-15),
-              reason: 'Cancelled, fee kept',
-              createdByUserId: USER_IDS.john,
-            },
+          await models().PaymentRefund.create({
+            paymentId: payment.id,
+            amount: due - fee,
+            amountDueReduction: due - fee,
+            refundedOn: day(-15),
+            reason: 'Cancelled, fee kept',
+            createdByUserId: USER_IDS.john,
           });
           break;
         }

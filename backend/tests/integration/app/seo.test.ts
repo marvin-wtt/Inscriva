@@ -1,3 +1,4 @@
+import { models } from '#core/database/orm.client';
 import { describe, expect, it } from 'vitest';
 import {
   EventFactory,
@@ -16,9 +17,11 @@ const createEvent = async (
     listed: true,
     startAt: new Date(Date.now() + 7 * DAY),
     endAt: new Date(Date.now() + 14 * DAY),
-    organization: {
-      create: OrganizationFactory.build({ verificationStatus }),
-    },
+    organizationId: (
+      await models().Organization.create(
+        OrganizationFactory.build({ verificationStatus }),
+      )
+    ).id,
     ...data,
   });
 

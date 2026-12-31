@@ -1,11 +1,10 @@
 import { faker } from '@faker-js/faker/locale/en';
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 export const FileFactory = {
-  build: (
-    data: Partial<Prisma.FileCreateInput> = {},
-  ): Prisma.FileCreateInput => {
+  build: (data: Overrides<'File'> = {}): CreateInput<'File'> => {
     return {
       accessLevel: 'public',
       storageLocation: 'disk',
@@ -17,9 +16,7 @@ export const FileFactory = {
     };
   },
 
-  create: async (data: Partial<Prisma.FileCreateInput> = {}) => {
-    return prisma.file.create({
-      data: FileFactory.build(data),
-    });
+  create: async (data: Overrides<'File'> = {}) => {
+    return models().File.create(FileFactory.build(data));
   },
 };

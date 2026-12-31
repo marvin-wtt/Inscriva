@@ -1,13 +1,12 @@
-import { Prisma } from '#generated/prisma/client';
 import { fakerEN as faker } from '@faker-js/faker';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 export const NewsletterMessageFactory = {
   build: (
-    data: Partial<Prisma.NewsletterMessageCreateInput> = {},
-  ): Prisma.NewsletterMessageCreateInput => {
+    data: Overrides<'NewsletterMessage', 'newsletterId'>,
+  ): CreateInput<'NewsletterMessage'> => {
     return {
-      newsletter: {},
       subject: faker.lorem.sentence({ min: 4, max: 8 }),
       body: `<p>${faker.lorem.paragraph()}</p><p>${faker.lorem.paragraph()}</p>`,
       recipientCount: faker.number.int({ min: 5, max: 50 }),
@@ -15,9 +14,9 @@ export const NewsletterMessageFactory = {
     };
   },
 
-  create: async (data: Partial<Prisma.NewsletterMessageCreateInput> = {}) => {
-    return prisma.newsletterMessage.create({
-      data: NewsletterMessageFactory.build(data),
-    });
+  create: async (data: Overrides<'NewsletterMessage', 'newsletterId'>) => {
+    return models().NewsletterMessage.create(
+      NewsletterMessageFactory.build(data),
+    );
   },
 };

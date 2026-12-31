@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
+import type { CreateInput } from '../../../database/factories/overrides';
 import { request } from '../utils/request.js';
 import { generateAccessToken } from './utils/token.js';
 import {
@@ -13,7 +15,7 @@ import {
   RegistrationFactory,
   UserFactory,
 } from '../../../database/factories/index.js';
-import type { Event, Prisma } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 import {
   addressIn,
   eventNationalWithAddress,
@@ -34,7 +36,7 @@ describe('registration groups', () => {
     request().post(`/api/v1/events/${event.id}/registrations`).send(body);
 
   const stored = (id: string) =>
-    prisma.registration.findUniqueOrThrow({ where: { id } });
+    models().Registration.where({ id }).firstOrThrow();
 
   const managerOf = async (
     event: Event,
@@ -42,8 +44,8 @@ describe('registration groups', () => {
   ) => {
     const user = await UserFactory.create();
     await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
     return await generateAccessToken(user);
@@ -51,11 +53,11 @@ describe('registration groups', () => {
 
   const registrationIn = (
     event: Event,
-    data: Partial<Prisma.RegistrationCreateInput>,
+    data: Partial<CreateInput<'Registration'>>,
   ) =>
     RegistrationFactory.create({
       ...data,
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
 
   describe('POST /api/v1/events/:eventId/registrations', () => {
@@ -110,7 +112,7 @@ describe('registration groups', () => {
       }).expect(400);
 
       expect(JSON.stringify(body)).toContain('address');
-      expect(await prisma.registration.count()).toBe(0);
+      expect(await countRows(models().Registration)).toBe(0);
     });
 
     it("rejects a strict address in another country than the group's", async () => {
@@ -121,7 +123,7 @@ describe('registration groups', () => {
         group: 'fr',
       }).expect(400);
 
-      expect(await prisma.registration.count()).toBe(0);
+      expect(await countRows(models().Registration)).toBe(0);
     });
 
     it("rejects a strict country question in another country than the group's", async () => {
@@ -132,7 +134,7 @@ describe('registration groups', () => {
         group: 'fr',
       }).expect(400);
 
-      expect(await prisma.registration.count()).toBe(0);
+      expect(await countRows(models().Registration)).toBe(0);
     });
 
     it('accepts a free address country without filling it in', async () => {
@@ -238,13 +240,13 @@ describe('registration groups', () => {
       });
       expectEmailCount(0);
 
-      const log = await prisma.auditLog.findFirst({
-        where: {
+      const log = await models()
+        .AuditLog.where({
           entityType: 'registration',
           entityId: registration.id,
           action: 'updated',
-        },
-      });
+        })
+        .first();
       expect(log?.details).toEqual({
         changedFields: ['group'],
         values: { group: 'fr' },
@@ -306,11 +308,12 @@ describe('registration groups', () => {
   });
 
   describe('messages after registering', () => {
-    const eventWithMessages = (data: Partial<Prisma.EventCreateInput> = {}) =>
+    const eventWithMessages = (data: Partial<CreateInput<'Event'>> = {}) =>
       EventFactory.create({
         ...eventWithGroupMessages,
         ...data,
-        messageTemplates: { createMany: { data: groupTemplates } },
+        messageTemplates: (messageTemplates) =>
+          messageTemplates.create(groupTemplates),
       });
 
     const registerIn = (event: Event, group: string) =>

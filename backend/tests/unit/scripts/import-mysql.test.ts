@@ -1,6 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../../../database/client.js', () => ({ default: {} }));
+import { describe, expect, it } from 'vitest';
 
 const { toParameter } =
   await import('../../../database/scripts/import-mysql.js');

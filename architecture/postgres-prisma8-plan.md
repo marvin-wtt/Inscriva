@@ -171,14 +171,14 @@ share a transaction.
       the name collations, so that check says nothing about them. To watch in B3:
   - `updateFirst` and `deleteFirst` return `null` for a missing row where Prisma 7 threw
   - a nested create refuses an empty list
-  - Prisma 8 errors carry the SQLSTATE; `errors.ts` reads both versions until B7
+  - Prisma 8 errors carry the SQLSTATE
   - no sorting by a boolean; use `sortable` from `cursor.ts`
   - a pool we create needs its own `error` listener, or a lost connection ends the process
   - a refined to-one include is typed nullable even when the relation is required
 - [x] **B2. Settle the schema**: the `jsonb` columns stay as they are, so the importer keeps copying them
       unchanged. Only two queries look inside one (event countries, audit details); they become raw
       expressions
-- [ ] **B3. Port** the other modules, the queue, seeders, factories and tests. Services use `models()` and
+- [x] **B3. Port** the other modules, the queue, seeders, factories and tests. Services use `models()` and
       `ormTransaction()` from `orm.client.ts`
   - [x] Rooms, beds, roommate wishes, notes, tasks, tokens, settings, feature pauses, chores, programme
   - [x] Second factor: TOTP, passkeys, recovery codes, sessions
@@ -187,17 +187,15 @@ share a transaction.
   - [x] Events, registrations, files, internal fields, messages, table templates, retention
   - [x] Users, organizations, legal, admin access, audit, queue. `src` no longer queries with Prisma 7
   - [x] Run the integration tests as they are: still on Prisma 7, they check the port independently
-  - [ ] Seeders, factories, test helpers
+  - [x] Seeders, factories, tests
 - [x] **B4. New first migration** in Prisma 8's format, replacing the Prisma 7 ones. It builds the same
       columns, constraints, indexes, enums and name collations. A migration can't run TypeScript over
       rows, as `runner.ts` did: complex JSON changes need SQL
-- [ ] **B5. Port the importer**, which uses the Prisma client and reads the target's columns
+- [x] **B5. Port the importer**: it ran only raw SQL, so it now uses the `pg` driver
 - [x] **B6. Rename `backend/prisma` to `backend/database`**: the folder also holds seeders, factories and
       scripts
-- [ ] **B7. Remove Prisma 7**, its adapter and `prisma-json-types-generator`
+- [x] **B7. Remove Prisma 7**, its adapter and `prisma-json-types-generator`
 - [ ] **B8. Repeat A5**, the production import above all: queries, schema and importer all changed
-
-Until B1, keep `prisma` on `^7`: `latest` on npm is now 8.
 
 ## Release 2.0
 

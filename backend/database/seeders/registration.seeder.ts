@@ -1,5 +1,6 @@
+import type { Overrides } from '../factories/overrides';
 import { RegistrationFactory } from '../factories';
-import { type Event, Prisma } from '#generated/prisma/client.js';
+import { type Event } from '#core/database/models';
 import { faker } from '@faker-js/faker/locale/en';
 import moment from 'moment';
 import { RegistrationForm } from '#app/registration/registration.form.js';
@@ -12,9 +13,10 @@ import {
   type Registrant,
 } from './registration-answers';
 import { seedRegistrationUpload } from './file.seeder';
-import prisma from '../client';
+import { models } from '#core/database/orm.client';
+import type { CreateInput } from '../factories/overrides';
 
-type Data = NonNullable<Parameters<(typeof RegistrationFactory)['create']>[0]>;
+type Data = Overrides<'Registration'>;
 
 export class RegistrationSeeder {
   private uploads = 0;
@@ -48,13 +50,12 @@ export class RegistrationSeeder {
       const locale = localeForCountry(registrant.group);
 
       await RegistrationFactory.create({
-        event: { connect: { id: this.event.id } },
         ...this.computedData(data, waitingList, registrant.group, locale),
         locale,
         data,
         ...stamp,
         files: files.length
-          ? { connect: files.map((id) => ({ id })) }
+          ? (relation) => relation.connect(files.map((id) => ({ id })))
           : undefined,
         createdAt: faker.date.between({
           from: moment
@@ -65,6 +66,7 @@ export class RegistrationSeeder {
             .toDate(),
         }),
         ...overrides,
+        eventId: this.event.id,
       });
     }
   }
@@ -76,11 +78,11 @@ export class RegistrationSeeder {
    */
   private async privacyStamp(): Promise<Data> {
     const latest = (scope: 'ORGANIZATION' | 'EVENT', scopeId: string) =>
-      prisma.privacyNoticeVersion.findFirst({
-        where: { scope, scopeId },
-        orderBy: { version: 'desc' },
-        select: { id: true },
-      });
+      models()
+        .PrivacyNoticeVersion.where({ scope, scopeId })
+        .select('id')
+        .orderBy((row) => row.version.desc())
+        .first();
 
     const [organization, event] = await Promise.all([
       latest('ORGANIZATION', this.event.organizationId),
@@ -89,9 +91,9 @@ export class RegistrationSeeder {
 
     return {
       ...(organization
-        ? { organizationPrivacyNotice: { connect: { id: organization.id } } }
+        ? { organizationPrivacyNoticeVersionId: organization.id }
         : {}),
-      ...(event ? { eventPrivacyNotice: { connect: { id: event.id } } } : {}),
+      ...(event ? { eventPrivacyNoticeVersionId: event.id } : {}),
     };
   }
 
@@ -206,7 +208,7 @@ export class RegistrationSeeder {
     waitingList: boolean,
     group: string,
     locale: string,
-  ): Partial<Prisma.RegistrationCreateInput> {
+  ): Partial<CreateInput<'Registration'>> {
     const form = new RegistrationForm(
       { ...this.event, freePlaces: freePlacesFor(this.event, waitingList) },
       group,
@@ -218,10 +220,10 @@ export class RegistrationSeeder {
 
     return {
       ...columns,
-      dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
-      emails: emails ?? Prisma.DbNull,
-      phoneNumbers: phoneNumbers ?? Prisma.DbNull,
-      languageSkills: languageSkills ?? Prisma.DbNull,
+      dateOfBirth,
+      emails: emails ?? null,
+      phoneNumbers: phoneNumbers ?? null,
+      languageSkills: languageSkills ?? null,
       group,
       // As the API stores it on submission: what the form showed.
       quotedAmount: computeAmountDue(this.event, form.paymentAmounts(), group),

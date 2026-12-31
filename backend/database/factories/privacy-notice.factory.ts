@@ -3,7 +3,7 @@ import {
   type PrivacyNoticeAddendum,
   type PrivacyNoticeContent,
 } from '@inscriva/common/privacy';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
 
 /**
  * The smallest notice `privacyNoticeCompleteness` accepts. Factories build a
@@ -27,13 +27,11 @@ export const PrivacyNoticeFactory = {
     organizationId: string,
     content: PrivacyNoticeContent = completePrivacyNoticeContent(),
   ) => {
-    return prisma.privacyNoticeVersion.create({
-      data: {
-        scope: 'ORGANIZATION',
-        scopeId: organizationId,
-        version: 1,
-        content,
-      },
+    return models().PrivacyNoticeVersion.create({
+      scope: 'ORGANIZATION',
+      scopeId: organizationId,
+      version: 1,
+      content,
     });
   },
 
@@ -42,8 +40,11 @@ export const PrivacyNoticeFactory = {
     content: PrivacyNoticeAddendum,
     version = 1,
   ) => {
-    return prisma.privacyNoticeVersion.create({
-      data: { scope: 'EVENT', scopeId: eventId, version, content },
+    return models().PrivacyNoticeVersion.create({
+      scope: 'EVENT',
+      scopeId: eventId,
+      version,
+      content,
     });
   },
 };

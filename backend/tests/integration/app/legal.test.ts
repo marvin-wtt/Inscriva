@@ -4,7 +4,7 @@ import {
   UserFactory,
 } from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { generateAccessToken } from './utils/token.js';
 import { resolve } from '#core/ioc/container';
 import { LegalAgreementService } from '#app/legal/legal-agreement.service';
@@ -174,22 +174,18 @@ describe(BASE, () => {
   describe('acceptance retention', () => {
     it('should purge only acceptances more than three years past deletion', async () => {
       const organization = await OrganizationFactory.create();
-      const version = await prisma.legalDocumentVersion.create({
-        data: {
-          type: 'TERMS_OF_SERVICE',
-          version: 1,
-          content: { en: '# Terms' },
-        },
+      const version = await models().LegalDocumentVersion.create({
+        type: 'TERMS_OF_SERVICE',
+        version: 1,
+        content: { en: '# Terms' },
       });
       const accept = (organizationDeletedAt: Date | null) =>
-        prisma.legalAgreementAcceptance.create({
-          data: {
-            versionId: version.id,
-            organizationId: organizationDeletedAt ? null : organization.id,
-            organizationName: 'Org',
-            userName: 'User',
-            organizationDeletedAt,
-          },
+        models().LegalAgreementAcceptance.create({
+          versionId: version.id,
+          organizationId: organizationDeletedAt ? null : organization.id,
+          organizationName: 'Org',
+          userName: 'User',
+          organizationDeletedAt,
         });
       const expired = await accept(new Date('2027-05-31'));
       const recent = await accept(new Date('2027-06-02'));
@@ -197,7 +193,7 @@ describe(BASE, () => {
 
       await resolve(LegalAgreementService).purgeExpired(new Date('2030-06-01'));
 
-      const remaining = await prisma.legalAgreementAcceptance.findMany();
+      const remaining = await models().LegalAgreementAcceptance.all();
       expect(remaining.map(({ id }) => id).sort()).toEqual(
         [recent.id, live.id].sort(),
       );

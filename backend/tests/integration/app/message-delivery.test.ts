@@ -12,7 +12,7 @@ import {
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
 import { expectEmailCount, expectEmailWith } from '../utils/mail.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { ulid } from 'ulidx';
 import crypto from 'crypto';
 import { uploadFile } from './utils/file.js';
@@ -24,8 +24,8 @@ const createEventWithManagerAndToken = async (
   const event = await EventFactory.create(eventData);
   const user = await UserFactory.create();
   await EventManagerFactory.create({
-    event: { connect: { id: event.id } },
-    user: { connect: { id: user.id } },
+    eventId: event.id,
+    userId: user.id,
     role,
   });
   const accessToken = await generateAccessToken(user);
@@ -40,17 +40,17 @@ describe('/api/v1/files/', () => {
       role,
     );
     const registration = await RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
     const delivery = await MessageDeliveryFactory.create({
-      registration: { connect: { id: registration.id } },
+      registrationId: registration.id,
     });
 
     const fileName = crypto.randomUUID() + '.pdf';
     await uploadFile('blank.pdf', fileName);
 
     const file = await FileFactory.create({
-      messageDelivery: { connect: { id: delivery.id } },
+      messageDeliveryId: delivery.id,
       name: fileName,
     });
 
@@ -115,7 +115,7 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/messages', () =>
         role,
       );
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
 
       await request()
@@ -130,21 +130,21 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/messages', () =>
   it('should list only the emails of the registration with their source', async () => {
     const { event, accessToken } = await createEventWithManagerAndToken();
     const registration = await RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
     const other = await RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
     const template = await MessageTemplateFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       trigger: 'registration_confirmed',
     });
     await MessageDeliveryFactory.create({
-      registration: { connect: { id: registration.id } },
-      template: { connect: { id: template.id } },
+      registrationId: registration.id,
+      templateId: template.id,
     });
     await MessageDeliveryFactory.create({
-      registration: { connect: { id: other.id } },
+      registrationId: other.id,
     });
 
     const { body } = await request()
@@ -165,7 +165,7 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/messages', () =>
   it('should respond with `404` status code when the registration belongs to another event', async () => {
     const { event, accessToken } = await createEventWithManagerAndToken();
     const registration = await RegistrationFactory.create({
-      event: { create: EventFactory.build() },
+      eventId: (await EventFactory.create()).id,
     });
 
     await request()
@@ -190,16 +190,16 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/messages', () =>
         role,
       );
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['new@example.com', 'second@example.com'],
       });
       const message = await MessageFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         subject: 'Resend me',
       });
       const delivery = await MessageDeliveryFactory.create({
-        registration: { connect: { id: registration.id } },
-        message: { connect: { id: message.id } },
+        registrationId: registration.id,
+        messageId: message.id,
         to: 'old@example.com',
       });
 
@@ -240,9 +240,10 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/messages', () =>
       });
       expectEmailWith({ to: 'second@example.com' });
 
-      const deliveries = await prisma.messageDelivery.findMany({
-        where: { messageId: message.id, id: { not: delivery.id } },
-      });
+      const deliveries = await models()
+        .MessageDelivery.where({ messageId: message.id })
+        .where((row) => row.id.neq(delivery.id))
+        .all();
       expect(deliveries.map((d) => d.to).sort()).toEqual([
         'new@example.com',
         'second@example.com',
@@ -254,16 +255,16 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/messages', () =>
     it('should send an automated email again from its template', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['participant@example.com'],
       });
       const template = await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'registration_confirmed',
       });
       const delivery = await MessageDeliveryFactory.create({
-        registration: { connect: { id: registration.id } },
-        template: { connect: { id: template.id } },
+        registrationId: registration.id,
+        templateId: template.id,
       });
 
       await request()
@@ -278,7 +279,7 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/messages', () =>
     it('should respond with `409` status code when the source was deleted', async () => {
       const { event, accessToken, registration, message, delivery } =
         await createDelivery();
-      await prisma.message.delete({ where: { id: message.id } });
+      await models().Message.where({ id: message.id }).deleteFirst();
 
       await request()
         .post(resendUrl(event.id, registration.id, delivery.id))
@@ -291,7 +292,7 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/messages', () =>
     it('should respond with `404` status code when the delivery belongs to another registration', async () => {
       const { event, accessToken, delivery } = await createDelivery();
       const other = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
 
       await request()

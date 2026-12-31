@@ -1,13 +1,13 @@
 import { faker } from '@faker-js/faker/locale/en';
-import type { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 export const InternalFieldFactory = {
   build: (
-    data: Partial<Prisma.InternalFieldCreateInput> = {},
-  ): Prisma.InternalFieldCreateInput => {
+    data: Overrides<'InternalField', 'eventId'>,
+  ): CreateInput<'InternalField'> => {
     return {
-      event: data.event! ?? undefined,
       key: data.key ?? faker.string.alpha({ length: 12, casing: 'lower' }),
       label: { en: faker.commerce.productName() },
       type: 'TEXT',
@@ -15,9 +15,7 @@ export const InternalFieldFactory = {
     };
   },
 
-  create: async (data: Partial<Prisma.InternalFieldCreateInput> = {}) => {
-    return prisma.internalField.create({
-      data: InternalFieldFactory.build(data),
-    });
+  create: async (data: Overrides<'InternalField', 'eventId'>) => {
+    return models().InternalField.create(InternalFieldFactory.build(data));
   },
 };

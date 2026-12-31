@@ -1,13 +1,10 @@
 import { fakerDE as faker } from '@faker-js/faker';
-import { Prisma, TokenType } from '#generated/prisma/client.js';
-import prisma from '../client.js';
-
-type PartialExcept<T, K extends keyof T> = Partial<Omit<T, K>> & Pick<T, K>;
+import { TokenType } from '#core/database/models';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 export const TokenFactory = {
-  build: (
-    data: PartialExcept<Prisma.TokenCreateInput, 'user'>,
-  ): Prisma.TokenCreateInput => {
+  build: (data: Overrides<'Token', 'userId'>): CreateInput<'Token'> => {
     return {
       expiresAt: faker.date.future({
         years: 1,
@@ -23,9 +20,7 @@ export const TokenFactory = {
     };
   },
 
-  create: async (data: PartialExcept<Prisma.TokenCreateInput, 'user'>) => {
-    return prisma.token.create({
-      data: TokenFactory.build(data),
-    });
+  create: async (data: Overrides<'Token', 'userId'>) => {
+    return models().Token.create(TokenFactory.build(data));
   },
 };

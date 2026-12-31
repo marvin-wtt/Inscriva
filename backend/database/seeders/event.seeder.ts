@@ -1,3 +1,4 @@
+import type { CreateInput } from '../factories/overrides';
 import { EventFactory } from '../factories';
 import { BaseSeeder } from './BaseSeeder';
 import { RegistrationSeeder } from './registration.seeder';
@@ -14,7 +15,6 @@ import {
 import { summerCampForm } from './forms/summer-camp.form';
 import { EVENT_IDS, ORGANIZATION_IDS } from './ids';
 import { PHASE, seedDate } from './timeline';
-import type { Prisma } from '#generated/prisma/client.js';
 
 /**
  * The table templates a event created through the UI would get from its preset.
@@ -23,10 +23,11 @@ import type { Prisma } from '#generated/prisma/client.js';
  */
 function presetTableTemplates(
   preset: keyof typeof EVENT_PRESETS,
-): Prisma.EventCreateInput['tableTemplates'] {
-  return {
-    create: EVENT_PRESETS[preset].tableTemplates.map((data) => ({ data })),
-  };
+): CreateInput<'Event'>['tableTemplates'] {
+  return (templates) =>
+    templates.create(
+      EVENT_PRESETS[preset].tableTemplates.map((data) => ({ data })),
+    );
 }
 
 class EventSeeder extends BaseSeeder {
@@ -50,7 +51,7 @@ class EventSeeder extends BaseSeeder {
   private async seedFlagshipEvent(): Promise<void> {
     const event = await EventFactory.create({
       id: EVENT_IDS.summer,
-      organization: { connect: { id: ORGANIZATION_IDS.youthAdventures } },
+      organizationId: ORGANIZATION_IDS.youthAdventures,
       listed: true,
       confirmationMode: 'MANUAL',
       countries: ['gb', 'fr'],
@@ -67,11 +68,10 @@ class EventSeeder extends BaseSeeder {
       price: 20000,
       location: { default: 'Blackthorn Manor, Somerset' },
       form: summerCampForm,
-      messageTemplates: {
-        createMany: {
-          data: defaultMessageTemplatesForCountries(['gb', 'fr']),
-        },
-      },
+      messageTemplates: (messageTemplates) =>
+        messageTemplates.create(
+          defaultMessageTemplatesForCountries(['gb', 'fr']),
+        ),
       createdAt: seedDate(-70),
       updatedAt: seedDate(-3),
     });
@@ -133,14 +133,12 @@ class EventSeeder extends BaseSeeder {
    * place to test a narrow role — the pure ones live under Alpine Explorers.
    */
   private async seedYouthAdventuresEvents(): Promise<void> {
-    const organization = {
-      connect: { id: ORGANIZATION_IDS.youthAdventures },
-    };
+    const organizationId = ORGANIZATION_IDS.youthAdventures;
 
     // Registration collects file uploads.
     const files = await EventFactory.create({
       id: EVENT_IDS.files,
-      organization,
+      organizationId,
       name: { default: 'Files Event' },
       organizer: 'Youth Adventures UK',
       listed: true,
@@ -181,7 +179,7 @@ class EventSeeder extends BaseSeeder {
     // event.edit / event.managers.view.
     const autumn = await EventFactory.create({
       id: EVENT_IDS.autumn,
-      organization,
+      organizationId,
       name: { default: 'Autumn Retreat' },
       organizer: 'Youth Adventures UK',
       listed: true,
@@ -206,7 +204,7 @@ class EventSeeder extends BaseSeeder {
 
     const spring = await EventFactory.create({
       id: EVENT_IDS.spring,
-      organization,
+      organizationId,
       name: { default: 'Spring Event' },
       organizer: 'Youth Adventures UK',
       listed: true,
@@ -230,7 +228,7 @@ class EventSeeder extends BaseSeeder {
 
     const winter = await EventFactory.create({
       id: EVENT_IDS.winter,
-      organization,
+      organizationId,
       name: { default: 'Winter Event' },
       organizer: 'Youth Adventures UK',
       listed: false,
@@ -257,7 +255,7 @@ class EventSeeder extends BaseSeeder {
     // registration is unavailable.
     await EventFactory.create({
       id: EVENT_IDS.forest,
-      organization,
+      organizationId,
       name: { default: 'Forest Week' },
       organizer: 'Youth Adventures UK',
       listed: true,
@@ -305,12 +303,12 @@ class EventSeeder extends BaseSeeder {
    * narrow role can actually be observed.
    */
   private async seedAlpineExplorersEvents(): Promise<void> {
-    const organization = { connect: { id: ORGANIZATION_IDS.alpineExplorers } };
+    const organizationId = ORGANIZATION_IDS.alpineExplorers;
 
     // COORDINATOR: everything except deleting the event and managing managers.
     const mountain = await EventFactory.create({
       id: EVENT_IDS.mountainWeeks,
-      organization,
+      organizationId,
       name: { de: 'Bergwochen', en: 'Mountain Weeks' },
       organizer: 'Alpine Explorers',
       contactEmail: 'bergwochen@alpine-explorers.example.com',
@@ -336,7 +334,7 @@ class EventSeeder extends BaseSeeder {
     // planner all show a event in progress, with a role that may not edit it.
     const city = await EventFactory.create({
       id: EVENT_IDS.city,
-      organization,
+      organizationId,
       name: { de: 'Stadtwoche', en: 'City Event' },
       organizer: 'Alpine Explorers',
       contactEmail: 'stadtwoche@alpine-explorers.example.com',
@@ -377,7 +375,7 @@ class EventSeeder extends BaseSeeder {
     // VIEWER: every list is readable, every action must be gone.
     const simple = await EventFactory.create({
       id: EVENT_IDS.simple,
-      organization,
+      organizationId,
       name: { default: 'Simple Event' },
       organizer: 'Alpine Explorers',
       contactEmail: 'info@alpine-explorers.example.com',
@@ -420,7 +418,7 @@ class EventSeeder extends BaseSeeder {
     // the record still exists.
     const glacier = await EventFactory.create({
       id: EVENT_IDS.glacierTrek,
-      organization,
+      organizationId,
       name: { de: 'Gletschertour', en: 'Glacier Trek' },
       organizer: 'Alpine Explorers',
       contactEmail: 'gletscher@alpine-explorers.example.com',
@@ -447,7 +445,7 @@ class EventSeeder extends BaseSeeder {
     // directory and refuses registrations until the organization is verified.
     const printemps = await EventFactory.create({
       id: EVENT_IDS.printemps,
-      organization: { connect: { id: ORGANIZATION_IDS.nouvelleAssociation } },
+      organizationId: ORGANIZATION_IDS.nouvelleAssociation,
       name: { fr: 'Colonie de Printemps', en: 'Spring Colony' },
       organizer: 'Nouvelle Association',
       contactEmail: 'colonie@nouvelle-association.example.com',
@@ -473,7 +471,7 @@ class EventSeeder extends BaseSeeder {
     // REJECTED organization: the rejection unpublished the event.
     const harbour = await EventFactory.create({
       id: EVENT_IDS.harbourSailing,
-      organization: { connect: { id: ORGANIZATION_IDS.harbourTrust } },
+      organizationId: ORGANIZATION_IDS.harbourTrust,
       name: { default: 'Harbour Sailing Week' },
       organizer: 'Harbour Youth Trust',
       contactEmail: 'sailing@harbour-trust.example.com',
@@ -500,7 +498,7 @@ class EventSeeder extends BaseSeeder {
   private async seedForeignEvent(): Promise<void> {
     const seaside = await EventFactory.create({
       id: EVENT_IDS.seaside,
-      organization: { connect: { id: ORGANIZATION_IDS.coastalEvents } },
+      organizationId: ORGANIZATION_IDS.coastalEvents,
       name: { default: 'Seaside Event' },
       organizer: 'Coastal Events',
       contactEmail: 'seaside@coastal-events.example.com',

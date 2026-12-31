@@ -1,5 +1,5 @@
 import { ProgramItemFactory } from '../factories/program-item.factory';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 import { eventLocales, forLocales } from './locales';
 import moment from 'moment';
 
@@ -668,7 +668,7 @@ export class ProgramItemSeeder {
       ...event
     } of EVENTS) {
       await ProgramItemFactory.create({
-        event: { connect: { id: this.event.id } },
+        eventId: this.event.id,
         date: start.clone().add(day, 'days').format('YYYY-MM-DD'),
         title: forLocales(title, locales),
         description: description ? forLocales(description, locales) : undefined,

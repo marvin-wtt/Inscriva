@@ -1,11 +1,12 @@
 import { fakerDE as faker } from '@faker-js/faker';
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 
 export const ProgramItemFactory = {
   build: (
-    data: Partial<Prisma.ProgramItemCreateInput> = {},
-  ): Prisma.ProgramItemCreateInput => {
+    data: Overrides<'ProgramItem', 'eventId'>,
+  ): CreateInput<'ProgramItem'> => {
     return {
       title: { default: faker.lorem.words(3) },
       date: faker.date.future().toISOString().split('T')[0],
@@ -13,14 +14,11 @@ export const ProgramItemFactory = {
       duration: faker.number.int({ min: 30, max: 120 }),
       color: faker.color.human(),
       plan: 'both',
-      event: {},
       ...data,
     };
   },
 
-  create: async (data: Partial<Prisma.ProgramItemCreateInput> = {}) => {
-    return prisma.programItem.create({
-      data: ProgramItemFactory.build(data),
-    });
+  create: async (data: Overrides<'ProgramItem', 'eventId'>) => {
+    return models().ProgramItem.create(ProgramItemFactory.build(data));
   },
 };

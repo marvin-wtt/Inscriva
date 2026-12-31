@@ -1,4 +1,4 @@
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 import { localesForCountries } from '@inscriva/common/locales';
 import type { Translatable } from '@inscriva/common/entities';
 import { untranslated } from '@inscriva/common/utils';

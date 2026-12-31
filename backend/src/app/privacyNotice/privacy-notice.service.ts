@@ -129,7 +129,7 @@ export class PrivacyNoticeService {
       return;
     }
     const published = await this.latestVersion('ORGANIZATION', organizationId);
-    const current = published?.content as PrivacyNoticeContent | undefined;
+    const current = published?.content;
     if (
       current?.mode !== 'free_text' &&
       noticeFramework(current) === framework
@@ -203,9 +203,7 @@ export class PrivacyNoticeService {
       'ORGANIZATION',
       organizationId,
     );
-    const organizationContent =
-      (organizationVersion?.content as PrivacyNoticeContent | undefined) ??
-      null;
+    const organizationContent = organizationVersion?.content ?? null;
 
     // Composition drops structured entries under a free-text notice, so
     // accepting them would publish statements no registrant is shown.
@@ -285,7 +283,7 @@ export class PrivacyNoticeService {
         registrationNumber: organization.registrationNumber,
       },
       supervisoryAuthority: noticeSupervisoryAuthority(
-        organizationVersion?.content as PrivacyNoticeContent | undefined,
+        organizationVersion?.content,
         organization.country,
       ),
       notice: composeVersions(organizationVersion, eventVersion),
@@ -319,9 +317,7 @@ export class PrivacyNoticeService {
       'ORGANIZATION',
       toOrganizationId,
     );
-    const organizationContent =
-      (organizationVersion?.content as PrivacyNoticeContent | undefined) ??
-      null;
+    const organizationContent = organizationVersion?.content ?? null;
     // Under a free-text target notice only the source's text can be shown.
     // Exclusions are re-read against the target organization; any it would
     // ignore are dropped, since cloning must not fail on them.
@@ -489,9 +485,7 @@ export class PrivacyNoticeService {
   ): OrganizationPrivacyNotice {
     return {
       requiredLocales,
-      content:
-        (version?.content as PrivacyNoticeContent | undefined) ??
-        emptyPrivacyNoticeContent(),
+      content: version?.content ?? emptyPrivacyNoticeContent(),
       publishedVersion: version?.version ?? null,
       publishedAt: version?.publishedAt.toISOString() ?? null,
     };
@@ -506,9 +500,7 @@ export class PrivacyNoticeService {
       requiredLocales,
       content:
         (eventVersion?.content as PrivacyNoticeAddendum | undefined) ?? {},
-      organizationContent:
-        (organizationVersion?.content as PrivacyNoticeContent | undefined) ??
-        null,
+      organizationContent: organizationVersion?.content ?? null,
       organizationPublishedVersion: organizationVersion?.version ?? null,
       organizationPublishedAt:
         organizationVersion?.publishedAt.toISOString() ?? null,
@@ -663,9 +655,6 @@ function composeVersions(
   eventVersion: PrivacyNoticeVersion | null,
 ): ComposedPrivacyNotice | null {
   return organizationVersion
-    ? composePrivacyNotice(
-        organizationVersion.content as PrivacyNoticeContent,
-        eventVersion?.content as PrivacyNoticeAddendum | undefined,
-      )
+    ? composePrivacyNotice(organizationVersion.content, eventVersion?.content)
     : null;
 }

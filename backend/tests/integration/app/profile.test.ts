@@ -12,8 +12,9 @@ import {
   generateAccessToken,
   generateStaleAccessToken,
 } from './utils/token.js';
-import prisma from '../utils/prisma.js';
-import { TokenType } from '#generated/prisma/client.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
+import { TokenType } from '#core/database/models';
 import argon2 from 'argon2';
 import { profileUpdateBody } from './fixtures/profile.fixtures.js';
 
@@ -123,8 +124,8 @@ describe('/api/v1/profile', () => {
 
         const event = await EventFactory.create();
         const manager = await EventManagerFactory.create({
-          event: { connect: { id: event.id } },
-          user: { connect: { id: user.id } },
+          eventId: event.id,
+          userId: user.id,
           role,
         });
 
@@ -209,9 +210,7 @@ describe('/api/v1/profile', () => {
         .send(data)
         .expect(200);
 
-      const updatedUser = await prisma.user.findFirst({
-        where: { id: user.id },
-      });
+      const updatedUser = await models().User.where({ id: user.id }).first();
 
       expect(updatedUser?.emailVerified).toBe(true);
     });
@@ -226,7 +225,7 @@ describe('/api/v1/profile', () => {
 
       await TokenFactory.create({
         type: TokenType.RESET_PASSWORD,
-        user: { connect: { id: user.id } },
+        userId: user.id,
       });
 
       const data = { password: 'Lantern-Harbor-4142' };
@@ -246,12 +245,9 @@ describe('/api/v1/profile', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const count = await prisma.token.count({
-        where: {
-          userId: user.id,
-          blacklisted: false,
-        },
-      });
+      const count = await countRows(
+        models().Token.where({ userId: user.id, blacklisted: false }),
+      );
 
       expect(count).toBe(0);
     });
@@ -267,9 +263,9 @@ describe('/api/v1/profile', () => {
         .expect(403);
 
       expect(body.errorCode).toBe('RECENT_AUTH_REQUIRED');
-      const unchanged = await prisma.user.findUniqueOrThrow({
-        where: { id: user.id },
-      });
+      const unchanged = await models()
+        .User.where({ id: user.id })
+        .firstOrThrow();
       expect(unchanged.email).toBe(user.email);
     });
 
@@ -312,9 +308,9 @@ describe('/api/v1/profile', () => {
         .send(data)
         .expect(200);
 
-      const updatedUser = await prisma.user.findUniqueOrThrow({
-        where: { id: user.id },
-      });
+      const updatedUser = await models()
+        .User.where({ id: user.id })
+        .firstOrThrow();
 
       expect(updatedUser).toBeDefined();
       expect(
@@ -354,9 +350,7 @@ describe('/api/v1/profile', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      expect(
-        await prisma.user.findUnique({ where: { id: user.id } }),
-      ).not.toBeNull();
+      expect(await models().User.where({ id: user.id }).first()).not.toBeNull();
     });
 
     it('should respond with `204`status code', async () => {
@@ -370,12 +364,12 @@ describe('/api/v1/profile', () => {
         .send()
         .expect(204);
 
-      const userCount = await prisma.user.count();
+      const userCount = await countRows(models().User);
       expect(userCount).toBe(1);
 
-      const deletedUser = await prisma.user.findFirst({
-        where: { email: user.email },
-      });
+      const deletedUser = await models()
+        .User.where({ email: user.email })
+        .first();
       expect(deletedUser).toBeNull();
     });
 
@@ -383,8 +377,8 @@ describe('/api/v1/profile', () => {
       const event = await EventFactory.create();
       const user = await UserFactory.create();
       const manager = await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { connect: { id: user.id } },
+        eventId: event.id,
+        userId: user.id,
         role: 'COORDINATOR',
       });
 
@@ -395,12 +389,12 @@ describe('/api/v1/profile', () => {
         .expect(204);
 
       expect(
-        await prisma.auditDeletedUser.findUnique({ where: { id: user.id } }),
+        await models().AuditDeletedUser.where({ id: user.id }).first(),
       ).toMatchObject({ name: user.name });
       expect(
-        await prisma.auditLog.findFirst({
-          where: { entityType: 'eventManager', entityId: manager.id },
-        }),
+        await models()
+          .AuditLog.where({ entityType: 'eventManager', entityId: manager.id })
+          .first(),
       ).toMatchObject({
         action: 'deleted',
         eventId: event.id,
@@ -426,15 +420,15 @@ describe('/api/v1/profile', () => {
         const event = await EventFactory.create();
         const user = await UserFactory.create();
         await EventManagerFactory.create({
-          event: { connect: { id: event.id } },
-          user: { connect: { id: user.id } },
+          eventId: event.id,
+          userId: user.id,
           role: 'DIRECTOR',
         });
         if (other) {
           const otherUser = await UserFactory.create();
           await EventManagerFactory.create({
-            event: { connect: { id: event.id } },
-            user: { connect: { id: otherUser.id } },
+            eventId: event.id,
+            userId: otherUser.id,
             role: 'DIRECTOR',
             expiresAt: other.expiresAt,
           });
@@ -446,16 +440,17 @@ describe('/api/v1/profile', () => {
           .send()
           .expect(expectedStatus);
 
-        expect(
-          await prisma.user.findUnique({ where: { id: user.id } }),
-        ).toEqual(expectedStatus === 409 ? expect.anything() : null);
+        expect(await models().User.where({ id: user.id }).first()).toEqual(
+          expectedStatus === 409 ? expect.anything() : null,
+        );
       },
     );
 
     it('responds with `409` for the only owner of a newsletter', async () => {
       const user = await UserFactory.create();
       await NewsletterFactory.create({
-        managers: { create: { userId: user.id, role: 'OWNER' } },
+        managers: (managers) =>
+          managers.create({ userId: user.id, role: 'OWNER' }),
       });
 
       await request()
@@ -474,30 +469,26 @@ describe('/api/v1/profile', () => {
       async ({ other, expectedStatus }) => {
         const user = await UserFactory.create();
         const organization = await OrganizationFactory.create({
-          members: { create: { userId: user.id, role: 'ADMIN' } },
+          members: (members) =>
+            members.create({ userId: user.id, role: 'ADMIN' }),
         });
         if (other === 'user') {
           const otherUser = await UserFactory.create();
-          await prisma.organizationMember.create({
-            data: {
-              organizationId: organization.id,
-              userId: otherUser.id,
-              role: 'ADMIN',
-            },
+          await models().OrganizationMember.create({
+            organizationId: organization.id,
+            userId: otherUser.id,
+            role: 'ADMIN',
           });
         }
         if (other === 'invitation') {
-          await prisma.organizationMember.create({
-            data: {
-              organization: { connect: { id: organization.id } },
-              role: 'ADMIN',
-              invitation: {
-                create: {
-                  organizationId: organization.id,
-                  email: 'invited@example.com',
-                },
-              },
-            },
+          await models().OrganizationMember.create({
+            organizationId: organization.id,
+            role: 'ADMIN',
+            invitation: (invitation) =>
+              invitation.create({
+                organizationId: organization.id,
+                email: 'invited@example.com',
+              }),
           });
         }
 
@@ -519,23 +510,25 @@ describe('/api/v1/profile', () => {
       const user = await UserFactory.create();
       const soleEvent = await EventFactory.create();
       await EventManagerFactory.create({
-        event: { connect: { id: soleEvent.id } },
-        user: { connect: { id: user.id } },
+        eventId: soleEvent.id,
+        userId: user.id,
         role: 'DIRECTOR',
       });
       const sharedEvent = await EventFactory.create();
       for (const director of [user, await UserFactory.create()]) {
         await EventManagerFactory.create({
-          event: { connect: { id: sharedEvent.id } },
-          user: { connect: { id: director.id } },
+          eventId: sharedEvent.id,
+          userId: director.id,
           role: 'DIRECTOR',
         });
       }
       const newsletter = await NewsletterFactory.create({
-        managers: { create: { userId: user.id, role: 'OWNER' } },
+        managers: (managers) =>
+          managers.create({ userId: user.id, role: 'OWNER' }),
       });
       const organization = await OrganizationFactory.create({
-        members: { create: { userId: user.id, role: 'ADMIN' } },
+        members: (members) =>
+          members.create({ userId: user.id, role: 'ADMIN' }),
       });
 
       const { body } = await request()

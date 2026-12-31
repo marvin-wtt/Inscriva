@@ -1,7 +1,8 @@
+import type { CreateInput } from '../factories/overrides';
 import path from 'node:path';
 import fse from 'fs-extra';
 import { faker } from '@faker-js/faker/locale/en';
-import type { Event, Prisma } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 import { appPath } from '#utils/paths';
 import { FileFactory } from '../factories';
 import { eventLocales } from './locales';
@@ -178,7 +179,7 @@ export class EventFileSeeder {
     data: { field?: string; locale?: string; accessLevel: string },
   ): Promise<void> {
     await writeDocument(document, `seed_${this.event.id}_${key}.pdf`, {
-      event: { connect: { id: this.event.id } },
+      eventId: this.event.id,
       ...data,
     });
   }
@@ -226,7 +227,7 @@ export async function seedReceiptFile(
       lines: [`Receipt #${String(receiptNumber)}`, '', description],
     },
     `seed_${eventId}_receipt_${String(receiptNumber)}.pdf`,
-    { accessLevel: 'private', expense: { connect: { id: expenseId } } },
+    { accessLevel: 'private', expenseId },
   );
 }
 
@@ -236,7 +237,7 @@ async function writeDocument(
   // reseeding then overwrites its own PDFs instead of leaving the previous
   // run's copies behind in the storage directory.
   name: string,
-  data: Partial<Prisma.FileCreateInput>,
+  data: Partial<CreateInput<'File'>>,
 ) {
   const content = createPdf(document.lines);
 

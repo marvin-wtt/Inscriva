@@ -4,7 +4,7 @@ import {
   NewsletterMessageFactory,
   NewsletterSubscriberFactory,
 } from '../factories';
-import type { Prisma } from '#generated/prisma/client.js';
+
 import { NEWSLETTER_IDS, ORGANIZATION_IDS, USER_IDS } from './ids';
 import { seedDate } from './timeline';
 
@@ -103,32 +103,26 @@ class NewsletterSeeder extends BaseSeeder {
     subscribers: number;
     messages: number;
   }): Promise<void> {
-    const managers: Prisma.NewsletterManagerCreateWithoutNewsletterInput[] =
-      options.managers.map(({ userId, role }) => ({
-        user: { connect: { id: userId } },
-        role,
-      }));
-
     const newsletter = await NewsletterFactory.create({
       id: options.id,
       name: options.name,
       description: options.description,
-      organization: { connect: { id: options.organizationId } },
-      managers: { create: managers },
+      organizationId: options.organizationId,
+      managers: (relation) => relation.create(options.managers),
     });
 
     for (let i = 0; i < options.subscribers; i++) {
       // Every tenth one was added recently and hasn't confirmed yet.
       if (i % 10 === 9) {
         await NewsletterSubscriberFactory.pending({
-          newsletter: { connect: { id: newsletter.id } },
+          newsletterId: newsletter.id,
           subscribedAt: seedDate(-(i % 7)),
         });
         continue;
       }
 
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         subscribedAt: seedDate(-subscribedDaysAgo(i)),
       });
     }
@@ -136,10 +130,10 @@ class NewsletterSeeder extends BaseSeeder {
     const sender = options.managers[0]?.userId;
     for (let i = 0; i < options.messages; i++) {
       await NewsletterMessageFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         recipientCount: options.subscribers,
         sentAt: seedDate(-(i + 1) * 14, '09:00'),
-        ...(sender ? { sentBy: { connect: { id: sender } } } : {}),
+        ...(sender ? { sentByUserId: sender } : {}),
       });
     }
   }

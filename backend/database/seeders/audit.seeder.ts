@@ -1,5 +1,6 @@
+import { models } from '#core/database/orm.client';
 import { BaseSeeder } from './BaseSeeder';
-import type { PrismaClient } from '#generated/prisma/client.js';
+
 import { faker } from '@faker-js/faker/locale/en';
 import moment from 'moment';
 import { USER_IDS } from './ids';
@@ -24,66 +25,56 @@ class AuditSeeder extends BaseSeeder {
     return 'audit';
   }
 
-  async run(prisma: PrismaClient): Promise<void> {
-    const events = await prisma.event.findMany({
-      select: { id: true, createdAt: true },
-    });
+  async run(): Promise<void> {
+    const events = await models().Event.select('id', 'createdAt').all();
     const eventCreatedAt = new Map(
       events.map((event) => [event.id, event.createdAt ?? new Date()]),
     );
 
     for (const event of events) {
-      await prisma.auditLog.create({
-        data: {
-          action: 'created',
-          entityType: 'event',
-          entityId: event.id,
-          eventId: event.id,
-          actorId: MANAGER_USER_ID,
-          createdAt: eventCreatedAt.get(event.id),
-        },
+      await models().AuditLog.create({
+        action: 'created',
+        entityType: 'event',
+        entityId: event.id,
+        eventId: event.id,
+        actorId: MANAGER_USER_ID,
+        createdAt: eventCreatedAt.get(event.id),
       });
     }
 
-    const managers = await prisma.eventManager.findMany({
-      include: { invitation: true },
-    });
+    const managers = await models().EventManager.include('invitation').all();
     for (const manager of managers) {
-      await prisma.auditLog.create({
-        data: {
-          action: 'created',
-          entityType: 'eventManager',
-          entityId: manager.id,
-          eventId: manager.eventId,
-          actorId: MANAGER_USER_ID,
-          details: managerGrant(manager),
-          createdAt: eventCreatedAt.get(manager.eventId),
-        },
+      await models().AuditLog.create({
+        action: 'created',
+        entityType: 'eventManager',
+        entityId: manager.id,
+        eventId: manager.eventId,
+        actorId: MANAGER_USER_ID,
+        details: managerGrant(manager),
+        createdAt: eventCreatedAt.get(manager.eventId),
       });
     }
 
-    const registrations = await prisma.registration.findMany({
-      select: { id: true, eventId: true, status: true, createdAt: true },
-      orderBy: { createdAt: 'asc' },
-    });
+    const registrations = await models()
+      .Registration.select('id', 'eventId', 'status', 'createdAt')
+      .orderBy((row) => row.createdAt.asc())
+      .all();
 
     for (const [index, registration] of registrations.entries()) {
       // The first dozen get edits; a decided one started out pending.
       const edited = index < 12;
       const decided = edited && registration.status !== 'PENDING';
 
-      await prisma.auditLog.create({
-        data: {
-          action: 'created',
-          entityType: 'registration',
-          entityId: registration.id,
-          eventId: registration.eventId,
-          actorId: null,
-          details: registrationIdentity(
-            decided ? { status: 'PENDING' } : registration,
-          ),
-          createdAt: registration.createdAt,
-        },
+      await models().AuditLog.create({
+        action: 'created',
+        entityType: 'registration',
+        entityId: registration.id,
+        eventId: registration.eventId,
+        actorId: null,
+        details: registrationIdentity(
+          decided ? { status: 'PENDING' } : registration,
+        ),
+        createdAt: registration.createdAt,
       });
 
       if (!edited) {
@@ -100,44 +91,40 @@ class AuditSeeder extends BaseSeeder {
         )
         .toDate();
 
-      await prisma.auditLog.create({
-        data: {
+      await models().AuditLog.create({
+        action: 'updated',
+        entityType: 'registration',
+        entityId: registration.id,
+        eventId: registration.eventId,
+        actorId: MANAGER_USER_ID,
+        details: {
+          changedFields: faker.helpers
+            .arrayElements(DATA_FIELDS, { min: 1, max: 2 })
+            .sort(),
+        },
+        createdAt: editedAt,
+      });
+
+      if (decided) {
+        await models().AuditLog.create({
           action: 'updated',
           entityType: 'registration',
           entityId: registration.id,
           eventId: registration.eventId,
           actorId: MANAGER_USER_ID,
           details: {
-            changedFields: faker.helpers
-              .arrayElements(DATA_FIELDS, { min: 1, max: 2 })
-              .sort(),
+            changedFields: ['status'],
+            values: { status: registration.status },
           },
-          createdAt: editedAt,
-        },
-      });
-
-      if (decided) {
-        await prisma.auditLog.create({
-          data: {
-            action: 'updated',
-            entityType: 'registration',
-            entityId: registration.id,
-            eventId: registration.eventId,
-            actorId: MANAGER_USER_ID,
-            details: {
-              changedFields: ['status'],
-              values: { status: registration.status },
-            },
-            createdAt: moment
-              .min(
-                moment(editedAt).add(
-                  faker.number.int({ min: 1, max: 3 }),
-                  'days',
-                ),
-                moment(),
-              )
-              .toDate(),
-          },
+          createdAt: moment
+            .min(
+              moment(editedAt).add(
+                faker.number.int({ min: 1, max: 3 }),
+                'days',
+              ),
+              moment(),
+            )
+            .toDate(),
         });
       }
     }

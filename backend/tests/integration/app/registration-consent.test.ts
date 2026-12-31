@@ -8,7 +8,7 @@ import {
 import { createForm } from './utils/form.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { eventListed } from './fixtures/registration.fixtures.js';
 import { proofWordings } from '@inscriva/common/domain/registration';
 import { type ProofRecords } from '@inscriva/common/entities';
@@ -50,7 +50,7 @@ const eventWith = async (
     createdAt: new Date(),
     ...data,
     form: createForm(elements),
-    organization: { connect: { id: organization.id } },
+    organizationId: organization.id,
   });
 };
 
@@ -88,8 +88,10 @@ describe('registration consent', () => {
     it('should refuse managers too: entering the data does not cover it', async () => {
       const event = await eventWith([firstName, allergies]);
       const user = await UserFactory.create();
-      await prisma.eventManager.create({
-        data: { eventId: event.id, userId: user.id, role: 'DIRECTOR' },
+      await models().EventManager.create({
+        eventId: event.id,
+        userId: user.id,
+        role: 'DIRECTOR',
       });
 
       await register(event.id, { data: { first_name: 'Jane' } })
@@ -126,9 +128,9 @@ describe('registration consent', () => {
       };
       expect(body.data.proofRecords).toStrictEqual(expected);
 
-      const stored = await prisma.registration.findUniqueOrThrow({
-        where: { id: body.data.id },
-      });
+      const stored = await models()
+        .Registration.where({ id: body.data.id })
+        .firstOrThrow();
       expect(stored.proofRecords).toStrictEqual(expected);
     });
 
@@ -234,8 +236,10 @@ describe('registration consent', () => {
       }).expect(201);
 
       const user = await UserFactory.create();
-      await prisma.eventManager.create({
-        data: { eventId: event.id, userId: user.id, role: 'DIRECTOR' },
+      await models().EventManager.create({
+        eventId: event.id,
+        userId: user.id,
+        role: 'DIRECTOR',
       });
 
       await request()
@@ -252,8 +256,10 @@ describe('registration consent', () => {
       }).expect(201);
 
       const user = await UserFactory.create();
-      await prisma.eventManager.create({
-        data: { eventId: event.id, userId: user.id, role: 'DIRECTOR' },
+      await models().EventManager.create({
+        eventId: event.id,
+        userId: user.id,
+        role: 'DIRECTOR',
       });
 
       const response = await request()

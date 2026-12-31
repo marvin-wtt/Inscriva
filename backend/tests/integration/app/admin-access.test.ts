@@ -10,7 +10,8 @@ import {
 } from '../../../database/factories/index.js';
 import { expectEmailTo, mailer } from '../utils/mail.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { generateAccessToken } from './utils/token.js';
 
 const createAdmin = async () => {
@@ -52,8 +53,8 @@ describe('administrator access', () => {
       const event = await EventFactory.create();
       const { user, accessToken } = await createAdmin();
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { connect: { id: user.id } },
+        eventId: event.id,
+        userId: user.id,
         role: 'VIEWER',
       });
 
@@ -108,7 +109,7 @@ describe('administrator access', () => {
     it("does not open an organization's events with a grant for the organization", async () => {
       const organization = await OrganizationFactory.create();
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
       const { user, accessToken } = await createAdmin();
       await AdminAccessGrantFactory.create({
@@ -229,9 +230,12 @@ describe('administrator access', () => {
         endedAt: null,
       });
 
-      const entry = await prisma.auditLog.findFirstOrThrow({
-        where: { entityType: 'adminAccessGrant', entityId: body.data.id },
-      });
+      const entry = await models()
+        .AuditLog.where({
+          entityType: 'adminAccessGrant',
+          entityId: body.data.id,
+        })
+        .firstOrThrow();
       expect(entry).toMatchObject({
         action: 'granted',
         eventId: event.id,
@@ -268,8 +272,8 @@ describe('administrator access', () => {
           expiresAt: Date | null = null,
         ) =>
           EventManagerFactory.create({
-            event: { connect: { id: event.id } },
-            user: { connect: { id: userId } },
+            eventId: event.id,
+            userId,
             role,
             expiresAt,
           });
@@ -295,12 +299,10 @@ describe('administrator access', () => {
         const { accessToken } = await createAdmin();
         const owner = await UserFactory.create();
         const editor = await UserFactory.create();
-        await prisma.newsletterManager.createMany({
-          data: [
-            { newsletterId: newsletter.id, userId: owner.id, role: 'OWNER' },
-            { newsletterId: newsletter.id, userId: editor.id, role: 'EDITOR' },
-          ],
-        });
+        await models().NewsletterManager.createAndCount([
+          { newsletterId: newsletter.id, userId: owner.id, role: 'OWNER' },
+          { newsletterId: newsletter.id, userId: editor.id, role: 'EDITOR' },
+        ]);
 
         await grantAccess(accessToken, 'newsletter', newsletter.id);
 
@@ -317,8 +319,8 @@ describe('administrator access', () => {
           [member, 'MEMBER'],
         ] as const) {
           await OrganizationMemberFactory.create({
-            organization: { connect: { id: organization.id } },
-            user: { connect: { id: user.id } },
+            organizationId: organization.id,
+            userId: user.id,
             role,
           });
         }
@@ -331,7 +333,7 @@ describe('administrator access', () => {
 
     it('refuses a missing subject', async () => {
       const newsletter = await NewsletterFactory.create();
-      await prisma.newsletter.delete({ where: { id: newsletter.id } });
+      await models().Newsletter.where({ id: newsletter.id }).deleteFirst();
       const { accessToken } = await createAdmin();
 
       await request()
@@ -401,9 +403,9 @@ describe('administrator access', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
       expect(
-        await prisma.auditLog.count({
-          where: { entityId: grant.id, action: 'ended' },
-        }),
+        await countRows(
+          models().AuditLog.where({ entityId: grant.id, action: 'ended' }),
+        ),
       ).toBe(1);
     });
 
@@ -450,9 +452,9 @@ describe('administrator access', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(200);
         expect(body.data.adminAccess).toEqual([]);
-        const ended = await prisma.adminAccessGrant.findUnique({
-          where: { id: grant.id },
-        });
+        const ended = await models()
+          .AdminAccessGrant.where({ id: grant.id })
+          .first();
         expect(ended?.endedAt).not.toBeNull();
       },
     );

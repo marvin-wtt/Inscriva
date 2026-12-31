@@ -1,3 +1,4 @@
+import { models } from '#core/database/orm.client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -51,9 +52,11 @@ const createEvent = async (
     name: { default: 'Sommerlager' },
     organizer: 'Beispiel e.V.',
     location: { default: 'Berlin' },
-    organization: {
-      create: OrganizationFactory.build({ verificationStatus }),
-    },
+    organizationId: (
+      await models().Organization.create(
+        OrganizationFactory.build({ verificationStatus }),
+      )
+    ).id,
     ...data,
   });
 
@@ -171,8 +174,8 @@ describe('GET /events/:eventId (link preview)', () => {
 
       const manager = await UserFactory.create();
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { connect: { id: manager.id } },
+        eventId: event.id,
+        userId: manager.id,
         role: 'DIRECTOR',
       });
       const administrator = await UserFactory.create({ role: 'ADMIN' });

@@ -1,20 +1,18 @@
-import { Prisma } from '#generated/prisma/client.js';
-import prisma from '../client.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput, Overrides } from './overrides';
 import { faker } from '@faker-js/faker/locale/en';
 
 export const InvitationFactory = {
   build: (
-    data: Partial<Prisma.EventInvitationCreateInput> = {},
-  ): Prisma.EventInvitationCreateInput => {
+    data: Overrides<'EventInvitation'> = {},
+  ): CreateInput<'EventInvitation'> => {
     return {
       email: faker.internet.exampleEmail().toLowerCase(),
       ...data,
     };
   },
 
-  create: async (data: Partial<Prisma.EventInvitationCreateInput> = {}) => {
-    return prisma.eventInvitation.create({
-      data: InvitationFactory.build(data),
-    });
+  create: async (data: Overrides<'EventInvitation'> = {}) => {
+    return models().EventInvitation.create(InvitationFactory.build(data));
   },
 };

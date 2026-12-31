@@ -1,3 +1,4 @@
+import { models } from '#core/database/orm.client';
 import { describe, expect, it } from 'vitest';
 import {
   EventFactory,
@@ -8,7 +9,7 @@ import {
 } from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
 import { SETTING_KEYS } from '@inscriva/common/settings';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 
 describe('/api/v1/events/:eventId/program-public', () => {
   const createEventWithDates = async (startAt: Date, endAt: Date) =>
@@ -16,9 +17,11 @@ describe('/api/v1/events/:eventId/program-public', () => {
       startAt,
       endAt,
       timezone: 'UTC',
-      organization: {
-        create: OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
-      },
+      organizationId: (
+        await models().Organization.create(
+          OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
+        )
+      ).id,
     });
 
   const createEvent = async (
@@ -28,9 +31,11 @@ describe('/api/v1/events/:eventId/program-public', () => {
       startAt: new Date('2026-01-01T00:00:00Z'),
       endAt: new Date('2026-01-10T00:00:00Z'),
       timezone: 'UTC',
-      organization: {
-        create: OrganizationFactory.build({ verificationStatus }),
-      },
+      organizationId: (
+        await models().Organization.create(
+          OrganizationFactory.build({ verificationStatus }),
+        )
+      ).id,
     });
 
   const enablePublicProgram = async (
@@ -38,7 +43,7 @@ describe('/api/v1/events/:eventId/program-public', () => {
     data: Partial<{ enabled: boolean; allowPastDates: boolean }> = {},
   ) =>
     EventSettingFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       key: SETTING_KEYS.PROGRAM_PUBLIC,
       data: {
         enabled: true,
@@ -100,33 +105,33 @@ describe('/api/v1/events/:eventId/program-public', () => {
       const event = await createEvent();
       await enablePublicProgram(event);
       await ProgramPublishedDayFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-05',
         plan: 'a',
       });
 
       const matchingPlan = await ProgramItemFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-05',
         plan: 'a',
       });
       const bothPlan = await ProgramItemFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-05',
         plan: 'both',
       });
       await ProgramItemFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-05',
         plan: 'b', // wrong plan for this day
       });
       await ProgramItemFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-06', // a different, unpublished day
         plan: 'a',
       });
       await ProgramItemFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: null, // backlog — never publicly visible
         plan: 'a',
       });
@@ -148,7 +153,7 @@ describe('/api/v1/events/:eventId/program-public', () => {
       const event = await createEvent();
       await enablePublicProgram(event);
       const onDay = {
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-05',
       };
       await ProgramPublishedDayFactory.create({ ...onDay, plan: 'both' });
@@ -172,12 +177,12 @@ describe('/api/v1/events/:eventId/program-public', () => {
       const event = await createEvent();
       await enablePublicProgram(event);
       await ProgramPublishedDayFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-05',
         plan: 'both',
       });
       await ProgramItemFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-05',
         description: { default: 'Bring a towel' },
         notes: { default: 'Booking code 1234' },
@@ -198,7 +203,7 @@ describe('/api/v1/events/:eventId/program-public', () => {
       const event = await createEvent();
       await enablePublicProgram(event);
       await ProgramPublishedDayFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-09',
         plan: 'both',
       });

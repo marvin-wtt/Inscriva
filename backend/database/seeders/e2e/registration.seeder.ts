@@ -9,7 +9,7 @@ export async function seedE2eRegistrations(): Promise<void> {
     phoneNumbers: ['+49 151 23456789'],
     status: 'ACCEPTED',
     country: 'de',
-    event: { connect: { id: '01JHP0CXJFR4MQS8SF1HQJCY38' } },
+    eventId: '01JHP0CXJFR4MQS8SF1HQJCY38',
   });
 
   // For moving a registration to the other group.
@@ -31,7 +31,7 @@ export async function seedE2eRegistrations(): Promise<void> {
         country: 'de',
       },
     },
-    event: { connect: { id: E2E_GROUP_EVENT_ID } },
+    eventId: E2E_GROUP_EVENT_ID,
   });
 
   // Two emergency contacts, each name to be read next to its number.
@@ -49,6 +49,6 @@ export async function seedE2eRegistrations(): Promise<void> {
         { description: 'Father', phone_number: '+49 170 2222222' },
       ],
     },
-    event: { connect: { id: E2E_CONTACTS_EVENT_ID } },
+    eventId: E2E_CONTACTS_EVENT_ID,
   });
 }

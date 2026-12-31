@@ -14,7 +14,8 @@ export async function seedE2eNewsletters(): Promise<void> {
     description: 'What happens next summer',
     replyTo: null,
     publicSignup: false,
-    organization: { connect: { id: E2E_ORGANIZATION_ID } },
-    managers: { create: { userId: JOHN_DOE_ID, role: 'OWNER' } },
+    organizationId: E2E_ORGANIZATION_ID,
+    managers: (managers) =>
+      managers.create({ userId: JOHN_DOE_ID, role: 'OWNER' }),
   });
 }

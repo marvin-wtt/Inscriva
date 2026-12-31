@@ -5,7 +5,7 @@ description: Change the Prisma schema safely — planning a migration, backfilli
 
 # Prisma schema changes
 
-Migrations are Prisma 8's. Each is a folder in `backend/database/migrations/app/`:
+Each migration is a folder in `backend/database/migrations/app/`:
 `migration.ts` is the source, `ops.json` the SQL it generates and the only part a
 deploy runs. `snapshots/` holds the schema each migration ends at. Commit all of it.
 
@@ -16,18 +16,15 @@ deploy runs. `snapshots/` holds the schema each migration ends at. Commit all of
    `database/migrations/` for this reason.
 2. **Never edit `ops.json`, `migration.json` or `snapshots/`.** Hashes cover them.
    Edit `migration.ts`, then run it to write them again.
-3. **The schema stands twice** until Prisma 7 is gone: change `contract.prisma` and
-   `schema.prisma` together. CI compares both with the migrations.
-4. Primary keys are ULID strings (26 chars), never integers. Multilingual fields
+3. Primary keys are ULID strings (26 chars), never integers. Multilingual fields
    are JSON columns.
 
 ## Normal change
 
-From `backend/`, after editing both schema files:
+From `backend/`, after editing `database/contract.prisma`:
 
 ```bash
 npx prisma contract emit
-npx prisma7 generate
 npx prisma migration plan --name <descriptive_name> --from <latest folder in migrations/app>
 npm run db:migrate
 ```
