@@ -14,8 +14,6 @@ services:
     command: npm run migrate
     environment:
       DATABASE_URL: ${DATABASE_URL}
-      # Encrypts the stored TOTP seeds (data migration)
-      TOTP_RECOVERY_CODE_SECRET: ${TOTP_RECOVERY_CODE_SECRET:?}
     init: true
     restart: 'no'
 

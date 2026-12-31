@@ -91,7 +91,7 @@ monorepo with four packages:
    npm run build
    ```
 
-5. **Set up the database:** apply the schema and data migrations, then load
+5. **Set up the database:** apply the migrations, then load
    the development seed. Its accounts, including a system administrator, are
    listed in the [seed README](./backend/database/seeders/README.md).
 
