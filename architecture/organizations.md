@@ -20,8 +20,8 @@ ownership and accountability relationship, deliberately _not_ a grant of access 
 - **Restrict, never cascade.** `Event.organizationId` and `Newsletter.organizationId` use
   `onDelete: Restrict`. Deleting an organization must never silently take registrations with it; the endpoint returns
   `409` and the administrator moves or deletes the events and newsletters first.
-- **The legacy organization is conditional.** The migration creates it only when the database already contains events or
-  newsletters. Fresh installs get none, and no application code may assume it exists.
+- **The legacy organization is conditional.** The old MySQL migration created it only when the database already had events or
+  newsletters. New installs have none, and no application code may assume it exists.
 - **No server-side default organization.** `organizationId` is required on
   `POST /events` and `POST /newsletters`. A silent fallback would let a frontend bug quietly produce events owned by
   "Legacy" instead of failing loudly.
@@ -222,24 +222,18 @@ unbounded.
 Do **not** add event permissions to `ORGANIZATION_EVENT_PERMISSIONS` as part of this — that constant is a privacy boundary
 and has a test asserting its exact contents.
 
-## Migration
+## Legacy organization
 
-`20260813140000_add_organizations` is **hand-edited on purpose**, and is the one sanctioned exception to "never edit
-migration SQL".
+Organizations arrived in a MySQL migration that is gone since the move to PostgreSQL. What it left behind comes over
+with `db:import-mysql`.
 
-The data-migration runner (`prisma/data-migrations/runner.ts`) executes only after
-`prisma migrate deploy` has applied _all_ pending schema migrations, so a co-located
-`migration.ts` can never satisfy a `NOT NULL` constraint added in the same release. Each column is therefore added
-nullable, backfilled, and only then tightened, all in
-`migration.sql`.
-
-The legacy organization (`00000000000000000000000000` — valid Crockford base32; `L`, `I`,
-`O` and `U` are not) is created only when the database already has events or newsletters, and is deliberately
+It gave events and newsletters that existed before organizations to the legacy organization
+(`00000000000000000000000000` — valid Crockford base32; `L`, `I`, `O` and `U` are not). It is deliberately
 **member-less**: system administrators already bypass every guard, and adding the existing user base as members would
 hand them organization-derived permissions over each other's events.
 
-`db:reset` uses `prisma db push` and the integration suite truncates every table, so neither ever runs the migration —
-organizations must also come from the factories and seeders, or the foreign keys have nothing to point at.
+No migration creates it on a new database. There, and in the tests, organizations must come from the factories and
+seeders, or the foreign keys have nothing to point at.
 
 ## Known gaps (accepted)
 
