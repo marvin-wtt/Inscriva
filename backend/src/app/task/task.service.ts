@@ -1,4 +1,5 @@
 import type { Task } from '#core/database/models';
+import { sortable } from '#core/database/expressions';
 import { found } from '#core/database/found';
 import { models } from '#core/database/orm.client';
 import { EventManagerService } from '#app/eventManager/event-manager.service';
@@ -42,9 +43,7 @@ export class TaskService {
     return tasks()
       .where({ eventId })
       .orderBy([
-        // Prisma can't sort by a boolean.
-        (task, { fns }) =>
-          fns.raw`${task.completed}::int`.returns('pg/int4@1').asc(),
+        (task, { fns }) => sortable(fns.raw, task.completed).asc(),
         (task) => task.dueDate.asc({ nulls: 'first' }),
       ])
       .all();

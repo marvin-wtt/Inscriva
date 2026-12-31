@@ -925,12 +925,12 @@ export class PaymentRequestService {
         id: request.id,
         reminderCount: request.reminderCount,
       })
-      .updateAndCount((row, { fns }) => ({
-        reminderCount: fns.raw`${row.reminderCount} + 1`.returns('pg/int2@1'),
+      .updateAndCount({
+        reminderCount: request.reminderCount + 1,
         remindedAt: now,
         // The mail names what is due by now.
         ...(request.amount === null ? { askedTotal: amountDue } : {}),
-      }));
+      });
     if (count === 0) {
       return null;
     }

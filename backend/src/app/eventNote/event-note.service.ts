@@ -2,6 +2,7 @@ import type {
   EventNoteCreateData,
   EventNoteUpdateData,
 } from '@inscriva/common/entities';
+import { sortable } from '#core/database/expressions';
 import { found } from '#core/database/found';
 import { models } from '#core/database/orm.client';
 import { injectable } from 'inversify';
@@ -18,9 +19,7 @@ export class EventNoteService {
     return notes()
       .where({ eventId })
       .orderBy([
-        // Prisma can't sort by a boolean.
-        (note, { fns }) =>
-          fns.raw`${note.pinned}::int`.returns('pg/int4@1').desc(),
+        (note, { fns }) => sortable(fns.raw, note.pinned).desc(),
         (note) => note.createdAt.asc(),
       ])
       .all();

@@ -14,7 +14,8 @@ import type { InternalFieldSeed } from '#app/internalField/internal-field.servic
 import type { FinanceCategorySeed } from '#app/financeCategory/finance-category.service';
 import { ulid } from '#utils/ulid';
 import { found } from '#core/database/found';
-import { isPast, sortable } from '#core/database/cursor';
+import { isPast } from '#core/database/cursor';
+import { sortable } from '#core/database/expressions';
 import { containing } from '#core/database/like';
 import {
   type Condition,

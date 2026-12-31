@@ -1,5 +1,6 @@
 import { optionalFilters } from '@prisma/orm-postgres/orm-client';
-import { isPast, orEarliest, sortable } from '#core/database/cursor';
+import { isPast } from '#core/database/cursor';
+import { orEarliest, sortable } from '#core/database/expressions';
 import { found } from '#core/database/found';
 import { containing } from '#core/database/like';
 import { models, ormTransaction } from '#core/database/orm.client';

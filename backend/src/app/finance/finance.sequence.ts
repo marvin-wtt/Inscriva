@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { increment } from '#core/database/expressions';
 import { found } from '#core/database/found';
 import { models } from '#core/database/orm.client';
 import {
@@ -21,7 +22,7 @@ export async function nextFinanceNumber(
     await models()
       .EventFinance.where({ eventId })
       .updateFirst((row, { fns }) => {
-        const next = fns.raw`${row[counter]} + 1`.returns('pg/int4@1');
+        const next = increment(fns.raw, row[counter]);
         const data: Partial<Record<Counter, typeof next>> = { [counter]: next };
         return data;
       }),
@@ -45,9 +46,7 @@ export async function nextPaymentReference(eventId: string): Promise<string> {
     await models()
       .EventFinance.where({ eventId })
       .updateFirst((row, { fns }) => ({
-        lastReferenceNumber: fns.raw`${row.lastReferenceNumber} + 1`.returns(
-          'pg/int4@1',
-        ),
+        lastReferenceNumber: increment(fns.raw, row.lastReferenceNumber),
       })),
   );
 

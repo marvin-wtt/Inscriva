@@ -5,6 +5,7 @@ import { decryptTotpSecret, encryptTotpSecret } from './totp.secret.js';
 import { type AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
+import { increment } from '#core/database/expressions';
 import { found } from '#core/database/found';
 import { models } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
@@ -199,7 +200,7 @@ export class TotpService {
     const account = models().UserTwoFactor.where({ userId: twoFactor.userId });
     const updated = found(
       await account.updateFirst((row, { fns }) => ({
-        failedAttempts: fns.raw`${row.failedAttempts} + 1`.returns('pg/int4@1'),
+        failedAttempts: increment(fns.raw, row.failedAttempts),
       })),
     );
 
