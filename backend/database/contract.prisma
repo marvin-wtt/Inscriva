@@ -462,7 +462,6 @@ namespace public {
     /// in architecture/finances.md.
     lockedAt             DateTime(storage: timestamp)?       @map("locked_at")
     incomes              Income[]
-    payments             Payment[]
     payouts              Payout[]
     transfers            FundTransfer[]
     event                Event                               @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
@@ -1172,9 +1171,6 @@ namespace public {
     updatedAt       DateTime(storage: timestamp)?          @onCreate(now()) @onUpdate(now()) @map("updated_at")
     refunds         PaymentRefund[]
     event           Event                                  @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-    // InnoDB cascades in constraint-name order: through `event_finances`, the
-    // payments go before `finance_funds`, whose key would otherwise refuse.
-    finance         EventFinance                           @relation(fields: [eventId], references: [eventId], onDelete: Cascade, onUpdate: Cascade, map: "payments_event_id_finance_fkey")
     registration    Registration?                          @relation(fields: [registrationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
     fund            FinanceFund                            @relation(fields: [fundId], references: [id], onDelete: Restrict, onUpdate: Cascade)
     createdBy       User?                                  @relation(fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
