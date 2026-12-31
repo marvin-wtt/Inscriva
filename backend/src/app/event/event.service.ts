@@ -471,15 +471,6 @@ export class EventService {
           .forUpdate()
           .first();
 
-        // Funds go with the event, but refuse to while records name them; the
-        // cascades run in no order to rely on, so those records go first.
-        const where = { eventId: id };
-        await models().FinanceFeeFund.where(where).deleteAndCount();
-        await models().FundTransfer.where(where).deleteAndCount();
-        await models().Payment.where(where).deleteAndCount();
-        await models().Payout.where(where).deleteAndCount();
-        await models().Income.where(where).deleteAndCount();
-        await models().Expense.where(where).deleteAndCount();
         // The FK nulls `eventId` on the event's audit rows; retention purges them later.
         found(await models().Event.where({ id }).deleteFirst());
         await endAdminAccessTo('event', id);

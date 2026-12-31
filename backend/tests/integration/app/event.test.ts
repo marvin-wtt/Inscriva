@@ -2269,31 +2269,82 @@ describe('/api/v1/events', () => {
       },
     );
 
-    it('deletes an event whose funds hold fee payments', async () => {
+    // Every record refuses the deletion of its fund; the event's cascade has to
+    // take both.
+    it('should delete the event with all its finance records', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
-      const registration = await RegistrationFactory.create({
-        eventId: event.id,
+      const eventId = event.id;
+      const registration = await RegistrationFactory.create({ eventId });
+      const fund = await models().FinanceFund.where({ eventId }).firstOrThrow();
+      const otherFund = await models().FinanceFund.create({
+        eventId,
+        name: { default: 'Cash box' },
+        kind: 'CASH',
       });
-      const fund = await models()
-        .FinanceFund.where({ eventId: event.id })
-        .firstOrThrow();
-      await models().Payment.create({
-        eventId: event.id,
+      const fundId = fund.id;
+
+      await models().FinanceFeeFund.create({ eventId, group: 'de', fundId });
+      await models().Expense.create({
+        eventId,
+        receiptNumber: 1,
+        amount: 1000,
+        description: 'Groceries',
+        fundId,
+      });
+      await models().Income.create({
+        eventId,
+        number: 1,
+        amount: 1000,
+        description: 'Grant',
+        fundId,
+      });
+      await models().Payout.create({
+        eventId,
+        number: 1,
+        recipientName: 'Jhon',
+        direction: 'OUT',
+        amount: 1000,
+        fundId,
+        statement: {},
+      });
+      await models().FundTransfer.create({
+        eventId,
+        number: 1,
+        fromFundId: fundId,
+        toFundId: otherFund.id,
+        amount: 1000,
+        locale: 'en',
+      });
+      const payment = await models().Payment.create({
+        eventId,
         registrationId: registration.id,
         registrationRef: registration.id,
         amount: 1000,
         currency: 'EUR',
         method: 'CASH',
         paidOn: '2026-06-01',
-        fundId: fund.id,
+        fundId,
+      });
+      await models().PaymentRefund.create({
+        paymentId: payment.id,
+        amount: 500,
+        refundedOn: '2026-06-02',
       });
 
       await request()
-        .delete(`/api/v1/events/${event.id}`)
+        .delete(`/api/v1/events/${eventId}`)
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
+      expect(await countRows(models().Event)).toBe(0);
       expect(await countRows(models().FinanceFund)).toBe(0);
+      expect(await countRows(models().FinanceFeeFund)).toBe(0);
+      expect(await countRows(models().Expense)).toBe(0);
+      expect(await countRows(models().Income)).toBe(0);
+      expect(await countRows(models().Payout)).toBe(0);
+      expect(await countRows(models().FundTransfer)).toBe(0);
+      expect(await countRows(models().Payment)).toBe(0);
+      expect(await countRows(models().PaymentRefund)).toBe(0);
     });
 
     it('should respond with `403` status code when user is not event manager', async () => {
