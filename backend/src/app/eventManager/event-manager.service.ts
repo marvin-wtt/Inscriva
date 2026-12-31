@@ -12,6 +12,7 @@ import { inject, injectable } from 'inversify';
 import { OrganizationMemberService } from '#app/organizationMember/organization-member.service';
 import { AuditService } from '#app/audit/audit.service';
 import type { EventManager } from '#core/database/models';
+import { isActive } from '#app/eventManager/event-manager.access';
 import type { ManagerWithRelationships } from '#app/eventManager/event-manager.resource';
 import type { VerifiedAccount } from '#app/user/account.lifecycle';
 import {
@@ -336,10 +337,6 @@ export class EventManagerService {
 interface ManagerRecord {
   role: string;
   expiresAt: Date | null;
-}
-
-function isActive(manager: ManagerRecord): boolean {
-  return manager.expiresAt === null || manager.expiresAt > new Date();
 }
 
 /** What a manager record grants: the one place a record is resolved. */

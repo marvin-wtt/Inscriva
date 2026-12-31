@@ -13,6 +13,7 @@ import { models, ormTransaction } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
 import { findActiveAdminAccess } from '#core/permission/admin-access';
 import { AuditService } from '#app/audit/audit.service';
+import { activeManagers } from '#app/eventManager/event-manager.access';
 import { adminAccessGrantAudit } from '#app/adminAccess/admin-access.audit';
 
 const MINUTE_MS = 60 * 1000;
@@ -170,10 +171,7 @@ export class AdminAccessService {
               and(
                 manager.eventId.eq(scopeId),
                 manager.role.eq('DIRECTOR'),
-                or(
-                  manager.expiresAt.isNull(),
-                  manager.expiresAt.gt(new Date()),
-                ),
+                activeManagers(manager),
               ),
             )
           : scope === 'newsletter'

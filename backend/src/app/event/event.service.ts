@@ -28,6 +28,7 @@ import { inject, injectable } from 'inversify';
 import { FileService } from '#app/file/file.service.js';
 import { AuditService } from '#app/audit/audit.service';
 import { eventAuditPolicy } from '#app/event/event.audit';
+import { activeManagers } from '#app/eventManager/event-manager.access';
 import { freeReferenceCode } from '#app/finance/finance.sequence';
 import {
   defaultFinanceFunds,
@@ -564,10 +565,7 @@ function matchesFilter(filter: EventQueryArgs): EventFilter {
       // Events the user currently manages, ignoring expired assignments.
       conditions.push(
         event.eventManager.some((manager) =>
-          and(
-            manager.userId.eq(userId),
-            or(manager.expiresAt.isNull(), manager.expiresAt.gt(now)),
-          ),
+          and(manager.userId.eq(userId), activeManagers(manager, now)),
         ),
       );
     }

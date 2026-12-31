@@ -1,5 +1,6 @@
 import { and, or } from '@prisma/orm-postgres/orm-client';
 import { models } from '#core/database/orm.client';
+import { activeManagers } from '#app/eventManager/event-manager.access';
 import { injectable } from 'inversify';
 import logger from '#core/logger';
 import {
@@ -48,10 +49,7 @@ export class TaskReminderService {
       )
       .where((task) =>
         task.assignee.some((assignee) =>
-          and(
-            assignee.userId.isNotNull(),
-            or(assignee.expiresAt.isNull(), assignee.expiresAt.gt(now)),
-          ),
+          and(assignee.userId.isNotNull(), activeManagers(assignee, now)),
         ),
       )
       .include('event', (event) => event.select('id', 'name', 'timezone'))
