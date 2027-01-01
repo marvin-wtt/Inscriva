@@ -1,5 +1,4 @@
-import type { Event, InternalField } from '#core/database/models';
-import type { Registration } from '#core/database/models';
+import type { Event, InternalField, Registration } from '#core/database/models';
 import type {
   PaymentOption,
   RegistrationMessageContext,

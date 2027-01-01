@@ -1,5 +1,4 @@
-import type { Room, Bed } from '#core/database/models';
-import type { Registration } from '#core/database/models';
+import type { Bed, Registration, Room } from '#core/database/models';
 import type {
   ProofRecords,
   ProofWordings,

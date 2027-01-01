@@ -29,8 +29,8 @@ function slug(label: Translatable, fallback: string): string {
   return key || fallback;
 }
 
-// Taken-over keys were typed by hand, and the database, which also finds a
-// field's files by its key, tells neither case nor accents apart.
+// Keys taken over from older data were typed by hand, so one that differs only
+// in case or accents counts as the same.
 const { compare } = new Intl.Collator('en', { sensitivity: 'base' });
 const sameKey = (a: string, b: string) => compare(a, b) === 0;
 

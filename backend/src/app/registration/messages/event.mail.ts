@@ -1,5 +1,4 @@
-import type { Event } from '#core/database/models';
-import type { Registration } from '#core/database/models';
+import type { Event, Registration } from '#core/database/models';
 import logger from '#core/logger';
 import { resolve } from '#core/ioc/container';
 import { InternalFieldDefinitions } from '#app/internalField/internal-field.definitions';

@@ -1,5 +1,8 @@
-import type { Event, MessageDelivery } from '#core/database/models';
-import type { Registration } from '#core/database/models';
+import type {
+  Event,
+  MessageDelivery,
+  Registration,
+} from '#core/database/models';
 import { MailBase } from '#core/mail/mail.base';
 import type { AddressLike, Content } from '#core/mail/mail.types';
 import { eventContactFor, translateEventContext } from '#app/event/event.util';

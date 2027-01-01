@@ -13,14 +13,14 @@ import type {
   ChoreAssignment,
   ChoreAssignmentMember,
   File,
+  LegalDocumentVersion,
   MessageDelivery,
   Payment,
   PaymentRequest,
   PrivacyNoticeVersion,
+  Registration,
   Room,
-  LegalDocumentVersion,
 } from '#core/database/models';
-import type { Registration } from '#core/database/models';
 
 export interface RegistrationExportData {
   registration: Registration & {

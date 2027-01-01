@@ -40,8 +40,10 @@ import {
 import type { Translatable } from '@inscriva/common/entities';
 import { mapTranslatable } from '@inscriva/common/utils';
 import { LegalService } from '#app/legal/legal.service';
-import type { PrivacyNoticeVersion } from '#core/database/models';
-import type { PrivacyNoticeScope } from '#core/database/models';
+import type {
+  PrivacyNoticeScope,
+  PrivacyNoticeVersion,
+} from '#core/database/models';
 
 /**
  * Which notice versions a registration must be stamped with. All three may be
@@ -409,7 +411,7 @@ export class PrivacyNoticeService {
   ): Promise<PrivacyNoticeVersion> {
     // Under a lock on the row the notice belongs to: the version number is
     // derived from the read, and `@@unique([scope, scopeId, version])` turns two
-    // concurrent publishes into a P2002 the author sees as an error — with no
+    // concurrent publishes into a unique violation the author sees — with no
     // draft on the server to retry from. Serializable would fail the second
     // publish instead of queueing it.
     return ormTransaction(async () => {
@@ -428,8 +430,7 @@ export class PrivacyNoticeService {
       }
       const latest = await this.latestVersion(scope, scopeId);
 
-      // jsonb reorders keys, so compare structurally; the round trip drops
-      // `undefined` the way storing does.
+      // The round trip drops `undefined` the way storing does.
       if (
         latest &&
         isDeepStrictEqual(latest.content, JSON.parse(JSON.stringify(content)))

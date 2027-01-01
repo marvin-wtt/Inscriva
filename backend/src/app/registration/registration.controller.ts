@@ -6,8 +6,7 @@ import {
 } from './registration.resource.js';
 import validator from './registration.validation.js';
 import { type Request, type Response } from 'express';
-import type { Event } from '#core/database/models';
-import type { Registration } from '#core/database/models';
+import type { Event, Registration } from '#core/database/models';
 import { RegistrationNotifyMessage } from '#app/registration/messages/notify.mail';
 import { RegistrationAcceptedMessage } from '#app/registration/messages/accepted.mail';
 import { RegistrationConfirmedMessage } from '#app/registration/messages/confirmed.mail';
