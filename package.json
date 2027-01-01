@@ -46,7 +46,7 @@
     "knip": "knip"
   },
   "engines": {
-    "node": ">=24"
+    "node": "^24.11.0 || >=26.0.0"
   },
   "workspaces": [
     "common",

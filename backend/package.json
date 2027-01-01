@@ -73,7 +73,7 @@
     "production": "cross-env NODE_ENV=production node build/entry.cjs"
   },
   "engines": {
-    "node": ">=24"
+    "node": "^24.11.0 || >=26.0.0"
   },
   "imports": {
     "#app/*": "./src/app/*.js",
