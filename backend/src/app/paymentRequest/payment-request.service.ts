@@ -1,14 +1,14 @@
-import type { Registration } from '#core/database/models';
+import type {
+  Event,
+  Payment,
+  PaymentCollection as PaymentCollectionRow,
+  PaymentRefund,
+  PaymentRequest,
+  Registration,
+} from '#core/database/models';
 import { and } from '@prisma/orm-postgres/orm-client';
 import httpStatus from 'http-status';
 import { inject, injectable } from 'inversify';
-import type {
-  Event,
-  PaymentCollection as PaymentCollectionRow,
-  Payment,
-  PaymentRefund,
-  PaymentRequest,
-} from '#core/database/models';
 import type { AppConfig } from '#config';
 import { found } from '#core/database/found';
 import { models, ormTransaction } from '#core/database/orm.client';
@@ -669,14 +669,14 @@ export class PaymentRequestService {
     return {
       optionsFor: this.options.forGroups(event),
       hasTemplate: (group) => {
-        let found = templates.get(group);
-        if (!found) {
-          found = loadMessageTemplate(event, trigger, group).then(
+        let usable = templates.get(group);
+        if (!usable) {
+          usable = loadMessageTemplate(event, trigger, group).then(
             (template) => template !== null && !template.paused,
           );
-          templates.set(group, found);
+          templates.set(group, usable);
         }
-        return found;
+        return usable;
       },
     };
   }
@@ -920,22 +920,17 @@ export class PaymentRequestService {
     amountDue: number | null,
     now: Date,
   ) {
-    const count = await models()
+    return models()
       .PaymentRequest.where({
         id: request.id,
         reminderCount: request.reminderCount,
       })
-      .updateAndCount({
+      .updateFirst({
         reminderCount: request.reminderCount + 1,
         remindedAt: now,
         // The mail names what is due by now.
         ...(request.amount === null ? { askedTotal: amountDue } : {}),
       });
-    if (count === 0) {
-      return null;
-    }
-
-    return models().PaymentRequest.where({ id: request.id }).first();
   }
 
   /** Gives a claimed reminder back when its mail could not be queued. */

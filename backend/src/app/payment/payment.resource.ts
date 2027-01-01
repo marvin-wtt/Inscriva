@@ -44,7 +44,7 @@ export class PaymentResource extends JsonResource<
   }
 }
 
-/** The fixed projection the fees view reads; see `feeSelect`. */
+/** The fixed projection the fees view reads; see `feeRegistrations`. */
 export class RegistrationFeeResource extends JsonResource<
   RegistrationFeeData,
   RegistrationFee

@@ -3,7 +3,11 @@ import { inject, injectable } from 'inversify';
 import { and } from '@prisma/orm-postgres/orm-client';
 import type { Payment, PaymentRefund } from '#core/database/models';
 import { found } from '#core/database/found';
-import { models, ormTransaction } from '#core/database/orm.client';
+import {
+  type ModelRow,
+  models,
+  ormTransaction,
+} from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
 import { FinanceFundService } from '#app/financeFund/finance-fund.service';
 import { AuditService } from '#app/audit/audit.service';
@@ -26,12 +30,19 @@ import {
   type PaymentUpdateData,
 } from '@inscriva/common/entities';
 
+const paymentOrder = [
+  (payment: ModelRow<'Payment'>) => payment.paidOn.asc(),
+  (payment: ModelRow<'Payment'>) => payment.id.asc(),
+];
+
+const refundOrder = [
+  (refund: ModelRow<'PaymentRefund'>) => refund.refundedOn.asc(),
+  (refund: ModelRow<'PaymentRefund'>) => refund.id.asc(),
+];
+
 const payments = () =>
   models().Payment.include('refunds', (refunds) =>
-    refunds.orderBy([
-      (refund) => refund.refundedOn.asc(),
-      (refund) => refund.id.asc(),
-    ]),
+    refunds.orderBy(refundOrder),
   );
 
 export type PaymentWithRefunds = Payment & { refunds: PaymentRefund[] };
@@ -60,16 +71,8 @@ const feeRegistrations = () =>
     )
     .include('payments', (rows) =>
       rows
-        .include('refunds', (refunds) =>
-          refunds.orderBy([
-            (refund) => refund.refundedOn.asc(),
-            (refund) => refund.id.asc(),
-          ]),
-        )
-        .orderBy([
-          (payment) => payment.paidOn.asc(),
-          (payment) => payment.id.asc(),
-        ]),
+        .include('refunds', (refunds) => refunds.orderBy(refundOrder))
+        .orderBy(paymentOrder),
     )
     .include('paymentRequests', (requests) =>
       requests.orderBy([
@@ -139,10 +142,7 @@ export class PaymentService {
   async queryOrphanedPayments(eventId: string) {
     return payments()
       .where({ eventId, registrationId: null })
-      .orderBy([
-        (payment) => payment.paidOn.asc(),
-        (payment) => payment.id.asc(),
-      ])
+      .orderBy(paymentOrder)
       .all();
   }
 
@@ -182,10 +182,12 @@ export class PaymentService {
     const payment = await ormTransaction(async () => {
       const fundId = data.fundId
         ? await this.fundService.resolveFund(registration.eventId, data.fundId)
-        : await this.fundService.feeFundId(
-            registration.eventId,
-            registration.group,
-          );
+        : (
+            await this.fundService.feeFund(
+              registration.eventId,
+              registration.group,
+            )
+          ).id;
       const payment = await models().Payment.create({
         eventId: registration.eventId,
         registrationId: registration.id,
@@ -457,9 +459,7 @@ export class PaymentService {
       .updateAndCount({ askedTotal: amountDue });
   }
 
-  /**
-   * Paid minus refunded: the money a registration still holds.
-   */
+  /** Paid minus refunded: the money a registration still holds. */
   private async heldAmount(registrationId: string): Promise<number> {
     const payments = await models()
       .Payment.where({ registrationId })
@@ -533,10 +533,7 @@ export class PaymentService {
     return payments()
       .where({ eventId })
       .include('registration', (rows) => rows.select('paymentReference'))
-      .orderBy([
-        (payment) => payment.paidOn.asc(),
-        (payment) => payment.id.asc(),
-      ])
+      .orderBy(paymentOrder)
       .all();
   }
 

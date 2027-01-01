@@ -1,6 +1,5 @@
 import { inject, injectable } from 'inversify';
 import type { FinanceFund } from '#core/database/models';
-import { found } from '#core/database/found';
 import { models } from '#core/database/orm.client';
 import { FinanceFundService } from '#app/financeFund/finance-fund.service';
 import {
@@ -61,7 +60,9 @@ export class PaymentOptionResolver {
     // One by one: a caller's transaction has a single connection.
     const groups: PaymentCollectionGroup[] = [];
     for (const group of codes) {
-      groups.push(groupOf(group, await this.feeFund(event.id, group)));
+      groups.push(
+        groupOf(group, await this.fundService.feeFund(event.id, group)),
+      );
     }
     const collection = await models()
       .PaymentCollection.select('methods')
@@ -82,7 +83,7 @@ export class PaymentOptionResolver {
     const read = async (group: string | null) => {
       methods ??= this.forEvent(event).then((result) => result.methods);
       const offered = await methods;
-      const fund = await this.feeFund(event.id, group);
+      const fund = await this.fundService.feeFund(event.id, group);
 
       return paymentOptions(groupOf(group, fund).bankAccount, offered);
     };
@@ -96,11 +97,5 @@ export class PaymentOptionResolver {
 
       return options;
     };
-  }
-
-  private async feeFund(eventId: string, group: string | null) {
-    const fundId = await this.fundService.feeFundId(eventId, group);
-
-    return found(await models().FinanceFund.where({ id: fundId }).first());
   }
 }

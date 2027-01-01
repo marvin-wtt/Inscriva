@@ -285,7 +285,7 @@ export class FinanceCategoryService {
       .all();
     const ids = new Map<string, string>(reference.map((c) => [c.id, ulid()]));
 
-    // Parents first, so the self-reference resolves within one createMany.
+    // Parents first, so the self-reference resolves within one insert.
     return [...reference]
       .sort((a, b) => Number(a.parentId !== null) - Number(b.parentId !== null))
       .filter((c) => c.parentId === null || ids.has(c.parentId))

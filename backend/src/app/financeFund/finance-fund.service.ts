@@ -254,22 +254,22 @@ export class FinanceFundService {
       return fundId;
     }
 
-    return this.firstFundId(eventId);
+    return (await this.firstFund(eventId)).id;
   }
 
   /** The default fund of a group's fees, else the first active fund. */
-  async feeFundId(eventId: string, group: string | null) {
+  async feeFund(eventId: string, group: string | null): Promise<FinanceFund> {
     if (group) {
       const entry = await models()
         .FinanceFeeFund.where({ eventId, group })
         .include('fund')
         .first();
       if (entry?.fund.archivedAt === null) {
-        return entry.fundId;
+        return entry.fund;
       }
     }
 
-    return this.firstFundId(eventId);
+    return this.firstFund(eventId);
   }
 
   async getFeeFunds(eventId: string): Promise<FinanceFeeFunds> {
@@ -336,11 +336,8 @@ export class FinanceFundService {
     };
   }
 
-  private async firstFundId(eventId: string) {
-    const fund = await funds()
-      .select('id')
-      .where({ eventId, archivedAt: null })
-      .first();
+  private async firstFund(eventId: string): Promise<FinanceFund> {
+    const fund = await funds().where({ eventId, archivedAt: null }).first();
     if (!fund) {
       throw new ApiError(
         httpStatus.INTERNAL_SERVER_ERROR,
@@ -348,7 +345,7 @@ export class FinanceFundService {
       );
     }
 
-    return fund.id;
+    return fund;
   }
 
   /**

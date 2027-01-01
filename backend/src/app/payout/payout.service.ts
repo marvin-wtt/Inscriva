@@ -345,6 +345,13 @@ export class PayoutService {
     createdByUserId: string,
   ): Promise<PayoutView> {
     return ormTransaction(async () => {
+      // Before the payout, as deleting the event does: `createPayout` takes a
+      // number from it.
+      await models()
+        .EventFinance.select('eventId')
+        .where({ eventId: payout.eventId })
+        .forUpdate()
+        .first();
       const before = await this.lock(payout);
       if (before.paidOn !== null) {
         throw new ApiError(
