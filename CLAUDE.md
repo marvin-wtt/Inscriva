@@ -79,8 +79,8 @@ Link to a page from the app with `docsUrl('section/page')` as a plain `href`, ne
 ### E2E
 
 ```bash
-npm run test --workspace e2e                         # Start backend + run Playwright
-npm run dev --workspace e2e                       # Playwright interactive UI
+npm run test --workspace e2e                         # Start backend + run Playwright (needs a build + services)
+npm run dev --workspace e2e                          # Start Docker services + Playwright UI
 ```
 
 ### Verification
@@ -113,6 +113,7 @@ is opened. Read the relevant one before changing that workspace:
 - **`frontend/CLAUDE.md`** — Pinia/API conventions, i18n, MD3 styling and tokens
 - **`architecture/*.md`** — the full designs (e.g. `organizations`, `live-updates-plan`,
   `country-groups`, `pricing`, `privacy`, `payments`, `finances`, `admin-access`)
+- **Nested `CLAUDE.md` files** in `backend/src/`: `core/permission`, `core/queue`, `core/metrics`, `core/seo`, `app/organization`
 - **`docs/src/self-hosting/postgres.md`** — moving an install from MySQL / MariaDB (`db:import-mysql`)
 
 ### Skills
@@ -123,6 +124,8 @@ reconstructing the steps:
 - **`add-permission`** — a new scoped RBAC permission, end to end
 - **`add-realtime-resource`** — wiring a resource into the SSE stream
 - **`prisma-migration`** — schema changes, backfills, and data migrations
+- **`add-captcha`** — bot protection for an anonymous endpoint, or a new captcha driver
+- **`verify`** — the gates CI runs, before a PR
 
 ### Hooks
 
@@ -135,7 +138,7 @@ scripts) before finishing.
 ## Testing
 
 - **Unit tests** (backend): mock dependencies with `vitest-mock-extended`; no real I/O
-- **Integration tests** (backend): require PostgreSQL; migrations run automatically before the suite via `tests/integration/setup.ts`
+- **Integration tests** (backend): require PostgreSQL; `tests/integration/global-setup.ts` creates and migrates the databases first
 - **E2E** (Playwright): prefer `data-test` attributes for selectors (`page.getByTestId()`); use `support/maildev.ts` (
   MailDev REST API) for email assertions and `otplib` for TOTP code generation; suite runs `workers: 1` against a shared
   database, truncated/reseeded per test; desktop (Chromium/Firefox/WebKit) and mobile (Pixel 7/iPhone 14) device

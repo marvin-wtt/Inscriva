@@ -74,7 +74,8 @@ npx prisma migration check     # files and hashes, offline
 npx prisma db verify --strict  # the database matches the contract
 ```
 
-CI's `verify-migrations` job runs both on a database migrated from empty.
+CI's `verify-migrations` job runs both on a database migrated from empty. Never use
+`prisma db update`: it changes the database without a migration.
 
 `npm run db:reset --workspace backend` drops everything in the database and
 migrates it again. The destructive-command hook will ask first; don't reach for it
