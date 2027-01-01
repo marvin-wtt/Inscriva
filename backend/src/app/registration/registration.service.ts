@@ -2,8 +2,7 @@ import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { notRetentionPurged } from '#app/event/event.util';
 import { or } from '@prisma/orm-postgres/orm-client';
-import type { File, InternalField } from '#core/database/models';
-import type { Registration } from '#core/database/models';
+import type { File, InternalField, Registration } from '#core/database/models';
 import type { RegistrationWithBed } from '#app/registration/registration.resource';
 import type {
   EventForRegistration,
@@ -25,7 +24,11 @@ import {
   registrationForms,
 } from '#app/registration/registration.form';
 import { found } from '#core/database/found';
-import { models, ormTransaction } from '#core/database/orm.client';
+import {
+  type ModelFilter,
+  models,
+  ormTransaction,
+} from '#core/database/orm.client';
 import {
   CUSTOM_FILE_FIELD_PREFIX,
   PROOF_FILE_FIELD_PREFIX,
@@ -152,6 +155,7 @@ export class RegistrationService {
       .where({ eventId })
       .where((registration) => registration.id.in(ids))
       .where((registration) => registration.status.neq('PENDING'))
+      .orderBy((registration) => registration.id.asc())
       .all();
   }
 
@@ -523,6 +527,8 @@ export class RegistrationService {
     settlement?: PaymentSettlement,
   ) {
     await ormTransaction(async () => {
+      // So no payment or refund is recorded between the check and the deletion.
+      found(await this.lockRegistration(registration.id));
       // Its payments stay as the accounting record (architecture/payments.md).
       await this.paymentService.settleForDeletion(registration, settlement);
       const deleted = found(
@@ -651,7 +657,12 @@ export class RegistrationService {
       return files > 0;
     }
 
-    return (await this.internalValues(field)).length > 0;
+    const holder = await models()
+      .Registration.select('id')
+      .where({ eventId: field.eventId })
+      .where(holdsKey(field.key))
+      .first();
+    return holder !== null;
   }
 
   /** The values the event's registrations hold for the field. */
@@ -681,9 +692,7 @@ export class RegistrationService {
 
       return models()
         .Registration.where({ eventId: field.eventId })
-        .where((row, { fns }) =>
-          fns.raw`jsonb_exists(${row.customData}, ${key})`.returns('pg/bool@1'),
-        )
+        .where(holdsKey(key))
         .updateAndCount((row, { fns }) => ({
           customData: fns.raw`${row.customData} - ${key}::text`.returns({
             codecId: 'typed/json@1',
@@ -802,6 +811,12 @@ async function assertNotPurged(eventId: string): Promise<void> {
 }
 
 type InternalFieldRow = Pick<InternalField, 'eventId' | 'key' | 'type'>;
+
+/** Whether a registration's custom data has a value under `key`. */
+const holdsKey =
+  (key: string): ModelFilter<'Registration'> =>
+  (row, { fns }) =>
+    fns.raw`jsonb_exists(${row.customData}, ${key})`.returns('pg/bool@1');
 
 function internalFiles({ eventId, key }: InternalFieldRow) {
   return models()

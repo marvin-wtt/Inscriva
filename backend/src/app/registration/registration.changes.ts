@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { Event } from '#core/database/models';
-import type { Registration } from '#core/database/models';
+import type { Event, Registration } from '#core/database/models';
 import {
   RegistrationForm,
   type FormAnswer,
@@ -43,7 +42,11 @@ function isEmpty(value: unknown): boolean {
 
 function truncate(value: string): string {
   return value.length > MAX_VALUE_LENGTH
-    ? `${value.slice(0, MAX_VALUE_LENGTH).trimEnd()}…`
+    ? `${value
+        .slice(0, MAX_VALUE_LENGTH)
+        // Half an emoji, which the mail's queued job could not be stored with.
+        .replace(/[\uD800-\uDBFF]$/, '')
+        .trimEnd()}…`
     : value;
 }
 
