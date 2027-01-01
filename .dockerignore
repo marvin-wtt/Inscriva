@@ -7,7 +7,7 @@ backend/build
 frontend/dist
 docs/.vitepress/cache
 
-# Generated Prisma client (regenerated during build)
+# Generated Prisma contract (regenerated during build)
 backend/src/generated
 
 # Local env / secrets — provide these via Coolify, never bake into the image
@@ -33,3 +33,6 @@ e2e/*
 # Local runtime storage (uploads live on a persistent volume, not in the image)
 backend/storage
 backend/public/uploads
+
+# Served by the reverse proxy, not by the app
+deploy
