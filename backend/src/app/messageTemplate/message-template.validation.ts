@@ -30,7 +30,8 @@ const store = z.object({
     eventId: z.ulid(),
   }),
   body: z.object({
-    group: z.string().length(2),
+    // As an event stores its groups; the lookup is case-sensitive.
+    group: z.string().length(2).toLowerCase(),
     trigger: z.string(),
     subject: templateText,
     body: templateText,

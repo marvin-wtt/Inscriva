@@ -68,9 +68,31 @@ const EMAIL_COLUMNS = [
   ['tokens', 'email'],
 ] as const;
 
+/**
+ * Country codes naming an event's groups, compared like the addresses above.
+ * Older events and templates can hold them in capitals.
+ */
+const GROUP_COLUMNS = [
+  ['registrations', 'group'],
+  ['message_templates', 'group'],
+  ['event_notes', 'group'],
+  ['files', 'group'],
+  ['finance_fee_funds', 'group'],
+] as const;
+
+/** Values of an event per group: an object keyed by code, or a bare value. */
+const PER_GROUP_COLUMNS = [
+  'organizer',
+  'contact_email',
+  'max_participants',
+  'price',
+] as const;
+
 // Postgres takes at most 65535 parameters per statement.
 const MAX_PARAMETERS = 30_000;
 const MAX_BATCH_ROWS = 500;
+
+const UNIQUE_VIOLATION = '23505';
 
 interface Column {
   name: string;
@@ -96,30 +118,35 @@ function parseArgs(argv: string[]): { dryRun: boolean } {
   return { dryRun };
 }
 
+/**
+ * The connector's URL for MYSQL_URL. Options in it, such as `ssl`, are kept:
+ * v1.13.0 handed its whole URL to the connector too.
+ */
+export function sourceUrl(raw: string): string {
+  const url = new URL(raw);
+  if (url.protocol !== 'mysql:' && url.protocol !== 'mariadb:') {
+    throw new Error('MYSQL_URL must start with mysql:// or mariadb://.');
+  }
+  if (!url.pathname.slice(1)) {
+    throw new Error('MYSQL_URL must name a database.');
+  }
+
+  // Read values the way @prisma/adapter-mariadb did: dates as the stored
+  // UTC strings, JSON as its text. The last value of an option wins.
+  const options = 'dateStrings=true&autoJsonMap=false&jsonStrings=true';
+  url.search = url.search ? `${url.search}&${options}` : options;
+
+  // The connector knows only its own scheme.
+  return url.href.replace(/^mysql:/, 'mariadb:');
+}
+
 async function connectSource(): Promise<mariadb.Connection> {
   const raw = process.env.MYSQL_URL;
   if (!raw) {
     throw new Error('Set MYSQL_URL to the MySQL / MariaDB database to import.');
   }
 
-  const url = new URL(raw);
-  const database = decodeURIComponent(url.pathname.slice(1));
-  if (!database) {
-    throw new Error('MYSQL_URL must name a database.');
-  }
-
-  return mariadb.createConnection({
-    host: url.hostname,
-    port: url.port ? Number(url.port) : 3306,
-    user: decodeURIComponent(url.username),
-    password: decodeURIComponent(url.password),
-    database,
-    // Read values the way @prisma/adapter-mariadb did: dates as the stored
-    // UTC strings, JSON as its text.
-    dateStrings: true,
-    autoJsonMap: false,
-    jsonStrings: true,
-  } as mariadb.ConnectionConfig);
+  return mariadb.createConnection(sourceUrl(raw));
 }
 
 async function assertSourceRelease(source: mariadb.Connection): Promise<void> {
@@ -382,11 +409,55 @@ async function lowercaseEmails(target: Client): Promise<void> {
         );
       }
     } catch (cause) {
+      if ((cause as { code?: unknown }).code !== UNIQUE_VIOLATION) {
+        throw cause;
+      }
       throw new Error(
         `Lowercasing ${table}.${column} would create duplicates; merge them in the source first.`,
         { cause },
       );
     }
+  }
+}
+
+export async function lowercaseGroups(
+  target: Pick<Client, 'query'>,
+): Promise<void> {
+  const update = async (table: string, sql: string) => {
+    const { rowCount } = await target.query(sql);
+    if (rowCount) {
+      console.log(
+        `  lowercased country codes in ${rowCount.toString()} row(s) of ${table}`,
+      );
+    }
+  };
+
+  for (const [table, column] of GROUP_COLUMNS) {
+    await update(
+      table,
+      `UPDATE ${quote(table)} SET ${quote(column)} = lower(${quote(column)})
+       WHERE ${quote(column)} <> lower(${quote(column)})`,
+    );
+  }
+
+  await update(
+    'events',
+    `UPDATE events SET countries = lower(countries::text)::jsonb
+     WHERE countries::text <> lower(countries::text)`,
+  );
+  for (const column of PER_GROUP_COLUMNS) {
+    // CASE, as only an object has keys to read.
+    await update(
+      'events',
+      `UPDATE events SET ${quote(column)} = (
+         SELECT jsonb_object_agg(lower(key), value)
+         FROM jsonb_each(${quote(column)})
+       )
+       WHERE CASE WHEN jsonb_typeof(${quote(column)}) = 'object' THEN EXISTS (
+         SELECT 1 FROM jsonb_object_keys(${quote(column)}) AS key
+         WHERE key <> lower(key)
+       ) ELSE false END`,
+    );
   }
 }
 
@@ -446,7 +517,12 @@ async function importAll(
       const [{ count }] = await source.query<{ count: bigint }[]>(
         `SELECT COUNT(*) AS count FROM \`${table}\``,
       );
-      const copied = await copyTable(target, source, table, columns);
+      const copied = await copyTable(target, source, table, columns).catch(
+        (cause: unknown) => {
+          const reason = cause instanceof Error ? cause.message : String(cause);
+          throw new Error(`Copying ${table} failed: ${reason}`, { cause });
+        },
+      );
       if (BigInt(copied) !== BigInt(count)) {
         throw new Error(
           `${table}: copied ${copied.toString()} of ${count.toString()} rows.`,
@@ -456,6 +532,7 @@ async function importAll(
     }
 
     await lowercaseEmails(target);
+    await lowercaseGroups(target);
     await resetSequences(target);
 
     for (const fk of foreignKeys) {
@@ -473,10 +550,17 @@ async function importAll(
 
 export async function main(argv = process.argv.slice(2)): Promise<void> {
   const { dryRun } = parseArgs(argv);
+  // Without one, pg would fall back to a local default database.
+  const targetUrl = process.env.DATABASE_URL;
+  if (!targetUrl) {
+    throw new Error(
+      'Set DATABASE_URL to the Postgres database to import into.',
+    );
+  }
   const source = await connectSource();
   // The columns hold UTC without a time zone, as the source's do.
   const target = new Client({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: targetUrl,
     options: '-c TimeZone=UTC',
   });
 
