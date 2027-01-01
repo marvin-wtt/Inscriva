@@ -197,7 +197,19 @@ export class OrganizationMemberService {
   }
 
   async removeMember(id: string) {
-    found(await models().OrganizationMember.where({ id }).deleteFirst());
+    await ormTransaction(async () => {
+      const { invitationId } = found(
+        await models().OrganizationMember.where({ id }).deleteFirst(),
+      );
+
+      // A revoked invitation would otherwise keep the invitee's email forever.
+      if (invitationId) {
+        await models()
+          .OrganizationInvitation.where({ id: invitationId })
+          .where((invitation) => invitation.members.none())
+          .deleteAndCount();
+      }
+    });
   }
 
   async resolveMemberInvitations({ id: userId, email }: VerifiedAccount) {

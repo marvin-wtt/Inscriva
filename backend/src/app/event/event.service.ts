@@ -475,6 +475,14 @@ export class EventService {
           .forUpdate()
           .first();
 
+        // The cascade reaches the managers, but not their invitations, which
+        // would keep the invitees' emails forever.
+        await models()
+          .EventInvitation.where((invitation) =>
+            invitation.eventManager.some({ eventId: id }),
+          )
+          .deleteAndCount();
+
         // The FK nulls `eventId` on the event's audit rows; retention purges them later.
         found(await models().Event.where({ id }).deleteFirst());
         await endAdminAccessTo('event', id);

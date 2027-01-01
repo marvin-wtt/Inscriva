@@ -247,6 +247,29 @@ describe('organization members', () => {
         .expect(409);
     });
 
+    it('should forget the address of a revoked invitation', async () => {
+      const { accessToken, organization } =
+        await createOrganizationWithRole('ADMIN');
+      await request()
+        .post(url(organization.id))
+        .send({ email: 'nobody@example.com', role: 'MEMBER' })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(201);
+      const invited = await models()
+        .OrganizationMember.where({
+          organizationId: organization.id,
+          userId: null,
+        })
+        .firstOrThrow();
+
+      await request()
+        .delete(`${url(organization.id)}/${invited.id}`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(204);
+
+      await expect(models().OrganizationInvitation.first()).resolves.toBeNull();
+    });
+
     it('should let a member leave the organization', async () => {
       const { organization } = await createOrganizationWithRole('ADMIN');
       const other = await UserFactory.create();

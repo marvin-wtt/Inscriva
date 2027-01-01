@@ -7,6 +7,7 @@ import {
   EventFactory,
   UserFactory,
   EventManagerFactory,
+  InvitationFactory,
   RegistrationFactory,
   TableTemplateFactory,
   FileFactory,
@@ -814,7 +815,7 @@ describe('/api/v1/events', () => {
       });
 
       it('should reject a sortBy column that is not offered', async () => {
-        // sortBy reaches the Prisma orderBy directly on a route anonymous
+        // sortBy reaches the orderBy directly on a route anonymous
         // users can call, so it has to be an allow-list.
         await request()
           .get('/api/v1/events/')
@@ -2268,6 +2269,29 @@ describe('/api/v1/events', () => {
         }
       },
     );
+
+    it('should delete the invitations of its managers only', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const otherEvent = await EventFactory.create();
+      const invitation = await InvitationFactory.create();
+      const otherInvitation = await InvitationFactory.create();
+      await EventManagerFactory.create({
+        eventId: event.id,
+        invitationId: invitation.id,
+      });
+      await EventManagerFactory.create({
+        eventId: otherEvent.id,
+        invitationId: otherInvitation.id,
+      });
+
+      await request()
+        .delete(`/api/v1/events/${event.id}`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(204);
+
+      const left = await models().EventInvitation.select('id').all();
+      expect(left.map(({ id }) => id)).toEqual([otherInvitation.id]);
+    });
 
     // Every record refuses the deletion of its fund; the event's cascade has to
     // take both.
