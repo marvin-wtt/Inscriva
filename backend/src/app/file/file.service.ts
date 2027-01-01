@@ -5,6 +5,7 @@ import logger from '#core/logger';
 import { DiskStorage } from '#core/storage/disk.storage';
 import { StorageRegistry } from '#core/storage/storage.registry';
 import { found } from '#core/database/found';
+import { inBatches } from '#core/database/batches';
 import { escapeLike } from '#core/database/like';
 import { models, ormTransaction } from '#core/database/orm.client';
 import { extractKeyFromFieldName } from '#app/file/file.utils';
@@ -147,26 +148,40 @@ export class FileService {
     }
   }
 
-  /** Gives the owner its own rows of these files, for the same stored blobs. */
+  /**
+   * Gives the owner its own rows of these files, for the same stored blobs.
+   * Reads them again, as `files` can be older than a finished upload or a
+   * deletion, and locks them until the caller's transaction commits the copies
+   * (see `uploadFile`). Files gone by now are left out.
+   */
   async copyFilesTo(
     ownerKey: FileOwnerKey,
     ownerId: string,
-    files: File[],
+    files: Pick<File, 'id'>[],
   ): Promise<void> {
     if (files.length === 0) {
       return;
     }
 
-    await models().File.createAndCount(
-      files.map((file) => ({
-        ...file,
-        ...NO_OWNER,
-        id: undefined,
-        // Files from a queued job carry it as a string, which Prisma refuses.
-        createdAt: new Date(file.createdAt),
-        [ownerKey]: ownerId,
-      })),
-    );
+    await ormTransaction(async () => {
+      const current = await models()
+        .File.where((file) => file.id.in(files.map(({ id }) => id)))
+        .orderBy((file) => file.id.asc())
+        .forShare()
+        .all();
+      if (current.length === 0) {
+        return;
+      }
+
+      await models().File.createAndCount(
+        current.map((file) => ({
+          ...file,
+          ...NO_OWNER,
+          id: undefined,
+          [ownerKey]: ownerId,
+        })),
+      );
+    });
   }
 
   /** Makes `fileIds` the owner's complete file list: all others are detached. */
@@ -596,36 +611,39 @@ export class FileService {
       .all();
 
     // Delete files from database first so that the files can no longer be accessed.
-    const fileIds = files.map((file) => file.id);
-    const count = await models()
-      // Just verify that it is really unassigned to avoid race conditions
-      .File.where(NO_OWNER)
-      .where((file) => file.id.in(fileIds))
-      .deleteAndCount();
+    let count = 0;
+    for (const batch of inBatches(files)) {
+      const fileIds = batch.map((file) => file.id);
+      count += await models()
+        // Just verify that it is really unassigned to avoid race conditions
+        .File.where(NO_OWNER)
+        .where((file) => file.id.in(fileIds))
+        .deleteAndCount();
+    }
 
     logger.info(
       `Deleted ${count.toString()} unassigned file record(s) from database`,
     );
 
     // Check if any file is still referenced by another model
-    const fileNames = files.map((file) => file.name);
-    const usedFiles = await models()
-      .File.select('name')
-      .where((file) => file.name.in(fileNames))
-      .all();
+    const usedNames = new Set<string>();
+    for (const batch of inBatches(files)) {
+      const fileNames = batch.map((file) => file.name);
+      const used = await models()
+        .File.select('name')
+        .where((file) => file.name.in(fileNames))
+        .all();
+      used.forEach((file) => usedNames.add(file.name));
+    }
 
     // Delete files from storage that are no longer in use. Batched because a
     // bulk unassignment can orphan thousands of files at once, and settled
     // rather than all-or-nothing so one failure cannot hide the rest — a blob
     // left behind is swept by `deleteUnreferencedFiles`.
-    const orphans = files.filter(
-      (file) => !usedFiles.some((value) => value.name === file.name),
-    );
+    const orphans = files.filter((file) => !usedNames.has(file.name));
 
     let deletedCount = 0;
-    for (let i = 0; i < orphans.length; i += STORAGE_DELETE_CONCURRENCY) {
-      const batch = orphans.slice(i, i + STORAGE_DELETE_CONCURRENCY);
-
+    for (const batch of inBatches(orphans, STORAGE_DELETE_CONCURRENCY)) {
       const results = await Promise.allSettled(
         batch.map((file) =>
           this.storageRegistry
