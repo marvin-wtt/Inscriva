@@ -72,6 +72,29 @@ describe('/api/v1/events/:eventId/rooms/', () => {
       },
     );
 
+    it('should keep the order when a room is edited', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const ids: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const { id } = await createRoomWithEvent(event, {
+          id: ulid(i + 1),
+          sortOrder: 999,
+        });
+        ids.push(id);
+      }
+      await prisma.room.update({
+        where: { id: ids[0] },
+        data: { name: { default: 'Renamed' } },
+      });
+
+      const { body } = await request()
+        .get(`/api/v1/events/${event.id}/rooms`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
+      expect(body.data.map(({ id }: { id: string }) => id)).toEqual(ids);
+    });
+
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const accessToken = await generateAccessToken(await UserFactory.create());

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PasswordSchema } from '#core/validation/helper';
+import { EmailSchema, PasswordSchema } from '#core/validation/helper';
 import { refinePasswordContext } from '#core/validation/password';
 
 const setup = z.object({
@@ -7,7 +7,7 @@ const setup = z.object({
     .object({
       token: z.string().min(1),
       name: z.string().min(1),
-      email: z.email(),
+      email: EmailSchema,
       password: PasswordSchema,
     })
     .superRefine(refinePasswordContext),

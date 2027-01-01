@@ -644,6 +644,34 @@ describe('DatabaseQueue reservations', () => {
     await Promise.all(instances.map((instance) => instance.close()));
   });
 
+  it('should run every job once with several instances polling', async () => {
+    const name = uniqueName('q-db-shared');
+    const instances = Array.from(
+      { length: 3 },
+      () => new DatabaseQueue<{ index: number }, void, string>(name, DEFAULTS),
+    );
+    const runs: number[] = [];
+    for (const instance of instances) {
+      instance.process(async (job) => {
+        runs.push(job.payload.index);
+        await wait(5);
+      });
+    }
+
+    await instances[0].addBulk(
+      Array.from({ length: 30 }, (_, index) => ({
+        name: 'test',
+        payload: { index },
+      })),
+    );
+    await waitUntil(() => runs.length >= 30, { timeout: 15_000 });
+    await Promise.all(instances.map((instance) => instance.close()));
+
+    expect(runs.toSorted((a, b) => a - b)).toEqual(
+      Array.from({ length: 30 }, (_, index) => index),
+    );
+  });
+
   it('should leave a job alone that another worker took over', async () => {
     const name = uniqueName('q-db-taken');
     const queue = new DatabaseQueue(name, DEFAULTS);

@@ -185,6 +185,7 @@ export class RegistrationService extends BaseService {
   async queryRegistrations(eventId: string) {
     return this.prisma.registration.findMany({
       where: { eventId },
+      orderBy: { id: 'asc' },
       include: this.registrationInclude,
     });
   }
@@ -203,11 +204,8 @@ export class RegistrationService extends BaseService {
 
     const registration = await this.transaction(
       async (tx) => {
-        // Re-read inside the transaction: a deletion that started after this
-        // request loaded the event must still stop it.
-        await assertNotPurged(tx, event.id);
-        // First, so concurrent registrations of the event queue on this row
-        // lock instead of deadlocking over the capacity reads below.
+        // Concurrent registrations of the event queue on this row lock, so
+        // the capacity count below sees every one committed before it.
         const paymentReference = await nextPaymentReference(tx, event.id);
         const status = await initialStatus(tx, event, {
           role: submission.columns.role,
@@ -225,6 +223,11 @@ export class RegistrationService extends BaseService {
           }),
         });
 
+        // After the insert, never before: its foreign key holds the event row
+        // (KEY SHARE), so a deletion (FOR UPDATE) either waits for this commit
+        // and deletes it too, or committed first and this read sees it.
+        await assertNotPurged(tx, event.id);
+
         // Submitted through the public form: never attributed to a manager
         // who may happen to share the session.
         await this.audit.created(registrationAuditPolicy, registration, {
@@ -233,8 +236,10 @@ export class RegistrationService extends BaseService {
 
         return registration;
       },
+      // Not Serializable: in Postgres every registration queued behind the
+      // counter lock would then fail with a serialization error instead.
       {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
         retryOnConflict: true,
       },
     );
@@ -246,8 +251,7 @@ export class RegistrationService extends BaseService {
 
   /**
    * Everything a submission is checked and priced by, resolved before the
-   * transaction: these are reads of published state, and the create runs
-   * Serializable.
+   * transaction: these are reads of published state.
    */
   private async prepareSubmission(
     event: EventForRegistration,
@@ -679,28 +683,31 @@ export class RegistrationService extends BaseService {
     });
   }
 
-  /**
-   * How many registrations of the event hold a value for the field, or that
-   * option of it.
-   */
-  async countInternalValues(
-    field: InternalFieldRow,
-    option?: string,
-  ): Promise<number> {
+  /** Whether any registration of the event holds a value or file for the field. */
+  async holdsInternalValues(field: InternalFieldRow): Promise<boolean> {
     if (field.type === 'FILE') {
-      return this.db.file.count({ where: internalFilesWhere(field) });
+      const files = await this.db.file.count({
+        where: internalFilesWhere(field),
+      });
+      return files > 0;
     }
 
-    const path = jsonPath(field.key);
-    const holds =
-      option === undefined
-        ? Prisma.sql`JSON_CONTAINS_PATH(custom_data, 'one', ${path}) = 1`
-        : Prisma.sql`JSON_CONTAINS(custom_data, ${JSON.stringify(option)}, ${path}) = 1`;
-    const [{ count }] = await this.db.$queryRaw<[{ count: bigint }]>`
-      SELECT COUNT(*) AS count FROM registrations
-      WHERE event_id = ${field.eventId} AND ${holds}`;
+    return (await this.internalValues(field)).length > 0;
+  }
 
-    return Number(count);
+  /** The values the event's registrations hold for the field. */
+  async internalValues({
+    eventId,
+    key,
+  }: Pick<InternalFieldRow, 'eventId' | 'key'>): Promise<unknown[]> {
+    const registrations = await this.db.registration.findMany({
+      where: { eventId, customData: { not: Prisma.DbNull } },
+      select: { customData: true },
+    });
+
+    return registrations
+      .map(({ customData }) => customData?.[key])
+      .filter((value) => value !== undefined);
   }
 
   /**
@@ -713,12 +720,10 @@ export class RegistrationService extends BaseService {
     field: InternalFieldRow,
   ): Promise<number> {
     if (field.type !== 'FILE') {
-      const path = jsonPath(field.key);
-
       return tx.$executeRaw`
-        UPDATE registrations SET custom_data = JSON_REMOVE(custom_data, ${path})
+        UPDATE registrations SET custom_data = custom_data - ${field.key}::text
         WHERE event_id = ${field.eventId}
-          AND JSON_CONTAINS_PATH(custom_data, 'one', ${path}) = 1`;
+          AND custom_data ? ${field.key}`;
     }
 
     const files = await tx.file.findMany({
@@ -850,11 +855,6 @@ async function assertNotPurged(
 }
 
 type InternalFieldRow = Pick<InternalField, 'eventId' | 'key' | 'type'>;
-
-/** The key as a JSON path: quoted, as a taken-over one may hold anything. */
-function jsonPath(key: string): string {
-  return `$.${JSON.stringify(key)}`;
-}
 
 function internalFilesWhere(field: InternalFieldRow): Prisma.FileWhereInput {
   return {

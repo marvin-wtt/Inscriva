@@ -130,12 +130,17 @@ export class FileService extends BaseService {
       .getStorage(payload.storageLocation)
       .moveToStorage(payload);
 
-    await this.prisma.file.updateMany({
-      where: { name: payload.name },
-      data: {
-        uploadStatus: 'READY',
-        encryption: this.storageRegistry.getEncryptionFormat(),
-      },
+    await this.transaction(async (tx) => {
+      // First, on its own: a registration copying the file holds this lock, and
+      // only a statement begun after its commit sees the copy (`lockProofFiles`).
+      await tx.$queryRaw`SELECT id FROM files WHERE name = ${payload.name} FOR UPDATE`;
+      await tx.file.updateMany({
+        where: { name: payload.name },
+        data: {
+          uploadStatus: 'READY',
+          encryption: this.storageRegistry.getEncryptionFormat(),
+        },
+      });
     });
   }
 
@@ -406,7 +411,8 @@ export class FileService extends BaseService {
     const files = await this.prisma.file.findMany({
       where: {
         [`${model.name}Id`]: model.id,
-        field: slot,
+        // As `isSameSlot`, which `pickSlotFile` then matches exactly by.
+        field: { equals: slot, mode: 'insensitive' },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -571,12 +577,9 @@ export class FileService extends BaseService {
    * Duplicates the file models without model relationship so that they can be attached to a new model by another request
    */
   async duplicateFiles(files: File[], sessionId: string) {
-    // CreateManyAndReturn is currently not supported for MySQL
-    return this.prisma.$transaction(
-      files.map((file) =>
-        this.prisma.file.create({ data: this.sharedCopyData(file, sessionId) }),
-      ),
-    );
+    return this.prisma.file.createManyAndReturn({
+      data: files.map((file) => this.sharedCopyData(file, sessionId)),
+    });
   }
 
   /**

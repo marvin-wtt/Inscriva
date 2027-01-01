@@ -44,7 +44,10 @@ export class TaskService extends BaseService {
   async queryTasks(eventId: string) {
     return this.prisma.task.findMany({
       where: { eventId },
-      orderBy: [{ completed: 'asc' }, { dueDate: 'asc' }],
+      orderBy: [
+        { completed: 'asc' },
+        { dueDate: { sort: 'asc', nulls: 'first' } },
+      ],
       include: TASK_INCLUDE,
     });
   }

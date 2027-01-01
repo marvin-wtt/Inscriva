@@ -15,8 +15,8 @@ production-ready instance.
 - **An email account for sending**: an SMTP server, or a
   [Mailjet](https://www.mailjet.com) account. Inscriva emails confirmations,
   password resets and messages to participants, so this is not optional.
-- **A database**: MySQL ≥ 8.0.1 or MariaDB ≥ 10.6. The example Compose file
-  includes MariaDB, so you only need your own if you already run one.
+- **A database**: PostgreSQL ≥ 15. The example Compose file
+  includes PostgreSQL, so you only need your own if you already run one.
 - **A SurveyJS Creator license** for the form editor in production. It is
   licensed per developer, not per instance; see
   [Form editor license](./form-editor-license).
@@ -27,7 +27,7 @@ Redis and S3-compatible storage are optional. You need them only to
 ## How it fits together
 
 ```
-Browser ──HTTPS──▶ Reverse proxy ──HTTP──▶ app (port 3000) ──▶ MariaDB
+Browser ──HTTPS──▶ Reverse proxy ──HTTP──▶ app (port 3000) ──▶ PostgreSQL
                                              │
                                              └──▶ /data volume (uploads)
                                              └──▶ SMTP server / Mailjet

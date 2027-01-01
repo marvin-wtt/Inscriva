@@ -171,7 +171,6 @@ export class NewsletterSubscriberController extends BaseController {
     const { body } = await req.validate(validator.signup);
     const email = body.email;
 
-    // The column's collation compares case-insensitively.
     const existing = await this.subscriberService.getSubscriberByEmail(
       newsletter.id,
       email,

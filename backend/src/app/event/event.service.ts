@@ -181,6 +181,7 @@ export class EventService extends BaseService {
         },
       },
       include: { ...this.eventResourceInclude() },
+      orderBy: { id: 'asc' },
     });
 
     return events.map((event) => withMediaFlags(enrichFreePlaces(event)));
@@ -266,8 +267,7 @@ export class EventService extends BaseService {
 
   /**
    * Resolve event ids whose translated `name` JSON contains the query in any
-   * locale. Matching the serialized JSON with LIKE covers every locale value
-   * without needing per-locale JSON paths. `null` means "don't filter by name".
+   * locale. `null` means "don't filter by name".
    */
   private async eventIdsMatchingName(query?: string): Promise<string[] | null> {
     const name = query?.trim();
@@ -280,9 +280,20 @@ export class EventService extends BaseService {
       .replace(/%/g, '\\%')
       .replace(/_/g, '\\_');
 
+    // A name is a plain JSON string or a locale map; jsonb_each_text rejects
+    // scalars, and only CASE guarantees it is not reached for them.
+    const pattern = `%${escaped}%`;
     const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT id FROM events
-      WHERE JSON_SEARCH(name, 'one', ${`%${escaped}%`}) IS NOT NULL
+      WHERE CASE jsonb_typeof(name)
+        WHEN 'object' THEN EXISTS (
+          SELECT 1
+          FROM jsonb_each_text(name) AS translation
+          WHERE translation.value ILIKE ${pattern}
+        )
+        WHEN 'string' THEN name #>> '{}' ILIKE ${pattern}
+        ELSE FALSE
+      END
     `;
 
     return rows.map((row) => row.id);
@@ -631,26 +642,34 @@ export class EventService extends BaseService {
   }
 
   async deleteEventById(id: string) {
-    await this.transaction(async (tx) => {
-      // Funds go with the event, but refuse to while records name them; the
-      // cascades run in no order to rely on, so those records go first.
-      const where = { eventId: id };
-      await tx.financeFeeFund.deleteMany({ where });
-      await tx.fundTransfer.deleteMany({ where });
-      await tx.payment.deleteMany({ where });
-      await tx.payout.deleteMany({ where });
-      await tx.income.deleteMany({ where });
-      await tx.expense.deleteMany({ where });
-      // The FK nulls `eventId` on the event's audit rows; retention purges them later.
-      await tx.event.delete({ where: { id } });
-      await endAdminAccessTo('event', id);
+    await this.transaction(
+      async (tx) => {
+        // The finance row, before the event: registrations and finance records
+        // need both, and most take this one first. Locking the event first
+        // would deadlock with them. Holding it also keeps new ones out.
+        await tx.$queryRaw`SELECT event_id FROM event_finances WHERE event_id = ${id} FOR UPDATE`;
 
-      await this.audit.record({
-        action: 'deleted',
-        entityType: eventAuditPolicy.entityType,
-        entityId: id,
-      });
-    });
+        // Funds go with the event, but refuse to while records name them; the
+        // cascades run in no order to rely on, so those records go first.
+        const where = { eventId: id };
+        await tx.financeFeeFund.deleteMany({ where });
+        await tx.fundTransfer.deleteMany({ where });
+        await tx.payment.deleteMany({ where });
+        await tx.payout.deleteMany({ where });
+        await tx.income.deleteMany({ where });
+        await tx.expense.deleteMany({ where });
+        // The FK nulls `eventId` on the event's audit rows; retention purges them later.
+        await tx.event.delete({ where: { id } });
+        await endAdminAccessTo('event', id);
+
+        await this.audit.record({
+          action: 'deleted',
+          entityType: eventAuditPolicy.entityType,
+          entityId: id,
+        });
+      },
+      { retryOnConflict: true },
+    );
   }
 }
 

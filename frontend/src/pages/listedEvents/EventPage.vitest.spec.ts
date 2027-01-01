@@ -323,6 +323,18 @@ describe('EventPage', () => {
       ]);
     });
 
+    it("lists them in the event's group order, not the record's", async () => {
+      const wrapper = await mountPage(['fr', 'de'], '/events/event-1', {
+        ...closed,
+        contactEmail: { de: 'de@example.com', fr: 'fr@example.com' },
+      });
+
+      expect(contacts(wrapper).map(({ email }) => email)).toEqual([
+        'mailto:fr@example.com',
+        'mailto:de@example.com',
+      ]);
+    });
+
     it("shows only the linked group's contact", async () => {
       const wrapper = await mountPage(
         ['de', 'at', 'fr'],

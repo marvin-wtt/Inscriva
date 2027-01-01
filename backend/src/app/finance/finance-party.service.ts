@@ -171,17 +171,12 @@ export class FinancePartyService extends BaseService {
       const account = await this.resolveParty(eventId, { userId });
       const accountName = account.name ?? name;
 
-      // The collation ignores case: the exact spelling is picked in code.
-      const expenses = (
-        await tx.expense.findMany({
-          where: { eventId, paidByUserId: null, paidByName: name },
-        })
-      ).filter((e) => e.paidByName === name);
-      const payouts = (
-        await tx.payout.findMany({
-          where: { eventId, recipientUserId: null, recipientName: name },
-        })
-      ).filter((p) => p.recipientName === name);
+      const expenses = await tx.expense.findMany({
+        where: { eventId, paidByUserId: null, paidByName: name },
+      });
+      const payouts = await tx.payout.findMany({
+        where: { eventId, recipientUserId: null, recipientName: name },
+      });
 
       for (const expense of expenses) {
         const after = await tx.expense.update({

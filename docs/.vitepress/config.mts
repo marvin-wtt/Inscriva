@@ -193,6 +193,7 @@ export default defineConfig({
             },
             { text: 'Backups', link: '/self-hosting/backups' },
             { text: 'Upgrading', link: '/self-hosting/upgrading' },
+            { text: 'Moving to PostgreSQL', link: '/self-hosting/postgres' },
             {
               text: 'Administration',
               link: '/self-hosting/administration',

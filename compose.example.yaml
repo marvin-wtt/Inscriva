@@ -1,9 +1,9 @@
-# Self-contained stack for self-hosting: the app, its migrations and MariaDB.
+# Self-contained stack for self-hosting: the app, its migrations and PostgreSQL.
 # Setup guide: docs/src/self-hosting/installation.md, also served by every
 # instance at /docs/self-hosting/installation. Settings go in .env next to this
 # file; DATABASE_URL must point at the `db` service:
 #
-#   DATABASE_URL=mysql://inscriva:<DB_PASSWORD>@db:3306/inscriva
+#   DATABASE_URL=postgresql://inscriva:<DB_PASSWORD>@db:5432/inscriva
 #
 # Put a TLS-terminating reverse proxy in front of port 3000.
 name: inscriva
@@ -12,16 +12,15 @@ x-image: &image ghcr.io/marvin-wtt/inscriva:${TAG:-latest}
 
 services:
   db:
-    image: mariadb:10.11
+    image: postgres:18-alpine
     environment:
-      MARIADB_DATABASE: inscriva
-      MARIADB_USER: inscriva
-      MARIADB_PASSWORD: ${DB_PASSWORD:?}
-      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+      POSTGRES_DB: inscriva
+      POSTGRES_USER: inscriva
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
     volumes:
-      - db:/var/lib/mysql
+      - db:/var/lib/postgresql
     healthcheck:
-      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'inscriva']
       interval: 5s
       timeout: 3s
       retries: 30

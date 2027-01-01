@@ -11,7 +11,7 @@ administration. Live updates are streamed to open clients over Server-Sent Event
 
 - **Node.js** v24+ with **TypeScript** (ESM)
 - **Express 5** — web framework
-- **Prisma ORM** — database access and migrations (MySQL / MariaDB)
+- **Prisma ORM** — database access and migrations (PostgreSQL)
 - **InversifyJS** — dependency injection
 - **Job queues** — kept in the database, with a croner scheduler for
   recurring jobs
@@ -24,7 +24,7 @@ administration. Live updates are streamed to open clients over Server-Sent Event
 ## Prerequisites
 
 - Node.js `>=24`
-- MySQL >= 8.0.1 or MariaDB >= 10.6
+- PostgreSQL >= 15
 - Redis 7 — optional, only required with `REALTIME_DRIVER=redis`
 
 The easiest way to get the database, a dev mail server (and optionally Redis)
@@ -55,7 +55,7 @@ include:
   the web UI (injected into the served SPA shell at runtime; no rebuild needed).
   Defaults to `Inscriva`. The brand color is not configurable: it is
   `BRAND_SOURCE_COLOR` in `common/src/brand`, shared by the web theme and emails
-- `DATABASE_URL` — MySQL / MariaDB connection string
+- `DATABASE_URL` — PostgreSQL connection string
 - `SHADOW_DATABASE_URL` — shadow database used by Prisma migrations
 - `CSRF_SECRET`, `TOTP_RECOVERY_CODE_SECRET` — security secrets
   (generate fresh values with `npm run secrets:generate`)
@@ -128,11 +128,11 @@ npm run test:int:ui  # Integration tests with the Vitest UI
 
 - **Unit tests** mock dependencies (`vitest-mock-extended`) and perform no real
   I/O.
-- **Integration tests** require MariaDB on port 3307
+- **Integration tests** require PostgreSQL on port 5433
   (`docker compose -f docker-compose.yml --profile test up -d`). They run in parallel, one database per
   Vitest worker: before the suite, `tests/integration/global-setup.ts` recreates
   and migrates `<database>_1` … `<database>_N` next to the database named in
-  `DATABASE_URL` (port 3307), so that user needs CREATE and DROP on them. Set
+  `DATABASE_URL` (port 5433), so that user needs `CREATEDB`. Set
   `INTEGRATION_WORKERS=1` to run serially.
 
 ## Building for Production

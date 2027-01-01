@@ -541,8 +541,10 @@ const eventContacts = computed<EventContact[]>(() => {
     return [];
   }
 
+  // In the event's group order: the database doesn't keep the record's.
   const contacts = new Map<string, string[]>();
-  for (const [contactGroup, email] of Object.entries(contactEmail)) {
+  for (const contactGroup of event.value?.countries ?? []) {
+    const email = contactEmail[contactGroup];
     if (email) {
       contacts.set(email, [...(contacts.get(email) ?? []), contactGroup]);
     }

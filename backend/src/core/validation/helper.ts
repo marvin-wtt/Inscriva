@@ -22,6 +22,14 @@ export const PasswordSchema = z
     params: { errorCode: PASSWORD_TOO_COMMON },
   });
 
+// Email columns are VARCHAR(255).
+export const EmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(255)
+  .pipe(z.email());
+
 // eslint-disable-next-line security/detect-unsafe-regex
 export const LocaleSchema = z.string().regex(/^[a-z]{2}(?:[_-][A-Z]{2})?$/);
 

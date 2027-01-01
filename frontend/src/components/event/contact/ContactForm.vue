@@ -369,7 +369,10 @@ function defaultReplyTo(): string {
   }
 
   // A single field takes a single address: the first group's.
-  return Object.values(contactEmail)[0] ?? '';
+  const firstGroup = eventDetailsStore.data?.countries.find(
+    (group) => contactEmail[group],
+  );
+  return firstGroup ? (contactEmail[firstGroup] ?? '') : '';
 }
 
 // Fill the reply-to with the derived default, but never overwrite a value the

@@ -1,8 +1,12 @@
 import { PrismaClient } from '#generated/prisma/client';
-import { PrismaMariaDb } from '@prisma/adapter-mariadb';
+import { createPgAdapter } from '#core/database/database.adapter';
 import logger from '#core/logger';
 import config from '#config';
 import { metrics } from '#core/metrics/metrics.registry';
+
+// A request that can't get a connection or a lock fails with a 503 instead of
+// hanging. The tools in prisma/ keep waiting.
+const WAIT_TIMEOUT_MS = 10_000;
 
 // Slower queries are logged at `warn` whatever the level.
 const SLOW_QUERY_MS = 500;
@@ -42,7 +46,9 @@ function operationName(query: string): string {
 }
 
 function createClient(): PrismaClient {
-  const adapter = new PrismaMariaDb(config.database.url);
+  const adapter = createPgAdapter(config.database.url, {
+    waitTimeoutMs: WAIT_TIMEOUT_MS,
+  });
 
   // Prisma's own output goes through the logger, so it carries the request
   // and job context. Queries are logged without their params: those are
@@ -95,7 +101,7 @@ function createClient(): PrismaClient {
 const prisma: PrismaClient = createClient();
 
 export async function verifyDatabaseConnection() {
-  // The mariadb driver adapter connects lazily, so `$connect()` resolves even
+  // The pg driver adapter connects lazily, so `$connect()` resolves even
   // when the database is unreachable. Run a real query to fail fast at startup.
   try {
     await prisma.$queryRaw`SELECT 1`;

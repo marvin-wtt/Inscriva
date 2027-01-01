@@ -6,6 +6,7 @@ import {
   type NewsletterSubscriberImportResult,
 } from '@inscriva/common/entities';
 import type { NewsletterSubscriber } from '#generated/prisma/client';
+import { uniqueLowerCase } from '#utils/string';
 
 /** How long a confirmation link stays valid; pending entries are then deleted. */
 const CONFIRMATION_VALID_DAYS = 30;
@@ -17,6 +18,9 @@ function generateToken(): string {
 function confirmationExpiry(): Date {
   return new Date(Date.now() - CONFIRMATION_VALID_DAYS * 24 * 60 * 60 * 1000);
 }
+
+/** The columns are VARCHAR(255), and one longer value would fail the whole import. */
+const MAX_COLUMN_LENGTH = 255;
 
 @injectable()
 export class NewsletterSubscriberService extends BaseService {
@@ -142,13 +146,20 @@ export class NewsletterSubscriberService extends BaseService {
         continue;
       }
 
+      // Registrations hold names and addresses of any length.
       const name =
-        [registration.firstName, registration.lastName]
-          .filter(Boolean)
-          .join(' ') || null;
+        Array.from(
+          [registration.firstName, registration.lastName]
+            .filter(Boolean)
+            .join(' '),
+        )
+          .slice(0, MAX_COLUMN_LENGTH)
+          .join('') || null;
 
-      for (const email of emails) {
-        if (!email || seen.has(email)) {
+      // Registrations keep addresses as typed; subscribers are matched by
+      // the normalized one.
+      for (const email of uniqueLowerCase(emails)) {
+        if (!email || email.length > MAX_COLUMN_LENGTH || seen.has(email)) {
           continue;
         }
         seen.add(email);
@@ -165,26 +176,17 @@ export class NewsletterSubscriberService extends BaseService {
       }
     }
 
-    const result = await this.prisma.newsletterSubscriber.createMany({
-      data: candidates,
-      skipDuplicates: true,
-    });
-
-    // MariaDB has no createManyAndReturn; the fresh tokens find the new rows.
     const created =
-      result.count > 0
-        ? await this.prisma.newsletterSubscriber.findMany({
-            where: {
-              confirmationToken: {
-                in: candidates.map((c) => c.confirmationToken),
-              },
-            },
+      candidates.length > 0
+        ? await this.prisma.newsletterSubscriber.createManyAndReturn({
+            data: candidates,
+            skipDuplicates: true,
           })
         : [];
 
     return {
-      added: result.count,
-      skipped: candidates.length - result.count,
+      added: created.length,
+      skipped: candidates.length - created.length,
       created,
     };
   }

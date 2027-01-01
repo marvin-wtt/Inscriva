@@ -1,5 +1,4 @@
-import { inject, injectable } from 'inversify';
-import { QueueManager } from '#core/queue/QueueManager';
+import { injectable } from 'inversify';
 import { BaseService } from '#core/base/BaseService';
 import { metrics } from '#core/metrics/metrics.registry';
 import { withTimeout } from '#utils/promiseUtils';
@@ -17,7 +16,6 @@ export interface HealthStatus {
   version: string;
   checks: {
     database: CheckResult;
-    queues: CheckResult;
   };
 }
 
@@ -27,8 +25,8 @@ const CHECK_TIMEOUT_MS = 3000;
 const healthChecks = metrics.counter<'outcome'>({
   name: 'inscriva.health.checks',
   description:
-    'Health checks run, by outcome: passed, or failed when the database or ' +
-    'a queue could not be reached.',
+    'Health checks run, by outcome: passed, or failed when the database ' +
+    'could not be reached.',
   unit: '{check}',
   labels: ['outcome'],
 });
@@ -44,27 +42,17 @@ async function check(probe: () => Promise<unknown>): Promise<CheckResult> {
 
 @injectable()
 export class HealthService extends BaseService {
-  constructor(
-    @inject(QueueManager) private readonly queueManager: QueueManager,
-  ) {
-    super();
-  }
-
   async check(): Promise<HealthStatus> {
-    const [database, queues] = await Promise.all([
-      check(() => this.prisma.$queryRaw`SELECT 1`),
-      check(() =>
-        Promise.all(this.queueManager.all().map((queue) => queue.ping())),
-      ),
-    ]);
+    // The queues are tables of the same database.
+    const database = await check(() => this.prisma.$queryRaw`SELECT 1`);
 
-    const healthy = database === 'ok' && queues === 'ok';
+    const healthy = database === 'ok';
     healthChecks.add(1, { outcome: healthy ? 'passed' : 'failed' });
 
     return {
       status: healthy ? 'ok' : 'degraded',
       version: config.version,
-      checks: { database, queues },
+      checks: { database },
     };
   }
 }

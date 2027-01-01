@@ -9,7 +9,7 @@ import {
   requestFiles,
   tmpFileName,
 } from '#core/storage/tmp-files';
-import { emptyStringsToNull } from '#core/router/string.middleware';
+import { normalizeBody } from '#core/router/string.middleware';
 
 type ParameterType = string | Field | readonly Field[] | null | undefined;
 
@@ -98,7 +98,7 @@ const formatterMiddleware = async (
 ) => {
   // Convert null prototypes to objects
   // TODO Why do I need to do this? This seems to be a bug but I cant find out why...
-  req.body = emptyStringsToNull(removePrototype(req.body));
+  req.body = normalizeBody(removePrototype(req.body));
 
   for (const file of requestFiles(req)) {
     const detected = await fileTypeFromFile(file.path);

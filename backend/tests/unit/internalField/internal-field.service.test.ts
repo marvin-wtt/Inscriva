@@ -49,9 +49,10 @@ const choice: InternalField = {
   ],
 };
 
-const stored = (current: InternalField, holding = 0) => {
+const stored = (current: InternalField, values: unknown[] = []) => {
   prismaMock.internalField.findUnique.mockResolvedValue(current);
-  registrations.countInternalValues.mockResolvedValue(holding);
+  registrations.holdsInternalValues.mockResolvedValue(values.length > 0);
+  registrations.internalValues.mockResolvedValue(values);
 };
 const written = () => prismaMock.internalField.update.mock.calls[0]?.[0].data;
 
@@ -72,7 +73,7 @@ beforeEach(() => {
 
 describe('InternalFieldService', () => {
   it('refuses another type while registrations hold values', async () => {
-    stored(field, 3);
+    stored(field, ['A']);
 
     await expect(
       service.updateField(event, field, { type: 'DATE' }),
@@ -94,7 +95,7 @@ describe('InternalFieldService', () => {
   });
 
   it('renames a used option but never removes it', async () => {
-    stored(choice, 1);
+    stored(choice, ['n']);
     const south = { value: 's', label: { en: 'South' } };
 
     await expect(
@@ -115,8 +116,21 @@ describe('InternalFieldService', () => {
     ]);
   });
 
+  it('removes an option only when no value names it, in a list neither', async () => {
+    const [north] = choice.options ?? [];
+
+    stored(choice, [['n', 's']]);
+    await expect(
+      service.updateField(event, choice, { options: [north] }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    stored(choice, ['n', ['n']]);
+    await service.updateField(event, choice, { options: [north] });
+    expect(written()?.options).toEqual([north]);
+  });
+
   it('keeps filled values from becoming sensitive after the purge', async () => {
-    stored(field, 1);
+    stored(field, ['A']);
 
     await expect(
       service.updateField(
@@ -140,13 +154,13 @@ describe('InternalFieldService', () => {
   });
 
   it('deletes a field in use only once archived', async () => {
-    stored(field, 2);
+    stored(field, ['A', 'B']);
     await expect(service.deleteField(field)).rejects.toMatchObject({
       statusCode: 409,
     });
     expect(registrations.clearInternalField).not.toHaveBeenCalled();
 
-    stored({ ...field, archivedAt: new Date() }, 2);
+    stored({ ...field, archivedAt: new Date() }, ['A', 'B']);
     registrations.clearInternalField.mockResolvedValue(2);
     await service.deleteField(field);
 

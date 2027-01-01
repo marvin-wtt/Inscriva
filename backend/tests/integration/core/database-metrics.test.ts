@@ -3,7 +3,7 @@ import prisma from '#core/database/database.client';
 import { metrics } from '#core/metrics/metrics.registry';
 import { PrometheusMetricsBackend } from '#core/metrics/prometheus.backend';
 
-// Through the app's own client: the installed Prisma and MariaDB adapter.
+// Through the app's own client: the installed Prisma and PostgreSQL adapter.
 const METRIC = 'db_client_operation_duration_seconds';
 
 async function counts(): Promise<Record<string, number>> {
@@ -36,8 +36,7 @@ describe('database metrics', () => {
       data: { queue: PROBE, tokens: 1, refilledAt: new Date() },
     });
 
-    // MariaDB has no RETURNING: Prisma reads the row back.
-    expect(await counts()).toEqual({ INSERT: 1, SELECT: 1, COMMIT: 1 });
+    expect(await counts()).toEqual({ INSERT: 1 });
   });
 
   it('records a rolled back transaction, but no BEGIN', async () => {
@@ -52,7 +51,7 @@ describe('database metrics', () => {
   });
 
   it('records durations in seconds', async () => {
-    await prisma.$queryRaw`SELECT SLEEP(0.2)`;
+    await prisma.$queryRaw`SELECT 1 FROM pg_sleep(0.2)`;
 
     const { body } = await metrics.exposition();
     const sum = new RegExp(

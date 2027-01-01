@@ -25,6 +25,7 @@ export class ProgramItemService extends BaseService {
   async queryProgramItem(eventId: string) {
     return this.prisma.programItem.findMany({
       where: { eventId },
+      orderBy: { id: 'asc' },
     });
   }
 
@@ -47,6 +48,7 @@ export class ProgramItemService extends BaseService {
           ? { OR: [{ plan: range.plan }, { plan: 'both' }] }
           : {}),
       },
+      orderBy: { id: 'asc' },
     });
   }
 
