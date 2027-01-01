@@ -3524,55 +3524,6 @@
     ]
   },
   {
-    "id": "index.admin_access_grants.admin_access_grants_id_key",
-    "label": "Create index \"admin_access_grants_id_key\" on \"admin_access_grants\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "admin_access_grants_id_key",
-        "table": "admin_access_grants"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"admin_access_grants_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"admin_access_grants_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"admin_access_grants_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"admin_access_grants_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"admin_access_grants_id_key\" ON \"public\".\"admin_access_grants\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"admin_access_grants_id_key\" exists on \"admin_access_grants\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"admin_access_grants_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"admin_access_grants\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.admin_access_grants.admin_access_grants_scope_scope_id_created_at_idx",
     "label": "Create index \"admin_access_grants_scope_scope_id_created_at_idx\" on \"admin_access_grants\"",
     "operationClass": "additive",
@@ -3867,104 +3818,6 @@
     ]
   },
   {
-    "id": "index.audit_logs.audit_logs_id_key",
-    "label": "Create index \"audit_logs_id_key\" on \"audit_logs\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "audit_logs_id_key",
-        "table": "audit_logs"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"audit_logs_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"audit_logs_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"audit_logs_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"audit_logs_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"audit_logs_id_key\" ON \"public\".\"audit_logs\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"audit_logs_id_key\" exists on \"audit_logs\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"audit_logs_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"audit_logs\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.beds.beds_id_key",
-    "label": "Create index \"beds_id_key\" on \"beds\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "beds_id_key",
-        "table": "beds"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"beds_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"beds_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"beds_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"beds_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"beds_id_key\" ON \"public\".\"beds\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"beds_id_key\" exists on \"beds\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"beds_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"beds\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.beds.beds_registration_id_key",
     "label": "Create index \"beds_registration_id_key\" on \"beds\"",
     "operationClass": "additive",
@@ -4107,55 +3960,6 @@
           "btree",
           "[\"chore_assignment_id\",\"registration_id\"]",
           "[0,0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.chore_assignment_members.chore_assignment_members_id_key",
-    "label": "Create index \"chore_assignment_members_id_key\" on \"chore_assignment_members\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "chore_assignment_members_id_key",
-        "table": "chore_assignment_members"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"chore_assignment_members_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"chore_assignment_members_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"chore_assignment_members_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"chore_assignment_members_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"chore_assignment_members_id_key\" ON \"public\".\"chore_assignment_members\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"chore_assignment_members_id_key\" exists on \"chore_assignment_members\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"chore_assignment_members_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"chore_assignment_members\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
         ]
       }
     ]
@@ -4357,55 +4161,6 @@
     ]
   },
   {
-    "id": "index.chore_assignments.chore_assignments_id_key",
-    "label": "Create index \"chore_assignments_id_key\" on \"chore_assignments\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "chore_assignments_id_key",
-        "table": "chore_assignments"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"chore_assignments_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"chore_assignments_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"chore_assignments_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"chore_assignments_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"chore_assignments_id_key\" ON \"public\".\"chore_assignments\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"chore_assignments_id_key\" exists on \"chore_assignments\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"chore_assignments_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"chore_assignments\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.chore_assignments.chore_assignments_slot_id_idx",
     "label": "Create index \"chore_assignments_slot_id_idx\" on \"chore_assignments\"",
     "operationClass": "additive",
@@ -4504,55 +4259,6 @@
     ]
   },
   {
-    "id": "index.chore_slots.chore_slots_id_key",
-    "label": "Create index \"chore_slots_id_key\" on \"chore_slots\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "chore_slots_id_key",
-        "table": "chore_slots"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"chore_slots_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"chore_slots_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"chore_slots_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"chore_slots_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"chore_slots_id_key\" ON \"public\".\"chore_slots\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"chore_slots_id_key\" exists on \"chore_slots\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"chore_slots_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"chore_slots\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.chores.chores_event_id_idx",
     "label": "Create index \"chores_event_id_idx\" on \"chores\"",
     "operationClass": "additive",
@@ -4596,55 +4302,6 @@
           "\"public\".\"chores\"",
           "btree",
           "[\"event_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.chores.chores_id_key",
-    "label": "Create index \"chores_id_key\" on \"chores\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "chores_id_key",
-        "table": "chores"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"chores_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"chores_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"chores_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"chores_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"chores_id_key\" ON \"public\".\"chores\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"chores_id_key\" exists on \"chores\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"chores_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"chores\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -4700,104 +4357,6 @@
     ]
   },
   {
-    "id": "index.event_manager_invitations.event_manager_invitations_id_key",
-    "label": "Create index \"event_manager_invitations_id_key\" on \"event_manager_invitations\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "event_manager_invitations_id_key",
-        "table": "event_manager_invitations"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"event_manager_invitations_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"event_manager_invitations_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"event_manager_invitations_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"event_manager_invitations_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"event_manager_invitations_id_key\" ON \"public\".\"event_manager_invitations\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"event_manager_invitations_id_key\" exists on \"event_manager_invitations\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"event_manager_invitations_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"event_manager_invitations\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.event_managers.event_managers_event_id_idx",
-    "label": "Create index \"event_managers_event_id_idx\" on \"event_managers\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "event_managers_event_id_idx",
-        "table": "event_managers"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"event_managers_event_id_idx\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"event_managers_event_id_idx\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"event_managers_event_id_idx\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"event_managers_event_id_idx\"",
-        "sql": "CREATE INDEX \"event_managers_event_id_idx\" ON \"public\".\"event_managers\" (\"event_id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"event_managers_event_id_idx\" exists on \"event_managers\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"event_managers_event_id_idx\"",
-          "i",
-          "I",
-          "\"public\".\"event_managers\"",
-          "btree",
-          "[\"event_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.event_managers.event_managers_event_id_user_id_key",
     "label": "Create index \"event_managers_event_id_user_id_key\" on \"event_managers\"",
     "operationClass": "additive",
@@ -4842,55 +4401,6 @@
           "btree",
           "[\"event_id\",\"user_id\"]",
           "[0,0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.event_managers.event_managers_id_key",
-    "label": "Create index \"event_managers_id_key\" on \"event_managers\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "event_managers_id_key",
-        "table": "event_managers"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"event_managers_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"event_managers_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"event_managers_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"event_managers_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"event_managers_id_key\" ON \"public\".\"event_managers\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"event_managers_id_key\" exists on \"event_managers\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"event_managers_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"event_managers\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
         ]
       }
     ]
@@ -5239,104 +4749,6 @@
     ]
   },
   {
-    "id": "index.event_settings.event_settings_id_key",
-    "label": "Create index \"event_settings_id_key\" on \"event_settings\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "event_settings_id_key",
-        "table": "event_settings"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"event_settings_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"event_settings_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"event_settings_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"event_settings_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"event_settings_id_key\" ON \"public\".\"event_settings\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"event_settings_id_key\" exists on \"event_settings\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"event_settings_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"event_settings\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.events.events_id_key",
-    "label": "Create index \"events_id_key\" on \"events\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "events_id_key",
-        "table": "events"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"events_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"events_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"events_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"events_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"events_id_key\" ON \"public\".\"events\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"events_id_key\" exists on \"events\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"events_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"events\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.events.events_organization_id_idx",
     "label": "Create index \"events_organization_id_idx\" on \"events\"",
     "operationClass": "additive",
@@ -5582,55 +4994,6 @@
     ]
   },
   {
-    "id": "index.expenses.expenses_id_key",
-    "label": "Create index \"expenses_id_key\" on \"expenses\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "expenses_id_key",
-        "table": "expenses"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"expenses_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"expenses_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"expenses_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"expenses_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"expenses_id_key\" ON \"public\".\"expenses\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"expenses_id_key\" exists on \"expenses\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"expenses_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"expenses\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.expenses.expenses_paid_by_user_id_idx",
     "label": "Create index \"expenses_paid_by_user_id_idx\" on \"expenses\"",
     "operationClass": "additive",
@@ -5870,55 +5233,6 @@
           "\"public\".\"files\"",
           "btree",
           "[\"fund_transfer_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.files.files_id_key",
-    "label": "Create index \"files_id_key\" on \"files\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "files_id_key",
-        "table": "files"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"files_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"files_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"files_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"files_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"files_id_key\" ON \"public\".\"files\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"files_id_key\" exists on \"files\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"files_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"files\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -6317,55 +5631,6 @@
     ]
   },
   {
-    "id": "index.finance_categories.finance_categories_id_key",
-    "label": "Create index \"finance_categories_id_key\" on \"finance_categories\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "finance_categories_id_key",
-        "table": "finance_categories"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"finance_categories_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"finance_categories_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"finance_categories_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"finance_categories_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"finance_categories_id_key\" ON \"public\".\"finance_categories\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"finance_categories_id_key\" exists on \"finance_categories\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"finance_categories_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"finance_categories\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.finance_categories.finance_categories_parent_id_idx",
     "label": "Create index \"finance_categories_parent_id_idx\" on \"finance_categories\"",
     "operationClass": "additive",
@@ -6513,55 +5778,6 @@
     ]
   },
   {
-    "id": "index.finance_funds.finance_funds_id_key",
-    "label": "Create index \"finance_funds_id_key\" on \"finance_funds\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "finance_funds_id_key",
-        "table": "finance_funds"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"finance_funds_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"finance_funds_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"finance_funds_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"finance_funds_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"finance_funds_id_key\" ON \"public\".\"finance_funds\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"finance_funds_id_key\" exists on \"finance_funds\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"finance_funds_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"finance_funds\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.fund_transfers.fund_transfers_created_by_user_id_idx",
     "label": "Create index \"fund_transfers_created_by_user_id_idx\" on \"fund_transfers\"",
     "operationClass": "additive",
@@ -6703,55 +5919,6 @@
           "\"public\".\"fund_transfers\"",
           "btree",
           "[\"from_fund_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.fund_transfers.fund_transfers_id_key",
-    "label": "Create index \"fund_transfers_id_key\" on \"fund_transfers\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "fund_transfers_id_key",
-        "table": "fund_transfers"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"fund_transfers_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"fund_transfers_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"fund_transfers_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"fund_transfers_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"fund_transfers_id_key\" ON \"public\".\"fund_transfers\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"fund_transfers_id_key\" exists on \"fund_transfers\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"fund_transfers_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"fund_transfers\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -7003,55 +6170,6 @@
     ]
   },
   {
-    "id": "index.incomes.incomes_id_key",
-    "label": "Create index \"incomes_id_key\" on \"incomes\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "incomes_id_key",
-        "table": "incomes"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"incomes_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"incomes_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"incomes_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"incomes_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"incomes_id_key\" ON \"public\".\"incomes\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"incomes_id_key\" exists on \"incomes\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"incomes_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"incomes\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.internal_fields.internal_fields_event_id_key_key",
     "label": "Create index \"internal_fields_event_id_key_key\" on \"internal_fields\"",
     "operationClass": "additive",
@@ -7101,153 +6219,6 @@
     ]
   },
   {
-    "id": "index.internal_fields.internal_fields_id_key",
-    "label": "Create index \"internal_fields_id_key\" on \"internal_fields\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "internal_fields_id_key",
-        "table": "internal_fields"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"internal_fields_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"internal_fields_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"internal_fields_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"internal_fields_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"internal_fields_id_key\" ON \"public\".\"internal_fields\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"internal_fields_id_key\" exists on \"internal_fields\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"internal_fields_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"internal_fields\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.job_rate_limits.job_rate_limits_queue_key",
-    "label": "Create index \"job_rate_limits_queue_key\" on \"job_rate_limits\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "job_rate_limits_queue_key",
-        "table": "job_rate_limits"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"job_rate_limits_queue_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"job_rate_limits_queue_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"job_rate_limits_queue_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"job_rate_limits_queue_key\"",
-        "sql": "CREATE UNIQUE INDEX \"job_rate_limits_queue_key\" ON \"public\".\"job_rate_limits\" (\"queue\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"job_rate_limits_queue_key\" exists on \"job_rate_limits\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"job_rate_limits_queue_key\"",
-          "i",
-          "I",
-          "\"public\".\"job_rate_limits\"",
-          "btree",
-          "[\"queue\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.jobs.jobs_id_key",
-    "label": "Create index \"jobs_id_key\" on \"jobs\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "jobs_id_key",
-        "table": "jobs"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"jobs_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"jobs_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"jobs_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"jobs_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"jobs_id_key\" ON \"public\".\"jobs\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"jobs_id_key\" exists on \"jobs\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"jobs_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"jobs\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.jobs.jobs_status_run_at_idx",
     "label": "Create index \"jobs_status_run_at_idx\" on \"jobs\"",
     "operationClass": "additive",
@@ -7292,55 +6263,6 @@
           "btree",
           "[\"status\",\"run_at\"]",
           "[0,0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.legal_agreement_acceptances.legal_agreement_acceptances_id_key",
-    "label": "Create index \"legal_agreement_acceptances_id_key\" on \"legal_agreement_acceptances\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "legal_agreement_acceptances_id_key",
-        "table": "legal_agreement_acceptances"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"legal_agreement_acceptances_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"legal_agreement_acceptances_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"legal_agreement_acceptances_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"legal_agreement_acceptances_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"legal_agreement_acceptances_id_key\" ON \"public\".\"legal_agreement_acceptances\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"legal_agreement_acceptances_id_key\" exists on \"legal_agreement_acceptances\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"legal_agreement_acceptances_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"legal_agreement_acceptances\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
         ]
       }
     ]
@@ -7542,55 +6464,6 @@
     ]
   },
   {
-    "id": "index.legal_document_versions.legal_document_versions_id_key",
-    "label": "Create index \"legal_document_versions_id_key\" on \"legal_document_versions\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "legal_document_versions_id_key",
-        "table": "legal_document_versions"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"legal_document_versions_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"legal_document_versions_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"legal_document_versions_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"legal_document_versions_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"legal_document_versions_id_key\" ON \"public\".\"legal_document_versions\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"legal_document_versions_id_key\" exists on \"legal_document_versions\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"legal_document_versions_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"legal_document_versions\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.legal_document_versions.legal_document_versions_type_version_key",
     "label": "Create index \"legal_document_versions_type_version_key\" on \"legal_document_versions\"",
     "operationClass": "additive",
@@ -7683,55 +6556,6 @@
           "\"public\".\"message_deliveries\"",
           "btree",
           "[\"bounce_correlation_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.message_deliveries.message_deliveries_id_key",
-    "label": "Create index \"message_deliveries_id_key\" on \"message_deliveries\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "message_deliveries_id_key",
-        "table": "message_deliveries"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"message_deliveries_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"message_deliveries_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"message_deliveries_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"message_deliveries_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"message_deliveries_id_key\" ON \"public\".\"message_deliveries\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"message_deliveries_id_key\" exists on \"message_deliveries\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"message_deliveries_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"message_deliveries\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -7983,55 +6807,6 @@
     ]
   },
   {
-    "id": "index.message_templates.message_templates_id_key",
-    "label": "Create index \"message_templates_id_key\" on \"message_templates\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "message_templates_id_key",
-        "table": "message_templates"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"message_templates_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"message_templates_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"message_templates_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"message_templates_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"message_templates_id_key\" ON \"public\".\"message_templates\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"message_templates_id_key\" exists on \"message_templates\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"message_templates_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"message_templates\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.messages.messages_event_id_idx",
     "label": "Create index \"messages_event_id_idx\" on \"messages\"",
     "operationClass": "additive",
@@ -8081,55 +6856,6 @@
     ]
   },
   {
-    "id": "index.messages.messages_id_key",
-    "label": "Create index \"messages_id_key\" on \"messages\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "messages_id_key",
-        "table": "messages"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"messages_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"messages_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"messages_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"messages_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"messages_id_key\" ON \"public\".\"messages\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"messages_id_key\" exists on \"messages\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"messages_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"messages\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.messages.messages_sent_by_user_id_idx",
     "label": "Create index \"messages_sent_by_user_id_idx\" on \"messages\"",
     "operationClass": "additive",
@@ -8173,104 +6899,6 @@
           "\"public\".\"messages\"",
           "btree",
           "[\"sent_by_user_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.newsletter_managers.newsletter_managers_id_key",
-    "label": "Create index \"newsletter_managers_id_key\" on \"newsletter_managers\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "newsletter_managers_id_key",
-        "table": "newsletter_managers"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"newsletter_managers_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"newsletter_managers_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"newsletter_managers_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"newsletter_managers_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"newsletter_managers_id_key\" ON \"public\".\"newsletter_managers\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"newsletter_managers_id_key\" exists on \"newsletter_managers\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"newsletter_managers_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"newsletter_managers\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.newsletter_managers.newsletter_managers_newsletter_id_idx",
-    "label": "Create index \"newsletter_managers_newsletter_id_idx\" on \"newsletter_managers\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "newsletter_managers_newsletter_id_idx",
-        "table": "newsletter_managers"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"newsletter_managers_newsletter_id_idx\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"newsletter_managers_newsletter_id_idx\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"newsletter_managers_newsletter_id_idx\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"newsletter_managers_newsletter_id_idx\"",
-        "sql": "CREATE INDEX \"newsletter_managers_newsletter_id_idx\" ON \"public\".\"newsletter_managers\" (\"newsletter_id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"newsletter_managers_newsletter_id_idx\" exists on \"newsletter_managers\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"newsletter_managers_newsletter_id_idx\"",
-          "i",
-          "I",
-          "\"public\".\"newsletter_managers\"",
-          "btree",
-          "[\"newsletter_id\"]",
           "[0]"
         ]
       }
@@ -8369,55 +6997,6 @@
           "\"public\".\"newsletter_managers\"",
           "btree",
           "[\"user_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.newsletter_messages.newsletter_messages_id_key",
-    "label": "Create index \"newsletter_messages_id_key\" on \"newsletter_messages\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "newsletter_messages_id_key",
-        "table": "newsletter_messages"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"newsletter_messages_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"newsletter_messages_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"newsletter_messages_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"newsletter_messages_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"newsletter_messages_id_key\" ON \"public\".\"newsletter_messages\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"newsletter_messages_id_key\" exists on \"newsletter_messages\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"newsletter_messages_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"newsletter_messages\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -8571,55 +7150,6 @@
     ]
   },
   {
-    "id": "index.newsletter_subscribers.newsletter_subscribers_id_key",
-    "label": "Create index \"newsletter_subscribers_id_key\" on \"newsletter_subscribers\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "newsletter_subscribers_id_key",
-        "table": "newsletter_subscribers"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"newsletter_subscribers_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"newsletter_subscribers_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"newsletter_subscribers_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"newsletter_subscribers_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"newsletter_subscribers_id_key\" ON \"public\".\"newsletter_subscribers\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"newsletter_subscribers_id_key\" exists on \"newsletter_subscribers\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"newsletter_subscribers_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"newsletter_subscribers\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.newsletter_subscribers.newsletter_subscribers_newsletter_id_confirmed_at_idx",
     "label": "Create index \"newsletter_subscribers_newsletter_id_confirmed_at_idx\" on \"newsletter_subscribers\"",
     "operationClass": "additive",
@@ -8718,55 +7248,6 @@
     ]
   },
   {
-    "id": "index.newsletter_subscribers.newsletter_subscribers_newsletter_id_idx",
-    "label": "Create index \"newsletter_subscribers_newsletter_id_idx\" on \"newsletter_subscribers\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "newsletter_subscribers_newsletter_id_idx",
-        "table": "newsletter_subscribers"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"newsletter_subscribers_newsletter_id_idx\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"newsletter_subscribers_newsletter_id_idx\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"newsletter_subscribers_newsletter_id_idx\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"newsletter_subscribers_newsletter_id_idx\"",
-        "sql": "CREATE INDEX \"newsletter_subscribers_newsletter_id_idx\" ON \"public\".\"newsletter_subscribers\" (\"newsletter_id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"newsletter_subscribers_newsletter_id_idx\" exists on \"newsletter_subscribers\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"newsletter_subscribers_newsletter_id_idx\"",
-          "i",
-          "I",
-          "\"public\".\"newsletter_subscribers\"",
-          "btree",
-          "[\"newsletter_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.newsletter_subscribers.newsletter_subscribers_unsubscribe_token_key",
     "label": "Create index \"newsletter_subscribers_unsubscribe_token_key\" on \"newsletter_subscribers\"",
     "operationClass": "additive",
@@ -8810,55 +7291,6 @@
           "\"public\".\"newsletter_subscribers\"",
           "btree",
           "[\"unsubscribe_token\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.newsletters.newsletters_id_key",
-    "label": "Create index \"newsletters_id_key\" on \"newsletters\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "newsletters_id_key",
-        "table": "newsletters"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"newsletters_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"newsletters_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"newsletters_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"newsletters_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"newsletters_id_key\" ON \"public\".\"newsletters\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"newsletters_id_key\" exists on \"newsletters\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"newsletters_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"newsletters\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -8963,55 +7395,6 @@
     ]
   },
   {
-    "id": "index.organization_invitations.organization_invitations_id_key",
-    "label": "Create index \"organization_invitations_id_key\" on \"organization_invitations\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "organization_invitations_id_key",
-        "table": "organization_invitations"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"organization_invitations_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"organization_invitations_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"organization_invitations_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"organization_invitations_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"organization_invitations_id_key\" ON \"public\".\"organization_invitations\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"organization_invitations_id_key\" exists on \"organization_invitations\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"organization_invitations_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"organization_invitations\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.organization_invitations.organization_invitations_organization_id_idx",
     "label": "Create index \"organization_invitations_organization_id_idx\" on \"organization_invitations\"",
     "operationClass": "additive",
@@ -9055,55 +7438,6 @@
           "\"public\".\"organization_invitations\"",
           "btree",
           "[\"organization_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.organization_members.organization_members_id_key",
-    "label": "Create index \"organization_members_id_key\" on \"organization_members\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "organization_members_id_key",
-        "table": "organization_members"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"organization_members_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"organization_members_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"organization_members_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"organization_members_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"organization_members_id_key\" ON \"public\".\"organization_members\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"organization_members_id_key\" exists on \"organization_members\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"organization_members_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"organization_members\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -9251,55 +7585,6 @@
           "\"public\".\"organization_members\"",
           "btree",
           "[\"user_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.organizations.organizations_id_key",
-    "label": "Create index \"organizations_id_key\" on \"organizations\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "organizations_id_key",
-        "table": "organizations"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"organizations_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"organizations_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"organizations_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"organizations_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"organizations_id_key\" ON \"public\".\"organizations\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"organizations_id_key\" exists on \"organizations\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"organizations_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"organizations\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -9502,55 +7787,6 @@
     ]
   },
   {
-    "id": "index.passkey_challenges.passkey_challenges_id_key",
-    "label": "Create index \"passkey_challenges_id_key\" on \"passkey_challenges\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "passkey_challenges_id_key",
-        "table": "passkey_challenges"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"passkey_challenges_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"passkey_challenges_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"passkey_challenges_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"passkey_challenges_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"passkey_challenges_id_key\" ON \"public\".\"passkey_challenges\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"passkey_challenges_id_key\" exists on \"passkey_challenges\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"passkey_challenges_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"passkey_challenges\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.passkey_challenges.passkey_challenges_user_id_idx",
     "label": "Create index \"passkey_challenges_user_id_idx\" on \"passkey_challenges\"",
     "operationClass": "additive",
@@ -9649,55 +7885,6 @@
     ]
   },
   {
-    "id": "index.payment_refunds.payment_refunds_id_key",
-    "label": "Create index \"payment_refunds_id_key\" on \"payment_refunds\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "payment_refunds_id_key",
-        "table": "payment_refunds"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"payment_refunds_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"payment_refunds_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"payment_refunds_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"payment_refunds_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"payment_refunds_id_key\" ON \"public\".\"payment_refunds\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"payment_refunds_id_key\" exists on \"payment_refunds\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"payment_refunds_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"payment_refunds\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.payment_refunds.payment_refunds_payment_id_idx",
     "label": "Create index \"payment_refunds_payment_id_idx\" on \"payment_refunds\"",
     "operationClass": "additive",
@@ -9790,55 +7977,6 @@
           "\"public\".\"payment_requests\"",
           "btree",
           "[\"created_by_user_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.payment_requests.payment_requests_id_key",
-    "label": "Create index \"payment_requests_id_key\" on \"payment_requests\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "payment_requests_id_key",
-        "table": "payment_requests"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"payment_requests_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"payment_requests_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"payment_requests_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"payment_requests_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"payment_requests_id_key\" ON \"public\".\"payment_requests\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"payment_requests_id_key\" exists on \"payment_requests\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"payment_requests_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"payment_requests\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -10035,55 +8173,6 @@
           "\"public\".\"payments\"",
           "btree",
           "[\"fund_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.payments.payments_id_key",
-    "label": "Create index \"payments_id_key\" on \"payments\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "payments_id_key",
-        "table": "payments"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"payments_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"payments_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"payments_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"payments_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"payments_id_key\" ON \"public\".\"payments\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"payments_id_key\" exists on \"payments\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"payments_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"payments\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -10335,55 +8424,6 @@
     ]
   },
   {
-    "id": "index.payouts.payouts_id_key",
-    "label": "Create index \"payouts_id_key\" on \"payouts\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "payouts_id_key",
-        "table": "payouts"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"payouts_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"payouts_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"payouts_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"payouts_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"payouts_id_key\" ON \"public\".\"payouts\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"payouts_id_key\" exists on \"payouts\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"payouts_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"payouts\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.payouts.payouts_recipient_user_id_idx",
     "label": "Create index \"payouts_recipient_user_id_idx\" on \"payouts\"",
     "operationClass": "additive",
@@ -10428,104 +8468,6 @@
           "btree",
           "[\"recipient_user_id\"]",
           "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.privacy_notice_versions.privacy_notice_versions_id_key",
-    "label": "Create index \"privacy_notice_versions_id_key\" on \"privacy_notice_versions\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "privacy_notice_versions_id_key",
-        "table": "privacy_notice_versions"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"privacy_notice_versions_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"privacy_notice_versions_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"privacy_notice_versions_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"privacy_notice_versions_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"privacy_notice_versions_id_key\" ON \"public\".\"privacy_notice_versions\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"privacy_notice_versions_id_key\" exists on \"privacy_notice_versions\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"privacy_notice_versions_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"privacy_notice_versions\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.privacy_notice_versions.privacy_notice_versions_scope_scope_id_idx",
-    "label": "Create index \"privacy_notice_versions_scope_scope_id_idx\" on \"privacy_notice_versions\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "privacy_notice_versions_scope_scope_id_idx",
-        "table": "privacy_notice_versions"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"privacy_notice_versions_scope_scope_id_idx\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"privacy_notice_versions_scope_scope_id_idx\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"privacy_notice_versions_scope_scope_id_idx\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"privacy_notice_versions_scope_scope_id_idx\"",
-        "sql": "CREATE INDEX \"privacy_notice_versions_scope_scope_id_idx\" ON \"public\".\"privacy_notice_versions\" (\"scope\", \"scope_id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"privacy_notice_versions_scope_scope_id_idx\" exists on \"privacy_notice_versions\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"privacy_notice_versions_scope_scope_id_idx\"",
-          "i",
-          "I",
-          "\"public\".\"privacy_notice_versions\"",
-          "btree",
-          "[\"scope\",\"scope_id\"]",
-          "[0,0]"
         ]
       }
     ]
@@ -10629,55 +8571,6 @@
     ]
   },
   {
-    "id": "index.program_items.program_items_id_key",
-    "label": "Create index \"program_items_id_key\" on \"program_items\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "program_items_id_key",
-        "table": "program_items"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"program_items_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"program_items_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"program_items_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"program_items_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"program_items_id_key\" ON \"public\".\"program_items\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"program_items_id_key\" exists on \"program_items\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"program_items_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"program_items\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.program_published_days.program_published_days_event_id_date_key",
     "label": "Create index \"program_published_days_event_id_date_key\" on \"program_published_days\"",
     "operationClass": "additive",
@@ -10722,55 +8615,6 @@
           "btree",
           "[\"event_id\",\"date\"]",
           "[0,0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.program_published_days.program_published_days_id_key",
-    "label": "Create index \"program_published_days_id_key\" on \"program_published_days\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "program_published_days_id_key",
-        "table": "program_published_days"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"program_published_days_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"program_published_days_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"program_published_days_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"program_published_days_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"program_published_days_id_key\" ON \"public\".\"program_published_days\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"program_published_days_id_key\" exists on \"program_published_days\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"program_published_days_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"program_published_days\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
         ]
       }
     ]
@@ -10868,55 +8712,6 @@
           "\"public\".\"registrations\"",
           "btree",
           "[\"event_privacy_notice_version_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.registrations.registrations_id_key",
-    "label": "Create index \"registrations_id_key\" on \"registrations\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "registrations_id_key",
-        "table": "registrations"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"registrations_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"registrations_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"registrations_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"registrations_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"registrations_id_key\" ON \"public\".\"registrations\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"registrations_id_key\" exists on \"registrations\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"registrations_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"registrations\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -11266,104 +9061,6 @@
     ]
   },
   {
-    "id": "index.rooms.rooms_id_key",
-    "label": "Create index \"rooms_id_key\" on \"rooms\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "rooms_id_key",
-        "table": "rooms"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"rooms_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"rooms_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"rooms_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"rooms_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"rooms_id_key\" ON \"public\".\"rooms\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"rooms_id_key\" exists on \"rooms\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"rooms_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"rooms\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.sessions.sessions_id_key",
-    "label": "Create index \"sessions_id_key\" on \"sessions\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "sessions_id_key",
-        "table": "sessions"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"sessions_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"sessions_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"sessions_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"sessions_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"sessions_id_key\" ON \"public\".\"sessions\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"sessions_id_key\" exists on \"sessions\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"sessions_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"sessions\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.sessions.sessions_token_hash_key",
     "label": "Create index \"sessions_token_hash_key\" on \"sessions\"",
     "operationClass": "additive",
@@ -11505,55 +9202,6 @@
           "\"public\".\"table_templates\"",
           "btree",
           "[\"event_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.table_templates.table_templates_id_key",
-    "label": "Create index \"table_templates_id_key\" on \"table_templates\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "table_templates_id_key",
-        "table": "table_templates"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"table_templates_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"table_templates_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"table_templates_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"table_templates_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"table_templates_id_key\" ON \"public\".\"table_templates\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"table_templates_id_key\" exists on \"table_templates\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"table_templates_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"table_templates\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -11707,55 +9355,6 @@
     ]
   },
   {
-    "id": "index.tasks.tasks_id_key",
-    "label": "Create index \"tasks_id_key\" on \"tasks\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "tasks_id_key",
-        "table": "tasks"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"tasks_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"tasks_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"tasks_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"tasks_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"tasks_id_key\" ON \"public\".\"tasks\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"tasks_id_key\" exists on \"tasks\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"tasks_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"tasks\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.tokens.tokens_token_hash_key",
     "label": "Create index \"tokens_token_hash_key\" on \"tokens\"",
     "operationClass": "additive",
@@ -11848,55 +9447,6 @@
           "\"public\".\"tokens\"",
           "btree",
           "[\"user_id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.two_factor_recovery_codes.two_factor_recovery_codes_id_key",
-    "label": "Create index \"two_factor_recovery_codes_id_key\" on \"two_factor_recovery_codes\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "two_factor_recovery_codes_id_key",
-        "table": "two_factor_recovery_codes"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"two_factor_recovery_codes_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"two_factor_recovery_codes_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"two_factor_recovery_codes_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"two_factor_recovery_codes_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"two_factor_recovery_codes_id_key\" ON \"public\".\"two_factor_recovery_codes\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"two_factor_recovery_codes_id_key\" exists on \"two_factor_recovery_codes\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"two_factor_recovery_codes_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"two_factor_recovery_codes\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -12001,55 +9551,6 @@
     ]
   },
   {
-    "id": "index.user_passkeys.user_passkeys_id_key",
-    "label": "Create index \"user_passkeys_id_key\" on \"user_passkeys\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "user_passkeys_id_key",
-        "table": "user_passkeys"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"user_passkeys_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"user_passkeys_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"user_passkeys_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"user_passkeys_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"user_passkeys_id_key\" ON \"public\".\"user_passkeys\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"user_passkeys_id_key\" exists on \"user_passkeys\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"user_passkeys_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"user_passkeys\"",
-          "btree",
-          "[\"id\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "index.user_passkeys.user_passkeys_user_id_idx",
     "label": "Create index \"user_passkeys_user_id_idx\" on \"user_passkeys\"",
     "operationClass": "additive",
@@ -12142,55 +9643,6 @@
           "\"public\".\"users\"",
           "btree",
           "[\"email\"]",
-          "[0]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.users.users_id_key",
-    "label": "Create index \"users_id_key\" on \"users\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "users_id_key",
-        "table": "users"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"users_id_key\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"users_id_key\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"users_id_key\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"users_id_key\"",
-        "sql": "CREATE UNIQUE INDEX \"users_id_key\" ON \"public\".\"users\" (\"id\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"users_id_key\" exists on \"users\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"users_id_key\"",
-          "i",
-          "I",
-          "\"public\".\"users\"",
-          "btree",
-          "[\"id\"]",
           "[0]"
         ]
       }
@@ -16507,58 +13959,6 @@
           "\"public\".\"registrations\"",
           "[\"id\"]",
           "n",
-          "c"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "foreignKey.payments.payments_event_id_finance_fkey",
-    "label": "Add foreign key \"payments_event_id_finance_fkey\" on \"payments\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "foreignKey",
-        "name": "payments_event_id_finance_fkey",
-        "table": "payments"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure FK \"payments_event_id_finance_fkey\" does not exist",
-        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
-        "params": [
-          "payments_event_id_finance_fkey",
-          "public",
-          "\"public\".\"payments\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "FK \"payments_event_id_finance_fkey\" on \"payments\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "add FK \"payments_event_id_finance_fkey\"",
-        "sql": "ALTER TABLE \"public\".\"payments\"\nADD CONSTRAINT \"payments_event_id_finance_fkey\"\nFOREIGN KEY (\"event_id\")\nREFERENCES \"public\".\"event_finances\" (\"event_id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify FK \"payments_event_id_finance_fkey\" exists with the planned columns, referenced table and actions",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
-        "params": [
-          "payments_event_id_finance_fkey",
-          "public",
-          "\"public\".\"payments\"",
-          "f",
-          "[\"event_id\"]",
-          "\"public\".\"event_finances\"",
-          "[\"event_id\"]",
-          "c",
           "c"
         ]
       }

@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node
-import type { Contract as End } from '../../snapshots/cba26831a46cac3a323274cd7b9f8501ce111704293fbf6565b40a6512c3767d/contract';
-import endContract from '../../snapshots/cba26831a46cac3a323274cd7b9f8501ce111704293fbf6565b40a6512c3767d/contract.json' with { type: 'json' };
+import type { Contract as End } from '../../snapshots/87a172292b5f5107746aaaabd4ae2bc3bcc2fc43480cc935eaf6f80256474644/contract';
+import endContract from '../../snapshots/87a172292b5f5107746aaaabd4ae2bc3bcc2fc43480cc935eaf6f80256474644/contract.json' with { type: 'json' };
 import {
   Migration,
   MigrationCLI,
@@ -126,7 +126,12 @@ export default class M extends Migration<never, End> {
       this.createNativeEnumType({
         schema: 'public',
         typeName: 'LegalDocumentType',
-        members: ['IMPRINT', 'PRIVACY_POLICY', 'TERMS_OF_SERVICE', 'DATA_PROCESSING_AGREEMENT'],
+        members: [
+          'IMPRINT',
+          'PRIVACY_POLICY',
+          'TERMS_OF_SERVICE',
+          'DATA_PROCESSING_AGREEMENT',
+        ],
       }),
       this.createNativeEnumType({
         schema: 'public',
@@ -163,7 +168,11 @@ export default class M extends Migration<never, End> {
         typeName: 'PaymentSource',
         members: ['MANUAL'],
       }),
-      this.createNativeEnumType({ schema: 'public', typeName: 'PaymentStatus', members: ['PAID'] }),
+      this.createNativeEnumType({
+        schema: 'public',
+        typeName: 'PaymentStatus',
+        members: ['PAID'],
+      }),
       this.createNativeEnumType({
         schema: 'public',
         typeName: 'PayoutDirection',
@@ -179,7 +188,11 @@ export default class M extends Migration<never, End> {
         typeName: 'RegistrationStatus',
         members: ['ACCEPTED', 'PENDING', 'WAITLISTED'],
       }),
-      this.createNativeEnumType({ schema: 'public', typeName: 'Role', members: ['USER', 'ADMIN'] }),
+      this.createNativeEnumType({
+        schema: 'public',
+        typeName: 'Role',
+        members: ['USER', 'ADMIN'],
+      }),
       this.createNativeEnumType({
         schema: 'public',
         typeName: 'TokenType',
@@ -203,14 +216,23 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('ended_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('expires_at', 'timestamp(3)', {
             notNull: true,
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('id', 'character(26)', {
             notNull: true,
@@ -222,7 +244,10 @@ export default class M extends Migration<never, End> {
           }),
           col('scope', '"AdminAccessScope"', {
             notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'AdminAccessScope' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'AdminAccessScope' },
+            },
           }),
           col('scope_id', 'character(26)', {
             notNull: true,
@@ -242,7 +267,10 @@ export default class M extends Migration<never, End> {
           col('deleted_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('id', 'character(26)', {
             notNull: true,
@@ -269,7 +297,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('details', 'jsonb', {
             codecRef: {
@@ -337,7 +368,10 @@ export default class M extends Migration<never, End> {
           col('role', '"ChoreMemberRole"', {
             notNull: true,
             default: lit('MEMBER'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'ChoreMemberRole' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'ChoreMemberRole' },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -356,9 +390,15 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
-          col('date', 'date', { notNull: true, codecRef: { codecId: 'pg/date-string@1' } }),
+          col('date', 'date', {
+            notNull: true,
+            codecRef: { codecId: 'pg/date-string@1' },
+          }),
           col('event_id', 'character(26)', {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -373,7 +413,10 @@ export default class M extends Migration<never, End> {
           }),
           col('rotation_unit', '"ChoreRotationUnit"', {
             notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'ChoreRotationUnit' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'ChoreRotationUnit' },
+            },
           }),
           col('slot', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('slot_id', 'character(26)', {
@@ -382,9 +425,14 @@ export default class M extends Migration<never, End> {
           col('status', '"ChoreAssignmentStatus"', {
             notNull: true,
             default: lit('PLANNED'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'ChoreAssignmentStatus' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'ChoreAssignmentStatus' },
+            },
           }),
-          col('supervisor_count', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('supervisor_count', 'int4', {
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
         ],
         constraints: [primaryKey(['id'])],
       }),
@@ -397,7 +445,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('effort', '"ChoreEffort"', {
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'ChoreEffort' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'ChoreEffort' },
+            },
           }),
           col('headcount', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
           col('id', 'character(26)', {
@@ -416,7 +467,9 @@ export default class M extends Migration<never, End> {
             default: lit(0),
             codecRef: { codecId: 'pg/int4@1' },
           }),
-          col('supervisor_count', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('supervisor_count', 'int4', {
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
         ],
         constraints: [primaryKey(['id'])],
       }),
@@ -433,17 +486,26 @@ export default class M extends Migration<never, End> {
           col('default_rotation_unit', '"ChoreRotationUnit"', {
             notNull: true,
             default: lit('PERSON'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'ChoreRotationUnit' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'ChoreRotationUnit' },
+            },
           }),
           col('effort', '"ChoreEffort"', {
             notNull: true,
             default: lit('NORMAL'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'ChoreEffort' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'ChoreEffort' },
+            },
           }),
           col('eligibility', '"ChoreEligibility"', {
             notNull: true,
             default: lit('PARTICIPANTS'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'ChoreEligibility' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'ChoreEligibility' },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -512,7 +574,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'pg/int4@1' },
           }),
           col('locked_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('payout_number_prefix', 'character varying(8)', {
             notNull: true,
@@ -555,7 +620,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('expires_at', 'timestamp(0)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 0 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 0 },
+            },
           }),
           col('id', 'character(26)', {
             notNull: true,
@@ -587,7 +655,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -618,7 +689,10 @@ export default class M extends Migration<never, End> {
           }),
           col('updated_at', 'timestamp(3)', {
             notNull: true,
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('updated_by_user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -633,7 +707,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -650,9 +727,14 @@ export default class M extends Migration<never, End> {
               typeParams: { typeName: 'EventRetentionDeadlineKind' },
             },
           }),
-          col('postpone_reason', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('postpone_reason', 'text', {
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('postponed_at', 'timestamp(0)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 0 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 0 },
+            },
           }),
           col('postponed_by_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -666,7 +748,10 @@ export default class M extends Migration<never, End> {
           col('reminded_stage', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
           col('updated_at', 'timestamp(3)', {
             notNull: true,
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -695,7 +780,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 100 } },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -705,12 +793,18 @@ export default class M extends Migration<never, End> {
         table: 'events',
         columns: [
           col('archived_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('confirmation_mode', '"ConfirmationMode"', {
             notNull: true,
             default: lit('AUTOMATIC'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'ConfirmationMode' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'ConfirmationMode' },
+            },
           }),
           col('contact_email', 'jsonb', {
             notNull: true,
@@ -721,11 +815,17 @@ export default class M extends Migration<never, End> {
           }),
           col('countries', 'jsonb', {
             notNull: true,
-            codecRef: { codecId: 'typed/json@1', typeParams: { tsType: 'string[]' } },
+            codecRef: {
+              codecId: 'typed/json@1',
+              typeParams: { tsType: 'string[]' },
+            },
           }),
           col('created_at', 'timestamp(3)', {
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('currency', 'character(3)', {
             notNull: true,
@@ -734,7 +834,10 @@ export default class M extends Migration<never, End> {
           }),
           col('end_at', 'timestamp(0)', {
             notNull: true,
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 0 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 0 },
+            },
           }),
           col('form', 'jsonb', {
             notNull: true,
@@ -747,14 +850,20 @@ export default class M extends Migration<never, End> {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
-          col('listed', 'bool', { notNull: true, codecRef: { codecId: 'pg/bool@1' } }),
+          col('listed', 'bool', {
+            notNull: true,
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
           col('location', 'jsonb', {
             codecRef: {
               codecId: 'typed/json@1',
               typeParams: { tsType: 'PrismaJson.Translatable' },
             },
           }),
-          col('max_age', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('max_age', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('max_participants', 'jsonb', {
             notNull: true,
             codecRef: {
@@ -762,7 +871,10 @@ export default class M extends Migration<never, End> {
               typeParams: { tsType: 'PrismaJson.PerGroup<number>' },
             },
           }),
-          col('min_age', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('min_age', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('name', 'jsonb', {
             notNull: true,
             codecRef: {
@@ -789,23 +901,41 @@ export default class M extends Migration<never, End> {
             },
           }),
           col('registration_closes_at', 'timestamp(0)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 0 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 0 },
+            },
           }),
           col('registration_data_purged_at', 'timestamp(0)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 0 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 0 },
+            },
           }),
           col('registration_opens_at', 'timestamp(0)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 0 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 0 },
+            },
           }),
           col('sensitive_data_cleared_at', 'timestamp(0)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 0 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 0 },
+            },
           }),
           col('sensitive_data_purged_at', 'timestamp(0)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 0 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 0 },
+            },
           }),
           col('start_at', 'timestamp(0)', {
             notNull: true,
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 0 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 0 },
+            },
           }),
           col('themes', 'jsonb', {
             notNull: true,
@@ -821,7 +951,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 64 } },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -830,14 +963,20 @@ export default class M extends Migration<never, End> {
         schema: 'public',
         table: 'expenses',
         columns: [
-          col('amount', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('amount', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('category_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('created_by_user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -860,7 +999,9 @@ export default class M extends Migration<never, End> {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
-          col('original_amount', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('original_amount', 'int4', {
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('original_currency', 'character(3)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 3 } },
           }),
@@ -873,14 +1014,23 @@ export default class M extends Migration<never, End> {
           col('paid_on', 'character(10)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 10 } },
           }),
-          col('receipt_number', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('receipt_number', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('type', '"ExpenseType"', {
             notNull: true,
             default: lit('EXPENSE'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'ExpenseType' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'ExpenseType' },
+            },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('vendor', 'character varying(255)', {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
@@ -905,7 +1055,10 @@ export default class M extends Migration<never, End> {
           col('paused_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('paused_by_user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -921,7 +1074,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('encryption', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('event_id', 'character(26)', {
@@ -954,24 +1110,42 @@ export default class M extends Migration<never, End> {
           col('message_template_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
-          col('name', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('name', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('newsletter_message_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
-          col('original_name', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('original_name', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('payout_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('registration_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
-          col('size', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
-          col('storage_location', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
-          col('type', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('size', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
+          col('storage_location', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
+          col('type', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('upload_status', '"UploadStatus"', {
             notNull: true,
             default: lit('READY'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'UploadStatus' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'UploadStatus' },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -981,7 +1155,10 @@ export default class M extends Migration<never, End> {
         table: 'finance_categories',
         columns: [
           col('archived_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('caption', 'jsonb', {
             codecRef: {
@@ -992,7 +1169,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -1005,7 +1185,10 @@ export default class M extends Migration<never, End> {
           col('kind', '"FinanceCategoryKind"', {
             notNull: true,
             default: lit('EXPENSE'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'FinanceCategoryKind' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'FinanceCategoryKind' },
+            },
           }),
           col('name', 'jsonb', {
             notNull: true,
@@ -1023,7 +1206,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'pg/int4@1' },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1052,7 +1238,10 @@ export default class M extends Migration<never, End> {
         table: 'finance_funds',
         columns: [
           col('archived_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('bank_account_holder', 'character varying(255)', {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
@@ -1066,7 +1255,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -1079,9 +1271,15 @@ export default class M extends Migration<never, End> {
           col('kind', '"FinanceFundKind"', {
             notNull: true,
             default: lit('ACCOUNT'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'FinanceFundKind' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'FinanceFundKind' },
+            },
           }),
-          col('name', 'jsonb', { notNull: true, codecRef: { codecId: 'pg/jsonb@1' } }),
+          col('name', 'jsonb', {
+            notNull: true,
+            codecRef: { codecId: 'pg/jsonb@1' },
+          }),
           col('opening_balance', 'int4', {
             notNull: true,
             default: lit(0),
@@ -1093,7 +1291,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'pg/int4@1' },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1102,11 +1303,17 @@ export default class M extends Migration<never, End> {
         schema: 'public',
         table: 'fund_transfers',
         columns: [
-          col('amount', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('amount', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('created_by_user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -1130,7 +1337,10 @@ export default class M extends Migration<never, End> {
           col('note', 'character varying(255)', {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
           }),
-          col('number', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('number', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('to_fund_id', 'character(26)', {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -1139,7 +1349,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 10 } },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1148,14 +1361,20 @@ export default class M extends Migration<never, End> {
         schema: 'public',
         table: 'incomes',
         columns: [
-          col('amount', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('amount', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('category_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('created_by_user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -1176,8 +1395,13 @@ export default class M extends Migration<never, End> {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
-          col('number', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
-          col('original_amount', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('number', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
+          col('original_amount', 'int4', {
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('original_currency', 'character(3)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 3 } },
           }),
@@ -1188,7 +1412,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 10 } },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1198,12 +1425,18 @@ export default class M extends Migration<never, End> {
         table: 'internal_fields',
         columns: [
           col('archived_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -1213,7 +1446,10 @@ export default class M extends Migration<never, End> {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
-          col('key', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('key', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('label', 'jsonb', {
             notNull: true,
             codecRef: {
@@ -1232,10 +1468,16 @@ export default class M extends Migration<never, End> {
           }),
           col('type', '"InternalFieldType"', {
             notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'InternalFieldType' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'InternalFieldType' },
+            },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1250,9 +1492,15 @@ export default class M extends Migration<never, End> {
           }),
           col('refilled_at', 'timestamp(3)', {
             notNull: true,
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
-          col('tokens', 'float8', { notNull: true, codecRef: { codecId: 'pg/float8@1' } }),
+          col('tokens', 'float8', {
+            notNull: true,
+            codecRef: { codecId: 'pg/float8@1' },
+          }),
         ],
         constraints: [primaryKey(['queue'])],
       }),
@@ -1268,11 +1516,17 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('error', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('finished_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('id', 'character(26)', {
             notNull: true,
@@ -1282,7 +1536,10 @@ export default class M extends Migration<never, End> {
             notNull: true,
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
           }),
-          col('payload', 'jsonb', { notNull: true, codecRef: { codecId: 'pg/jsonb@1' } }),
+          col('payload', 'jsonb', {
+            notNull: true,
+            codecRef: { codecId: 'pg/jsonb@1' },
+          }),
           col('priority', 'int2', {
             notNull: true,
             default: lit(1),
@@ -1293,18 +1550,30 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
           }),
           col('reserved_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('run_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('status', '"JobStatus"', {
             notNull: true,
             default: lit('PENDING'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'JobStatus' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'JobStatus' },
+            },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1316,14 +1585,20 @@ export default class M extends Migration<never, End> {
           col('accepted_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('id', 'character(26)', {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('organization_deleted_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('organization_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -1364,13 +1639,22 @@ export default class M extends Migration<never, End> {
           col('published_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('type', '"LegalDocumentType"', {
             notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'LegalDocumentType' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'LegalDocumentType' },
+            },
           }),
-          col('version', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('version', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
         ],
         constraints: [primaryKey(['id'])],
       }),
@@ -1382,17 +1666,28 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('bcc', 'text', { codecRef: { codecId: 'pg/text@1' } }),
-          col('body', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
-          col('bounce_correlation_id', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('body', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
+          col('bounce_correlation_id', 'text', {
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('bounce_reason', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('bounced_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('cc', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('id', 'character(26)', {
             notNull: true,
@@ -1414,7 +1709,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('reply_to', 'text', { codecRef: { codecId: 'pg/text@1' } }),
-          col('subject', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('subject', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('to', 'text', { codecRef: { codecId: 'pg/text@1' } }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1423,11 +1721,17 @@ export default class M extends Migration<never, End> {
         schema: 'public',
         table: 'message_templates',
         columns: [
-          col('body', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('body', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -1449,10 +1753,19 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'pg/text@1' },
           }),
           col('reply_to', 'text', { codecRef: { codecId: 'pg/text@1' } }),
-          col('subject', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
-          col('trigger', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('subject', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
+          col('trigger', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1461,11 +1774,17 @@ export default class M extends Migration<never, End> {
         schema: 'public',
         table: 'messages',
         columns: [
-          col('body', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('body', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -1484,7 +1803,10 @@ export default class M extends Migration<never, End> {
           col('sent_by_user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
-          col('subject', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('subject', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
         ],
         constraints: [primaryKey(['id'])],
       }),
@@ -1516,7 +1838,10 @@ export default class M extends Migration<never, End> {
         schema: 'public',
         table: 'newsletter_messages',
         columns: [
-          col('body', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('body', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('id', 'character(26)', {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -1525,11 +1850,17 @@ export default class M extends Migration<never, End> {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
-          col('recipient_count', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('recipient_count', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('sent_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('sent_by_user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -1546,17 +1877,26 @@ export default class M extends Migration<never, End> {
         table: 'newsletter_subscribers',
         columns: [
           col('confirmation_sent_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('confirmation_token', 'character(64)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 64 } },
           }),
           col('confirmed_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('consented_at', 'timestamp(3)', {
             notNull: true,
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('email', 'character varying(255)', {
             notNull: true,
@@ -1579,7 +1919,10 @@ export default class M extends Migration<never, End> {
           col('subscribed_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('unsubscribe_token', 'character(64)', {
             notNull: true,
@@ -1595,7 +1938,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('description', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('id', 'character(26)', {
@@ -1619,7 +1965,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1650,7 +1999,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('id', 'character(26)', {
             notNull: true,
@@ -1701,7 +2053,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('id', 'character(26)', {
             notNull: true,
@@ -1719,18 +2074,29 @@ export default class M extends Migration<never, End> {
           }),
           col('review_note', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('reviewed_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('reviewed_by_user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('submitted_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
-          col('verification_note', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('verification_note', 'text', {
+            codecRef: { codecId: 'pg/text@1' },
+          }),
           col('verification_status', '"OrganizationVerificationStatus"', {
             notNull: true,
             default: lit('DRAFT'),
@@ -1756,11 +2122,17 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('expires_at', 'timestamp(3)', {
             notNull: true,
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('id', 'character(26)', {
             notNull: true,
@@ -1771,7 +2143,10 @@ export default class M extends Migration<never, End> {
           }),
           col('type', '"PasskeyChallengeType"', {
             notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'PasskeyChallengeType' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'PasskeyChallengeType' },
+            },
           }),
           col('user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -1784,7 +2159,10 @@ export default class M extends Migration<never, End> {
         table: 'payment_collections',
         columns: [
           col('auto_reminders_since', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('auto_requests', 'bool', {
             notNull: true,
@@ -1802,7 +2180,10 @@ export default class M extends Migration<never, End> {
           col('due_rule', '"PaymentDueRule"', {
             notNull: true,
             default: lit('AFTER_REQUEST'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'PaymentDueRule' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'PaymentDueRule' },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -1844,7 +2225,10 @@ export default class M extends Migration<never, End> {
         schema: 'public',
         table: 'payment_refunds',
         columns: [
-          col('amount', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('amount', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('amount_due_reduction', 'int4', {
             notNull: true,
             default: lit(0),
@@ -1853,7 +2237,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('created_by_user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -1876,10 +2263,16 @@ export default class M extends Migration<never, End> {
           col('status', '"PaymentRefundStatus"', {
             notNull: true,
             default: lit('REFUNDED'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'PaymentRefundStatus' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'PaymentRefundStatus' },
+            },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1906,7 +2299,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('reminded_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('reminder_count', 'int2', {
             notNull: true,
@@ -1916,7 +2312,10 @@ export default class M extends Migration<never, End> {
           col('requested_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1925,11 +2324,17 @@ export default class M extends Migration<never, End> {
         schema: 'public',
         table: 'payments',
         columns: [
-          col('amount', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('amount', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('created_by_user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -1952,7 +2357,10 @@ export default class M extends Migration<never, End> {
           }),
           col('method', '"PaymentMethod"', {
             notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'PaymentMethod' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'PaymentMethod' },
+            },
           }),
           col('note', 'character varying(255)', {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
@@ -1972,20 +2380,32 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('settlement', '"PaymentSettlement"', {
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'PaymentSettlement' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'PaymentSettlement' },
+            },
           }),
           col('source', '"PaymentSource"', {
             notNull: true,
             default: lit('MANUAL'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'PaymentSource' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'PaymentSource' },
+            },
           }),
           col('status', '"PaymentStatus"', {
             notNull: true,
             default: lit('PAID'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'PaymentStatus' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'PaymentStatus' },
+            },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -1994,7 +2414,10 @@ export default class M extends Migration<never, End> {
         schema: 'public',
         table: 'payouts',
         columns: [
-          col('amount', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('amount', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('bank_account_holder', 'character varying(255)', {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
           }),
@@ -2007,14 +2430,20 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('created_by_user_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('direction', '"PayoutDirection"', {
             notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'PayoutDirection' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'PayoutDirection' },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -2031,7 +2460,10 @@ export default class M extends Migration<never, End> {
           col('note', 'character varying(255)', {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
           }),
-          col('number', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('number', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('paid_on', 'character(10)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 10 } },
           }),
@@ -2044,11 +2476,20 @@ export default class M extends Migration<never, End> {
           }),
           col('signature', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('signed_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
-          col('statement', 'jsonb', { notNull: true, codecRef: { codecId: 'pg/jsonb@1' } }),
+          col('statement', 'jsonb', {
+            notNull: true,
+            codecRef: { codecId: 'pg/jsonb@1' },
+          }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
@@ -2071,17 +2512,26 @@ export default class M extends Migration<never, End> {
           col('published_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('scope', '"PrivacyNoticeScope"', {
             notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'PrivacyNoticeScope' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'PrivacyNoticeScope' },
+            },
           }),
           col('scope_id', 'character(26)', {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
-          col('version', 'int4', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('version', 'int4', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
         ],
         constraints: [primaryKey(['id'])],
       }),
@@ -2163,18 +2613,26 @@ export default class M extends Migration<never, End> {
         table: 'registrations',
         columns: [
           col('amount_due_adjusted_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('amount_due_note', 'character varying(255)', {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
           }),
-          col('amount_due_override', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
+          col('amount_due_override', 'int4', {
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('city', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('country', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('currency', 'character(3)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 3 } },
@@ -2192,10 +2650,17 @@ export default class M extends Migration<never, End> {
               typeParams: { tsType: 'Record<string, unknown>' },
             },
           }),
-          col('date_of_birth', 'date', { codecRef: { codecId: 'pg/date-string@1' } }),
-          col('displayed_proof_records', 'jsonb', { codecRef: { codecId: 'pg/jsonb@1' } }),
+          col('date_of_birth', 'date', {
+            codecRef: { codecId: 'pg/date-string@1' },
+          }),
+          col('displayed_proof_records', 'jsonb', {
+            codecRef: { codecId: 'pg/jsonb@1' },
+          }),
           col('emails', 'jsonb', {
-            codecRef: { codecId: 'typed/json@1', typeParams: { tsType: 'string[]' } },
+            codecRef: {
+              codecId: 'typed/json@1',
+              typeParams: { tsType: 'string[]' },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -2225,7 +2690,9 @@ export default class M extends Migration<never, End> {
             default: lit('en-GB'),
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 5 } },
           }),
-          col('newsletter_consent', 'bool', { codecRef: { codecId: 'pg/bool@1' } }),
+          col('newsletter_consent', 'bool', {
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
           col('organization_privacy_notice_version_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
@@ -2234,7 +2701,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 16 } },
           }),
           col('phone_numbers', 'jsonb', {
-            codecRef: { codecId: 'typed/json@1', typeParams: { tsType: 'string[]' } },
+            codecRef: {
+              codecId: 'typed/json@1',
+              typeParams: { tsType: 'string[]' },
+            },
           }),
           col('platform_privacy_policy_version_id', 'character(26)', {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
@@ -2250,11 +2720,17 @@ export default class M extends Migration<never, End> {
           col('status', '"RegistrationStatus"', {
             notNull: true,
             default: lit('PENDING'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'RegistrationStatus' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'RegistrationStatus' },
+            },
           }),
           col('street', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('zip_code', 'text', { codecRef: { codecId: 'pg/text@1' } }),
         ],
@@ -2270,7 +2746,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('event_id', 'character(26)', {
             notNull: true,
@@ -2327,7 +2806,10 @@ export default class M extends Migration<never, End> {
           }),
           col('run_at', 'timestamp(0)', {
             notNull: true,
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 0 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 0 },
+            },
           }),
         ],
         constraints: [primaryKey(['name', 'run_at'])],
@@ -2339,7 +2821,10 @@ export default class M extends Migration<never, End> {
           col('authenticated_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('id', 'character(26)', {
             notNull: true,
@@ -2348,9 +2833,15 @@ export default class M extends Migration<never, End> {
           col('last_used_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
-          col('remember', 'bool', { notNull: true, codecRef: { codecId: 'pg/bool@1' } }),
+          col('remember', 'bool', {
+            notNull: true,
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
           col('second_factor', 'bool', {
             notNull: true,
             default: lit(false),
@@ -2359,7 +2850,10 @@ export default class M extends Migration<never, End> {
           col('started_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('token_hash', 'character(64)', {
             notNull: true,
@@ -2420,9 +2914,15 @@ export default class M extends Migration<never, End> {
           }),
           col('notes', 'text', { codecRef: { codecId: 'pg/text@1' } }),
           col('reminder_sent_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
-          col('title', 'text', { notNull: true, codecRef: { codecId: 'pg/text@1' } }),
+          col('title', 'text', {
+            notNull: true,
+            codecRef: { codecId: 'pg/text@1' },
+          }),
         ],
         constraints: [primaryKey(['id'])],
       }),
@@ -2438,23 +2938,35 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('email', 'character varying(255)', {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
           }),
           col('expires_at', 'timestamp(3)', {
             notNull: true,
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
-          col('id', 'SERIAL', { notNull: true, codecRef: { codecId: 'pg/int4@1' } }),
+          col('id', 'SERIAL', {
+            notNull: true,
+            codecRef: { codecId: 'pg/int4@1' },
+          }),
           col('token_hash', 'character(64)', {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 64 } },
           }),
           col('type', '"TokenType"', {
             notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'TokenType' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'TokenType' },
+            },
           }),
           col('user_id', 'character(26)', {
             notNull: true,
@@ -2474,14 +2986,20 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('id', 'character(26)', {
             notNull: true,
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('used_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('user_id', 'character(26)', {
             notNull: true,
@@ -2494,7 +3012,10 @@ export default class M extends Migration<never, End> {
         schema: 'public',
         table: 'user_passkeys',
         columns: [
-          col('backed_up', 'bool', { notNull: true, codecRef: { codecId: 'pg/bool@1' } }),
+          col('backed_up', 'bool', {
+            notNull: true,
+            codecRef: { codecId: 'pg/bool@1' },
+          }),
           col('counter', 'int4', {
             notNull: true,
             default: lit(0),
@@ -2503,7 +3024,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('credential_id', 'character varying(512)', {
             notNull: true,
@@ -2518,15 +3042,24 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('last_used_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('name', 'character varying(255)', {
             notNull: true,
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 255 } },
           }),
-          col('public_key', 'bytea', { notNull: true, codecRef: { codecId: 'pg/bytea@1' } }),
+          col('public_key', 'bytea', {
+            notNull: true,
+            codecRef: { codecId: 'pg/bytea@1' },
+          }),
           col('transports', 'jsonb', {
-            codecRef: { codecId: 'typed/json@1', typeParams: { tsType: 'string[]' } },
+            codecRef: {
+              codecId: 'typed/json@1',
+              typeParams: { tsType: 'string[]' },
+            },
           }),
           col('user_id', 'character(26)', {
             notNull: true,
@@ -2540,12 +3073,18 @@ export default class M extends Migration<never, End> {
         table: 'user_two_factor',
         columns: [
           col('confirmed_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('failed_attempts', 'int4', {
             notNull: true,
@@ -2554,14 +3093,20 @@ export default class M extends Migration<never, End> {
           }),
           col('last_used_step', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
           col('locked_until', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('secret', 'character varying(128)', {
             notNull: true,
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 128 } },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('user_id', 'character(26)', {
             notNull: true,
@@ -2577,7 +3122,10 @@ export default class M extends Migration<never, End> {
           col('created_at', 'timestamp(3)', {
             notNull: true,
             default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('email', 'character varying(255)', {
             notNull: true,
@@ -2593,7 +3141,10 @@ export default class M extends Migration<never, End> {
             codecRef: { codecId: 'sql/char@1', typeParams: { length: 26 } },
           }),
           col('last_seen', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
           col('locale', 'character varying(5)', {
             notNull: true,
@@ -2616,20 +3167,19 @@ export default class M extends Migration<never, End> {
           col('role', '"Role"', {
             notNull: true,
             default: lit('USER'),
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'Role' } },
+            codecRef: {
+              codecId: 'pg/enum@1',
+              typeParams: { typeName: 'Role' },
+            },
           }),
           col('updated_at', 'timestamp(3)', {
-            codecRef: { codecId: 'pg/timestamp-date@1', typeParams: { precision: 3 } },
+            codecRef: {
+              codecId: 'pg/timestamp-date@1',
+              typeParams: { precision: 3 },
+            },
           }),
         ],
         constraints: [primaryKey(['id'])],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'admin_access_grants',
-        index: 'admin_access_grants_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -2669,20 +3219,6 @@ export default class M extends Migration<never, End> {
       }),
       this.createIndex({
         schema: 'public',
-        table: 'audit_logs',
-        index: 'audit_logs_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'beds',
-        index: 'beds_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
         table: 'beds',
         index: 'beds_registration_id_key',
         columns: ['registration_id'],
@@ -2697,15 +3233,9 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'chore_assignment_members',
-        index: 'chore_assignment_members_chore_assignment_id_registration_i_key',
+        index:
+          'chore_assignment_members_chore_assignment_id_registration_i_key',
         columns: ['chore_assignment_id', 'registration_id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'chore_assignment_members',
-        index: 'chore_assignment_members_id_key',
-        columns: ['id'],
         extras: { unique: true },
       }),
       this.createIndex({
@@ -2735,13 +3265,6 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'chore_assignments',
-        index: 'chore_assignments_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'chore_assignments',
         index: 'chore_assignments_slot_id_idx',
         columns: ['slot_id'],
       }),
@@ -2753,23 +3276,9 @@ export default class M extends Migration<never, End> {
       }),
       this.createIndex({
         schema: 'public',
-        table: 'chore_slots',
-        index: 'chore_slots_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
         table: 'chores',
         index: 'chores_event_id_idx',
         columns: ['event_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'chores',
-        index: 'chores_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -2780,29 +3289,9 @@ export default class M extends Migration<never, End> {
       }),
       this.createIndex({
         schema: 'public',
-        table: 'event_manager_invitations',
-        index: 'event_manager_invitations_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'event_managers',
-        index: 'event_managers_event_id_idx',
-        columns: ['event_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
         table: 'event_managers',
         index: 'event_managers_event_id_user_id_key',
         columns: ['event_id', 'user_id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'event_managers',
-        index: 'event_managers_id_key',
-        columns: ['id'],
         extras: { unique: true },
       }),
       this.createIndex({
@@ -2851,20 +3340,6 @@ export default class M extends Migration<never, End> {
       }),
       this.createIndex({
         schema: 'public',
-        table: 'event_settings',
-        index: 'event_settings_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'events',
-        index: 'events_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
         table: 'events',
         index: 'events_organization_id_idx',
         columns: ['organization_id'],
@@ -2897,13 +3372,6 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'expenses',
-        index: 'expenses_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'expenses',
         index: 'expenses_paid_by_user_id_idx',
         columns: ['paid_by_user_id'],
       }),
@@ -2930,13 +3398,6 @@ export default class M extends Migration<never, End> {
         table: 'files',
         index: 'files_fund_transfer_id_idx',
         columns: ['fund_transfer_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'files',
-        index: 'files_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -2989,13 +3450,6 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'finance_categories',
-        index: 'finance_categories_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'finance_categories',
         index: 'finance_categories_parent_id_idx',
         columns: ['parent_id'],
       }),
@@ -3010,13 +3464,6 @@ export default class M extends Migration<never, End> {
         table: 'finance_funds',
         index: 'finance_funds_event_id_idx',
         columns: ['event_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'finance_funds',
-        index: 'finance_funds_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -3036,13 +3483,6 @@ export default class M extends Migration<never, End> {
         table: 'fund_transfers',
         index: 'fund_transfers_from_fund_id_idx',
         columns: ['from_fund_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'fund_transfers',
-        index: 'fund_transfers_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -3077,13 +3517,6 @@ export default class M extends Migration<never, End> {
       }),
       this.createIndex({
         schema: 'public',
-        table: 'incomes',
-        index: 'incomes_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
         table: 'internal_fields',
         index: 'internal_fields_event_id_key_key',
         columns: ['event_id', 'key'],
@@ -3091,37 +3524,9 @@ export default class M extends Migration<never, End> {
       }),
       this.createIndex({
         schema: 'public',
-        table: 'internal_fields',
-        index: 'internal_fields_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'job_rate_limits',
-        index: 'job_rate_limits_queue_key',
-        columns: ['queue'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'jobs',
-        index: 'jobs_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
         table: 'jobs',
         index: 'jobs_status_run_at_idx',
         columns: ['status', 'run_at'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'legal_agreement_acceptances',
-        index: 'legal_agreement_acceptances_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -3150,13 +3555,6 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'legal_document_versions',
-        index: 'legal_document_versions_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'legal_document_versions',
         index: 'legal_document_versions_type_version_key',
         columns: ['type', 'version'],
         extras: { unique: true },
@@ -3166,13 +3564,6 @@ export default class M extends Migration<never, End> {
         table: 'message_deliveries',
         index: 'message_deliveries_bounce_correlation_id_key',
         columns: ['bounce_correlation_id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'message_deliveries',
-        index: 'message_deliveries_id_key',
-        columns: ['id'],
         extras: { unique: true },
       }),
       this.createIndex({
@@ -3208,13 +3599,6 @@ export default class M extends Migration<never, End> {
       }),
       this.createIndex({
         schema: 'public',
-        table: 'message_templates',
-        index: 'message_templates_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
         table: 'messages',
         index: 'messages_event_id_idx',
         columns: ['event_id'],
@@ -3222,28 +3606,8 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'messages',
-        index: 'messages_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'messages',
         index: 'messages_sent_by_user_id_idx',
         columns: ['sent_by_user_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'newsletter_managers',
-        index: 'newsletter_managers_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'newsletter_managers',
-        index: 'newsletter_managers_newsletter_id_idx',
-        columns: ['newsletter_id'],
       }),
       this.createIndex({
         schema: 'public',
@@ -3257,13 +3621,6 @@ export default class M extends Migration<never, End> {
         table: 'newsletter_managers',
         index: 'newsletter_managers_user_id_idx',
         columns: ['user_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'newsletter_messages',
-        index: 'newsletter_messages_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -3287,13 +3644,6 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'newsletter_subscribers',
-        index: 'newsletter_subscribers_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'newsletter_subscribers',
         index: 'newsletter_subscribers_newsletter_id_confirmed_at_idx',
         columns: ['newsletter_id', 'confirmed_at'],
       }),
@@ -3307,21 +3657,8 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'newsletter_subscribers',
-        index: 'newsletter_subscribers_newsletter_id_idx',
-        columns: ['newsletter_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'newsletter_subscribers',
         index: 'newsletter_subscribers_unsubscribe_token_key',
         columns: ['unsubscribe_token'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'newsletters',
-        index: 'newsletters_id_key',
-        columns: ['id'],
         extras: { unique: true },
       }),
       this.createIndex({
@@ -3339,22 +3676,8 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'organization_invitations',
-        index: 'organization_invitations_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'organization_invitations',
         index: 'organization_invitations_organization_id_idx',
         columns: ['organization_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'organization_members',
-        index: 'organization_members_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -3374,13 +3697,6 @@ export default class M extends Migration<never, End> {
         table: 'organization_members',
         index: 'organization_members_user_id_idx',
         columns: ['user_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'organizations',
-        index: 'organizations_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -3410,13 +3726,6 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'passkey_challenges',
-        index: 'passkey_challenges_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'passkey_challenges',
         index: 'passkey_challenges_user_id_idx',
         columns: ['user_id'],
       }),
@@ -3429,13 +3738,6 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'payment_refunds',
-        index: 'payment_refunds_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'payment_refunds',
         index: 'payment_refunds_payment_id_idx',
         columns: ['payment_id'],
       }),
@@ -3444,13 +3746,6 @@ export default class M extends Migration<never, End> {
         table: 'payment_requests',
         index: 'payment_requests_created_by_user_id_idx',
         columns: ['created_by_user_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'payment_requests',
-        index: 'payment_requests_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -3475,13 +3770,6 @@ export default class M extends Migration<never, End> {
         table: 'payments',
         index: 'payments_fund_id_idx',
         columns: ['fund_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'payments',
-        index: 'payments_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -3517,28 +3805,8 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'payouts',
-        index: 'payouts_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'payouts',
         index: 'payouts_recipient_user_id_idx',
         columns: ['recipient_user_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'privacy_notice_versions',
-        index: 'privacy_notice_versions_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'privacy_notice_versions',
-        index: 'privacy_notice_versions_scope_scope_id_idx',
-        columns: ['scope', 'scope_id'],
       }),
       this.createIndex({
         schema: 'public',
@@ -3555,23 +3823,9 @@ export default class M extends Migration<never, End> {
       }),
       this.createIndex({
         schema: 'public',
-        table: 'program_items',
-        index: 'program_items_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
         table: 'program_published_days',
         index: 'program_published_days_event_id_date_key',
         columns: ['event_id', 'date'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'program_published_days',
-        index: 'program_published_days_id_key',
-        columns: ['id'],
         extras: { unique: true },
       }),
       this.createIndex({
@@ -3585,13 +3839,6 @@ export default class M extends Migration<never, End> {
         table: 'registrations',
         index: 'registrations_event_privacy_notice_version_id_idx',
         columns: ['event_privacy_notice_version_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'registrations',
-        index: 'registrations_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -3621,7 +3868,8 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'roommate_preferences',
-        index: 'roommate_preferences_from_registration_id_to_registration_i_key',
+        index:
+          'roommate_preferences_from_registration_id_to_registration_i_key',
         columns: ['from_registration_id', 'to_registration_id'],
         extras: { unique: true },
       }),
@@ -3636,20 +3884,6 @@ export default class M extends Migration<never, End> {
         table: 'rooms',
         index: 'rooms_event_id_idx',
         columns: ['event_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'rooms',
-        index: 'rooms_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'sessions',
-        index: 'sessions_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -3672,13 +3906,6 @@ export default class M extends Migration<never, End> {
       }),
       this.createIndex({
         schema: 'public',
-        table: 'table_templates',
-        index: 'table_templates_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
         table: 'tasks',
         index: 'tasks_assignee_id_idx',
         columns: ['assignee_id'],
@@ -3697,13 +3924,6 @@ export default class M extends Migration<never, End> {
       }),
       this.createIndex({
         schema: 'public',
-        table: 'tasks',
-        index: 'tasks_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
         table: 'tokens',
         index: 'tokens_token_hash_key',
         columns: ['token_hash'],
@@ -3714,13 +3934,6 @@ export default class M extends Migration<never, End> {
         table: 'tokens',
         index: 'tokens_user_id_idx',
         columns: ['user_id'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'two_factor_recovery_codes',
-        index: 'two_factor_recovery_codes_id_key',
-        columns: ['id'],
-        extras: { unique: true },
       }),
       this.createIndex({
         schema: 'public',
@@ -3738,13 +3951,6 @@ export default class M extends Migration<never, End> {
       this.createIndex({
         schema: 'public',
         table: 'user_passkeys',
-        index: 'user_passkeys_id_key',
-        columns: ['id'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'user_passkeys',
         index: 'user_passkeys_user_id_idx',
         columns: ['user_id'],
       }),
@@ -3753,13 +3959,6 @@ export default class M extends Migration<never, End> {
         table: 'users',
         index: 'users_email_key',
         columns: ['email'],
-        extras: { unique: true },
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'users',
-        index: 'users_id_key',
-        columns: ['id'],
         extras: { unique: true },
       }),
       this.addForeignKey({
@@ -3790,7 +3989,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'beds_registration_id_fkey',
           columns: ['registration_id'],
-          references: { schema: 'public', table: 'registrations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'registrations',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -3812,7 +4015,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'chore_assignment_members_chore_assignment_id_fkey',
           columns: ['chore_assignment_id'],
-          references: { schema: 'public', table: 'chore_assignments', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'chore_assignments',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -3823,7 +4030,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'chore_assignment_members_registration_id_fkey',
           columns: ['registration_id'],
-          references: { schema: 'public', table: 'registrations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'registrations',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -3856,7 +4067,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'chore_assignments_slot_id_fkey',
           columns: ['slot_id'],
-          references: { schema: 'public', table: 'chore_slots', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'chore_slots',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -3911,7 +4126,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'event_managers_invitation_id_fkey',
           columns: ['invitation_id'],
-          references: { schema: 'public', table: 'event_manager_invitations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'event_manager_invitations',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -3988,7 +4207,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'events_organization_id_fkey',
           columns: ['organization_id'],
-          references: { schema: 'public', table: 'organizations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'organizations',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -3999,7 +4222,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'expenses_category_id_fkey',
           columns: ['category_id'],
-          references: { schema: 'public', table: 'finance_categories', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'finance_categories',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -4032,7 +4259,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'expenses_fund_id_fkey',
           columns: ['fund_id'],
-          references: { schema: 'public', table: 'finance_funds', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'finance_funds',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4087,7 +4318,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'files_fund_transfer_id_fkey',
           columns: ['fund_transfer_id'],
-          references: { schema: 'public', table: 'fund_transfers', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'fund_transfers',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -4109,7 +4344,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'files_message_delivery_id_fkey',
           columns: ['message_delivery_id'],
-          references: { schema: 'public', table: 'message_deliveries', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'message_deliveries',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -4131,7 +4370,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'files_message_template_id_fkey',
           columns: ['message_template_id'],
-          references: { schema: 'public', table: 'message_templates', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'message_templates',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -4142,7 +4385,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'files_newsletter_message_id_fkey',
           columns: ['newsletter_message_id'],
-          references: { schema: 'public', table: 'newsletter_messages', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'newsletter_messages',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -4164,7 +4411,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'files_registration_id_fkey',
           columns: ['registration_id'],
-          references: { schema: 'public', table: 'registrations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'registrations',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -4186,7 +4437,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'finance_categories_parent_id_fkey',
           columns: ['parent_id'],
-          references: { schema: 'public', table: 'finance_categories', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'finance_categories',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4197,7 +4452,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'finance_fee_funds_fund_id_fkey',
           columns: ['fund_id'],
-          references: { schema: 'public', table: 'finance_funds', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'finance_funds',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4252,7 +4511,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'fund_transfers_from_fund_id_fkey',
           columns: ['from_fund_id'],
-          references: { schema: 'public', table: 'finance_funds', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'finance_funds',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4263,7 +4526,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'fund_transfers_to_fund_id_fkey',
           columns: ['to_fund_id'],
-          references: { schema: 'public', table: 'finance_funds', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'finance_funds',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4274,7 +4541,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'fund_transfers_event_id_finance_fkey',
           columns: ['event_id'],
-          references: { schema: 'public', table: 'event_finances', columns: ['event_id'] },
+          references: {
+            schema: 'public',
+            table: 'event_finances',
+            columns: ['event_id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4285,7 +4556,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'incomes_category_id_fkey',
           columns: ['category_id'],
-          references: { schema: 'public', table: 'finance_categories', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'finance_categories',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -4318,7 +4593,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'incomes_fund_id_fkey',
           columns: ['fund_id'],
-          references: { schema: 'public', table: 'finance_funds', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'finance_funds',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4329,7 +4608,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'incomes_event_id_finance_fkey',
           columns: ['event_id'],
-          references: { schema: 'public', table: 'event_finances', columns: ['event_id'] },
+          references: {
+            schema: 'public',
+            table: 'event_finances',
+            columns: ['event_id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4351,7 +4634,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'legal_agreement_acceptances_organization_id_fkey',
           columns: ['organization_id'],
-          references: { schema: 'public', table: 'organizations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'organizations',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -4373,7 +4660,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'legal_agreement_acceptances_version_id_fkey',
           columns: ['version_id'],
-          references: { schema: 'public', table: 'legal_document_versions', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'legal_document_versions',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4395,7 +4686,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'message_deliveries_message_template_id_fkey',
           columns: ['message_template_id'],
-          references: { schema: 'public', table: 'message_templates', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'message_templates',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -4406,7 +4701,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'message_deliveries_registration_id_fkey',
           columns: ['registration_id'],
-          references: { schema: 'public', table: 'registrations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'registrations',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4450,7 +4749,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'newsletter_managers_newsletter_id_fkey',
           columns: ['newsletter_id'],
-          references: { schema: 'public', table: 'newsletters', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'newsletters',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4472,7 +4775,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'newsletter_messages_newsletter_id_fkey',
           columns: ['newsletter_id'],
-          references: { schema: 'public', table: 'newsletters', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'newsletters',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4494,7 +4801,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'newsletter_subscribers_newsletter_id_fkey',
           columns: ['newsletter_id'],
-          references: { schema: 'public', table: 'newsletters', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'newsletters',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4505,7 +4816,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'newsletters_organization_id_fkey',
           columns: ['organization_id'],
-          references: { schema: 'public', table: 'organizations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'organizations',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4516,7 +4831,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'organization_invitations_organization_id_fkey',
           columns: ['organization_id'],
-          references: { schema: 'public', table: 'organizations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'organizations',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4527,7 +4846,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'organization_members_invitation_id_fkey',
           columns: ['invitation_id'],
-          references: { schema: 'public', table: 'organization_invitations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'organization_invitations',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
@@ -4538,7 +4861,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'organization_members_organization_id_fkey',
           columns: ['organization_id'],
-          references: { schema: 'public', table: 'organizations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'organizations',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4626,7 +4953,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'payment_requests_registration_id_fkey',
           columns: ['registration_id'],
-          references: { schema: 'public', table: 'registrations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'registrations',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4659,7 +4990,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'payments_fund_id_fkey',
           columns: ['fund_id'],
-          references: { schema: 'public', table: 'finance_funds', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'finance_funds',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4670,19 +5005,12 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'payments_registration_id_fkey',
           columns: ['registration_id'],
-          references: { schema: 'public', table: 'registrations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'registrations',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
-          onUpdate: 'cascade',
-        },
-      }),
-      this.addForeignKey({
-        schema: 'public',
-        table: 'payments',
-        foreignKey: {
-          name: 'payments_event_id_finance_fkey',
-          columns: ['event_id'],
-          references: { schema: 'public', table: 'event_finances', columns: ['event_id'] },
-          onDelete: 'cascade',
           onUpdate: 'cascade',
         },
       }),
@@ -4714,7 +5042,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'payouts_fund_id_fkey',
           columns: ['fund_id'],
-          references: { schema: 'public', table: 'finance_funds', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'finance_funds',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4736,7 +5068,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'payouts_event_id_finance_fkey',
           columns: ['event_id'],
-          references: { schema: 'public', table: 'event_finances', columns: ['event_id'] },
+          references: {
+            schema: 'public',
+            table: 'event_finances',
+            columns: ['event_id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4780,7 +5116,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'registrations_event_privacy_notice_version_id_fkey',
           columns: ['event_privacy_notice_version_id'],
-          references: { schema: 'public', table: 'privacy_notice_versions', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'privacy_notice_versions',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4791,7 +5131,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'registrations_organization_privacy_notice_version_id_fkey',
           columns: ['organization_privacy_notice_version_id'],
-          references: { schema: 'public', table: 'privacy_notice_versions', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'privacy_notice_versions',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4802,7 +5146,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'registrations_platform_privacy_policy_version_id_fkey',
           columns: ['platform_privacy_policy_version_id'],
-          references: { schema: 'public', table: 'legal_document_versions', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'legal_document_versions',
+            columns: ['id'],
+          },
           onDelete: 'restrict',
           onUpdate: 'cascade',
         },
@@ -4824,7 +5172,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'roommate_preferences_from_registration_id_fkey',
           columns: ['from_registration_id'],
-          references: { schema: 'public', table: 'registrations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'registrations',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4835,7 +5187,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'roommate_preferences_to_registration_id_fkey',
           columns: ['to_registration_id'],
-          references: { schema: 'public', table: 'registrations', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'registrations',
+            columns: ['id'],
+          },
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
@@ -4879,7 +5235,11 @@ export default class M extends Migration<never, End> {
         foreignKey: {
           name: 'tasks_assignee_id_fkey',
           columns: ['assignee_id'],
-          references: { schema: 'public', table: 'event_managers', columns: ['id'] },
+          references: {
+            schema: 'public',
+            table: 'event_managers',
+            columns: ['id'],
+          },
           onDelete: 'setNull',
           onUpdate: 'cascade',
         },
