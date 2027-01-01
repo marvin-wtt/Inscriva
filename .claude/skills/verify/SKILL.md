@@ -1,5 +1,7 @@
 ---
-description: Run the same gates CI does, in CI's order, and report what fails.
+name: verify
+description: Run the same gates CI does, in CI's order, and report what fails. Use before opening a PR.
+argument-hint: '[workspace]'
 ---
 
 Verify the working tree against the checks CI will run on the PR. Run the stages
@@ -16,7 +18,8 @@ stages (plus stage 1, which everything depends on). Otherwise run all of them.
 2. **Migrations reproduce the schema** (only if `backend/database/` changed) —
    from `backend/`:
    `npx prisma contract emit`, `npx prisma migration check`, then `npx prisma db migrate --dry-run`,
-   which fails when no migration leads to the current contract
+   which fails when no migration leads to the current contract. The last one connects to `DATABASE_URL`; without that
+   database, say it was skipped
 
 3. **Typecheck** — `npm run typecheck --workspaces --if-present`.
 
