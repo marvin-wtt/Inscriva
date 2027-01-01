@@ -2,18 +2,22 @@ import type { Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import normalizeRequest, {
   emptyStringsToNull,
-  withoutNulCharacters,
+  withStorableTexts,
 } from '#core/router/string.middleware';
 
-describe('withoutNulCharacters', () => {
-  it('should remove them from texts and keys at any depth', () => {
+describe('withStorableTexts', () => {
+  it('should remove NUL characters from texts and keys at any depth', () => {
     expect(
-      withoutNulCharacters({ 'k\0': ['a\0', { b: '\0' }], n: 1, x: null }),
+      withStorableTexts({ 'k\0': ['a\0', { b: '\0' }], n: 1, x: null }),
     ).toEqual({ k: ['a', { b: '' }], n: 1, x: null });
   });
 
+  it('should replace half an emoji', () => {
+    expect(withStorableTexts({ a: '👍'.slice(0, 1) })).toEqual({ a: '\uFFFD' });
+  });
+
   it('should pass a missing body through', () => {
-    expect(withoutNulCharacters(undefined)).toBeUndefined();
+    expect(withStorableTexts(undefined)).toBeUndefined();
   });
 });
 

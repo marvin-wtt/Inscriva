@@ -1,9 +1,6 @@
 import { optionalFilters, or } from '@prisma/orm-postgres/orm-client';
 import { found } from '#core/database/found';
-import {
-  INSERT_BATCHES_TIMEOUT_MS,
-  insertBatches,
-} from '#core/database/batches';
+import { INSERT_BATCHES_TIMEOUT_MS, inBatches } from '#core/database/batches';
 import { models, ormTransaction } from '#core/database/orm.client';
 import { injectable } from 'inversify';
 import crypto from 'crypto';
@@ -167,7 +164,7 @@ export class NewsletterSubscriberService {
     const created = await ormTransaction(
       async () => {
         const subscribers: NewsletterSubscriber[] = [];
-        for (const batch of insertBatches(candidates)) {
+        for (const batch of inBatches(candidates)) {
           subscribers.push(
             ...(await models().NewsletterSubscriber.createAll(batch, {
               onConflict: 'skip',

@@ -25,16 +25,16 @@ export async function* batchesById<T extends { id: string }>(
 }
 
 // PostgreSQL takes 65,535 parameters per statement, one for each value.
-const INSERT_BATCH_SIZE = 1000;
+const STATEMENT_BATCH_SIZE = 1000;
 
-/** For the transaction around `insertBatches`: thousands of rows take a while. */
+/** For a transaction that inserts `inBatches`: thousands of rows take a while. */
 export const INSERT_BATCHES_TIMEOUT_MS = 60_000;
 
-/** The rows in parts small enough for one insert each. */
-export function insertBatches<T>(rows: T[]): T[][] {
+/** The items in parts, by default small enough for one statement each. */
+export function inBatches<T>(items: T[], size = STATEMENT_BATCH_SIZE): T[][] {
   const batches: T[][] = [];
-  for (let i = 0; i < rows.length; i += INSERT_BATCH_SIZE) {
-    batches.push(rows.slice(i, i + INSERT_BATCH_SIZE));
+  for (let i = 0; i < items.length; i += size) {
+    batches.push(items.slice(i, i + size));
   }
 
   return batches;

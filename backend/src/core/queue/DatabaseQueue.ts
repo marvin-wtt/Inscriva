@@ -16,10 +16,8 @@ import {
   models,
   ormTransaction,
 } from '#core/database/orm.client';
-import {
-  INSERT_BATCHES_TIMEOUT_MS,
-  insertBatches,
-} from '#core/database/batches';
+import { INSERT_BATCHES_TIMEOUT_MS, inBatches } from '#core/database/batches';
+import { storableText } from '#core/database/text';
 import { describeError } from '#utils/errors';
 
 const MAX_ERROR_LENGTH = 10_000;
@@ -174,15 +172,18 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
   }
 
   private async insert(jobs: NewJob[]): Promise<void> {
-    await ormTransaction(
-      async () => {
-        for (const batch of insertBatches(jobs)) {
-          // The payload is whatever JSON the queue's owner passes.
-          await models().Job.createAndCount(batch as never);
-        }
-      },
-      { timeout: INSERT_BATCHES_TIMEOUT_MS },
-    );
+    const batches = inBatches(jobs);
+    const insertAll = async () => {
+      for (const batch of batches) {
+        // The payload is whatever JSON the queue's owner passes.
+        await models().Job.createAndCount(batch as never);
+      }
+    };
+
+    // One statement needs no transaction of its own.
+    await (batches.length > 1
+      ? ormTransaction(insertAll, { timeout: INSERT_BATCHES_TIMEOUT_MS })
+      : insertAll());
   }
 
   private async workerLoop() {
@@ -362,21 +363,19 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
       .orderBy((job) => job.createdAt.asc())
       .all();
 
-    await Promise.all(
-      failed.map(async (job, index) => {
-        const delay = Math.floor(index / batchSize) * this.options.retryDelay;
-        await models()
-          .Job.where({ id: job.id })
-          .updateAndCount({
-            status: 'PENDING',
-            attempts: 0,
-            error: null,
-            reservedAt: null,
-            finishedAt: null,
-            runAt: new Date(now + delay),
-          });
-      }),
-    );
+    for (const [index, batch] of inBatches(failed, batchSize).entries()) {
+      const ids = batch.map(({ id }) => id);
+      await this.jobs('FAILED')
+        .where((job) => job.id.in(ids))
+        .updateAndCount({
+          status: 'PENDING',
+          attempts: 0,
+          error: null,
+          reservedAt: null,
+          finishedAt: null,
+          runAt: new Date(now + index * this.options.retryDelay),
+        });
+    }
 
     this.wake();
   }
@@ -527,7 +526,7 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
     const count = await this.reserved(job).updateAndCount({
       status: final ? 'FAILED' : 'PENDING',
       reservedAt: null,
-      error: describeError(error).slice(0, MAX_ERROR_LENGTH),
+      error: storableText(describeError(error).slice(0, MAX_ERROR_LENGTH)),
       runAt: final ? null : this.retryTime(job.attempt),
       finishedAt: final ? new Date() : null,
     });
@@ -605,20 +604,17 @@ export class DatabaseQueue<P, R, N extends string> extends Queue<P, R, N> {
 
     const now = new Date();
 
-    // Ensure row exists
-    await models().JobRateLimit.upsert({
-      create: { queue: this.queue, tokens: limit.max, refilledAt: now },
-      update: {},
-    });
-
-    // Lock row so multiple workers serialize on token consumption
-    const row = await models()
-      .JobRateLimit.where({ queue: this.queue })
-      .forUpdate()
-      .first();
-    if (!row) {
-      return null;
-    }
+    // Lock row so multiple workers serialize on token consumption. The upsert
+    // locks it, too, whether it or another worker creates it.
+    const row =
+      (await models()
+        .JobRateLimit.where({ queue: this.queue })
+        .forUpdate()
+        .first()) ??
+      (await models().JobRateLimit.upsert({
+        create: { queue: this.queue, tokens: limit.max, refilledAt: now },
+        update: {},
+      }));
 
     const elapsedMs = now.getTime() - row.refilledAt.getTime();
     const refillRate = limit.max / limit.duration; // tokens per ms
