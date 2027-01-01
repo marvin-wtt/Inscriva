@@ -113,9 +113,9 @@ database.
 5. **Switch the configuration**: set `DATABASE_URL` to the PostgreSQL URL,
    `MAINTENANCE_MODE=true` and `TAG=2.0.0`.
 6. **Deploy.** Check that `migrate` created the empty schema and `app` answers 503.
-7. **Stop** the app again while importing: the app's job queue keeps
-   polling the database and can deadlock the import (which then just rolls
-   back).
+7. **Stop the app again**, which step 6 started; both databases keep running.
+   Even in maintenance mode its job queue uses the database and can block the
+   import, which would then roll back.
 8. **Dry run**, then **import**, from the server's shell (Coolify **Terminal**
    on the server, or SSH). The one-off container joins the destination network
    (`coolify` by default), so both internal URLs resolve.
