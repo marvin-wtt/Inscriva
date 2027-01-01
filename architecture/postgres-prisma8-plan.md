@@ -1,6 +1,7 @@
 # Plan: PostgreSQL and Prisma 8
 
-Status: proposed, 2026-12-28. Based on `main` at `328f3994c` (after v1.12.0).
+Status, 2027-01-01: both parts are implemented and pass CI. Part A is #766, part B is #768. Open
+before the merge: the [production import](#a5-verify). Planned on `main` at `328f3994c` (after v1.12.0).
 
 ## Decisions
 
@@ -90,7 +91,8 @@ seeded data from `main`: all 59 tables, dry run and import.
 - [x] Pin it to the last MariaDB release: its last schema migration and all its data migrations.
       Do this last, since any migration merged to `main` meanwhile changes the pin
 - [x] Recheck the list of email columns against the new tables
-- [ ] Check in the source: zero dates and `\u0000` in JSON, which PostgreSQL refuses
+- [x] Leave out `\u0000`, which PostgreSQL refuses
+- [ ] Check in the source: zero dates, which PostgreSQL refuses too. The dry run in A5 shows them
 
 ### A4. Docs and tooling
 
@@ -100,7 +102,7 @@ seeded data from `main`: all 59 tables, dry run and import.
 
 ### A5. Verify
 
-- [ ] Build, typecheck, lint, unit tests; integration and E2E in CI
+- [x] Build, typecheck, lint, unit tests; integration and E2E in CI
 - [x] `prisma migrate diff` from migrations to schema is empty
 - [x] Concurrent registrations for the last free place, and two workers polling the queue
 - [ ] **Full import of a restored production backup**, timed, then a check of events,
@@ -195,7 +197,8 @@ share a transaction.
 - [x] **B6. Rename `backend/prisma` to `backend/database`**: the folder also holds seeders, factories and
       scripts
 - [x] **B7. Remove Prisma 7**, its adapter and `prisma-json-types-generator`
-- [ ] **B8. Repeat A5**, the production import above all: queries, schema and importer all changed
+- [ ] **B8. Repeat A5**: queries, schema and importer all changed. CI passes, and the importer moved a
+      seeded v1.13.0 database; the production import is open
 
 ## Release 2.0
 
@@ -206,12 +209,13 @@ share a transaction.
    check thoroughly before reopening
 5. Two to four weeks later: remove `mariadb`, the importer and `db:import-mysql`, and delete the old database
 
-## What was checked
+## What was checked before the start
 
 - Trial merge of the branch into `main`: 26 conflicts
 - `main`'s schema, converted by script: Prisma 7 generates a PostgreSQL init from it (59 tables, 28
   enums), and Prisma 8.0.1 emits a contract from it once the index names above are dropped
-- **Not checked**: nothing ran against a PostgreSQL server, and no query was ported to Prisma 8
+- Since then, CI runs everything against PostgreSQL 18 on Prisma 8
+- **Not checked**: an import of production data
 
 Sources: [release status](https://www.prisma.io/docs/orm/release-status),
 [coming from Prisma 7](https://www.prisma.io/docs/orm/coming-from-prisma-orm-7),
