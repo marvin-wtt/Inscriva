@@ -59,6 +59,42 @@ describe('/api/v1/users/', () => {
       expect(body.data.length).toBe(3);
     });
 
+    it.each([
+      { sortBy: 'lastSeen', sortType: 'asc' },
+      { sortBy: 'lastSeen', sortType: 'desc' },
+      { sortBy: 'role', sortType: 'asc' },
+      { sortBy: 'name', sortType: 'desc' },
+    ])(
+      'should list every user once across pages by $sortBy $sortType',
+      async ({ sortBy, sortType }) => {
+        const { accessToken, user } = await createAdminWithToken();
+        const lastSeen = new Date('2026-01-01T12:00:00.000Z');
+        // Ties and missing values are where a cursor skips or repeats rows.
+        const others = [
+          await UserFactory.create({ name: 'Same', lastSeen }),
+          await UserFactory.create({ name: 'Same', lastSeen }),
+          await UserFactory.create({ name: 'Other', lastSeen: null }),
+          await UserFactory.create({ name: 'Another', lastSeen: null }),
+        ];
+
+        const seen: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const { body } = await request()
+            .get('/api/v1/users/')
+            .query({ sortBy, sortType, limit: 1, ...(cursor && { cursor }) })
+            .auth(accessToken, { type: 'bearer' })
+            .expect(200);
+          seen.push(...body.data.map(({ id }: { id: string }) => id));
+          cursor = body.meta.nextCursor ?? undefined;
+        } while (cursor && seen.length < 10);
+
+        expect(seen.toSorted()).toEqual(
+          [user, ...others].map(({ id }) => id).toSorted(),
+        );
+      },
+    );
+
     it('should respond with `403` status code when user is not admin', async () => {
       const { accessToken } = await createUserWithToken();
 

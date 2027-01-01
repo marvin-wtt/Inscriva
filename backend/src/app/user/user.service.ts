@@ -8,7 +8,7 @@ import {
   type UserUpdateData,
 } from '@inscriva/common/entities';
 import { or } from '@prisma/orm-postgres/orm-client';
-import { isPast } from '#core/database/cursor';
+import { isPast, pageOf } from '#core/database/cursor';
 import { orEarliest, sortable } from '#core/database/expressions';
 import { found } from '#core/database/found';
 import { containing } from '#core/database/like';
@@ -25,6 +25,19 @@ import { AuditService } from '#app/audit/audit.service';
 import { AccountLifecycle } from '#app/user/account.lifecycle';
 
 // What `UserResource` needs to tell whether the user has a second factor
+/** What `UserResource` shows, so lists never load a password hash. */
+const LISTED_COLUMNS = [
+  'id',
+  'name',
+  'email',
+  'locale',
+  'role',
+  'emailVerified',
+  'locked',
+  'lastSeen',
+  'createdAt',
+] as const;
+
 const users = () =>
   models()
     .User.include('twoFactor', (twoFactor) => twoFactor.select('confirmedAt'))
@@ -112,6 +125,7 @@ export class UserService {
       password: await encryptPassword(data.password),
       role: data.role,
       locale: data.locale,
+      locked: data.locked,
     });
   }
 
@@ -155,11 +169,10 @@ export class UserService {
               (row) => row.id[sortType](),
             ])
             .limit(limit + 1)
+            .select(...LISTED_COLUMNS)
             .all();
 
-    const hasMore = items.length > limit;
-    const page = hasMore ? items.slice(0, limit) : items;
-    const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
+    const { page, nextCursor } = pageOf(items, limit);
     const total = options.cursor
       ? undefined
       : await countUsers(matchesFilter(filter));
