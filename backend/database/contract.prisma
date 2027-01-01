@@ -66,7 +66,6 @@ namespace public {
     paidExpenses                  Expense[]                             @relation(name: "Expense_paidBy")
     receivedPayouts               Payout[]                              @relation(name: "Payout_recipient")
 
-    @@index([id], map: "users_id_key", unique: true)
     @@index([email], map: "users_email_key", unique: true)
     @@map("users")
   }
@@ -84,7 +83,6 @@ namespace public {
     createdAt DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
     user      User                                  @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "admin_access_grants_user_id_scope_scope_id_expires_at_idx")
 
-    @@index([id], map: "admin_access_grants_id_key", unique: true)
     @@index([userId, scope, scopeId, expiresAt], map: "admin_access_grants_user_id_scope_scope_id_expires_at_idx")
     @@index([scope, scopeId, createdAt], map: "admin_access_grants_scope_scope_id_created_at_idx")
     @@map("admin_access_grants")
@@ -127,7 +125,6 @@ namespace public {
     newsletters               Newsletter[]
     reviewedBy                User?                                   @relation(fields: [reviewedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-    @@index([id], map: "organizations_id_key", unique: true)
     @@index([verificationStatus], map: "organizations_verification_status_idx")
     @@index([reviewedByUserId], map: "organizations_reviewed_by_user_id_idx")
     @@map("organizations")
@@ -199,7 +196,6 @@ namespace public {
     tasks                    Task[]
     organization             Organization                                @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
-    @@index([id], map: "events_id_key", unique: true)
     @@index([organizationId], map: "events_organization_id_idx")
     @@map("events")
   }
@@ -215,7 +211,6 @@ namespace public {
     createdAt  DateTime(storage: timestamp)         @default(now()) @onCreate(now()) @map("created_at")
     event      Event?                               @relation(fields: [eventId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: "audit_logs_event_id_created_at_idx")
 
-    @@index([id], map: "audit_logs_id_key", unique: true)
     @@index([entityType, entityId, createdAt], map: "audit_logs_entity_type_entity_id_created_at_idx")
     @@index([eventId, createdAt], map: "audit_logs_event_id_created_at_idx")
     @@index([actorId], map: "audit_logs_actor_id_idx")
@@ -234,7 +229,6 @@ namespace public {
     registrations Registration[]
 
     @@index([type, version], map: "legal_document_versions_type_version_key", unique: true)
-    @@index([id], map: "legal_document_versions_id_key", unique: true)
     @@map("legal_document_versions")
   }
 
@@ -251,8 +245,6 @@ namespace public {
     registrationsAsOrganization Registration[]                    @relation(name: "Registration_organizationPrivacyNotice")
 
     @@index([scope, scopeId, version], map: "privacy_notice_versions_scope_scope_id_version_key", unique: true)
-    @@index([id], map: "privacy_notice_versions_id_key", unique: true)
-    @@index([scope, scopeId], map: "privacy_notice_versions_scope_scope_id_idx")
     @@map("privacy_notice_versions")
   }
 
@@ -322,7 +314,6 @@ namespace public {
     roommateWishedBy                   RoommatePreference[]                   @relation(name: "RoommatePreference_toRegistration")
     roommateWishes                     RoommatePreference[]                   @relation(name: "RoommatePreference_fromRegistration")
 
-    @@index([id], map: "registrations_id_key", unique: true)
     @@index([paymentReference], map: "registrations_payment_reference_key", unique: true)
     @@index([organizationPrivacyNoticeVersionId], map: "registrations_organization_privacy_notice_version_id_idx")
     @@index([platformPrivacyPolicyVersionId], map: "registrations_platform_privacy_policy_version_id_idx")
@@ -340,7 +331,6 @@ namespace public {
     beds      Bed[]
     event     Event                             @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-    @@index([id], map: "rooms_id_key", unique: true)
     @@index([eventId], map: "rooms_event_id_idx")
     @@map("rooms")
   }
@@ -352,7 +342,6 @@ namespace public {
     room           Room                               @relation(fields: [roomId], references: [id], onDelete: Cascade, onUpdate: Cascade)
     registration   Registration?                      @relation(fields: [registrationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-    @@index([id], map: "beds_id_key", unique: true)
     @@index([registrationId], map: "beds_registration_id_key", unique: true)
     @@index([roomId], map: "beds_room_id_idx")
     @@map("beds")
@@ -373,7 +362,6 @@ namespace public {
     slots               ChoreSlot[]
     event               Event                             @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-    @@index([id], map: "chores_id_key", unique: true)
     @@index([eventId], map: "chores_event_id_idx")
     @@map("chores")
   }
@@ -389,7 +377,6 @@ namespace public {
     assignments     ChoreAssignment[]
     chore           Chore                             @relation(fields: [choreId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-    @@index([id], map: "chore_slots_id_key", unique: true)
     @@index([choreId], map: "chore_slots_chore_id_idx")
     @@map("chore_slots")
   }
@@ -415,7 +402,6 @@ namespace public {
     chore           Chore                                  @relation(fields: [choreId], references: [id], onDelete: Cascade, onUpdate: Cascade)
     choreSlot       ChoreSlot?                             @relation(fields: [slotId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
-    @@index([id], map: "chore_assignments_id_key", unique: true)
     @@index([eventId], map: "chore_assignments_event_id_idx")
     @@index([choreId], map: "chore_assignments_chore_id_idx")
     @@index([slotId], map: "chore_assignments_slot_id_idx")
@@ -433,7 +419,6 @@ namespace public {
     registration      Registration                      @relation(fields: [registrationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
     @@index([choreAssignmentId, registrationId], map: "chore_assignment_members_chore_assignment_id_registration_i_key", unique: true)
-    @@index([id], map: "chore_assignment_members_id_key", unique: true)
     @@index([registrationId], map: "chore_assignment_members_registration_id_idx")
     @@map("chore_assignment_members")
   }
@@ -475,7 +460,6 @@ namespace public {
     email        String(storage: varchar, length: 255)
     eventManager EventManager[]
 
-    @@index([id], map: "event_manager_invitations_id_key", unique: true)
     @@map("event_manager_invitations")
   }
 
@@ -487,13 +471,11 @@ namespace public {
     invitationId  String(storage: char, length: 26)?          @map("invitation_id")
     expiresAt     DateTime(storage: timestamp, precision: 0)? @map("expires_at")
     assignedTasks Task[]
-    event         Event                                       @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    event         Event                                       @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "event_managers_event_id_user_id_key")
     user          User?                                       @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
     invitation    EventInvitation?                            @relation(fields: [invitationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
     @@index([eventId, userId], map: "event_managers_event_id_user_id_key", unique: true)
-    @@index([id], map: "event_managers_id_key", unique: true)
-    @@index([eventId], map: "event_managers_event_id_idx")
     @@index([userId], map: "event_managers_user_id_idx")
     @@index([invitationId], map: "event_managers_invitation_id_idx")
     @@map("event_managers")
@@ -555,7 +537,6 @@ namespace public {
     event     Event                                 @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "event_settings_event_id_key_key")
 
     @@index([eventId, key], map: "event_settings_event_id_key_key", unique: true)
-    @@index([id], map: "event_settings_id_key", unique: true)
     @@map("event_settings")
   }
 
@@ -581,7 +562,6 @@ namespace public {
     parent     FinanceCategory?                   @relation(name: "FinanceCategory_parent", fields: [parentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
     children   FinanceCategory[]                  @relation(name: "FinanceCategory_parent")
 
-    @@index([id], map: "finance_categories_id_key", unique: true)
     @@index([eventId], map: "finance_categories_event_id_idx")
     @@index([parentId], map: "finance_categories_parent_id_idx")
     @@map("finance_categories")
@@ -611,7 +591,6 @@ namespace public {
     transfersIn       FundTransfer[]                         @relation(name: "FundTransfer_toFund")
     transfersOut      FundTransfer[]                         @relation(name: "FundTransfer_fromFund")
 
-    @@index([id], map: "finance_funds_id_key", unique: true)
     @@index([eventId], map: "finance_funds_event_id_idx")
     @@map("finance_funds")
   }
@@ -651,7 +630,6 @@ namespace public {
     createdBy        User?                                  @relation(name: "Expense_createdBy", fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
     @@index([eventId, receiptNumber], map: "expenses_event_id_receipt_number_key", unique: true)
-    @@index([id], map: "expenses_id_key", unique: true)
     @@index([categoryId], map: "expenses_category_id_idx")
     @@index([paidByUserId], map: "expenses_paid_by_user_id_idx")
     @@index([fundId], map: "expenses_fund_id_idx")
@@ -700,7 +678,6 @@ namespace public {
     createdBy       User?                                  @relation(fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
     @@index([eventId, number], map: "fund_transfers_event_id_number_key", unique: true)
-    @@index([id], map: "fund_transfers_id_key", unique: true)
     @@index([fromFundId], map: "fund_transfers_from_fund_id_idx")
     @@index([toFundId], map: "fund_transfers_to_fund_id_idx")
     @@index([createdByUserId], map: "fund_transfers_created_by_user_id_idx")
@@ -736,7 +713,6 @@ namespace public {
     createdBy        User?                                  @relation(fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
     @@index([eventId, number], map: "incomes_event_id_number_key", unique: true)
-    @@index([id], map: "incomes_id_key", unique: true)
     @@index([categoryId], map: "incomes_category_id_idx")
     @@index([fundId], map: "incomes_fund_id_idx")
     @@index([createdByUserId], map: "incomes_created_by_user_id_idx")
@@ -757,7 +733,6 @@ namespace public {
     event        Event                              @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
     sentBy       User?                              @relation(fields: [sentByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-    @@index([id], map: "messages_id_key", unique: true)
     @@index([sentByUserId], map: "messages_sent_by_user_id_idx")
     @@index([eventId], map: "messages_event_id_idx")
     @@map("messages")
@@ -783,7 +758,6 @@ namespace public {
     event       Event                             @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
     @@index([group, trigger, eventId], map: "message_templates_group_trigger_event_id_key", unique: true)
-    @@index([id], map: "message_templates_id_key", unique: true)
     @@index([eventId], map: "message_templates_event_id_idx")
     @@map("message_templates")
   }
@@ -819,7 +793,6 @@ namespace public {
     // participant, which is what makes them erasable at all.
     registration        Registration                       @relation(fields: [registrationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-    @@index([id], map: "message_deliveries_id_key", unique: true)
     @@index([bounceCorrelationId], map: "message_deliveries_bounce_correlation_id_key", unique: true)
     @@index([messageId], map: "message_deliveries_message_id_idx")
     @@index([templateId], map: "message_deliveries_message_template_id_idx")
@@ -842,7 +815,6 @@ namespace public {
     subscribers    NewsletterSubscriber[]
     organization   Organization                           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
-    @@index([id], map: "newsletters_id_key", unique: true)
     @@index([organizationId], map: "newsletters_organization_id_idx")
     @@map("newsletters")
   }
@@ -859,7 +831,6 @@ namespace public {
     newsletter     Newsletter                            @relation(fields: [newsletterId], references: [id], onDelete: Cascade, onUpdate: Cascade)
     sentBy         User?                                 @relation(fields: [sentByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-    @@index([id], map: "newsletter_messages_id_key", unique: true)
     @@index([newsletterId], map: "newsletter_messages_newsletter_id_idx")
     @@index([sentByUserId], map: "newsletter_messages_sent_by_user_id_idx")
     @@map("newsletter_messages")
@@ -905,7 +876,6 @@ namespace public {
     createdBy         User?                                  @relation(name: "Payout_createdBy", fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
     @@index([eventId, number], map: "payouts_event_id_number_key", unique: true)
-    @@index([id], map: "payouts_id_key", unique: true)
     @@index([recipientUserId], map: "payouts_recipient_user_id_idx")
     @@index([fundId], map: "payouts_fund_id_idx")
     @@index([createdByUserId], map: "payouts_created_by_user_id_idx")
@@ -948,7 +918,6 @@ namespace public {
     income              Income?                              @relation(fields: [incomeId], references: [id], onDelete: SetNull, onUpdate: Cascade)
     fundTransfer        FundTransfer?                        @relation(fields: [fundTransferId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-    @@index([id], map: "files_id_key", unique: true)
     @@index([expenseId], map: "files_expense_id_idx")
     @@index([payoutId], map: "files_payout_id_idx")
     @@index([incomeId], map: "files_income_id_idx")
@@ -996,7 +965,6 @@ namespace public {
     event           Event                                 @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "internal_fields_event_id_key_key")
 
     @@index([eventId, key], map: "internal_fields_event_id_key_key", unique: true)
-    @@index([id], map: "internal_fields_id_key", unique: true)
     @@map("internal_fields")
   }
 
@@ -1015,7 +983,6 @@ namespace public {
     createdAt  DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
     updatedAt  DateTime(storage: timestamp)?         @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
-    @@index([id], map: "jobs_id_key", unique: true)
     @@index([status, runAt], map: "jobs_status_run_at_idx")
     @@map("jobs")
   }
@@ -1025,7 +992,6 @@ namespace public {
     tokens     Float
     refilledAt DateTime(storage: timestamp)          @map("refilled_at")
 
-    @@index([queue], map: "job_rate_limits_queue_key", unique: true)
     @@map("job_rate_limits")
   }
 
@@ -1044,7 +1010,6 @@ namespace public {
     organization          Organization?                         @relation(fields: [organizationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
     user                  User?                                 @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-    @@index([id], map: "legal_agreement_acceptances_id_key", unique: true)
     @@index([versionId], map: "legal_agreement_acceptances_version_id_idx")
     @@index([organizationId], map: "legal_agreement_acceptances_organization_id_idx")
     @@index([userId], map: "legal_agreement_acceptances_user_id_idx")
@@ -1057,12 +1022,10 @@ namespace public {
     newsletterId String(storage: char, length: 26)    @map("newsletter_id")
     userId       String(storage: char, length: 26)    @map("user_id")
     role         String(storage: varchar, length: 50) @default("OWNER")
-    newsletter   Newsletter                           @relation(fields: [newsletterId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    newsletter   Newsletter                           @relation(fields: [newsletterId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "newsletter_managers_newsletter_id_user_id_key")
     user         User                                 @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
     @@index([newsletterId, userId], map: "newsletter_managers_newsletter_id_user_id_key", unique: true)
-    @@index([id], map: "newsletter_managers_id_key", unique: true)
-    @@index([newsletterId], map: "newsletter_managers_newsletter_id_idx")
     @@index([userId], map: "newsletter_managers_user_id_idx")
     @@map("newsletter_managers")
   }
@@ -1081,13 +1044,11 @@ namespace public {
     confirmationToken  String(storage: char, length: 64)?     @map("confirmation_token")
     confirmationSentAt DateTime(storage: timestamp)?          @map("confirmation_sent_at")
     subscribedAt       DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("subscribed_at")
-    newsletter         Newsletter                             @relation(fields: [newsletterId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    newsletter         Newsletter                             @relation(fields: [newsletterId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "newsletter_subscribers_newsletter_id_email_key")
 
     @@index([newsletterId, email], map: "newsletter_subscribers_newsletter_id_email_key", unique: true)
-    @@index([id], map: "newsletter_subscribers_id_key", unique: true)
     @@index([unsubscribeToken], map: "newsletter_subscribers_unsubscribe_token_key", unique: true)
     @@index([confirmationToken], map: "newsletter_subscribers_confirmation_token_key", unique: true)
-    @@index([newsletterId], map: "newsletter_subscribers_newsletter_id_idx")
     @@index([newsletterId, confirmedAt], map: "newsletter_subscribers_newsletter_id_confirmed_at_idx")
     @@map("newsletter_subscribers")
   }
@@ -1099,7 +1060,6 @@ namespace public {
     members        OrganizationMember[]
     organization   Organization                          @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-    @@index([id], map: "organization_invitations_id_key", unique: true)
     @@index([organizationId], map: "organization_invitations_organization_id_idx")
     @@index([email], map: "organization_invitations_email_idx")
     @@map("organization_invitations")
@@ -1117,7 +1077,6 @@ namespace public {
     invitation     OrganizationInvitation?              @relation(fields: [invitationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
     @@index([organizationId, userId], map: "organization_members_organization_id_user_id_key", unique: true)
-    @@index([id], map: "organization_members_id_key", unique: true)
     @@index([userId], map: "organization_members_user_id_idx")
     @@index([invitationId], map: "organization_members_invitation_id_idx")
     @@map("organization_members")
@@ -1138,7 +1097,6 @@ namespace public {
     createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
     user        User?                                 @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-    @@index([id], map: "passkey_challenges_id_key", unique: true)
     @@index([challenge], map: "passkey_challenges_challenge_key", unique: true)
     @@index([userId], map: "passkey_challenges_user_id_idx")
     @@index([expiresAt], map: "passkey_challenges_expires_at_idx")
@@ -1175,7 +1133,6 @@ namespace public {
     fund            FinanceFund                            @relation(fields: [fundId], references: [id], onDelete: Restrict, onUpdate: Cascade)
     createdBy       User?                                  @relation(fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-    @@index([id], map: "payments_id_key", unique: true)
     @@index([eventId], map: "payments_event_id_idx")
     @@index([registrationId], map: "payments_registration_id_idx")
     @@index([registrationRef], map: "payments_registration_ref_idx")
@@ -1228,7 +1185,6 @@ namespace public {
     payment            Payment                                @relation(fields: [paymentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
     createdBy          User?                                  @relation(fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-    @@index([id], map: "payment_refunds_id_key", unique: true)
     @@index([paymentId], map: "payment_refunds_payment_id_idx")
     @@index([createdByUserId], map: "payment_refunds_created_by_user_id_idx")
     @@map("payment_refunds")
@@ -1255,7 +1211,6 @@ namespace public {
     registration    Registration                       @relation(fields: [registrationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "payment_requests_registration_id_requested_at_idx")
     createdBy       User?                              @relation(fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-    @@index([id], map: "payment_requests_id_key", unique: true)
     @@index([registrationId, requestedAt], map: "payment_requests_registration_id_requested_at_idx")
     @@index([createdByUserId], map: "payment_requests_created_by_user_id_idx")
     @@map("payment_requests")
@@ -1277,7 +1232,6 @@ namespace public {
     plan        String                            @default("both")
     event       Event                             @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-    @@index([id], map: "program_items_id_key", unique: true)
     @@index([eventId], map: "program_items_event_id_idx")
     @@map("program_items")
   }
@@ -1290,7 +1244,6 @@ namespace public {
     event   Event                             @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "program_published_days_event_id_date_key")
 
     @@index([eventId, date], map: "program_published_days_event_id_date_key", unique: true)
-    @@index([id], map: "program_published_days_id_key", unique: true)
     @@map("program_published_days")
   }
 
@@ -1341,7 +1294,6 @@ namespace public {
     secondFactor    Boolean                                @default(false) @map("second_factor")
     user            User                                   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-    @@index([id], map: "sessions_id_key", unique: true)
     @@index([tokenHash], map: "sessions_token_hash_key", unique: true)
     @@index([userId], map: "sessions_user_id_idx")
     @@map("sessions")
@@ -1353,7 +1305,6 @@ namespace public {
     data    json.Object
     event   Event                             @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-    @@index([id], map: "table_templates_id_key", unique: true)
     @@index([eventId], map: "table_templates_event_id_idx")
     @@map("table_templates")
   }
@@ -1370,7 +1321,6 @@ namespace public {
     event          Event                              @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade)
     assignee       EventManager?                      @relation(fields: [assigneeId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
-    @@index([id], map: "tasks_id_key", unique: true)
     @@index([eventId], map: "tasks_event_id_idx")
     @@index([assigneeId], map: "tasks_assignee_id_idx")
     @@index([dueDate], map: "tasks_due_date_idx")
@@ -1403,7 +1353,6 @@ namespace public {
     createdAt DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
     user      User                                  @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-    @@index([id], map: "two_factor_recovery_codes_id_key", unique: true)
     @@index([userId], map: "two_factor_recovery_codes_user_id_idx")
     @@map("two_factor_recovery_codes")
   }
@@ -1425,7 +1374,6 @@ namespace public {
     createdAt    DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
     user         User                                  @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-    @@index([id], map: "user_passkeys_id_key", unique: true)
     @@index([credentialId], map: "user_passkeys_credential_id_key", unique: true)
     @@index([userId], map: "user_passkeys_user_id_idx")
     @@map("user_passkeys")
