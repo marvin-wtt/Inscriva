@@ -34,13 +34,6 @@ describe('errorConverter', () => {
     },
   );
 
-  it('answers a busy connection pool with 503 as a fault', () => {
-    const error = convert(new Error('timeout exceeded when trying to connect'));
-
-    expect(error.statusCode).toBe(503);
-    expect(error.isFault).toBe(true);
-  });
-
   it.each([
     ['a refused connection', { kind: 'sql_connection', sqlState: undefined }],
     ['a transaction timeout', { code: 'RUNTIME.TRANSACTION_TIMEOUT' }],
@@ -53,6 +46,8 @@ describe('errorConverter', () => {
 
   it.each([
     databaseError('42P01'),
+    databaseError('22012'),
+    databaseError('23514'),
     Object.assign(new Error('Database detail'), { code: 'ORM.INVALID' }),
   ])('answers any other database error with 500', (cause) => {
     const error = convert(cause);

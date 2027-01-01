@@ -7,6 +7,7 @@ import {
   isOrmError,
   isRejectedByData,
   isTransientDatabaseError,
+  sqlState,
 } from '#core/database/errors';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -23,12 +24,6 @@ const statusToString = (statusCode: number): string => {
 const getCode = (err: unknown): string | undefined =>
   isObject(err) && typeof err.code === 'string' ? err.code : undefined;
 
-// Prisma failures that indicate a bug or infrastructure problem rather than a
-// faulty request. Their details must not leak to the client. A known code counts
-// too unless it names something the request can cause.
-const isInternalPrismaError = (err: unknown): boolean =>
-  isOrmError(err) && !isRejectedByData(err);
-
 const toApiError = (err: unknown): ApiError => {
   if (err instanceof ApiError) {
     return err;
@@ -43,19 +38,27 @@ const toApiError = (err: unknown): ApiError => {
     );
   }
 
-  if (isInternalPrismaError(err)) {
+  // A client error, without exposing the raw database message.
+  if (isRejectedByData(err)) {
+    // A mistake in our own SQL can look the same. Without the message, which
+    // may quote a registrant's data.
+    logger.warn(
+      { sqlState: sqlState(err) },
+      'The database rejected the data of a request',
+    );
     return new ApiError(
-      httpStatus.INTERNAL_SERVER_ERROR,
-      statusToString(httpStatus.INTERNAL_SERVER_ERROR),
+      httpStatus.BAD_REQUEST,
+      statusToString(httpStatus.BAD_REQUEST),
       { cause: err },
     );
   }
 
-  // A client error, without exposing the raw database message.
-  if (isRejectedByData(err)) {
+  // Any other is a bug or a fault of the infrastructure, whose details must not
+  // leak to the client either.
+  if (isOrmError(err)) {
     return new ApiError(
-      httpStatus.BAD_REQUEST,
-      statusToString(httpStatus.BAD_REQUEST),
+      httpStatus.INTERNAL_SERVER_ERROR,
+      statusToString(httpStatus.INTERNAL_SERVER_ERROR),
       { cause: err },
     );
   }
