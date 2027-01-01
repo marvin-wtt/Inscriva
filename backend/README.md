@@ -85,7 +85,7 @@ npm run dev
 ```
 
 This compiles the MJML email templates (in watch mode) and starts the server with
-hot reloading. The dev server also generates the Prisma client as part of the
+hot reloading. The dev server also generates the Prisma contract as part of the
 build step.
 
 ### Linting and Formatting
@@ -136,7 +136,7 @@ npm run test:int:ui  # Integration tests with the Vitest UI
 ## Building for Production
 
 ```bash
-npm run build       # Generate Prisma client, compile TypeScript, build email views
+npm run build       # Generate the Prisma contract, compile TypeScript, build email views
 npm run production   # Run the production build
 ```
 

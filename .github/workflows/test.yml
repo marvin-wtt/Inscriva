@@ -207,9 +207,9 @@ jobs:
       - name: Build common
         run: npm run build --workspace common
 
-      # Only what the tests need from a build: the Prisma client and the
+      # Only what the tests need from a build: the Prisma contract and the
       # compiled email views. Typecheck below covers the `tsc` half.
-      - name: Generate Prisma client
+      - name: Generate Prisma contract
         working-directory: backend
         run: npx prisma contract emit
 

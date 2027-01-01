@@ -117,16 +117,16 @@ decision.
 An unverified organization is kept away from two distinct harms, and conflating them is what makes this area easy to get
 wrong:
 
-| Harm                                                       | Gated on                       | Enforced by                                              |
-| ---------------------------------------------------------- | ------------------------------ | -------------------------------------------------------- |
-| Participant data collected for an entity nobody has vetted | accepting a registration       | `registrationOpen` (`event.guard.ts`)                    |
-| An unvetted entity advertising through the platform        | the event being visible at all | the organization filter in `buildEventWhere`, and `show` |
+| Harm                                                       | Gated on                       | Enforced by                                           |
+| ---------------------------------------------------------- | ------------------------------ | ----------------------------------------------------- |
+| Participant data collected for an entity nobody has vetted | accepting a registration       | `registrationOpen` (`event.guard.ts`)                 |
+| An unvetted entity advertising through the platform        | the event being visible at all | `inPublicDirectory` in `event.service.ts`, and `show` |
 
 An event page with no registration button is still an advertisement — it carries a
 `contactEmail` and the platform's implicit endorsement, and payment can be arranged off platform. So visibility is gated
 on its own, not as a side effect of the registration rule.
 
-- **Visibility is derived, not stored.** `buildEventWhere` restricts the public directory to `VERIFIED` organizations
+- **Visibility is derived, not stored.** `inPublicDirectory` restricts the public directory to `VERIFIED` organizations
   independently of the event's own `listed` flag, so an event hidden by its organization's status reappears when that
   status changes, with the flag untouched. `GET /events/:eventId` is otherwise unguarded — `listed: false` means
   _unlisted_, not secret, and preview links are shareable — but

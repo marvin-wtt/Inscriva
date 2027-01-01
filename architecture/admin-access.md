@@ -104,7 +104,7 @@ organization-derived access does (`revalidate`).
 
 Each must follow the same rule (own role, or grant), or be confirmed to expose no personal data:
 
-- `buildEventWhere` and other listing filters
+- `matchesFilter` and other listing filters
 - `file.guard.ts`
 - `profile.resource.ts` (permission calculation)
 - `user.resource.ts`

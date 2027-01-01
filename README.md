@@ -55,7 +55,7 @@ monorepo with four packages:
 
 ## Prerequisites
 
-- Node.js `>=24`
+- Node.js `^24.11` or `>=26`
 - npm 10+
 - PostgreSQL >= 15 (for the backend) — see
   [Local Services](#local-services) for a Docker setup. Moving an install
@@ -118,8 +118,8 @@ monorepo with four packages:
 | MailDev    | 1080 (web), 1025 (SMTP) | Catches outgoing emails          |
 | Redis      | 6379                    | Optional — for several instances |
 
-The backend's integration tests and the e2e suite use a separate database on
-port 5433:
+The backend's integration tests use a separate database on port 5433 (the e2e
+suite has [its own services](./e2e/README.md)):
 
 ```bash
 docker compose -f backend/docker-compose.yml --profile test up -d

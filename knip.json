@@ -13,7 +13,6 @@
         "src/entry.cjs",
         "src/views/emails/*.vue",
         "database/migrations/app/*/migration.ts",
-        "database/seeders/index.ts",
         "database/seeders/e2e/server.ts"
       ],
       "project": [

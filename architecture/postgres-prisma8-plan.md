@@ -76,7 +76,8 @@ Every transaction was read against the ways PostgreSQL differs from MariaDB:
 | Each statement has its own snapshot        | Capacity, counters and one-time tokens decide under a row lock or in one write  |
 | An error aborts the transaction            | No unique or foreign key error is caught inside one                             |
 
-Accepted: two saves of one list within milliseconds (chore members, roommate preferences, attached
+Accepted: two resizes of one room can add beds twice, and two internal fields created at once with the same
+label fail for one caller (commit `0e70e808e`). Two saves of one list within milliseconds (chore members, roommate preferences, attached
 files, recovery codes) can keep both lists. That is visible and easy to correct, and a lock would
 only drop one of them silently.
 
@@ -174,7 +175,7 @@ share a transaction.
   - `updateFirst` and `deleteFirst` return `null` for a missing row where Prisma 7 threw
   - a nested create refuses an empty list
   - Prisma 8 errors carry the SQLSTATE
-  - no sorting by a boolean; use `sortable` from `cursor.ts`
+  - no sorting by a boolean; use `sortable` from `expressions.ts`
   - a pool we create needs its own `error` listener, or a lost connection ends the process
   - a refined to-one include is typed nullable even when the relation is required
 - [x] **B2. Settle the schema**: the `jsonb` columns stay as they are, so the importer keeps copying them
