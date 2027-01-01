@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { config } from 'dotenv';
 import { DatabaseError, Pool } from 'pg';
+import { databaseUrl } from './database-url.js';
 
 const DEADLOCK = '40P01';
 
@@ -24,7 +25,7 @@ async function tableList(client: Pool): Promise<string> {
  */
 export async function truncateTables(): Promise<void> {
   pool ??= new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: databaseUrl(),
     // Lets a script end without closing the pool.
     allowExitOnIdle: true,
   });

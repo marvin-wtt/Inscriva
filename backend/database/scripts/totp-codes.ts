@@ -21,7 +21,7 @@ async function main() {
   const rows = await (
     filter
       ? matching.where((row) =>
-          row.user.some((user) => user.email.like(containing(filter))),
+          row.user.some((user) => user.email.ilike(containing(filter))),
         )
       : matching
   ).all();

@@ -43,6 +43,7 @@ export class MessageSeeder {
   async seed(): Promise<void> {
     const registrations = await models()
       .Registration.where({ eventId: this.event.id, status: 'ACCEPTED' })
+      .orderBy((registration) => registration.id.asc())
       .limit(30)
       .all();
 
