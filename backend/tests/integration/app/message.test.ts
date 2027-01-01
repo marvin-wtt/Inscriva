@@ -8,16 +8,17 @@ import {
   MessageDeliveryFactory,
   MessageTemplateFactory,
   FileFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
 import { ulid } from 'ulidx';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { messageCreateBody } from './fixtures/message.fixture.js';
 import crypto from 'crypto';
 import { uploadFile } from './utils/file.js';
 import { expectEmailCount, expectEmailWith } from '../utils/mail.js';
-import { Registration, Message, User } from '#generated/prisma/client';
+import { Registration, Message, User } from '#core/database/models';
 import Handlebars from 'handlebars';
 import sanitizeHtml from 'sanitize-html';
 import { formatMoney, fromMinorUnits } from '@inscriva/common/utils';
@@ -38,8 +39,8 @@ const crateEventWithManager = async (
 
   const event = await EventFactory.create(eventCreateData);
   await EventManagerFactory.create({
-    user: { connect: { id: user.id } },
-    event: { connect: { id: event.id } },
+    userId: user.id,
+    eventId: event.id,
     role,
   });
 
@@ -48,8 +49,8 @@ const crateEventWithManager = async (
 
 const createMessageForEvent = async (eventId: string, userId?: string) => {
   const message = await MessageFactory.create({
-    event: { connect: { id: eventId } },
-    sentBy: userId ? { connect: { id: userId } } : undefined,
+    eventId,
+    sentByUserId: userId,
   });
 
   return { message };
@@ -57,14 +58,14 @@ const createMessageForEvent = async (eventId: string, userId?: string) => {
 
 const createSentMessageForEvent = async (eventId: string) => {
   const message = await MessageFactory.create({
-    event: { connect: { id: eventId } },
+    eventId,
   });
   const registration = await RegistrationFactory.create({
-    event: { connect: { id: eventId } },
+    eventId,
   });
   const delivery = await MessageDeliveryFactory.create({
-    message: { connect: { id: message.id } },
-    registration: { connect: { id: registration.id } },
+    messageId: message.id,
+    registrationId: registration.id,
     to: 'recipient@example.com',
   });
 
@@ -93,14 +94,14 @@ describe('/api/v1/events/:eventId/messages', () => {
     const user = await UserFactory.create();
     // Manager with wrong event but correct user
     await EventManagerFactory.create({
-      user: { connect: { id: user.id } },
-      event: { create: EventFactory.build() },
+      userId: user.id,
+      eventId: (await EventFactory.create()).id,
     });
     const event = await EventFactory.create();
     // Manager with correct event but wrong user
     await EventManagerFactory.create({
-      user: { create: UserFactory.build() },
-      event: { connect: { id: event.id } },
+      user: (user) => user.create(UserFactory.build()),
+      eventId: event.id,
     });
     const accessToken = await generateAccessToken(user);
 
@@ -126,16 +127,13 @@ describe('/api/v1/events/:eventId/messages', () => {
 
       for (const entry of expected) {
         for (const email of entry.emails) {
-          const models = await prisma.messageDelivery.findMany({
-            where: {
-              messageId,
-              to: email,
-            },
-          });
+          const deliveries = await models()
+            .MessageDelivery.where({ messageId, to: email })
+            .all();
 
-          expect(models).toHaveLength(1);
+          expect(deliveries).toHaveLength(1);
 
-          const model = models[0];
+          const model = deliveries[0];
           expect(model).toBeDefined();
           expect(model).toHaveProperty('subject', entry.subject);
           expect(model).toHaveProperty(
@@ -159,7 +157,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       const { user, event, accessToken } = await crateEventWithManager();
 
       const registrationA = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         data: {
           first_name: 'Max',
         },
@@ -171,7 +169,7 @@ describe('/api/v1/events/:eventId/messages', () => {
 
       // Registered before quotes: its price stays empty.
       const registrationB = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         data: {
           first_name: 'Tom',
         },
@@ -201,9 +199,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       expect(body.data?.sentBy).toStrictEqual({ id: user.id, name: user.name });
 
       // The sender is persisted on the message row.
-      const stored = await prisma.message.findUnique({
-        where: { id: body.data.id },
-      });
+      const stored = await models().Message.where({ id: body.data.id }).first();
       expect(stored?.sentByUserId).toBe(user.id);
 
       // In major units, as in forms.
@@ -243,7 +239,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       });
 
       const registrationA = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         data: {
           first_name: 'Max',
         },
@@ -252,7 +248,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       });
 
       const registrationB = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         data: {
           first_name: 'Tom',
         },
@@ -261,7 +257,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       });
 
       const registrationC = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         data: {
           first_name: 'Paula',
         },
@@ -334,7 +330,7 @@ describe('/api/v1/events/:eventId/messages', () => {
         },
       });
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         data: { first_name: 'Max', allergies: 'nuts' },
         emails: ['test@example.com'],
       });
@@ -385,7 +381,7 @@ describe('/api/v1/events/:eventId/messages', () => {
         },
       });
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         data: { diet: 'veg' },
         emails: ['test@example.com'],
       });
@@ -417,7 +413,7 @@ describe('/api/v1/events/:eventId/messages', () => {
         name: { default: "Camp d'enfants & <co>" },
       });
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['test@example.com'],
       });
 
@@ -433,9 +429,9 @@ describe('/api/v1/events/:eventId/messages', () => {
 
       const subject = "Liste d'attente – Camp d'enfants & <co>";
       expectEmailWith({ subject });
-      const delivery = await prisma.messageDelivery.findFirstOrThrow({
-        where: { messageId: body.data.id },
-      });
+      const delivery = await models()
+        .MessageDelivery.where({ messageId: body.data.id })
+        .firstOrThrow();
       expect(delivery.subject).toBe(subject);
     });
 
@@ -444,7 +440,7 @@ describe('/api/v1/events/:eventId/messages', () => {
         name: { default: "Camp d'enfants" },
       });
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['test@example.com'],
       });
 
@@ -487,7 +483,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       });
 
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         data: {
           first_name: 'Max',
         },
@@ -515,13 +511,13 @@ describe('/api/v1/events/:eventId/messages', () => {
       expect(body.data).toHaveProperty('attachments');
       expect(body.data.attachments).toHaveLength(2);
 
-      const files = await prisma.file.findMany({
-        where: {
-          messageDelivery: {
-            messageId: body.data.id,
-          },
-        },
-      });
+      const files = await models()
+        .File.where((file) =>
+          file.messageDelivery.some((delivery) =>
+            delivery.messageId.eq(body.data.id),
+          ),
+        )
+        .all();
 
       expect(files.length).toBe(2);
 
@@ -549,7 +545,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       });
 
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         data: {
           first_name: 'Max',
         },
@@ -580,7 +576,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       async ({ data, expected }) => {
         const { event, accessToken } = await crateEventWithManager();
         const registration = await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
         });
 
         // Set real registration id
@@ -604,7 +600,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       const { event, accessToken } = await crateEventWithManager();
 
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         data: {
           first_name: 'Max',
         },
@@ -637,7 +633,7 @@ describe('/api/v1/events/:eventId/messages', () => {
           role,
         );
         const registration = await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           emails: ['test@example.com'],
         });
 
@@ -681,7 +677,7 @@ describe('/api/v1/events/:eventId/messages', () => {
         name: { default: "Camp d'enfants" },
       });
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         firstName: 'Max',
         emails: ['test@example.com'],
       });
@@ -701,8 +697,8 @@ describe('/api/v1/events/:eventId/messages', () => {
         body: '<p>Hi Max</p>',
       });
       expectEmailCount(0);
-      expect(await prisma.messageDelivery.count()).toBe(0);
-      expect(await prisma.message.count()).toBe(0);
+      expect(await countRows(models().MessageDelivery)).toBe(0);
+      expect(await countRows(models().Message)).toBe(0);
     });
 
     it('should leave special-category answers out of the preview', async () => {
@@ -719,7 +715,7 @@ describe('/api/v1/events/:eventId/messages', () => {
         },
       });
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         data: { first_name: 'Max', allergies: 'nuts' },
         emails: ['test@example.com'],
       });
@@ -745,7 +741,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       // Reads the app in German, but belongs to the French group: the French
       // group's template is French, so the name inside it must be too.
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         group: 'fr',
         locale: 'de',
         emails: ['test@example.com'],
@@ -773,7 +769,7 @@ describe('/api/v1/events/:eventId/messages', () => {
     ])('should respond with `400` status code for $name', async ({ body }) => {
       const { event, accessToken } = await crateEventWithManager();
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
 
       await request()
@@ -786,7 +782,7 @@ describe('/api/v1/events/:eventId/messages', () => {
     it('should respond with `400` status code when the registration is not in the event', async () => {
       const { event, accessToken } = await crateEventWithManager();
       const other = await RegistrationFactory.create({
-        event: { create: EventFactory.build() },
+        eventId: (await EventFactory.create()).id,
       });
 
       await request()
@@ -809,7 +805,7 @@ describe('/api/v1/events/:eventId/messages', () => {
           role,
         );
         const registration = await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
         });
 
         await request()
@@ -862,7 +858,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       // An automated event template lives in a different table and must not
       // surface here.
       await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'registration_confirmed',
       });
 
@@ -881,21 +877,21 @@ describe('/api/v1/events/:eventId/messages', () => {
     it('should collapse multiple deliveries for the same registration into one recipient', async () => {
       const { event, accessToken } = await crateEventWithManager();
       const message = await MessageFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       // Two delivery rows (e.g. one per email address) for the same
       // registration must surface as a single recipient.
       await MessageDeliveryFactory.create({
-        message: { connect: { id: message.id } },
-        registration: { connect: { id: registration.id } },
+        messageId: message.id,
+        registrationId: registration.id,
         to: 'first@example.com',
       });
       await MessageDeliveryFactory.create({
-        message: { connect: { id: message.id } },
-        registration: { connect: { id: registration.id } },
+        messageId: message.id,
+        registrationId: registration.id,
         to: 'second@example.com',
       });
 
@@ -1013,9 +1009,7 @@ describe('/api/v1/events/:eventId/messages', () => {
         .send()
         .expect(204);
 
-      const deleted = await prisma.message.findUnique({
-        where: { id: message.id },
-      });
+      const deleted = await models().Message.where({ id: message.id }).first();
       expect(deleted).toBeNull();
     });
 
@@ -1033,7 +1027,7 @@ describe('/api/v1/events/:eventId/messages', () => {
     it('should respond with `404` status code for an automated event template', async () => {
       const { event, accessToken } = await crateEventWithManager();
       const eventTemplate = await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'registration_confirmed',
       });
 
@@ -1044,9 +1038,9 @@ describe('/api/v1/events/:eventId/messages', () => {
         .expect(404);
 
       // The event template must remain untouched.
-      const stillThere = await prisma.messageTemplate.findUnique({
-        where: { id: eventTemplate.id },
-      });
+      const stillThere = await models()
+        .MessageTemplate.where({ id: eventTemplate.id })
+        .first();
       expect(stillThere).not.toBeNull();
     });
 
@@ -1099,7 +1093,7 @@ describe('/api/v1/events/:eventId/messages', () => {
       const { event, accessToken } = await crateEventWithManager();
       const { message } = await createSentMessageForEvent(event.id);
       await FileFactory.create({
-        message: { connect: { id: message.id } },
+        messageId: message.id,
         name: crypto.randomUUID() + '.pdf',
       });
 
@@ -1115,7 +1109,7 @@ describe('/api/v1/events/:eventId/messages', () => {
     it('should respond with `404` status code for an automated event template', async () => {
       const { event, accessToken } = await crateEventWithManager();
       const eventTemplate = await MessageTemplateFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         trigger: 'registration_confirmed',
       });
 
@@ -1170,7 +1164,7 @@ describe('/api/v1/files/', () => {
     await uploadFile('blank.pdf', fileName);
 
     const file = await FileFactory.create({
-      message: { connect: { id: message.id } },
+      messageId: message.id,
       name: fileName,
     });
 

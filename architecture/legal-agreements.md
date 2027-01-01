@@ -23,7 +23,7 @@ when it is created. Both are versioned Markdown documents, and every acceptance 
 
 `LegalDocumentVersion` (type, version, content, publishedAt; unique per type and version) and
 `LegalAgreementAcceptance` (version, organization and user with name snapshots, acceptedAt, organizationDeletedAt).
-See `backend/prisma/schema.prisma`.
+See `backend/database/contract.prisma`.
 
 One row per document, so a new DPA version is accepted without touching the terms. Content is rendered with
 `markdown-it` (`html: false`), so it needs no HTML sanitizing.

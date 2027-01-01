@@ -3,7 +3,7 @@ import httpStatus from 'http-status';
 import { injectable } from 'inversify';
 import type { AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
-import { BaseService } from '#core/base/BaseService';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { Config } from '#core/ioc/decorators';
 
 const RECOVERY_CODE_COUNT = 10;
@@ -14,10 +14,8 @@ const RECOVERY_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
  * and passkeys alike. They exist while the user has a second factor.
  */
 @injectable()
-export class RecoveryCodeService extends BaseService {
-  constructor(@Config() private readonly config: AppConfig) {
-    super();
-  }
+export class RecoveryCodeService {
+  constructor(@Config() private readonly config: AppConfig) {}
 
   /**
    * Replaces the user's codes. Only the hashes are stored; the codes are
@@ -36,23 +34,29 @@ export class RecoveryCodeService extends BaseService {
 
     const codes = Array.from({ length: RECOVERY_CODE_COUNT }, generateCode);
 
-    const [previous] = await this.prisma.$transaction([
-      this.prisma.twoFactorRecoveryCode.deleteMany({ where: { userId } }),
-      this.prisma.twoFactorRecoveryCode.createMany({
-        data: codes.map((code) => ({ userId, code: this.hash(code) })),
-      }),
-    ]);
+    const previous = await ormTransaction(async () => {
+      const count = await models()
+        .TwoFactorRecoveryCode.where({ userId })
+        .deleteAndCount();
+      await models().TwoFactorRecoveryCode.createAndCount(
+        codes.map((code) => ({ userId, code: this.hash(code) })),
+      );
+      return count;
+    });
 
-    return { codes, replaced: previous.count > 0 };
+    return { codes, replaced: previous > 0 };
   }
 
   /** Uses up the code; false when it is unknown or was used before. */
   async consume(userId: string, code: string): Promise<boolean> {
     // Conditional, so two requests racing with one code can't both pass
-    const { count } = await this.prisma.twoFactorRecoveryCode.updateMany({
-      where: { userId, code: this.hash(code), usedAt: null },
-      data: { usedAt: new Date() },
-    });
+    const count = await models()
+      .TwoFactorRecoveryCode.where({
+        userId,
+        code: this.hash(code),
+        usedAt: null,
+      })
+      .updateAndCount({ usedAt: new Date() });
 
     return count > 0;
   }
@@ -63,25 +67,22 @@ export class RecoveryCodeService extends BaseService {
       return;
     }
 
-    await this.prisma.$transaction([
-      this.prisma.twoFactorRecoveryCode.deleteMany({ where: { userId } }),
+    await ormTransaction(async () => {
+      await models().TwoFactorRecoveryCode.where({ userId }).deleteAndCount();
       // Nor can a session still count as having passed one
-      this.prisma.session.updateMany({
-        where: { userId },
-        data: { secondFactor: false },
-      }),
-    ]);
+      await models()
+        .Session.where({ userId })
+        .updateAndCount({ secondFactor: false });
+    });
   }
 
   private async hasSecondFactor(userId: string): Promise<boolean> {
-    const [totp, passkeys] = await Promise.all([
-      this.prisma.userTwoFactor.count({
-        where: { userId, confirmedAt: { not: null } },
-      }),
-      this.prisma.userPasskey.count({ where: { userId } }),
+    const [totp, passkey] = await Promise.all([
+      models().UserTwoFactor.select('confirmedAt').first({ userId }),
+      models().UserPasskey.select('id').where({ userId }).first(),
     ]);
 
-    return totp + passkeys > 0;
+    return totp?.confirmedAt != null || passkey !== null;
   }
 
   // Random 50-bit values, not passwords, so a fast keyed hash suffices and

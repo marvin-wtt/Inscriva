@@ -7,9 +7,10 @@ import {
   NewsletterSubscriberFactory,
   OrganizationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { generateAccessToken } from './utils/token.js';
 import { eventListed } from './fixtures/registration.fixtures.js';
 import {
@@ -27,9 +28,7 @@ const pause = async (
   feature: PausableFeature,
   note: Translatable | null = null,
 ) => {
-  await prisma.featurePause.create({
-    data: { feature, note: note ?? undefined },
-  });
+  await models().FeaturePause.create({ feature, note: note ?? undefined });
   resolve(FeaturePauseService).invalidate();
 };
 
@@ -65,7 +64,7 @@ describe('paused features', () => {
     });
 
     it('should leave out rows for features that are no longer pausable', async () => {
-      await prisma.featurePause.create({ data: { feature: 'removedFeature' } });
+      await models().FeaturePause.create({ feature: 'removedFeature' });
 
       const { body } = await request()
         .get('/api/v1/paused-features')
@@ -91,7 +90,7 @@ describe('paused features', () => {
         pausedBy: { id: user.id, name: 'Admin Alice' },
       });
       expect(
-        await prisma.featurePause.findUnique({ where: { feature: 'signup' } }),
+        await models().FeaturePause.where({ feature: 'signup' }).first(),
       ).toMatchObject({ pausedByUserId: user.id });
     });
 
@@ -130,9 +129,9 @@ describe('paused features', () => {
         .auth(second.accessToken, { type: 'bearer' })
         .expect(200);
 
-      const row = await prisma.featurePause.findUniqueOrThrow({
-        where: { feature: 'signup' },
-      });
+      const row = await models()
+        .FeaturePause.where({ feature: 'signup' })
+        .firstOrThrow();
       expect(row.note).toEqual({ default: 'Back on Monday' });
       expect(row.pausedByUserId).toBe(first.user.id);
     });
@@ -146,7 +145,7 @@ describe('paused features', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      expect(await prisma.featurePause.count()).toBe(0);
+      expect(await countRows(models().FeaturePause)).toBe(0);
       await request()
         .post('/api/v1/auth/register')
         .send({
@@ -221,7 +220,7 @@ describe('paused features', () => {
         .expect(503);
 
       expect(body.errorCode).toBe('FEATURE_PAUSED');
-      expect(await prisma.user.count()).toBe(0);
+      expect(await countRows(models().User)).toBe(0);
     });
   });
 
@@ -243,17 +242,19 @@ describe('paused features', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(503);
 
-      expect(await prisma.organization.count()).toBe(0);
+      expect(await countRows(models().Organization)).toBe(0);
     });
   });
 
   describe('newsletterSignups', () => {
-    const createNewsletter = (publicSignup = true) =>
+    const createNewsletter = async (publicSignup = true) =>
       NewsletterFactory.create({
         publicSignup,
-        organization: {
-          create: OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
-        },
+        organizationId: (
+          await models().Organization.create(
+            OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
+          )
+        ).id,
       });
 
     it('should refuse public sign-ups while paused', async () => {
@@ -265,7 +266,7 @@ describe('paused features', () => {
         .send({ email: 'self@example.com', consent: true })
         .expect(503);
 
-      expect(await prisma.newsletterSubscriber.count()).toBe(0);
+      expect(await countRows(models().NewsletterSubscriber)).toBe(0);
     });
 
     it('should still answer `404` for a newsletter without a public page', async () => {
@@ -290,7 +291,7 @@ describe('paused features', () => {
         .expect(503);
 
       expect(body.errorCode).toBe('FEATURE_PAUSED');
-      expect(await prisma.registration.count()).toBe(0);
+      expect(await countRows(models().Registration)).toBe(0);
     });
 
     // The closed-event refusal comes first, so a pause doesn't change it.
@@ -311,8 +312,8 @@ describe('paused features', () => {
       const event = await EventFactory.create(eventListed);
       const { user, accessToken } = await createUserWithToken();
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { connect: { id: user.id } },
+        eventId: event.id,
+        userId: user.id,
         role: 'DIRECTOR',
       });
       await pause('registrations');
@@ -339,14 +340,13 @@ describe('paused features', () => {
   describe('events', () => {
     it('should refuse new events while paused', async () => {
       const { user, accessToken } = await createUserWithToken();
-      await prisma.organization.create({
-        data: {
-          ...OrganizationFactory.build({
-            id: EVENT_CREATE_ORGANIZATION_ID,
-            verificationStatus: 'VERIFIED',
-          }),
-          members: { create: { userId: user.id, role: 'ADMIN' } },
-        },
+      await models().Organization.create({
+        ...OrganizationFactory.build({
+          id: EVENT_CREATE_ORGANIZATION_ID,
+          verificationStatus: 'VERIFIED',
+        }),
+        members: (members) =>
+          members.create({ userId: user.id, role: 'ADMIN' }),
       });
       await pause('events');
 
@@ -357,18 +357,18 @@ describe('paused features', () => {
         .expect(503);
 
       expect(body.errorCode).toBe('FEATURE_PAUSED');
-      expect(await prisma.event.count()).toBe(0);
+      expect(await countRows(models().Event)).toBe(0);
     });
 
     // The permission check comes first, so a pause tells a stranger nothing.
     it('should still answer `403` for a user outside the organization', async () => {
       const { accessToken } = await createUserWithToken();
-      await prisma.organization.create({
-        data: OrganizationFactory.build({
+      await models().Organization.create(
+        OrganizationFactory.build({
           id: EVENT_CREATE_ORGANIZATION_ID,
           verificationStatus: 'VERIFIED',
         }),
-      });
+      );
       await pause('events');
 
       await request()
@@ -389,15 +389,15 @@ describe('paused features', () => {
         .expect(503);
 
       expect(body.errorCode).toBe('FEATURE_PAUSED');
-      expect(await prisma.file.count()).toBe(0);
+      expect(await countRows(models().File)).toBe(0);
     });
 
     it('should still send a message without attachments', async () => {
       const event = await EventFactory.create(eventListed);
       const { user, accessToken } = await createUserWithToken();
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { connect: { id: user.id } },
+        eventId: event.id,
+        userId: user.id,
         role: 'DIRECTOR',
       });
       await pause('uploads');
@@ -420,8 +420,8 @@ describe('paused features', () => {
       const event = await EventFactory.create(eventListed);
       const { user, accessToken } = await createUserWithToken();
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { connect: { id: user.id } },
+        eventId: event.id,
+        userId: user.id,
         role: 'DIRECTOR',
       });
       await pause('messages');
@@ -438,19 +438,22 @@ describe('paused features', () => {
         .expect(503);
 
       expect(body.errorCode).toBe('FEATURE_PAUSED');
-      expect(await prisma.message.count()).toBe(0);
+      expect(await countRows(models().Message)).toBe(0);
     });
 
     it('should refuse newsletter messages while paused', async () => {
       const { user, accessToken } = await createUserWithToken();
       const newsletter = await NewsletterFactory.create({
-        organization: {
-          create: OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
-        },
-        managers: { create: { userId: user.id, role: 'OWNER' } },
+        organizationId: (
+          await models().Organization.create(
+            OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
+          )
+        ).id,
+        managers: (managers) =>
+          managers.create({ userId: user.id, role: 'OWNER' }),
       });
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
       await pause('messages');
 
@@ -460,7 +463,7 @@ describe('paused features', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(503);
 
-      expect(await prisma.newsletterMessage.count()).toBe(0);
+      expect(await countRows(models().NewsletterMessage)).toBe(0);
     });
   });
 });

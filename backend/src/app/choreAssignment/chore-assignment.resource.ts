@@ -1,7 +1,6 @@
 import type { ChoreAssignment as ChoreAssignmentData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 import type { ChoreAssignmentWithRelations } from '#app/choreAssignment/chore-assignment.types';
-import { toDateString } from '#utils/date';
 
 export class ChoreAssignmentResource extends JsonResource<
   ChoreAssignmentWithRelations,
@@ -18,7 +17,7 @@ export class ChoreAssignmentResource extends JsonResource<
       slotId: this.data.slotId,
       batchId: this.data.batchId,
       rotationUnit: this.data.rotationUnit,
-      date: toDateString(this.data.date),
+      date: this.data.date,
       status: this.data.status,
       note: this.data.note,
       headcount: this.data.headcount,

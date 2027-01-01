@@ -6,12 +6,13 @@ import {
   NewsletterSubscriberFactory,
   RegistrationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { ulid } from 'ulidx';
-import { Prisma } from '#generated/prisma/client';
+
 import type { NewsletterManagerRole } from '@inscriva/common/permissions';
 
 const BASE = '/api/v1/newsletters';
@@ -20,7 +21,7 @@ const createNewsletterWithManager = async () => {
   const user = await UserFactory.create();
   const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
-    managers: { create: { userId: user.id, role: 'OWNER' } },
+    managers: (managers) => managers.create({ userId: user.id, role: 'OWNER' }),
   });
   return { user, accessToken, newsletter };
 };
@@ -29,7 +30,7 @@ const createNewsletterWithRole = async (role: NewsletterManagerRole) => {
   const user = await UserFactory.create();
   const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
-    managers: { create: { userId: user.id, role } },
+    managers: (managers) => managers.create({ userId: user.id, role }),
   });
   return { accessToken, newsletter };
 };
@@ -38,8 +39,8 @@ const createNewsletterAndEventWithManager = async () => {
   const { user, accessToken, newsletter } = await createNewsletterWithManager();
   const event = await EventFactory.create();
   await EventManagerFactory.create({
-    event: { connect: { id: event.id } },
-    user: { connect: { id: user.id } },
+    eventId: event.id,
+    userId: user.id,
   });
   return { user, accessToken, newsletter, event };
 };
@@ -61,7 +62,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
 
       const subscriber = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: 'test@example.com',
         name: 'Test User',
       });
@@ -84,7 +85,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
 
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: 'noname@example.com',
         name: null,
       });
@@ -101,11 +102,11 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
 
       const first = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         subscribedAt: new Date('2024-01-01T10:00:00Z'),
       });
       const second = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         subscribedAt: new Date('2024-06-01T10:00:00Z'),
       });
 
@@ -123,10 +124,10 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
 
       const otherNewsletter = await NewsletterFactory.create();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: otherNewsletter.id } },
+        newsletterId: otherNewsletter.id,
       });
       const ownSubscriber = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       const { body } = await request()
@@ -237,16 +238,19 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
 
-      const record = await prisma.newsletterSubscriber.findFirst({
-        where: { newsletterId: newsletter.id, email: 'persist@example.com' },
-      });
+      const record = await models()
+        .NewsletterSubscriber.where({
+          newsletterId: newsletter.id,
+          email: 'persist@example.com',
+        })
+        .first();
       expect(record).not.toBeNull();
     });
 
     it('should respond with `400` when email is already subscribed', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: 'dup@example.com',
       });
 
@@ -352,12 +356,12 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['import1@example.com'],
       });
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['import2@example.com'],
       });
 
@@ -369,9 +373,9 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
 
       expect(body.data).toEqual({ added: 2, skipped: 0 });
 
-      const count = await prisma.newsletterSubscriber.count({
-        where: { newsletterId: newsletter.id },
-      });
+      const count = await countRows(
+        models().NewsletterSubscriber.where({ newsletterId: newsletter.id }),
+      );
       expect(count).toBe(2);
     });
 
@@ -380,7 +384,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: [],
       });
 
@@ -398,8 +402,8 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
-        emails: Prisma.DbNull,
+        eventId: event.id,
+        emails: null,
       });
 
       const { body } = await request()
@@ -417,7 +421,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
       // emails array contains a falsy value
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['', 'valid@example.com'],
       });
 
@@ -436,12 +440,12 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['shared@example.com'],
       });
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['shared@example.com'],
       });
 
@@ -454,9 +458,9 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
       // shared@example.com is deduplicated in candidates, so added=1, skipped=0
       expect(body.data).toEqual({ added: 1, skipped: 0 });
 
-      const count = await prisma.newsletterSubscriber.count({
-        where: { newsletterId: newsletter.id },
-      });
+      const count = await countRows(
+        models().NewsletterSubscriber.where({ newsletterId: newsletter.id }),
+      );
       expect(count).toBe(1);
     });
 
@@ -465,11 +469,11 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['existing@example.com'],
       });
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: 'existing@example.com',
       });
 
@@ -487,13 +491,13 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['de@example.com'],
         group: 'de',
       });
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['fr@example.com'],
         group: 'fr',
       });
@@ -506,9 +510,9 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
 
       expect(body.data).toEqual({ added: 1, skipped: 0 });
 
-      const subscriber = await prisma.newsletterSubscriber.findFirst({
-        where: { newsletterId: newsletter.id },
-      });
+      const subscriber = await models()
+        .NewsletterSubscriber.where({ newsletterId: newsletter.id })
+        .first();
       expect(subscriber?.email).toBe('de@example.com');
     });
 
@@ -516,18 +520,18 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
       const { accessToken, newsletter, event } =
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['consent-true@example.com'],
         newsletterConsent: true,
       });
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['consent-false@example.com'],
         newsletterConsent: false,
       });
       // A form that never asked records no consent, which is no basis either.
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['consent-null@example.com'],
         newsletterConsent: null,
       });
@@ -540,9 +544,9 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
 
       expect(body.data.added).toBe(1);
 
-      const subscriber = await prisma.newsletterSubscriber.findFirst({
-        where: { newsletterId: newsletter.id },
-      });
+      const subscriber = await models()
+        .NewsletterSubscriber.where({ newsletterId: newsletter.id })
+        .first();
       expect(subscriber?.email).toBe('consent-true@example.com');
     });
 
@@ -551,7 +555,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['long@example.com', `${'a'.repeat(250)}@example.com`],
         firstName: 'A'.repeat(300),
         lastName: null,
@@ -564,9 +568,9 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         .expect(200);
 
       expect(body.data.added).toBe(1);
-      const subscriber = await prisma.newsletterSubscriber.findFirstOrThrow({
-        where: { newsletterId: newsletter.id },
-      });
+      const subscriber = await models()
+        .NewsletterSubscriber.where({ newsletterId: newsletter.id })
+        .firstOrThrow();
       expect(subscriber.name).toBe('A'.repeat(255));
     });
 
@@ -575,7 +579,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['named@example.com'],
         firstName: 'Alice',
         lastName: 'Smith',
@@ -587,9 +591,12 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const subscriber = await prisma.newsletterSubscriber.findFirst({
-        where: { newsletterId: newsletter.id, email: 'named@example.com' },
-      });
+      const subscriber = await models()
+        .NewsletterSubscriber.where({
+          newsletterId: newsletter.id,
+          email: 'named@example.com',
+        })
+        .first();
       expect(subscriber?.name).toBe('Alice Smith');
     });
 
@@ -598,7 +605,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['firstonly@example.com'],
         firstName: 'Bob',
         lastName: null,
@@ -610,9 +617,12 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const subscriber = await prisma.newsletterSubscriber.findFirst({
-        where: { newsletterId: newsletter.id, email: 'firstonly@example.com' },
-      });
+      const subscriber = await models()
+        .NewsletterSubscriber.where({
+          newsletterId: newsletter.id,
+          email: 'firstonly@example.com',
+        })
+        .first();
       expect(subscriber?.name).toBe('Bob');
     });
 
@@ -621,7 +631,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['lastonly@example.com'],
         firstName: null,
         lastName: 'Jones',
@@ -633,9 +643,12 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const subscriber = await prisma.newsletterSubscriber.findFirst({
-        where: { newsletterId: newsletter.id, email: 'lastonly@example.com' },
-      });
+      const subscriber = await models()
+        .NewsletterSubscriber.where({
+          newsletterId: newsletter.id,
+          email: 'lastonly@example.com',
+        })
+        .first();
       expect(subscriber?.name).toBe('Jones');
     });
 
@@ -644,7 +657,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         await createNewsletterAndEventWithManager();
       await RegistrationFactory.create({
         newsletterConsent: true,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         emails: ['noname@example.com'],
         firstName: null,
         lastName: null,
@@ -656,9 +669,12 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const subscriber = await prisma.newsletterSubscriber.findFirst({
-        where: { newsletterId: newsletter.id, email: 'noname@example.com' },
-      });
+      const subscriber = await models()
+        .NewsletterSubscriber.where({
+          newsletterId: newsletter.id,
+          email: 'noname@example.com',
+        })
+        .first();
       expect(subscriber?.name).toBeNull();
     });
 
@@ -709,7 +725,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
     it('should respond with `204` and delete the subscriber', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       const subscriber = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       await request()
@@ -717,9 +733,9 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const deleted = await prisma.newsletterSubscriber.findUnique({
-        where: { id: subscriber.id },
-      });
+      const deleted = await models()
+        .NewsletterSubscriber.where({ id: subscriber.id })
+        .first();
       expect(deleted).toBeNull();
     });
 
@@ -736,7 +752,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       const otherNewsletter = await NewsletterFactory.create();
       const otherSubscriber = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: otherNewsletter.id } },
+        newsletterId: otherNewsletter.id,
       });
 
       await request()
@@ -744,16 +760,16 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(404);
 
-      const still = await prisma.newsletterSubscriber.findUnique({
-        where: { id: otherSubscriber.id },
-      });
+      const still = await models()
+        .NewsletterSubscriber.where({ id: otherSubscriber.id })
+        .first();
       expect(still).not.toBeNull();
     });
 
     it('should respond with `401` when unauthenticated', async () => {
       const newsletter = await NewsletterFactory.create();
       const subscriber = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       await request()
@@ -764,7 +780,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
     it('should respond with `403` when user is not a manager', async () => {
       const newsletter = await NewsletterFactory.create();
       const subscriber = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
       const user = await UserFactory.create();
       const accessToken = await generateAccessToken(user);
@@ -782,7 +798,7 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
     ] as const)('role %s → %i', async (role, status) => {
       const { accessToken, newsletter } = await createNewsletterWithRole(role);
       const subscriber = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
       await request()
         .delete(`${BASE}/${newsletter.id}/subscribers/${subscriber.id}`)
@@ -798,7 +814,7 @@ describe('/api/v1/newsletters/unsubscribe', () => {
       const newsletter = await NewsletterFactory.create();
       const token = 'a'.repeat(64);
       const subscriber = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         unsubscribeToken: token,
       });
 
@@ -806,9 +822,9 @@ describe('/api/v1/newsletters/unsubscribe', () => {
         .delete(`/api/v1/newsletters/unsubscribe/${token}`)
         .expect(204);
 
-      const deleted = await prisma.newsletterSubscriber.findUnique({
-        where: { id: subscriber.id },
-      });
+      const deleted = await models()
+        .NewsletterSubscriber.where({ id: subscriber.id })
+        .first();
       expect(deleted).toBeNull();
     });
 
@@ -826,7 +842,7 @@ describe('/api/v1/newsletters/unsubscribe', () => {
       const newsletter = await NewsletterFactory.create();
       const token = 'a'.repeat(64);
       const subscriber = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         unsubscribeToken: token,
       });
 
@@ -834,9 +850,9 @@ describe('/api/v1/newsletters/unsubscribe', () => {
         .post(`/api/v1/newsletters/unsubscribe/${token}`)
         .expect(204);
 
-      const deleted = await prisma.newsletterSubscriber.findUnique({
-        where: { id: subscriber.id },
-      });
+      const deleted = await models()
+        .NewsletterSubscriber.where({ id: subscriber.id })
+        .first();
       expect(deleted).toBeNull();
     });
 

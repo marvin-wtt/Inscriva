@@ -1,6 +1,6 @@
 import httpStatus from 'http-status';
 import { REGISTRATION_REVIEW_REQUIRED } from '@inscriva/common/entities';
-import type { Prisma, Registration } from '#generated/prisma/client.js';
+import type { Registration } from '#core/database/models';
 import ApiError from '#core/router/ApiError';
 
 /**
@@ -10,7 +10,7 @@ import ApiError from '#core/router/ApiError';
  */
 export function assertReviewConfirmed(
   before: Pick<Registration, 'status' | 'displayedProofRecords'>,
-  status: Prisma.RegistrationUpdateInput['status'],
+  status: Registration['status'] | undefined,
   confirmed: boolean | undefined,
 ): void {
   if (

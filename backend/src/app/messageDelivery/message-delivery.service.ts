@@ -1,11 +1,11 @@
-import type { Prisma } from '#generated/prisma/client.js';
 import type {
-  Registration,
   File,
   MessageDelivery,
-} from '#generated/prisma/client.js';
-import { BaseService } from '#core/base/BaseService';
-import { isRecordNotFound } from '#core/database/errors';
+  Registration,
+} from '#core/database/models';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
+import { isForeignKeyViolation } from '#core/database/errors';
 import { inject, injectable } from 'inversify';
 import { FileService } from '#app/file/file.service';
 
@@ -15,94 +15,94 @@ export interface DeliverySource {
   attachments: File[];
 }
 
+/** An email as it was rendered. */
+type DeliveryContent = Pick<MessageDelivery, 'subject' | 'body'> &
+  Partial<
+    Pick<
+      MessageDelivery,
+      | 'batchId'
+      | 'to'
+      | 'cc'
+      | 'bcc'
+      | 'replyTo'
+      | 'priority'
+      | 'bounceCorrelationId'
+    >
+  >;
+
 @injectable()
-export class MessageDeliveryService extends BaseService {
-  constructor(@inject(FileService) private readonly fileService: FileService) {
-    super();
-  }
+export class MessageDeliveryService {
+  constructor(@inject(FileService) private readonly fileService: FileService) {}
 
   async createDelivery(
     registration: Registration,
     source: DeliverySource,
-    data: Omit<
-      Prisma.MessageDeliveryCreateInput,
-      | 'id'
-      | 'template'
-      | 'message'
-      | 'registration'
-      | 'createdAt'
-      | 'attachments'
-    >,
+    data: DeliveryContent,
   ) {
-    const createArgs = {
-      include: { attachments: true },
-    } as const;
-
     try {
-      return await this.prisma.messageDelivery.create({
-        data: {
-          ...data,
-          registration: { connect: { id: registration.id } },
-          ...(source.kind === 'message'
-            ? { message: { connect: { id: source.id } } }
-            : { template: { connect: { id: source.id } } }),
-          attachments: this.fileService.getFileCreateManyInput(
-            source.attachments,
-          ),
-        },
-        ...createArgs,
-      });
+      return await this.storeDelivery(registration.id, source, data, source.id);
     } catch (err) {
       // The source Message/MessageTemplate can be deleted between enqueueing
       // this delivery and it actually being sent. The delivery is still
       // valid — just record it without the (now-gone) parent relation.
-      if (isRecordNotFound(err)) {
-        return this.prisma.messageDelivery.create({
-          data: {
-            ...data,
-            registrationId: registration.id,
-            messageId: source.kind === 'message' ? null : undefined,
-            templateId: source.kind === 'template' ? null : undefined,
-            attachments: this.fileService.getFileCreateManyInput(
-              source.attachments,
-            ),
-          } satisfies Prisma.MessageDeliveryUncheckedCreateInput,
-          ...createArgs,
-        });
+      if (isForeignKeyViolation(err)) {
+        return this.storeDelivery(registration.id, source, data, null);
       }
 
       throw err;
     }
   }
 
+  private async storeDelivery(
+    registrationId: string,
+    source: DeliverySource,
+    data: DeliveryContent,
+    sourceId: string | null,
+  ) {
+    return ormTransaction(async () => {
+      const delivery = await models().MessageDelivery.create({
+        ...data,
+        registrationId,
+        [source.kind === 'message' ? 'messageId' : 'templateId']: sourceId,
+      });
+      await this.fileService.copyFilesTo(
+        'messageDeliveryId',
+        delivery.id,
+        source.attachments,
+      );
+
+      return delivery;
+    });
+  }
+
   /** Every email rendered for a registration, newest first, with its source. */
   async getDeliveriesForRegistration(registrationId: string) {
-    return this.prisma.messageDelivery.findMany({
-      where: { registrationId },
-      include: {
-        attachments: true,
-        template: { select: { trigger: true } },
-        message: { select: { sentBy: { select: { id: true, name: true } } } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    return models()
+      .MessageDelivery.where({ registrationId })
+      .include('attachments', (files) => files.orderBy((file) => file.id.asc()))
+      .include('template', (template) => template.select('trigger'))
+      .include('message', (message) =>
+        message
+          .select('id')
+          .include('sentBy', (user) => user.select('id', 'name')),
+      )
+      .orderBy((delivery) => delivery.createdAt.desc())
+      .all();
   }
 
   async getDeliveryForRegistration(registrationId: string, id: string) {
-    return this.prisma.messageDelivery.findFirst({
-      where: { id, registrationId },
-    });
+    return models().MessageDelivery.where({ id, registrationId }).first();
   }
 
   async getDeliveryWithEventById(id: string) {
-    return this.prisma.messageDelivery.findUnique({
-      where: { id },
-      include: {
+    return (
+      models()
+        .MessageDelivery.where({ id })
         // `eventId` lives on the registration row directly — no event JOIN needed.
-        registration: { select: { eventId: true } },
-        attachments: true,
-      },
-    });
+        .include('registration', (row) => row.select('eventId'))
+        .include('attachments')
+        .first()
+    );
   }
 
   /**
@@ -114,25 +114,24 @@ export class MessageDeliveryService extends BaseService {
     id: string,
     reason: string,
   ): Promise<MessageDelivery | null> {
-    const { count } = await this.prisma.messageDelivery.updateMany({
-      where: { id, bouncedAt: null },
-      data: { bouncedAt: new Date(), bounceReason: reason },
-    });
+    const count = await models()
+      .MessageDelivery.where({ id, bouncedAt: null })
+      .updateAndCount({ bouncedAt: new Date(), bounceReason: reason });
 
     if (count === 0) {
       return null;
     }
 
-    return this.prisma.messageDelivery.findUniqueOrThrow({ where: { id } });
+    return found(await models().MessageDelivery.where({ id }).first());
   }
 
   async markBouncedByCorrelationId(
     bounceCorrelationId: string,
     reason: string,
   ): Promise<MessageDelivery | null> {
-    const delivery = await this.prisma.messageDelivery.findUnique({
-      where: { bounceCorrelationId },
-    });
+    const delivery = await models()
+      .MessageDelivery.where({ bounceCorrelationId })
+      .first();
     if (!delivery) {
       return null;
     }

@@ -4,7 +4,7 @@ import {
   composeDetails,
 } from '#app/audit/audit.diff';
 import type { AuditChangePolicy } from '#app/audit/audit.policy';
-import type { FundTransfer } from '#generated/prisma/client';
+import type { FundTransfer } from '#core/database/models';
 import type { AuditDetails } from '@inscriva/common/entities';
 
 const FIELD_ALLOWLIST: (keyof FundTransfer)[] = [

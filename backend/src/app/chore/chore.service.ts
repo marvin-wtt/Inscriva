@@ -1,4 +1,3 @@
-import { BaseService } from '#core/base/BaseService';
 import { injectable } from 'inversify';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
@@ -7,60 +6,54 @@ import type {
   ChoreSlotData,
   ChoreUpdateData,
 } from '@inscriva/common/entities';
-import type { PrismaTransaction } from '#core/database/transaction';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 
-const CHORE_INCLUDE = {
-  slots: { orderBy: { sortOrder: 'asc' } },
-} as const;
+const chores = () =>
+  models().Chore.include('slots', (slots) =>
+    slots.orderBy((slot) => slot.sortOrder.asc()),
+  );
 
 @injectable()
-export class ChoreService extends BaseService {
+export class ChoreService {
   async getChoreById(eventId: string, id: string) {
-    return this.prisma.chore.findFirst({
-      where: { id, eventId },
-      include: CHORE_INCLUDE,
-    });
+    return chores().where({ id, eventId }).first();
   }
 
   async queryChores(eventId: string) {
-    return this.prisma.chore.findMany({
-      where: { eventId },
-      orderBy: { sortOrder: 'asc' },
-      include: CHORE_INCLUDE,
-    });
+    return chores()
+      .where({ eventId })
+      .orderBy([(chore) => chore.sortOrder.asc(), (chore) => chore.id.asc()])
+      .all();
   }
 
   async createChore(eventId: string, data: ChoreCreateData) {
-    const { slots, ...rest } = data;
+    const { slots = [], ...rest } = data;
 
-    return this.prisma.chore.create({
-      data: {
-        ...rest,
-        eventId,
-        slots: { createMany: { data: (slots ?? []).map(toSlotRow) } },
-      },
-      include: CHORE_INCLUDE,
+    return chores().create({
+      ...rest,
+      eventId,
+      // An empty list is refused.
+      ...(slots.length > 0 && {
+        slots: (relation) => relation.create(slots.map(toSlotRow)),
+      }),
     });
   }
 
   async updateChoreById(id: string, data: ChoreUpdateData) {
     const { slots, ...rest } = data;
 
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       if (slots !== undefined) {
-        await syncSlots(tx, id, slots);
+        await syncSlots(id, slots);
       }
 
-      return tx.chore.update({
-        where: { id },
-        data: rest,
-        include: CHORE_INCLUDE,
-      });
+      return found(await chores().where({ id }).updateFirst(rest));
     });
   }
 
   async deleteChoreById(id: string) {
-    await this.prisma.chore.delete({ where: { id } });
+    found(await models().Chore.where({ id }).deleteFirst());
   }
 }
 
@@ -75,35 +68,31 @@ function toSlotRow(slot: ChoreSlotData, index: number) {
 }
 
 // Slots missing from the list are deleted — unless duties still use them.
-async function syncSlots(
-  tx: PrismaTransaction,
-  choreId: string,
-  slots: ChoreSlotData[],
-) {
-  const existing = await tx.choreSlot.findMany({
-    where: { choreId },
-    include: { _count: { select: { assignments: true } } },
-  });
+async function syncSlots(choreId: string, slots: ChoreSlotData[]) {
+  const existing = await models()
+    .ChoreSlot.where({ choreId })
+    .include('assignments', (assignments) => assignments.count())
+    .all();
   const keptIds = new Set(slots.flatMap((slot) => (slot.id ? [slot.id] : [])));
 
   const removed = existing.filter((slot) => !keptIds.has(slot.id));
-  if (removed.some((slot) => slot._count.assignments > 0)) {
+  if (removed.some((slot) => slot.assignments > 0)) {
     throw new ApiError(
       httpStatus.CONFLICT,
       'A slot that is still used by duties cannot be removed',
     );
   }
-  await tx.choreSlot.deleteMany({
-    where: { id: { in: removed.map((slot) => slot.id) } },
-  });
+  await models()
+    .ChoreSlot.where((slot) => slot.id.in(removed.map(({ id }) => id)))
+    .deleteAndCount();
 
-  const existingIds = new Set(existing.map((slot) => slot.id));
+  const existingIds = new Set<string>(existing.map((slot) => slot.id));
   for (const [index, slot] of slots.entries()) {
     const row = toSlotRow(slot, index);
     if (slot.id && existingIds.has(slot.id)) {
-      await tx.choreSlot.update({ where: { id: slot.id }, data: row });
+      found(await models().ChoreSlot.where({ id: slot.id }).updateFirst(row));
     } else {
-      await tx.choreSlot.create({ data: { ...row, choreId } });
+      await models().ChoreSlot.create({ ...row, choreId });
     }
   }
 }

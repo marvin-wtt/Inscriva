@@ -1,4 +1,4 @@
-import type { MessageDelivery } from '#generated/prisma/client.js';
+import type { MessageDelivery } from '#core/database/models';
 import { resolve } from '#core/ioc/container';
 import { RegistrationService } from '#app/registration/registration.service';
 import { EventService } from '#app/event/event.service';
@@ -41,9 +41,9 @@ export async function processBounceResults(
  */
 async function notifyMessageBounced(delivery: MessageDelivery): Promise<void> {
   try {
-    const registration = await resolve(
-      RegistrationService,
-    ).getRegistrationWithEventById(delivery.registrationId);
+    const registration = await resolve(RegistrationService).findRegistration(
+      delivery.registrationId,
+    );
     if (!registration) {
       return;
     }

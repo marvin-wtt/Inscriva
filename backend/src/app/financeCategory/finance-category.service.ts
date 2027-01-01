@@ -1,10 +1,9 @@
-import { Prisma as PrismaValues } from '#generated/prisma/client';
 import type {
   FinanceCategory,
   FinanceCategoryKind,
-  Prisma,
-} from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+} from '#core/database/models';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import { AuditService } from '#app/audit/audit.service';
 import { financeCategoryAuditPolicy } from '#app/financeCategory/finance-category.audit';
@@ -16,43 +15,44 @@ import { ulid } from '#utils/ulid';
 import type { Translatable } from '@inscriva/common/entities';
 
 export type FinanceCategoryWithCount = FinanceCategory & {
-  _count: { expenses: number; incomes: number };
+  expenses: number;
+  incomes: number;
 };
 
-const withCount = {
-  _count: { select: { expenses: true, incomes: true } },
-} as const;
+/** With how many records are filed under each. */
+const categories = () =>
+  models()
+    .FinanceCategory.include('expenses', (rows) => rows.count())
+    .include('incomes', (rows) => rows.count());
 
 /** Expenses or income filed under it: then it can't go or become a group. */
-function inUse(category: { _count: { expenses: number; incomes: number } }) {
-  return category._count.expenses + category._count.incomes > 0;
+function inUse(category: { expenses: number; incomes: number }) {
+  return category.expenses + category.incomes > 0;
 }
 
 /** What a new event's category rows are built from; ids are fresh. */
-export type FinanceCategoryCreateManyData = Omit<
-  Prisma.FinanceCategoryCreateManyEventInput,
-  'createdAt' | 'updatedAt'
->[];
+export type FinanceCategorySeed = (Pick<
+  FinanceCategory,
+  'id' | 'parentId' | 'kind' | 'name' | 'position'
+> &
+  Partial<Pick<FinanceCategory, 'caption'>>)[];
 
 @injectable()
-export class FinanceCategoryService extends BaseService {
-  constructor(@inject(AuditService) private readonly audit: AuditService) {
-    super();
-  }
+export class FinanceCategoryService {
+  constructor(@inject(AuditService) private readonly audit: AuditService) {}
 
   async getCategoryById(eventId: string, id: string) {
-    return this.prisma.financeCategory.findFirst({
-      where: { id, eventId },
-      include: withCount,
-    });
+    return categories().where({ id, eventId }).first();
   }
 
   async queryCategories(eventId: string, kind: FinanceCategoryKind) {
-    return this.prisma.financeCategory.findMany({
-      where: { eventId, kind },
-      include: withCount,
-      orderBy: [{ position: 'asc' }, { id: 'asc' }],
-    });
+    return categories()
+      .where({ eventId, kind })
+      .orderBy([
+        (category) => category.position.asc(),
+        (category) => category.id.asc(),
+      ])
+      .all();
   }
 
   async createCategory(
@@ -65,7 +65,7 @@ export class FinanceCategoryService extends BaseService {
       position?: number;
     },
   ) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       const kind = data.kind ?? 'EXPENSE';
       const parentId = data.parentId ?? null;
       if (parentId) {
@@ -74,20 +74,19 @@ export class FinanceCategoryService extends BaseService {
 
       const position =
         data.position ??
-        (await tx.financeCategory.count({
-          where: { eventId, kind, parentId },
-        }));
+        (
+          await models()
+            .FinanceCategory.where({ eventId, kind, parentId })
+            .aggregate((row) => ({ count: row.count() }))
+        ).count;
 
-      const category = await tx.financeCategory.create({
-        data: {
-          eventId,
-          kind,
-          parentId,
-          name: data.name,
-          caption: data.caption ?? PrismaValues.DbNull,
-          position,
-        },
-        include: withCount,
+      const category = await categories().create({
+        eventId,
+        kind,
+        parentId,
+        name: data.name,
+        caption: data.caption ?? null,
+        position,
       });
 
       await this.audit.created(financeCategoryAuditPolicy, category);
@@ -104,7 +103,7 @@ export class FinanceCategoryService extends BaseService {
       archived?: boolean | undefined;
     },
   ) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       const archivedAt =
         data.archived === undefined
           ? undefined
@@ -112,15 +111,13 @@ export class FinanceCategoryService extends BaseService {
             ? (category.archivedAt ?? new Date())
             : null;
 
-      const after = await tx.financeCategory.update({
-        where: { id: category.id },
-        data: {
+      const after = found(
+        await categories().where({ id: category.id }).updateFirst({
           name: data.name,
-          caption: data.caption === null ? PrismaValues.DbNull : data.caption,
+          caption: data.caption,
           archivedAt,
-        },
-        include: withCount,
-      });
+        }),
+      );
 
       await this.audit.updated(financeCategoryAuditPolicy, category, after);
 
@@ -138,10 +135,11 @@ export class FinanceCategoryService extends BaseService {
       );
     }
 
-    const childCount = await this.prisma.financeCategory.count({
-      where: { parentId: category.id },
-    });
-    if (childCount > 0) {
+    const child = await models()
+      .FinanceCategory.select('id')
+      .where({ parentId: category.id })
+      .first();
+    if (child) {
       throw new ApiError(
         httpStatus.CONFLICT,
         'Move or delete the categories of this group first.',
@@ -149,8 +147,10 @@ export class FinanceCategoryService extends BaseService {
       );
     }
 
-    await this.transaction(async (tx) => {
-      await tx.financeCategory.delete({ where: { id: category.id } });
+    await ormTransaction(async () => {
+      found(
+        await models().FinanceCategory.where({ id: category.id }).deleteFirst(),
+      );
       await this.audit.deleted(financeCategoryAuditPolicy, category);
     });
   }
@@ -165,9 +165,13 @@ export class FinanceCategoryService extends BaseService {
     kind: FinanceCategoryKind,
     items: { id: string; parentId: string | null; position: number }[],
   ) {
-    const categories = await this.queryCategories(eventId, kind);
-    const byId = new Map(categories.map((category) => [category.id, category]));
-    const next = new Map(categories.map((c) => [c.id, c.parentId]));
+    const current = await this.queryCategories(eventId, kind);
+    const byId = new Map<string, FinanceCategoryWithCount>(
+      current.map((category) => [category.id, category]),
+    );
+    const next = new Map<string, string | null>(
+      current.map((c) => [c.id, c.parentId]),
+    );
 
     for (const item of items) {
       if (!byId.has(item.id)) {
@@ -197,7 +201,7 @@ export class FinanceCategoryService extends BaseService {
       }
     }
 
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       for (const item of items) {
         const before = byId.get(item.id);
         if (
@@ -207,20 +211,17 @@ export class FinanceCategoryService extends BaseService {
           continue;
         }
 
-        const after = await tx.financeCategory.update({
-          where: { id: item.id },
-          data: { parentId: item.parentId, position: item.position },
-        });
+        const after = found(
+          await models()
+            .FinanceCategory.where({ id: item.id })
+            .updateFirst({ parentId: item.parentId, position: item.position }),
+        );
         if (before?.parentId !== item.parentId) {
           await this.audit.updated(financeCategoryAuditPolicy, before, after);
         }
       }
 
-      return tx.financeCategory.findMany({
-        where: { eventId, kind },
-        include: withCount,
-        orderBy: [{ position: 'asc' }, { id: 'asc' }],
-      });
+      return this.queryCategories(eventId, kind);
     });
   }
 
@@ -231,17 +232,17 @@ export class FinanceCategoryService extends BaseService {
     kind: FinanceCategoryKind,
     options: { allowArchived?: boolean } = {},
   ) {
-    const category = await this.db.financeCategory.findFirst({
-      where: { id: categoryId, eventId, kind },
-      include: { _count: { select: { children: true } } },
-    });
+    const category = await models()
+      .FinanceCategory.where({ id: categoryId, eventId, kind })
+      .include('children', (rows) => rows.count())
+      .first();
 
     if (!category) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Unknown category.', {
         code: 'FINANCE_CATEGORY_INVALID',
       });
     }
-    if (category._count.children > 0) {
+    if (category.children > 0) {
       throw new ApiError(
         httpStatus.BAD_REQUEST,
         'Records belong to a category, not to its group.',
@@ -256,9 +257,7 @@ export class FinanceCategoryService extends BaseService {
   }
 
   /** The defaults in the event's languages, for a new event without a reference. */
-  defaultCategories(
-    countries: readonly string[],
-  ): FinanceCategoryCreateManyData {
+  defaultCategories(countries: readonly string[]): FinanceCategorySeed {
     return (['EXPENSE', 'INCOME'] as const).flatMap((kind) =>
       defaultFinanceCategoriesForCountries(countries, kind).map((category) => ({
         id: ulid(),
@@ -276,15 +275,18 @@ export class FinanceCategoryService extends BaseService {
    */
   async cloneCategories(
     referenceEventId: string,
-  ): Promise<FinanceCategoryCreateManyData> {
-    const categories = await this.prisma.financeCategory.findMany({
-      where: { eventId: referenceEventId, archivedAt: null },
-      orderBy: [{ position: 'asc' }, { id: 'asc' }],
-    });
-    const ids = new Map(categories.map((c) => [c.id, ulid()]));
+  ): Promise<FinanceCategorySeed> {
+    const reference = await models()
+      .FinanceCategory.where({ eventId: referenceEventId, archivedAt: null })
+      .orderBy([
+        (category) => category.position.asc(),
+        (category) => category.id.asc(),
+      ])
+      .all();
+    const ids = new Map<string, string>(reference.map((c) => [c.id, ulid()]));
 
-    // Parents first, so the self-reference resolves within one createMany.
-    return [...categories]
+    // Parents first, so the self-reference resolves within one insert.
+    return [...reference]
       .sort((a, b) => Number(a.parentId !== null) - Number(b.parentId !== null))
       .filter((c) => c.parentId === null || ids.has(c.parentId))
       .map((category) => ({
@@ -294,7 +296,7 @@ export class FinanceCategoryService extends BaseService {
           : null,
         kind: category.kind,
         name: category.name,
-        caption: category.caption ?? PrismaValues.DbNull,
+        caption: category.caption,
         position: category.position,
       }));
   }
@@ -304,10 +306,9 @@ export class FinanceCategoryService extends BaseService {
     parentId: string,
     kind: FinanceCategoryKind,
   ) {
-    const parent = await this.db.financeCategory.findFirst({
-      where: { id: parentId, eventId, kind },
-      include: withCount,
-    });
+    const parent = await categories()
+      .where({ id: parentId, eventId, kind })
+      .first();
 
     if (!parent) {
       throw this.invalidTree('Unknown parent category.');

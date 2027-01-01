@@ -11,7 +11,7 @@ import validator from './auth.validation.js';
 import { TotpService } from '#app/totp/totp.service';
 import { PasskeyService } from '#app/passkey/passkey.service';
 import { PasskeyOptionsResource } from '#app/passkey/passkey.resource';
-import type { User } from '#generated/prisma/client.js';
+import type { User } from '#core/database/models';
 import {
   AccountExistsMessage,
   ResetPasswordMessage,

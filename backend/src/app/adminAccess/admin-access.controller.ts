@@ -9,7 +9,7 @@ import {
 } from '#app/adminAccess/admin-access.resource';
 import validator from '#app/adminAccess/admin-access.validation';
 import { AdminAccessGrantedMessage } from '#app/adminAccess/admin-access.messages';
-import type { AdminAccessGrant } from '#generated/prisma/client';
+import type { AdminAccessGrant } from '#core/database/models';
 
 @injectable()
 export class AdminAccessController extends BaseController {

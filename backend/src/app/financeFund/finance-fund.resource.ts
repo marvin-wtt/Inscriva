@@ -4,7 +4,7 @@ import type {
 } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 import { readBankAccount } from '#app/finance/finance.bank-account';
-import type { FinanceFund } from '#generated/prisma/client';
+import type { FinanceFund } from '#core/database/models';
 
 export class FinanceFundResource extends JsonResource<
   FinanceFund,

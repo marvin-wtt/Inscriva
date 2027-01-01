@@ -3,7 +3,7 @@ import { test, expect } from '../support/fixtures';
 import { signIn } from '../support/auth';
 import { waitForMessageBySentTo } from '../support/maildev';
 
-// Seeded by `backend/prisma/seeders/e2e/newsletter.seeder.ts`.
+// Seeded by `backend/database/seeders/e2e/newsletter.seeder.ts`.
 const newsletterId = '01JHP0CXJFR4MQS8SF1HQJNWS1';
 const signupPath = `/newsletters/${newsletterId}/signup`;
 

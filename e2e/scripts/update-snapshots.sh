@@ -5,7 +5,7 @@
 # arguments are forwarded to Playwright.
 #
 # The database schema is provisioned by the suite's own globalSetup
-# (`prisma db push --force-reset`), so no migration step is needed here.
+# (`npm run db:reset`), so no migration step is needed here.
 set -euo pipefail
 
 # Skip `npm ci` while the lockfile is unchanged from the cached volume.

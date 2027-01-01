@@ -4,11 +4,12 @@ import {
   EventManagerFactory,
   ProgramItemFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { generateAccessToken } from './utils/token.js';
-import { Event, ProgramItem } from '#generated/prisma/client.js';
+import { Event, ProgramItem } from '#core/database/models';
 import { ulid } from 'ulidx';
 
 describe('/api/v1/events/:eventId/program-items', () => {
@@ -16,8 +17,8 @@ describe('/api/v1/events/:eventId/program-items', () => {
     const event = await EventFactory.create();
     const user = await UserFactory.create();
     const manager = await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
     const accessToken = await generateAccessToken(user);
@@ -30,7 +31,7 @@ describe('/api/v1/events/:eventId/program-items', () => {
     data?: Partial<Parameters<typeof ProgramItemFactory.create>[0]>,
   ): Promise<ProgramItem> => {
     return ProgramItemFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       ...data,
     });
   };
@@ -203,7 +204,7 @@ describe('/api/v1/events/:eventId/program-items', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(expectedStatus);
 
-        const count = await prisma.programItem.count();
+        const count = await countRows(models().ProgramItem);
         if (expectedStatus === 201) {
           expect(count).toBe(1);
         } else {
@@ -287,7 +288,7 @@ describe('/api/v1/events/:eventId/program-items', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
 
-      const count = await prisma.programItem.count();
+      const count = await countRows(models().ProgramItem);
       expect(count).toBe(1);
     });
 
@@ -317,7 +318,7 @@ describe('/api/v1/events/:eventId/program-items', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(400);
 
-      const count = await prisma.programItem.count();
+      const count = await countRows(models().ProgramItem);
       expect(count).toBe(0);
     });
 
@@ -331,7 +332,7 @@ describe('/api/v1/events/:eventId/program-items', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      const count = await prisma.programItem.count();
+      const count = await countRows(models().ProgramItem);
       expect(count).toBe(0);
     });
 
@@ -343,7 +344,7 @@ describe('/api/v1/events/:eventId/program-items', () => {
         .send(validPayload)
         .expect(401);
 
-      const count = await prisma.programItem.count();
+      const count = await countRows(models().ProgramItem);
       expect(count).toBe(0);
     });
   });
@@ -534,10 +535,10 @@ describe('/api/v1/events/:eventId/program-items', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(expectedStatus);
 
-        const count = await prisma.programItem.count();
+        const count = await countRows(models().ProgramItem);
         if (expectedStatus === 204) {
           expect(count).toBe(1);
-          const remaining = await prisma.programItem.findFirst();
+          const remaining = await models().ProgramItem.first();
           expect(remaining?.id).toBe(otherProgramItem.id);
         } else {
           expect(count).toBe(2);
@@ -564,7 +565,7 @@ describe('/api/v1/events/:eventId/program-items', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(404);
 
-      const count = await prisma.programItem.count();
+      const count = await countRows(models().ProgramItem);
       expect(count).toBe(1);
     });
 
@@ -578,7 +579,7 @@ describe('/api/v1/events/:eventId/program-items', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      const count = await prisma.programItem.count();
+      const count = await countRows(models().ProgramItem);
       expect(count).toBe(1);
     });
 
@@ -590,7 +591,7 @@ describe('/api/v1/events/:eventId/program-items', () => {
         .delete(`/api/v1/events/${event.id}/program-items/${programItem.id}`)
         .expect(401);
 
-      const count = await prisma.programItem.count();
+      const count = await countRows(models().ProgramItem);
       expect(count).toBe(1);
     });
   });

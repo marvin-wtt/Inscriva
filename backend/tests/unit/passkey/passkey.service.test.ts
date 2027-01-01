@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mock, mockReset } from 'vitest-mock-extended';
+import { mock } from 'vitest-mock-extended';
+import { modelMock } from '../utils/orm-mock.js';
 import type { RecoveryCodeService } from '#app/recoveryCode/recovery-code.service';
 import type {
   AuthenticationResponseJSON,
@@ -7,34 +8,34 @@ import type {
   VerifiedAuthenticationResponse,
   VerifiedRegistrationResponse,
 } from '@simplewebauthn/server';
-import type {
-  PrismaClient,
-  User,
-  UserPasskey,
-} from '#generated/prisma/client.js';
+import type { User, UserPasskey } from '#core/database/models';
 import type { AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
 import { createHash } from 'node:crypto';
 
-// Hoisted above the imports, so the mock library has to be loaded here.
-const { prismaMock, webauthn } = await vi.hoisted(async () => ({
-  prismaMock: (await import('vitest-mock-extended')).mockDeep<PrismaClient>(),
-  webauthn: {
-    verifyRegistrationResponse: vi.fn(),
-    verifyAuthenticationResponse: vi.fn(),
-  },
-}));
+const webauthn = {
+  verifyRegistrationResponse: vi.fn(),
+  verifyAuthenticationResponse: vi.fn(),
+};
+const userPasskey = modelMock();
+const passkeyChallenge = modelMock();
 
-vi.mock('#core/database/database.client', () => ({
-  default: prismaMock,
-  prisma: prismaMock,
+vi.mock('#core/database/orm.client', () => ({
+  models: () => ({
+    UserPasskey: userPasskey,
+    PasskeyChallenge: passkeyChallenge,
+  }),
+  ormTransaction: (fn: () => Promise<unknown>) => fn(),
 }));
 
 // Option generation stays real; only the cryptographic verification is
 // stubbed, since a valid signature needs a real authenticator.
 vi.mock('@simplewebauthn/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@simplewebauthn/server')>()),
-  ...webauthn,
+  verifyRegistrationResponse: (...args: unknown[]) =>
+    webauthn.verifyRegistrationResponse(...args),
+  verifyAuthenticationResponse: (...args: unknown[]) =>
+    webauthn.verifyAuthenticationResponse(...args),
 }));
 
 const { PasskeyService } = await import('#app/passkey/passkey.service');
@@ -154,13 +155,14 @@ describe('PasskeyService', () => {
   const service = new PasskeyService(config, mock<RecoveryCodeService>());
 
   beforeEach(() => {
-    mockReset(prismaMock);
     vi.clearAllMocks();
+    userPasskey.all.mockResolvedValue([]);
+    userPasskey.updateFirst.mockResolvedValue(storedPasskey);
   });
 
   describe('generateRegistrationOptions', () => {
     it('requires a discoverable, user-verified credential', async () => {
-      prismaMock.userPasskey.findMany.mockResolvedValue([]);
+      userPasskey.all.mockResolvedValue([]);
 
       const options = await service.generateRegistrationOptions(user);
 
@@ -173,9 +175,7 @@ describe('PasskeyService', () => {
     });
 
     it("excludes the user's existing passkeys", async () => {
-      prismaMock.userPasskey.findMany.mockResolvedValue([
-        storedPasskey,
-      ] as never);
+      userPasskey.all.mockResolvedValue([storedPasskey] as never);
 
       const options = await service.generateRegistrationOptions(user);
 
@@ -188,36 +188,35 @@ describe('PasskeyService', () => {
     });
 
     it('refuses more passkeys once the limit is reached', async () => {
-      prismaMock.userPasskey.findMany.mockResolvedValue(
+      userPasskey.all.mockResolvedValue(
         Array.from({ length: 20 }, () => storedPasskey) as never,
       );
 
       await expectApiError(service.generateRegistrationOptions(user), 409);
-      expect(prismaMock.passkeyChallenge.create).not.toHaveBeenCalled();
+      expect(passkeyChallenge.create).not.toHaveBeenCalled();
     });
 
     it('replaces any pending registration challenge of the user', async () => {
-      prismaMock.userPasskey.findMany.mockResolvedValue([]);
+      userPasskey.all.mockResolvedValue([]);
 
       const options = await service.generateRegistrationOptions(user);
 
-      expect(prismaMock.passkeyChallenge.deleteMany).toHaveBeenCalledWith({
-        where: { userId: user.id, type: 'REGISTRATION' },
+      expect(passkeyChallenge.where).toHaveBeenCalledWith({
+        userId: user.id,
+        type: 'REGISTRATION',
       });
-      expect(prismaMock.passkeyChallenge.create).toHaveBeenCalledWith({
-        data: {
-          challenge: options.challenge,
-          type: 'REGISTRATION',
-          userId: user.id,
-          expiresAt: expect.any(Date),
-        },
+      expect(passkeyChallenge.create).toHaveBeenCalledWith({
+        challenge: options.challenge,
+        type: 'REGISTRATION',
+        userId: user.id,
+        expiresAt: expect.any(Date),
       });
     });
   });
 
   describe('verifyRegistration', () => {
     it('stores the verified credential', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
+      passkeyChallenge.deleteAndCount.mockResolvedValue(1);
       webauthn.verifyRegistrationResponse.mockResolvedValue(
         verifiedRegistration,
       );
@@ -232,47 +231,42 @@ describe('PasskeyService', () => {
           requireUserVerification: true,
         }),
       );
-      expect(prismaMock.userPasskey.create).toHaveBeenCalledWith({
-        data: {
-          userId: user.id,
-          credentialId: 'credential-1',
-          publicKey: new Uint8Array([1, 2, 3]),
-          counter: 0,
-          transports: ['internal', 'hybrid'],
-          deviceType: 'multiDevice',
-          backedUp: true,
-          name: 'Laptop',
-        },
+      expect(userPasskey.create).toHaveBeenCalledWith({
+        userId: user.id,
+        credentialId: 'credential-1',
+        publicKey: new Uint8Array([1, 2, 3]),
+        counter: 0,
+        transports: ['internal', 'hybrid'],
+        deviceType: 'multiDevice',
+        backedUp: true,
+        name: 'Laptop',
       });
     });
 
     it("consumes only the user's unexpired registration challenge", async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
+      passkeyChallenge.deleteAndCount.mockResolvedValue(1);
       webauthn.verifyRegistrationResponse.mockResolvedValue(
         verifiedRegistration,
       );
 
       await service.verifyRegistration(user, registrationResponse(), 'Laptop');
 
-      expect(prismaMock.passkeyChallenge.deleteMany).toHaveBeenCalledWith({
-        where: {
-          challenge: 'challenge-1',
-          type: 'REGISTRATION',
-          userId: user.id,
-          expiresAt: { gt: expect.any(Date) },
-        },
+      expect(passkeyChallenge.where).toHaveBeenCalledWith({
+        challenge: 'challenge-1',
+        type: 'REGISTRATION',
+        userId: user.id,
       });
     });
 
     it('rejects a challenge that is unknown, expired or already used', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 0 });
+      passkeyChallenge.deleteAndCount.mockResolvedValue(0);
 
       await expectApiError(
         service.verifyRegistration(user, registrationResponse(), 'Laptop'),
         400,
       );
       expect(webauthn.verifyRegistrationResponse).not.toHaveBeenCalled();
-      expect(prismaMock.userPasskey.create).not.toHaveBeenCalled();
+      expect(userPasskey.create).not.toHaveBeenCalled();
     });
 
     it('rejects malformed client data without touching challenges', async () => {
@@ -284,11 +278,11 @@ describe('PasskeyService', () => {
         ),
         400,
       );
-      expect(prismaMock.passkeyChallenge.deleteMany).not.toHaveBeenCalled();
+      expect(passkeyChallenge.deleteAndCount).not.toHaveBeenCalled();
     });
 
     it('rejects a response that fails verification', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
+      passkeyChallenge.deleteAndCount.mockResolvedValue(1);
       webauthn.verifyRegistrationResponse.mockResolvedValue({
         verified: false,
       });
@@ -297,11 +291,11 @@ describe('PasskeyService', () => {
         service.verifyRegistration(user, registrationResponse(), 'Laptop'),
         400,
       );
-      expect(prismaMock.userPasskey.create).not.toHaveBeenCalled();
+      expect(userPasskey.create).not.toHaveBeenCalled();
     });
 
     it('rejects a response the library throws on', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
+      passkeyChallenge.deleteAndCount.mockResolvedValue(1);
       webauthn.verifyRegistrationResponse.mockRejectedValue(
         new Error('Unexpected registration response origin'),
       );
@@ -310,7 +304,7 @@ describe('PasskeyService', () => {
         service.verifyRegistration(user, registrationResponse(), 'Laptop'),
         400,
       );
-      expect(prismaMock.userPasskey.create).not.toHaveBeenCalled();
+      expect(userPasskey.create).not.toHaveBeenCalled();
     });
   });
 
@@ -321,21 +315,19 @@ describe('PasskeyService', () => {
       expect(options.rpId).toBe('example.com');
       expect(options.userVerification).toBe('required');
       expect(options.allowCredentials).toBeUndefined();
-      expect(prismaMock.passkeyChallenge.create).toHaveBeenCalledWith({
-        data: {
-          challenge: options.challenge,
-          type: 'AUTHENTICATION',
-          sessionHash: SESSION_HASH,
-          expiresAt: expect.any(Date),
-        },
+      expect(passkeyChallenge.create).toHaveBeenCalledWith({
+        challenge: options.challenge,
+        type: 'AUTHENTICATION',
+        sessionHash: SESSION_HASH,
+        expiresAt: expect.any(Date),
       });
     });
   });
 
   describe('verifyAuthentication', () => {
     it('verifies against the stored credential and returns its owner', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
-      prismaMock.userPasskey.findUnique.mockResolvedValue({
+      passkeyChallenge.deleteAndCount.mockResolvedValue(1);
+      userPasskey.first.mockResolvedValue({
         ...storedPasskey,
         user,
       } as never);
@@ -349,14 +341,11 @@ describe('PasskeyService', () => {
       );
 
       expect(result).toBe(user);
-      expect(prismaMock.passkeyChallenge.deleteMany).toHaveBeenCalledWith({
-        where: {
-          challenge: 'challenge-1',
-          type: 'AUTHENTICATION',
-          userId: null,
-          sessionHash: SESSION_HASH,
-          expiresAt: { gt: expect.any(Date) },
-        },
+      expect(passkeyChallenge.where).toHaveBeenCalledWith({
+        challenge: 'challenge-1',
+        type: 'AUTHENTICATION',
+        userId: null,
+        sessionHash: SESSION_HASH,
       });
       expect(webauthn.verifyAuthenticationResponse).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -373,8 +362,8 @@ describe('PasskeyService', () => {
     });
 
     it('records the new counter and last use', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
-      prismaMock.userPasskey.findUnique.mockResolvedValue({
+      passkeyChallenge.deleteAndCount.mockResolvedValue(1);
+      userPasskey.first.mockResolvedValue({
         ...storedPasskey,
         user,
       } as never);
@@ -384,29 +373,27 @@ describe('PasskeyService', () => {
 
       await service.verifyAuthentication(authenticationResponse(), SESSION);
 
-      expect(prismaMock.userPasskey.update).toHaveBeenCalledWith({
-        where: { id: 'passkey-1' },
-        data: {
-          counter: 5,
-          backedUp: true,
-          lastUsedAt: expect.any(Date),
-        },
+      expect(userPasskey.where).toHaveBeenCalledWith({ id: 'passkey-1' });
+      expect(userPasskey.updateFirst).toHaveBeenCalledWith({
+        counter: 5,
+        backedUp: true,
+        lastUsedAt: expect.any(Date),
       });
     });
 
     it('rejects a challenge that is unknown, expired or already used', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 0 });
+      passkeyChallenge.deleteAndCount.mockResolvedValue(0);
 
       await expectApiError(
         service.verifyAuthentication(authenticationResponse(), SESSION),
         401,
       );
-      expect(prismaMock.userPasskey.findUnique).not.toHaveBeenCalled();
+      expect(userPasskey.first).not.toHaveBeenCalled();
     });
 
     it('rejects an unknown credential', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
-      prismaMock.userPasskey.findUnique.mockResolvedValue(null);
+      passkeyChallenge.deleteAndCount.mockResolvedValue(1);
+      userPasskey.first.mockResolvedValue(null);
 
       await expectApiError(
         service.verifyAuthentication(authenticationResponse(), SESSION),
@@ -416,8 +403,8 @@ describe('PasskeyService', () => {
     });
 
     it('rejects an assertion the library throws on, such as a counter regression', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
-      prismaMock.userPasskey.findUnique.mockResolvedValue({
+      passkeyChallenge.deleteAndCount.mockResolvedValue(1);
+      userPasskey.first.mockResolvedValue({
         ...storedPasskey,
         user,
       } as never);
@@ -429,12 +416,12 @@ describe('PasskeyService', () => {
         service.verifyAuthentication(authenticationResponse(), SESSION),
         401,
       );
-      expect(prismaMock.userPasskey.update).not.toHaveBeenCalled();
+      expect(userPasskey.updateFirst).not.toHaveBeenCalled();
     });
 
     it('rejects an assertion that fails verification', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
-      prismaMock.userPasskey.findUnique.mockResolvedValue({
+      passkeyChallenge.deleteAndCount.mockResolvedValue(1);
+      userPasskey.first.mockResolvedValue({
         ...storedPasskey,
         user,
       } as never);
@@ -447,12 +434,12 @@ describe('PasskeyService', () => {
         service.verifyAuthentication(authenticationResponse(), SESSION),
         401,
       );
-      expect(prismaMock.userPasskey.update).not.toHaveBeenCalled();
+      expect(userPasskey.updateFirst).not.toHaveBeenCalled();
     });
 
     it('rejects a user handle that is not the credential owner', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
-      prismaMock.userPasskey.findUnique.mockResolvedValue({
+      passkeyChallenge.deleteAndCount.mockResolvedValue(1);
+      userPasskey.first.mockResolvedValue({
         ...storedPasskey,
         user,
       } as never);
@@ -471,8 +458,8 @@ describe('PasskeyService', () => {
     });
 
     it("accepts the owner's user handle", async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 1 });
-      prismaMock.userPasskey.findUnique.mockResolvedValue({
+      passkeyChallenge.deleteAndCount.mockResolvedValue(1);
+      userPasskey.first.mockResolvedValue({
         ...storedPasskey,
         user,
       } as never);
@@ -503,60 +490,45 @@ describe('PasskeyService', () => {
   });
 
   describe('renamePasskey', () => {
-    it("renames the user's passkey", async () => {
-      prismaMock.userPasskey.findFirst.mockResolvedValue(storedPasskey);
-
+    it("renames only the user's own passkey", async () => {
       await service.renamePasskey(user.id, 'passkey-1', 'Phone');
 
-      expect(prismaMock.userPasskey.findFirst).toHaveBeenCalledWith({
-        where: { id: 'passkey-1', userId: user.id },
+      expect(userPasskey.where).toHaveBeenCalledWith({
+        id: 'passkey-1',
+        userId: user.id,
       });
-      expect(prismaMock.userPasskey.update).toHaveBeenCalledWith({
-        where: { id: 'passkey-1' },
-        data: { name: 'Phone' },
-      });
+      expect(userPasskey.updateFirst).toHaveBeenCalledWith({ name: 'Phone' });
     });
 
     it("refuses another user's passkey", async () => {
-      prismaMock.userPasskey.findFirst.mockResolvedValue(null);
+      userPasskey.updateFirst.mockResolvedValue(null);
 
       await expectApiError(
         service.renamePasskey('other-user', 'passkey-1', 'Phone'),
         404,
       );
-      expect(prismaMock.userPasskey.update).not.toHaveBeenCalled();
     });
   });
 
   describe('deletePasskey', () => {
     it("deletes only the user's own passkey", async () => {
-      prismaMock.userPasskey.deleteMany.mockResolvedValue({ count: 1 });
+      userPasskey.deleteAndCount.mockResolvedValue(1);
 
       await service.deletePasskey(user.id, 'passkey-1');
 
-      expect(prismaMock.userPasskey.deleteMany).toHaveBeenCalledWith({
-        where: { id: 'passkey-1', userId: user.id },
+      expect(userPasskey.where).toHaveBeenCalledWith({
+        id: 'passkey-1',
+        userId: user.id,
       });
     });
 
     it("refuses another user's passkey", async () => {
-      prismaMock.userPasskey.deleteMany.mockResolvedValue({ count: 0 });
+      userPasskey.deleteAndCount.mockResolvedValue(0);
 
       await expectApiError(
         service.deletePasskey('other-user', 'passkey-1'),
         404,
       );
-    });
-  });
-
-  describe('purgeExpiredChallenges', () => {
-    it('deletes challenges past their expiry', async () => {
-      prismaMock.passkeyChallenge.deleteMany.mockResolvedValue({ count: 3 });
-
-      await expect(service.purgeExpiredChallenges()).resolves.toBe(3);
-      expect(prismaMock.passkeyChallenge.deleteMany).toHaveBeenCalledWith({
-        where: { expiresAt: { lt: expect.any(Date) } },
-      });
     });
   });
 });

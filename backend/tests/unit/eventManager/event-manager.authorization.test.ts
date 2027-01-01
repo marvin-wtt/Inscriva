@@ -9,7 +9,7 @@ import {
   ORGANIZATION_NEWSLETTER_PERMISSIONS,
   type Permission,
 } from '@inscriva/common/permissions';
-import type { EventManager } from '#generated/prisma/client.js';
+import type { EventManager } from '#core/database/models';
 
 const EVENT_ID = 'event-1';
 const USER_ID = 'user-1';

@@ -1,4 +1,8 @@
-import { BaseService } from '#core/base/BaseService';
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
+import type { OrganizationMember } from '#core/database/models';
+import type { MemberWithRelationships } from './organization-member.resource.js';
 import { injectable } from 'inversify';
 import type { VerifiedAccount } from '#app/user/account.lifecycle';
 import type { AccountDeletionBlocker } from '@inscriva/common/entities';
@@ -15,36 +19,48 @@ import {
   ORGANIZATION_NEWSLETTER_PERMISSIONS,
 } from '@inscriva/common/permissions';
 
+const members = () =>
+  models().OrganizationMember.include('user').include('invitation');
+
+// The user's memberships that reach the organization's events and newsletters.
+const accessMemberships = (userId: string) =>
+  models()
+    .OrganizationMember.select('id')
+    .where({ userId })
+    .where((member) => member.role.in([...ORGANIZATION_EVENT_ACCESS_ROLES]));
+
 @injectable()
-export class OrganizationMemberService extends BaseService {
-  async getMembers(organizationId: string) {
-    return this.prisma.organizationMember.findMany({
-      where: { organizationId },
-      orderBy: { id: 'asc' },
-      include: { user: true, invitation: true },
-    });
+export class OrganizationMemberService {
+  async getMembers(organizationId: string): Promise<MemberWithRelationships[]> {
+    return members()
+      .where({ organizationId })
+      .orderBy((member) => member.id.asc())
+      .all();
   }
 
-  async getMemberById(organizationId: string, id: string) {
-    return this.prisma.organizationMember.findFirst({
-      where: { id, organizationId },
-      include: { user: true, invitation: true },
-    });
+  async getMemberById(
+    organizationId: string,
+    id: string,
+  ): Promise<MemberWithRelationships | null> {
+    return members().where({ id, organizationId }).first();
   }
 
-  async getMemberByUserId(organizationId: string, userId: string) {
-    return this.prisma.organizationMember.findFirst({
-      where: { organizationId, userId },
-    });
+  async getMemberByUserId(
+    organizationId: string,
+    userId: string,
+  ): Promise<OrganizationMember | null> {
+    return models()
+      .OrganizationMember.where({ organizationId, userId })
+      .first();
   }
 
   async getMemberByEmail(organizationId: string, email: string) {
-    return this.prisma.organizationMember.findFirst({
-      where: {
-        organizationId,
-        OR: [{ user: { email } }, { invitation: { email } }],
-      },
-    });
+    return models()
+      .OrganizationMember.where({ organizationId })
+      .where((member) =>
+        or(member.user.some({ email }), member.invitation.some({ email })),
+      )
+      .first();
   }
 
   /**
@@ -52,12 +68,12 @@ export class OrganizationMemberService extends BaseService {
    * still holding an unaccepted invitation have no account yet.
    */
   async getAdministratorRecipients(organizationId: string) {
-    const members = await this.prisma.organizationMember.findMany({
-      where: { organizationId, role: 'ADMIN', userId: { not: null } },
-      select: { user: { select: { name: true, email: true, locale: true } } },
-    });
-
-    return members.map((member) => member.user).filter((user) => user !== null);
+    return models()
+      .User.select('name', 'email', 'locale')
+      .where((user) =>
+        user.organizationMembers.some({ organizationId, role: 'ADMIN' }),
+      )
+      .all();
   }
 
   /**
@@ -92,14 +108,13 @@ export class OrganizationMemberService extends BaseService {
     eventId: string,
     userId: string,
   ): Promise<readonly EventScopedPermission[]> {
-    const membership = await this.prisma.organizationMember.findFirst({
-      where: {
-        userId,
-        role: { in: [...ORGANIZATION_EVENT_ACCESS_ROLES] },
-        organization: { events: { some: { id: eventId } } },
-      },
-      select: { id: true },
-    });
+    const membership = await accessMemberships(userId)
+      .where((member) =>
+        member.organization.some((organization) =>
+          organization.events.some({ id: eventId }),
+        ),
+      )
+      .first();
 
     return membership === null ? [] : ORGANIZATION_EVENT_PERMISSIONS;
   }
@@ -113,14 +128,13 @@ export class OrganizationMemberService extends BaseService {
     newsletterId: string,
     userId: string,
   ): Promise<readonly NewsletterPermission[]> {
-    const membership = await this.prisma.organizationMember.findFirst({
-      where: {
-        userId,
-        role: { in: [...ORGANIZATION_EVENT_ACCESS_ROLES] },
-        organization: { newsletters: { some: { id: newsletterId } } },
-      },
-      select: { id: true },
-    });
+    const membership = await accessMemberships(userId)
+      .where((member) =>
+        member.organization.some((organization) =>
+          organization.newsletters.some({ id: newsletterId }),
+        ),
+      )
+      .first();
 
     return membership === null ? [] : ORGANIZATION_NEWSLETTER_PERMISSIONS;
   }
@@ -132,27 +146,23 @@ export class OrganizationMemberService extends BaseService {
    * an organization no one can manage.
    */
   async hasOtherAdmin(organizationId: string, excludeMemberId: string) {
-    return this.prisma.organizationMember
-      .findFirst({
-        where: {
-          organizationId,
-          role: 'ADMIN',
-          userId: { not: null },
-          id: { not: excludeMemberId },
-        },
-      })
-      .then((value) => value !== null);
+    const other = await models()
+      .OrganizationMember.select('id')
+      .where({ organizationId, role: 'ADMIN' })
+      .where((member) =>
+        and(member.userId.isNotNull(), member.id.neq(excludeMemberId)),
+      )
+      .first();
+
+    return other !== null;
   }
 
   async addMember(
     organizationId: string,
     userId: string,
     role: OrganizationRole,
-  ) {
-    return this.prisma.organizationMember.create({
-      data: { organizationId, userId, role },
-      include: { user: true, invitation: true },
-    });
+  ): Promise<MemberWithRelationships> {
+    return members().create({ organizationId, userId, role });
   }
 
   /**
@@ -164,62 +174,80 @@ export class OrganizationMemberService extends BaseService {
     organizationId: string,
     email: string,
     role: OrganizationRole,
-  ) {
-    return this.prisma.organizationMember.create({
-      data: {
-        organization: { connect: { id: organizationId } },
+  ): Promise<MemberWithRelationships> {
+    return ormTransaction(async () => {
+      const invitation = await models().OrganizationInvitation.create({
+        organizationId,
+        email,
+      });
+
+      return members().create({
+        organizationId,
         role,
-        invitation: {
-          create: { organizationId, email },
-        },
-      },
-      include: { user: true, invitation: true },
+        invitationId: invitation.id,
+      });
     });
   }
 
-  async updateMemberById(id: string, role: OrganizationRole) {
-    return this.prisma.organizationMember.update({
-      where: { id },
-      data: { role },
-      include: { user: true, invitation: true },
-    });
+  async updateMemberById(
+    id: string,
+    role: OrganizationRole,
+  ): Promise<MemberWithRelationships> {
+    return found(await members().where({ id }).updateFirst({ role }));
   }
 
   async removeMember(id: string) {
-    await this.prisma.organizationMember.delete({ where: { id } });
+    await ormTransaction(async () => {
+      const { invitationId } = found(
+        await models().OrganizationMember.where({ id }).deleteFirst(),
+      );
+
+      // A revoked invitation would otherwise keep the invitee's email forever.
+      if (invitationId) {
+        await models()
+          .OrganizationInvitation.where({ id: invitationId })
+          .where((invitation) => invitation.members.none())
+          .deleteAndCount();
+      }
+    });
   }
 
   async resolveMemberInvitations({ id: userId, email }: VerifiedAccount) {
-    await this.transaction(async (tx) => {
+    const pending = () =>
+      models()
+        .OrganizationMember.where({ userId: null })
+        .where((member) => member.invitation.some({ email }));
+
+    await ormTransaction(async () => {
       // Selected first: only the oldest invitation per organization is
       // claimed, to respect the (organizationId, userId) unique constraint.
-      const claimable = await tx.organizationMember.groupBy({
-        by: ['organizationId'],
-        where: {
-          userId: null,
-          invitation: { email },
-          organization: { members: { none: { userId } } },
-        },
-        _min: { id: true },
-      });
+      const claimable = await pending()
+        .select('id')
+        .where((member) =>
+          member.organization.some((organization) =>
+            organization.members.none({ userId }),
+          ),
+        )
+        .orderBy([
+          (member) => member.organizationId.asc(),
+          (member) => member.id.asc(),
+        ])
+        .distinctOn('organizationId')
+        .all();
 
-      if (claimable.length > 0) {
-        const ids = claimable.flatMap((m) => m._min.id ?? []);
-        await tx.organizationMember.updateMany({
-          where: { id: { in: ids } },
-          data: { userId },
-        });
-      }
+      await models()
+        .OrganizationMember.where((member) =>
+          member.id.in(claimable.map(({ id }) => id)),
+        )
+        .updateAndCount({ userId });
 
       // Invitations losing to an existing membership or a claimed sibling
       // only arise via a rare concurrent-request race (see
       // organization-member.controller#store); they are discarded rather
       // than reconciled.
-      await tx.organizationMember.deleteMany({
-        where: { userId: null, invitation: { email } },
-      });
+      await pending().deleteAndCount();
 
-      await tx.organizationInvitation.deleteMany({ where: { email } });
+      await models().OrganizationInvitation.where({ email }).deleteAndCount();
     });
   }
 
@@ -228,15 +256,17 @@ export class OrganizationMemberService extends BaseService {
   async getSoleAdminOrganizations(
     userId: string,
   ): Promise<AccountDeletionBlocker[]> {
-    const organizations = await this.db.organization.findMany({
-      select: { id: true, name: true },
-      where: {
-        members: { some: { userId, role: 'ADMIN' } },
-        NOT: {
-          members: { some: { role: 'ADMIN', userId: { not: userId } } },
-        },
-      },
-    });
+    const organizations = await models()
+      .Organization.select('id', 'name')
+      .where((organization) =>
+        organization.members.some({ userId, role: 'ADMIN' }),
+      )
+      .where((organization) =>
+        organization.members.none((member) =>
+          and(member.role.eq('ADMIN'), member.userId.neq(userId)),
+        ),
+      )
+      .all();
     return organizations.map((organization) => ({
       type: 'organization',
       ...organization,

@@ -18,7 +18,7 @@ export const registrationFileGuard = async (req: Request): Promise<GuardFn> => {
   }
 
   const registrationService = resolve(RegistrationService);
-  const registration = await registrationService.getRegistrationWithEventById(
+  const registration = await registrationService.findRegistration(
     file.registrationId,
   );
   if (!registration) {
@@ -29,7 +29,7 @@ export const registrationFileGuard = async (req: Request): Promise<GuardFn> => {
   }
 
   const eventService = resolve(EventService);
-  const event = await eventService.getEventById(registration.event.id);
+  const event = await eventService.getEventById(registration.eventId);
 
   req.setModelOrFail('registration', registration);
   req.setModelOrFail('event', event);

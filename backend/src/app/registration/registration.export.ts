@@ -13,14 +13,14 @@ import type {
   ChoreAssignment,
   ChoreAssignmentMember,
   File,
+  LegalDocumentVersion,
   MessageDelivery,
   Payment,
   PaymentRequest,
   PrivacyNoticeVersion,
   Registration,
   Room,
-  LegalDocumentVersion,
-} from '#generated/prisma/client';
+} from '#core/database/models';
 
 export interface RegistrationExportData {
   registration: Registration & {
@@ -30,7 +30,10 @@ export interface RegistrationExportData {
     paymentRequests: PaymentRequest[];
     deliveries: MessageDelivery[];
     choreAssignmentMembers: (ChoreAssignmentMember & {
-      choreAssignment: ChoreAssignment & { chore: Chore };
+      choreAssignment: Omit<ChoreAssignment, 'date'> & {
+        date: string;
+        chore: Chore;
+      };
     })[];
     organizationPrivacyNotice: PrivacyNoticeVersion | null;
     eventPrivacyNotice: PrivacyNoticeVersion | null;
@@ -116,9 +119,7 @@ export function buildRegistrationExport(
       firstName: registration.firstName,
       lastName: registration.lastName,
       gender: registration.gender,
-      dateOfBirth: registration.dateOfBirth
-        ? isoDate(registration.dateOfBirth)
-        : null,
+      dateOfBirth: registration.dateOfBirth,
       role: registration.role,
       emails: registration.emails,
       phoneNumbers: registration.phoneNumbers,
@@ -195,7 +196,7 @@ export function buildRegistrationExport(
     chores: registration.choreAssignmentMembers.map(
       ({ choreAssignment, role, missed }) => ({
         chore: translate(choreAssignment.chore.name, locale),
-        date: isoDate(choreAssignment.date),
+        date: choreAssignment.date,
         status: choreAssignment.status,
         role,
         missed,

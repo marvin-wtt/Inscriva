@@ -1,0 +1,205 @@
+import { createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import fse from 'fs-extra';
+import config from '#config/index';
+import { StorageRegistry } from '#core/storage/storage.registry';
+import { safeJoinFilePath } from '#core/storage/safe-path';
+import {
+  ENCRYPTION_FORMAT,
+  createEncryptStream,
+} from '#core/storage/encryption/envelope';
+import { parseStorageKeyring } from '#core/storage/encryption/keyring';
+import { fileNameExtension } from '#core/storage/tmp-files';
+import { ulid } from '#utils/ulid';
+import { disconnectDatabase, models } from '#core/database/orm.client';
+
+/**
+ * Encrypts (or decrypts) every stored file that isn't already at the target
+ * state, driven by the `File.encryption` DB column — see
+ * `#core/storage/encrypted.storage`. Works against any storage driver
+ * registered in `StorageRegistry` (disk today, s3 later): it only talks to
+ * drivers through the `Storage` interface, via `StorageRegistry.getStorage`
+ * (decrypting reads) and `StorageRegistry.getRawStorage` (writing the new
+ * blob's bytes as-is, bypassing `EncryptedStorage`). The `static` location is
+ * skipped — it's read-only public assets and never encrypted.
+ *
+ *   tsx database/scripts/encrypt-files.ts encrypt [--dry-run]
+ *   tsx database/scripts/encrypt-files.ts decrypt [--dry-run]
+ *
+ * A blob can't be safely overwritten in place through the `Storage`
+ * interface (drivers are free to reject writing to an existing key), so each
+ * processed blob is instead written to a new physical name — staged in
+ * `TMP_DIR`, then handed to the driver's `moveToStorage` — the DB row(s) are
+ * repointed at it, and only then is the old blob removed. A crash at any
+ * point leaves at most one harmless orphan blob (new-but-unreferenced, or
+ * old-but-superseded): rerunning the command is always safe, and the
+ * existing `deleteUnreferencedFiles` housekeeping sweeps up any orphan left
+ * behind by an interrupted run.
+ */
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const dryRun = args.includes('--dry-run');
+  const mode = args.find((arg) => arg === 'encrypt' || arg === 'decrypt');
+
+  if (!mode) {
+    console.error(
+      'Usage: tsx database/scripts/encrypt-files.ts <encrypt|decrypt> [--dry-run]',
+    );
+    process.exit(1);
+  }
+
+  const targetEncryption = mode === 'encrypt' ? ENCRYPTION_FORMAT : null;
+
+  const keyring = config.storage.encryptionKeys
+    ? parseStorageKeyring(config.storage.encryptionKeys)
+    : null;
+
+  if (keyring === null) {
+    console.error(
+      'STORAGE_ENCRYPTION_KEYS is not configured — cannot encrypt files.',
+    );
+    process.exit(1);
+  }
+
+  const storageRegistry = new StorageRegistry(config.storage);
+
+  const files = await models()
+    .File.where({ uploadStatus: 'READY' })
+    .where((row) => row.storageLocation.neq('static'))
+    .select(
+      'id',
+      'name',
+      'originalName',
+      'field',
+      'size',
+      'type',
+      'accessLevel',
+      'storageLocation',
+      'encryption',
+    )
+    .all();
+
+  await fse.ensureDir(config.storage.tmpDir);
+
+  const groups = Object.groupBy(
+    files,
+    (file) => `${file.storageLocation}\0${file.name}`,
+  );
+
+  let processed = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  for (const rows of Object.values(groups)) {
+    if (!rows || rows.length === 0) {
+      continue;
+    }
+
+    const { name, storageLocation } = rows[0];
+    const label = `${storageLocation}:${name}`;
+
+    const encryptionValues = new Set(rows.map((row) => row.encryption));
+    if (encryptionValues.size > 1) {
+      console.error(
+        `Skipping "${label}": rows disagree on encryption state (${Array.from(encryptionValues).join(', ')}) — needs manual review.`,
+      );
+      failed++;
+      continue;
+    }
+
+    const current = rows[0].encryption;
+
+    if (current === targetEncryption) {
+      skipped++;
+      continue;
+    }
+
+    if (current !== null && current !== ENCRYPTION_FORMAT) {
+      console.error(
+        `Skipping "${label}": unknown encryption format "${current}".`,
+      );
+      failed++;
+      continue;
+    }
+
+    console.log(
+      `${dryRun ? '[dry-run] ' : ''}${mode === 'encrypt' ? 'Encrypting' : 'Decrypting'} "${label}" (${rows.length.toString()} row(s))`,
+    );
+
+    if (dryRun) {
+      processed++;
+      continue;
+    }
+
+    const storage = storageRegistry.getStorage(storageLocation);
+    const rawStorage = storageRegistry.getRawStorage(storageLocation);
+    // The ULID prefix is what tmp-file-cleanup ages staging files by — every
+    // file in TMP_DIR must start with one.
+    const newName = `${ulid()}${fileNameExtension(name)}`;
+    const stagingName = `${newName}.staging`;
+    const stagingPath = safeJoinFilePath(config.storage.tmpDir, stagingName);
+
+    try {
+      try {
+        // openReadStream() decrypts (or passes through) based on the row's
+        // current `encryption`, regardless of which mode we're running.
+        const plaintext = await storage.openReadStream(rows[0]);
+
+        if (targetEncryption === ENCRYPTION_FORMAT) {
+          if (keyring === null) {
+            // Unreachable: checked before the loop for `mode === 'encrypt'`.
+            throw new Error('STORAGE_ENCRYPTION_KEYS is not configured');
+          }
+          await pipeline([
+            plaintext,
+            createEncryptStream(keyring.encrypt),
+            createWriteStream(stagingPath),
+          ]);
+        } else {
+          await pipeline([plaintext, createWriteStream(stagingPath)]);
+        }
+
+        await rawStorage.moveToStorage({
+          id: rows[0].id,
+          name: newName,
+          originalName: rows[0].originalName,
+          type: rows[0].type,
+          tmpFileName: stagingName,
+        });
+      } catch (error) {
+        await fse.remove(stagingPath);
+        throw error;
+      }
+
+      await models()
+        .File.where({ storageLocation, name })
+        .updateAndCount({ name: newName, encryption: targetEncryption });
+
+      await rawStorage.removeFile(name);
+
+      processed++;
+    } catch (error) {
+      console.error(`Failed to process "${label}":`, error);
+      failed++;
+    }
+  }
+
+  console.log(
+    `${dryRun ? '[dry-run] ' : ''}Done. Processed ${processed.toString()}, skipped ${skipped.toString()} (already ${mode}ed), failed ${failed.toString()}.`,
+  );
+
+  if (failed > 0) {
+    process.exitCode = 1;
+  }
+}
+
+main()
+  .then(async () => {
+    await disconnectDatabase();
+  })
+  .catch(async (e: unknown) => {
+    console.error(e);
+    await disconnectDatabase();
+    process.exit(1);
+  });

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import prisma from '#core/database/database.client';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { metrics } from '#core/metrics/metrics.registry';
 import { PrometheusMetricsBackend } from '#core/metrics/prometheus.backend';
 
-// Through the app's own client: the installed Prisma and PostgreSQL adapter.
+// Through the app's own client: the installed Prisma and PostgreSQL driver.
 const METRIC = 'db_client_operation_duration_seconds';
 
 async function counts(): Promise<Record<string, number>> {
@@ -31,27 +31,31 @@ afterEach(() => {
 });
 
 describe('database metrics', () => {
-  it('records each statement of a write, including its implicit commit', async () => {
-    await prisma.jobRateLimit.create({
-      data: { queue: PROBE, tokens: 1, refilledAt: new Date() },
+  it('records the statement of a write', async () => {
+    await models().JobRateLimit.create({
+      queue: PROBE,
+      tokens: 1,
+      refilledAt: new Date(),
     });
 
     expect(await counts()).toEqual({ INSERT: 1 });
   });
 
-  it('records a rolled back transaction, but no BEGIN', async () => {
-    await prisma
-      .$transaction(async (tx) => {
-        await tx.jobRateLimit.findFirst();
-        throw new Error('abort');
-      })
-      .catch(() => undefined);
+  it('records no BEGIN or ROLLBACK', async () => {
+    await ormTransaction(async () => {
+      await models().JobRateLimit.first();
+      throw new Error('abort');
+    }).catch(() => undefined);
 
-    expect(await counts()).toEqual({ SELECT: 1, ROLLBACK: 1 });
+    expect(await counts()).toEqual({ SELECT: 1 });
   });
 
   it('records durations in seconds', async () => {
-    await prisma.$queryRaw`SELECT 1 FROM pg_sleep(0.2)`;
+    await models()
+      .JobRateLimit.where((_row, { fns }) =>
+        fns.raw`(SELECT TRUE FROM pg_sleep(0.2))`.returns('pg/bool@1'),
+      )
+      .first();
 
     const { body } = await metrics.exposition();
     const sum = new RegExp(
@@ -63,7 +67,7 @@ describe('database metrics', () => {
   });
 
   it('never exposes the SQL or its parameters', async () => {
-    await prisma.jobRateLimit.findFirst({ where: { queue: PROBE } });
+    await models().JobRateLimit.first({ queue: PROBE });
 
     const { body } = await metrics.exposition();
     expect(body).not.toContain(PROBE);

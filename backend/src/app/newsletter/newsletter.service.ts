@@ -1,24 +1,21 @@
-import type { Prisma } from '#generated/prisma/client.js';
-import { BaseService } from '#core/base/BaseService';
+import { isPast, pageOf } from '#core/database/cursor';
+import { orEarliest, sortable } from '#core/database/expressions';
+import { containing } from '#core/database/like';
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { injectable } from 'inversify';
 import { endAdminAccessTo } from '#core/permission/admin-access';
 
 // `NewsletterResource` shows the owning organization, so every read loads it.
-// `satisfies` rather than an annotation, so callers keep the two selected
-// fields instead of inferring the full Organization — see `event.service`.
-const includeOrganization = {
-  organization: {
-    select: { id: true, name: true, verificationStatus: true },
-  },
-} satisfies Prisma.NewsletterInclude;
+const newsletters = () => models().Newsletter.include('organization');
+
+type SortField = 'name' | 'createdAt' | 'updatedAt';
 
 @injectable()
-export class NewsletterService extends BaseService {
+export class NewsletterService {
   async getNewsletterById(id: string) {
-    return this.prisma.newsletter.findUnique({
-      where: { id },
-      include: includeOrganization,
-    });
+    return newsletters().first({ id });
   }
 
   async queryNewsletters(
@@ -26,7 +23,7 @@ export class NewsletterService extends BaseService {
     options: {
       limit?: number;
       cursor?: string;
-      sortBy?: string;
+      sortBy?: SortField;
       sortType?: 'asc' | 'desc';
     } = {},
   ) {
@@ -34,43 +31,53 @@ export class NewsletterService extends BaseService {
     const sortBy = options.sortBy ?? 'createdAt';
     const sortType = options.sortType ?? 'desc';
 
-    const where: Prisma.NewsletterWhereInput = {
-      name: filter.name
-        ? { contains: filter.name, mode: 'insensitive' }
-        : undefined,
-      organizationId: filter.organizationId,
-    };
+    const { name, organizationId } = filter;
+    const matching = newsletters()
+      .with(optionalFilters({ organizationId }))
+      .with((q) => name && q.where((row) => row.name.ilike(containing(name))));
 
-    const items = await this.prisma.newsletter.findMany({
-      where,
-      include: includeOrganization,
-      take: limit + 1,
-      ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
-      orderBy: [{ [sortBy]: sortType }, { id: sortType }],
-    });
+    const cursor =
+      options.cursor === undefined
+        ? undefined
+        : await models().Newsletter.first({ id: options.cursor });
+    if (cursor === null) {
+      return { newsletters: [], nextCursor: null, limit, total: undefined };
+    }
 
-    const hasMore = items.length > limit;
-    const newsletters = hasMore ? items.slice(0, limit) : items;
-    const nextCursor = hasMore
-      ? (newsletters[newsletters.length - 1]?.id ?? null)
-      : null;
-    const total = options.cursor
+    const sort = sortBy === 'updatedAt' ? orEarliest : sortable;
+    const items = await matching
+      .with(
+        (q) =>
+          cursor &&
+          q.where((row, { fns }) =>
+            isPast(
+              fns.raw,
+              { value: sort(fns.raw, row[sortBy]), id: row.id },
+              { value: cursor[sortBy], id: cursor.id },
+              sortType,
+            ),
+          ),
+      )
+      .orderBy([
+        (row, { fns }) => sort(fns.raw, row[sortBy])[sortType](),
+        (row) => row.id[sortType](),
+      ])
+      .limit(limit + 1)
+      .all();
+
+    const { page, nextCursor } = pageOf(items, limit);
+    const total = cursor
       ? undefined
-      : await this.prisma.newsletter.count({ where });
+      : (await matching.aggregate((row) => ({ count: row.count() }))).count;
 
-    return { newsletters, nextCursor, limit, total };
+    return { newsletters: page, nextCursor, limit, total };
   }
 
   async getNewslettersByUserId(userId: string) {
-    return this.prisma.newsletter.findMany({
-      where: {
-        managers: {
-          some: { userId },
-        },
-      },
-      include: includeOrganization,
-      orderBy: { createdAt: 'desc' },
-    });
+    return newsletters()
+      .where((newsletter) => newsletter.managers.some({ userId }))
+      .orderBy((newsletter) => newsletter.createdAt.desc())
+      .all();
   }
 
   async createNewsletter(
@@ -82,17 +89,9 @@ export class NewsletterService extends BaseService {
       replyTo?: string | null;
     },
   ) {
-    return this.prisma.newsletter.create({
-      data: {
-        organization: { connect: { id: data.organizationId } },
-        name: data.name,
-        description: data.description,
-        replyTo: data.replyTo,
-        managers: {
-          create: { userId, role: 'OWNER' },
-        },
-      },
-      include: includeOrganization,
+    return newsletters().create({
+      ...data,
+      managers: (managers) => managers.create([{ userId, role: 'OWNER' }]),
     });
   }
 
@@ -105,31 +104,18 @@ export class NewsletterService extends BaseService {
       publicSignup?: boolean;
     },
   ) {
-    return this.prisma.newsletter.update({
-      where: { id },
-      data: {
-        name: data.name,
-        description: data.description,
-        replyTo: data.replyTo,
-        publicSignup: data.publicSignup,
-      },
-      include: includeOrganization,
-    });
+    return found(await newsletters().where({ id }).updateFirst(data));
   }
 
   async moveNewsletterToOrganization(id: string, organizationId: string) {
-    return this.prisma.newsletter.update({
-      where: { id },
-      data: {
-        organization: { connect: { id: organizationId } },
-      },
-      include: includeOrganization,
-    });
+    return found(
+      await newsletters().where({ id }).updateFirst({ organizationId }),
+    );
   }
 
   async deleteNewsletter(id: string) {
-    await this.transaction(async (tx) => {
-      await tx.newsletter.delete({ where: { id } });
+    await ormTransaction(async () => {
+      found(await models().Newsletter.where({ id }).deleteFirst());
       await endAdminAccessTo('newsletter', id);
     });
   }

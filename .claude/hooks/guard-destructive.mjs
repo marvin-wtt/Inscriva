@@ -1,11 +1,11 @@
 // PreToolUse(Bash|PowerShell): require explicit approval for destructive commands.
 //
-// Covers database resets/truncations and history-rewriting git commands, which
-// are cheap to type and expensive to undo.
+// Covers database resets/truncations, schema changes without a migration, and git
+// commands that rewrite history or drop work: cheap to type, expensive to undo.
 import { readFileSync } from 'node:fs';
 
 const DESTRUCTIVE =
-  /db:reset|db:truncate|migrate\s+reset|--force-reset|--accept-data-loss|push\s+\S.*(--force|\s-f\b)|push\s+(--force|-f)\b|reset\s+--hard/;
+  /db:reset|db:truncate|migrate\s+reset|--force-reset|--accept-data-loss|push\s+\S.*(--force|\s-f\b)|push\s+(--force|-f)\b|reset\s+--hard|prisma\s+db\s+update|git\s+clean\s+-\w*f|down\s+(-v|--volumes)\b/;
 
 let command = '';
 try {

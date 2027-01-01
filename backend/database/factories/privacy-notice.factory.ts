@@ -1,0 +1,50 @@
+import {
+  emptyPrivacyNoticeContent,
+  type PrivacyNoticeAddendum,
+  type PrivacyNoticeContent,
+} from '@inscriva/common/privacy';
+import { models } from '#core/database/orm.client';
+
+/**
+ * The smallest notice `privacyNoticeCompleteness` accepts. Factories build a
+ * verifiable organization by default, so this has to stay complete — if a gap
+ * rule is added to `common`, this is the one place to satisfy it.
+ */
+export const completePrivacyNoticeContent = (
+  data: Partial<PrivacyNoticeContent> = {},
+): PrivacyNoticeContent => ({
+  ...emptyPrivacyNoticeContent(),
+  purposes: [{ key: 'registration_administration', legalBasis: 'contract' }],
+  dataCategories: [{ key: 'identity' }, { key: 'contact' }],
+  recipients: [{ key: 'event_staff' }, { key: 'platform_operator' }],
+  retention: emptyPrivacyNoticeContent().retention,
+  ...data,
+});
+
+export const PrivacyNoticeFactory = {
+  /** A published organization notice — the only state there is. */
+  createPublished: async (
+    organizationId: string,
+    content: PrivacyNoticeContent = completePrivacyNoticeContent(),
+  ) => {
+    return models().PrivacyNoticeVersion.create({
+      scope: 'ORGANIZATION',
+      scopeId: organizationId,
+      version: 1,
+      content,
+    });
+  },
+
+  createEventAddendum: async (
+    eventId: string,
+    content: PrivacyNoticeAddendum,
+    version = 1,
+  ) => {
+    return models().PrivacyNoticeVersion.create({
+      scope: 'EVENT',
+      scopeId: eventId,
+      version,
+      content,
+    });
+  },
+};

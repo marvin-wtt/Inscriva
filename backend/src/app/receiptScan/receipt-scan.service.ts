@@ -1,7 +1,7 @@
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
-import type { Event } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import type { Event } from '#core/database/models';
+import { models } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
 import config from '#config/index';
 import logger from '#core/logger';
@@ -14,7 +14,7 @@ import { FeaturePauseService } from '#app/featurePause/feature-pause.service';
 import { assertFeatureNotPaused } from '#app/featurePause/feature-pause.middleware';
 
 @injectable()
-export class ReceiptScanService extends BaseService {
+export class ReceiptScanService {
   private readonly provider: ReceiptScanProvider | undefined;
 
   constructor(
@@ -22,8 +22,6 @@ export class ReceiptScanService extends BaseService {
     @inject(FeaturePauseService)
     private readonly featurePauseService: FeaturePauseService,
   ) {
-    super();
-
     this.provider = new ReceiptScanProviderFactory().create(
       config.receiptScan.driver,
     );
@@ -66,13 +64,13 @@ export class ReceiptScanService extends BaseService {
     // every paused feature, so the client learns why and refreshes.
     await assertFeatureNotPaused('receiptScan');
 
-    const file = await this.prisma.file.findFirst({
-      where: {
+    const file = await models()
+      .File.where({
         id: fileId,
         ...this.fileService.getUnreferencedModelArgs(),
         field: sessionId,
-      },
-    });
+      })
+      .first();
     if (!file) {
       throw new ApiError(httpStatus.NOT_FOUND, 'File not found.');
     }

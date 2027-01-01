@@ -5,9 +5,10 @@ import {
   MessageTemplateFactory,
   RegistrationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { generateAccessToken } from './utils/token.js';
 import { expectEmailCount, mailer } from '../utils/mail.js';
 import { EVENT_PRESETS } from '#app/event/presets/index';
@@ -15,7 +16,7 @@ import type { BuiltMail } from '#core/mail/mail.types';
 import { resolve } from '#core/ioc/container';
 import { MailService } from '#core/mail/mail.service';
 import { PaymentRequestService } from '#app/paymentRequest/payment-request.service';
-import type { Event, Registration } from '#generated/prisma/client.js';
+import type { Event, Registration } from '#core/database/models';
 import { requestedOpen } from '@inscriva/common/domain/payment';
 import type {
   PaymentCollection,
@@ -29,8 +30,8 @@ describe('payment requests', () => {
   const addManager = async (event: Event, role: string) => {
     const user = await UserFactory.create();
     await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
 
@@ -44,7 +45,7 @@ describe('payment requests', () => {
       ];
 
     return MessageTemplateFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       trigger,
       group: 'de',
       subject: preset.subject.en,
@@ -61,13 +62,12 @@ describe('payment requests', () => {
       startAt: new Date('2027-07-01T00:00:00Z'),
       endAt: new Date('2027-07-10T00:00:00Z'),
     });
-    await prisma.financeFund.updateMany({
-      where: { eventId: event.id },
-      data: { bankIban: iban, bankAccountHolder: 'Verein e.V.' },
-    });
+    await models()
+      .FinanceFund.where({ eventId: event.id })
+      .updateAndCount({ bankIban: iban, bankAccountHolder: 'Verein e.V.' });
     const token = await addManager(event, role);
     const registration = await RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       group: 'de',
       quotedAmount: 20000,
       currency: 'EUR',
@@ -141,9 +141,9 @@ describe('payment requests', () => {
         .auth(token, { type: 'bearer' })
         .expect(200);
 
-      const row = await prisma.paymentCollection.findUniqueOrThrow({
-        where: { eventId: event.id },
-      });
+      const row = await models()
+        .PaymentCollection.where({ eventId: event.id })
+        .firstOrThrow();
       expect(row.autoRemindersSince).not.toBeNull();
       expect(row.maxReminders).toBe(3);
     });
@@ -183,7 +183,7 @@ describe('payment requests', () => {
     it('records nothing for a mail that could not be queued', async () => {
       const { event, token, registration } = await setup();
       const other = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         group: 'de',
         quotedAmount: 20000,
         currency: 'EUR',
@@ -202,7 +202,7 @@ describe('payment requests', () => {
       expect(result.skipped).toEqual([
         expect.objectContaining({ reason: 'FAILED' }),
       ]);
-      expect(await prisma.paymentRequest.count()).toBe(1);
+      expect(await countRows(models().PaymentRequest)).toBe(1);
     });
 
     it('mails how to pay and records the request', async () => {
@@ -273,16 +273,16 @@ describe('payment requests', () => {
       ]);
       expectEmailCount(0);
       expect(
-        await prisma.paymentRequest.count({
-          where: { registrationId: registration.id },
-        }),
+        await countRows(
+          models().PaymentRequest.where({ registrationId: registration.id }),
+        ),
       ).toBe(0);
     });
 
     it('skips registrations that are not accepted', async () => {
       const { event, token } = await setup();
       const pending = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         status: 'PENDING',
         quotedAmount: 20000,
       });
@@ -309,7 +309,7 @@ describe('payment requests', () => {
   it('asks once when two bulk deposits overlap', async () => {
     const { event, token, registration } = await setup();
     const other = await RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       group: 'de',
       quotedAmount: 20000,
       currency: 'EUR',
@@ -320,9 +320,9 @@ describe('payment requests', () => {
     await Promise.all([bulk().expect(201), bulk().expect(201)]);
 
     for (const { id } of [registration, other]) {
-      const requests = await prisma.paymentRequest.findMany({
-        where: { registrationId: id },
-      });
+      const requests = await models()
+        .PaymentRequest.where({ registrationId: id })
+        .all();
       expect(requests.map(({ amount }) => amount)).toEqual([5000]);
     }
   });
@@ -381,9 +381,9 @@ describe('payment requests', () => {
     it('from the message history says how to pay', async () => {
       const { event, token, registration } = await setup();
       await ask(event, token, [registration]).expect(201);
-      const delivery = await prisma.messageDelivery.findFirstOrThrow({
-        where: { registrationId: registration.id },
-      });
+      const delivery = await models()
+        .MessageDelivery.where({ registrationId: registration.id })
+        .firstOrThrow();
       const again = () =>
         request()
           .post(
@@ -396,10 +396,9 @@ describe('payment requests', () => {
       expect(sentMail(1).html).toContain('200.00');
       expect(sentMail(1).html).toContain('/pay/');
 
-      await prisma.registration.update({
-        where: { id: registration.id },
-        data: { amountDueOverride: 0 },
-      });
+      await models()
+        .Registration.where({ id: registration.id })
+        .updateFirst({ amountDueOverride: 0 });
       await again().expect(409);
       expectEmailCount(2);
     });
@@ -415,10 +414,9 @@ describe('payment requests', () => {
       .send({ amount: 20000, method: 'BANK_TRANSFER', paidOn: '2026-12-01' })
       .auth(token, { type: 'bearer' })
       .expect(201);
-    await prisma.registration.update({
-      where: { id: registration.id },
-      data: { amountDueOverride: 23000 },
-    });
+    await models()
+      .Registration.where({ id: registration.id })
+      .updateFirst({ amountDueOverride: 23000 });
 
     await ask(event, token, [registration]).expect(201);
 
@@ -431,7 +429,7 @@ describe('payment requests', () => {
   it('asks only those never asked for a deposit in bulk', async () => {
     const { event, token, registration } = await setup();
     const other = await RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       group: 'de',
       quotedAmount: 20000,
       currency: 'EUR',
@@ -523,15 +521,14 @@ describe('payment requests', () => {
         options: [],
       });
 
-      await prisma.registration.update({
-        where: { id: registration.id },
-        data: { status: 'PENDING' },
-      });
+      await models()
+        .Registration.where({ id: registration.id })
+        .updateFirst({ status: 'PENDING' });
       const closed = await page(link).expect(200);
       expect(closed.body.data).toMatchObject({ status: 'CLOSED', options: [] });
 
-      await prisma.payment.deleteMany({ where: { eventId: event.id } });
-      await prisma.registration.delete({ where: { id: registration.id } });
+      await models().Payment.where({ eventId: event.id }).deleteAndCount();
+      await models().Registration.where({ id: registration.id }).deleteFirst();
       await page(link).expect(404);
     });
 
@@ -550,10 +547,9 @@ describe('payment requests', () => {
       );
       await get(await addManager(event, 'VIEWER')).expect(403);
 
-      await prisma.registration.update({
-        where: { id: registration.id },
-        data: { amountDueOverride: 0 },
-      });
+      await models()
+        .Registration.where({ id: registration.id })
+        .updateFirst({ amountDueOverride: 0 });
       await get(token).expect(409);
     });
 
@@ -564,16 +560,14 @@ describe('payment requests', () => {
 
       await page(`${link.slice(0, 26)}AAAAAAAAAAAAAAAAAAAAAA`).expect(404);
 
-      await prisma.event.update({
-        where: { id: event.id },
-        data: { archivedAt: new Date() },
-      });
+      await models()
+        .Event.where({ id: event.id })
+        .updateFirst({ archivedAt: new Date() });
       await page(link).expect(200);
 
-      await prisma.event.update({
-        where: { id: event.id },
-        data: { registrationDataPurgedAt: new Date() },
-      });
+      await models()
+        .Event.where({ id: event.id })
+        .updateFirst({ registrationDataPurgedAt: new Date() });
       await page(link).expect(404);
       await ask(event, token, [registration]).expect(409);
     });
@@ -582,11 +576,12 @@ describe('payment requests', () => {
   describe('on acceptance', () => {
     it('requests a newly accepted registration when switched on', async () => {
       const { event, token } = await setup();
-      await prisma.paymentCollection.create({
-        data: { eventId: event.id, autoRequests: true },
+      await models().PaymentCollection.create({
+        eventId: event.id,
+        autoRequests: true,
       });
       const pending = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         group: 'de',
         status: 'PENDING',
         quotedAmount: 20000,
@@ -600,16 +595,16 @@ describe('payment requests', () => {
         .expect(200);
 
       expect(
-        await prisma.paymentRequest.count({
-          where: { registrationId: pending.id },
-        }),
+        await countRows(
+          models().PaymentRequest.where({ registrationId: pending.id }),
+        ),
       ).toBe(1);
     });
 
     it('requests nobody while switched off', async () => {
       const { event, token } = await setup();
       const pending = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         group: 'de',
         status: 'PENDING',
         quotedAmount: 20000,
@@ -622,9 +617,9 @@ describe('payment requests', () => {
         .expect(200);
 
       expect(
-        await prisma.paymentRequest.count({
-          where: { registrationId: pending.id },
-        }),
+        await countRows(
+          models().PaymentRequest.where({ registrationId: pending.id }),
+        ),
       ).toBe(0);
     });
   });
@@ -636,18 +631,14 @@ describe('payment requests', () => {
     const overdue = async () => {
       const context = await setup();
       await withTemplate(context.event, 'payment_reminder');
-      await prisma.paymentCollection.create({
-        data: {
-          eventId: context.event.id,
-          autoRemindersSince: new Date('2027-01-01T00:00:00Z'),
-        },
+      await models().PaymentCollection.create({
+        eventId: context.event.id,
+        autoRemindersSince: new Date('2027-01-01T00:00:00Z'),
       });
-      await prisma.paymentRequest.create({
-        data: {
-          registrationId: context.registration.id,
-          dueOn: '2027-01-15',
-          requestedAt: new Date('2027-01-01T00:00:00Z'),
-        },
+      await models().PaymentRequest.create({
+        registrationId: context.registration.id,
+        dueOn: '2027-01-15',
+        requestedAt: new Date('2027-01-01T00:00:00Z'),
       });
 
       return context;
@@ -662,27 +653,29 @@ describe('payment requests', () => {
 
       expectEmailCount(1);
       expect(sentMail().html).toContain('have not yet received');
-      const request = await prisma.paymentRequest.findFirstOrThrow({
-        where: { registrationId: registration.id },
-      });
+      const request = await models()
+        .PaymentRequest.where({ registrationId: registration.id })
+        .firstOrThrow();
       expect(request.reminderCount).toBe(1);
     });
 
     it('refuses by hand without an active template, and counts nothing', async () => {
       const { event, registration, token } = await overdue();
-      await prisma.messageTemplate.updateMany({
-        where: { eventId: event.id, trigger: 'payment_reminder' },
-        data: { paused: true },
-      });
+      await models()
+        .MessageTemplate.where({
+          eventId: event.id,
+          trigger: 'payment_reminder',
+        })
+        .updateAndCount({ paused: true });
 
       await request()
         .post(`${url(event)}/registrations/${registration.id}/reminders`)
         .auth(token, { type: 'bearer' })
         .expect(409);
 
-      const row = await prisma.paymentRequest.findFirstOrThrow({
-        where: { registrationId: registration.id },
-      });
+      const row = await models()
+        .PaymentRequest.where({ registrationId: registration.id })
+        .firstOrThrow();
       expect(row.reminderCount).toBe(0);
       expectEmailCount(0);
     });
@@ -694,10 +687,9 @@ describe('payment requests', () => {
           .post(`${url(event)}/registrations/${registration.id}/reminders`)
           .auth(token, { type: 'bearer' });
       const dueOn = (value: string) =>
-        prisma.paymentRequest.updateMany({
-          where: { registrationId: registration.id },
-          data: { dueOn: value },
-        });
+        models()
+          .PaymentRequest.where({ registrationId: registration.id })
+          .updateAndCount({ dueOn: value });
 
       await dueOn('2099-01-01');
       await remind().expect(409);
@@ -710,18 +702,17 @@ describe('payment requests', () => {
 
     it('counts when it is sent again from the message history', async () => {
       const { event, registration, token } = await overdue();
-      const first = await prisma.paymentRequest.updateMany({
-        where: { registrationId: registration.id },
-        data: { dueOn: '2020-01-01' },
-      });
-      expect(first.count).toBe(1);
+      const first = await models()
+        .PaymentRequest.where({ registrationId: registration.id })
+        .updateAndCount({ dueOn: '2020-01-01' });
+      expect(first).toBe(1);
       await request()
         .post(`${url(event)}/registrations/${registration.id}/reminders`)
         .auth(token, { type: 'bearer' })
         .expect(204);
-      const delivery = await prisma.messageDelivery.findFirstOrThrow({
-        where: { registrationId: registration.id },
-      });
+      const delivery = await models()
+        .MessageDelivery.where({ registrationId: registration.id })
+        .firstOrThrow();
 
       await request()
         .post(
@@ -732,9 +723,9 @@ describe('payment requests', () => {
 
       expectEmailCount(2);
       expect(sentMail(1).html).toContain('/pay/');
-      const row = await prisma.paymentRequest.findFirstOrThrow({
-        where: { registrationId: registration.id },
-      });
+      const row = await models()
+        .PaymentRequest.where({ registrationId: registration.id })
+        .firstOrThrow();
       expect(row.reminderCount).toBe(2);
     });
 

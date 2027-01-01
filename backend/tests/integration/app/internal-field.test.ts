@@ -7,8 +7,8 @@ import {
   RegistrationFactory,
   TableTemplateFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
-import prisma from '../utils/prisma.js';
+} from '../../../database/factories/index.js';
+import { models } from '#core/database/orm.client';
 import { request } from '../utils/request.js';
 import { generateAccessToken } from './utils/token.js';
 
@@ -16,12 +16,12 @@ async function eventWith(role = 'DIRECTOR') {
   const event = await EventFactory.create();
   const user = await UserFactory.create();
   await EventManagerFactory.create({
-    event: { connect: { id: event.id } },
-    user: { connect: { id: user.id } },
+    eventId: event.id,
+    userId: user.id,
     role,
   });
   const token = await generateAccessToken(user);
-  const connect = { event: { connect: { id: event.id } } };
+  const connect = { eventId: event.id };
 
   return {
     event,
@@ -197,9 +197,9 @@ describe('/api/v1/events/:eventId/internal-fields', () => {
         .auth(token, { type: 'bearer' })
         .expect(200);
 
-      const { data } = await prisma.tableTemplate.findUniqueOrThrow({
-        where: { id: template.id },
-      });
+      const { data } = await models()
+        .TableTemplate.where({ id: template.id })
+        .firstOrThrow();
       expect(data).toMatchObject({ columns: [{ field: 'customFiles.scan' }] });
     });
 
@@ -213,10 +213,9 @@ describe('/api/v1/events/:eventId/internal-fields', () => {
         ...connect,
         customData: { meds: 'x' },
       });
-      await prisma.event.update({
-        where: { id: event.id },
-        data: { sensitiveDataPurgedAt: new Date() },
-      });
+      await models()
+        .Event.where({ id: event.id })
+        .updateFirst({ sensitiveDataPurgedAt: new Date() });
 
       await request()
         .patch(`${url}/${field.id}`)
@@ -251,13 +250,13 @@ describe('/api/v1/events/:eventId/internal-fields', () => {
         .expect(200);
       await destroy().expect(204);
 
-      const stored = await prisma.registration.findUniqueOrThrow({
-        where: { id: registration.id },
-      });
+      const stored = await models()
+        .Registration.where({ id: registration.id })
+        .firstOrThrow();
       expect(stored.customData).toEqual({ other: 'y' });
-      const { data } = await prisma.tableTemplate.findUniqueOrThrow({
-        where: { id: template.id },
-      });
+      const { data } = await models()
+        .TableTemplate.where({ id: template.id })
+        .firstOrThrow();
       expect(data).toMatchObject({
         columns: [{ field: 'data.name' }],
         sortBy: null,
@@ -274,7 +273,7 @@ describe('/api/v1/events/:eventId/internal-fields', () => {
       });
       const registration = await RegistrationFactory.create(connect);
       const file = await FileFactory.create({
-        registration: { connect: { id: registration.id } },
+        registrationId: registration.id,
         field: 'custom:scan',
       });
 
@@ -283,9 +282,7 @@ describe('/api/v1/events/:eventId/internal-fields', () => {
         .auth(token, { type: 'bearer' })
         .expect(204);
 
-      const stored = await prisma.file.findUniqueOrThrow({
-        where: { id: file.id },
-      });
+      const stored = await models().File.where({ id: file.id }).firstOrThrow();
       expect(stored.registrationId).toBeNull();
     });
   });

@@ -26,13 +26,13 @@ function runAuth(
 
 describe('secondFactorStatus', () => {
   it('passes a session that used a second factor', () => {
-    const req = fakeReq({ _count: { passkeys: 1 } }, true);
+    const req = fakeReq({ passkeys: 1 }, true);
 
     expect(secondFactorStatus(req)).toBe('ok');
   });
 
   it.each([
-    ['a passkey', { _count: { passkeys: 1 } }],
+    ['a passkey', { passkeys: 1 }],
     ['an authenticator app', { twoFactor: { confirmedAt: new Date() } }],
   ])('asks a user with %s to confirm with it', (_, user) => {
     expect(secondFactorStatus(fakeReq(user))).toBe('confirm');
@@ -58,13 +58,13 @@ describe('auth', () => {
 
   it('keeps a user who has one but did not use it off account routes', async () => {
     await expect(
-      runAuth(fakeReq({ _count: { passkeys: 1 } }), { secondFactor: 'setup' }),
+      runAuth(fakeReq({ passkeys: 1 }), { secondFactor: 'setup' }),
     ).resolves.toMatchObject({ statusCode: 403 });
   });
 
   it('lets that user through to confirm with it', async () => {
     await expect(
-      runAuth(fakeReq({ _count: { passkeys: 1 } }), {
+      runAuth(fakeReq({ passkeys: 1 }), {
         secondFactor: 'confirm',
       }),
     ).resolves.toBeUndefined();

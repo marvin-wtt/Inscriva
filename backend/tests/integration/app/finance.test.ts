@@ -5,12 +5,13 @@ import {
   EventManagerFactory,
   FileFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { generateAccessToken } from './utils/token.js';
 import { uploadFile } from './utils/file.js';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 
 describe('finances', () => {
   const addManager = async (
@@ -20,8 +21,8 @@ describe('finances', () => {
   ) => {
     const user = await UserFactory.create();
     await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
       ...(expired && { expiresAt: new Date(Date.now() - 60_000) }),
     });
@@ -64,8 +65,8 @@ describe('finances', () => {
   ) => {
     const file = await FileFactory.create(
       'expenseId' in owner
-        ? { expense: { connect: { id: owner.expenseId } } }
-        : { payout: { connect: { id: owner.payoutId } } },
+        ? { expenseId: owner.expenseId }
+        : { payoutId: owner.payoutId },
     );
     if (stored) {
       await uploadFile('blank.pdf', file.name);
@@ -100,13 +101,11 @@ describe('finances', () => {
 
       await createExpense(event, token);
 
-      const after = await prisma.event.findUniqueOrThrow({
-        where: { id: event.id },
-      });
+      const after = await models().Event.where({ id: event.id }).firstOrThrow();
       expect(after.updatedAt).toEqual(event.updatedAt);
-      const finance = await prisma.eventFinance.findUniqueOrThrow({
-        where: { eventId: event.id },
-      });
+      const finance = await models()
+        .EventFinance.where({ eventId: event.id })
+        .firstOrThrow();
       expect(finance.lastReceiptNumber).toBe(1);
     });
   });
@@ -152,10 +151,10 @@ describe('finances', () => {
       const club = await createExpense(event, token, { paidByName: ' Club ' });
       const funds = await createExpense(event, token);
 
-      const rows = await prisma.expense.findMany({
-        where: { id: { in: [club.id, funds.id] } },
-        orderBy: { receiptNumber: 'asc' },
-      });
+      const rows = await models()
+        .Expense.where((row) => row.id.in([club.id, funds.id]))
+        .orderBy((row) => row.receiptNumber.asc())
+        .all();
       expect(rows.map((r) => [r.paidByUserId, r.paidByName])).toEqual([
         [null, 'Club'],
         [null, null],
@@ -164,10 +163,9 @@ describe('finances', () => {
 
     it('files a typed name under the person it already is', async () => {
       const { event, user, token } = await setup();
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { name: 'Anna Berg' },
-      });
+      await models()
+        .User.where({ id: user.id })
+        .updateFirst({ name: 'Anna Berg' });
 
       const manager = await createExpense(event, token, {
         paidByName: 'anna  berg',
@@ -177,10 +175,10 @@ describe('finances', () => {
         paidByName: ' TOMASZ',
       });
 
-      const rows = await prisma.expense.findMany({
-        where: { id: { in: [manager.id, first.id, again.id] } },
-        orderBy: { receiptNumber: 'asc' },
-      });
+      const rows = await models()
+        .Expense.where((row) => row.id.in([manager.id, first.id, again.id]))
+        .orderBy((row) => row.receiptNumber.asc())
+        .all();
       expect(rows.map((r) => [r.paidByUserId, r.paidByName])).toEqual([
         [user.id, 'Anna Berg'],
         [null, 'Tomasz'],
@@ -196,14 +194,12 @@ describe('finances', () => {
         [902, 'Tomasz'],
         [903, 'tomasz'],
       ] as const) {
-        await prisma.expense.create({
-          data: {
-            eventId: event.id,
-            receiptNumber,
-            amount: 100,
-            description: 'Older',
-            paidByName,
-          },
+        await models().Expense.create({
+          eventId: event.id,
+          receiptNumber,
+          amount: 100,
+          description: 'Older',
+          paidByName,
         });
       }
 
@@ -211,9 +207,9 @@ describe('finances', () => {
         paidByName: 'TOMASZ',
       });
 
-      const row = await prisma.expense.findUniqueOrThrow({
-        where: { id: created.id },
-      });
+      const row = await models()
+        .Expense.where({ id: created.id })
+        .firstOrThrow();
       expect(row.paidByName).toBe('Tomasz');
 
       // Both stay offered: balances keep them apart.
@@ -227,16 +223,15 @@ describe('finances', () => {
     it('leaves a typed name alone when two managers share it', async () => {
       const { event, user, token } = await setup();
       const { user: other } = await addManager(event, 'COUNSELOR');
-      await prisma.user.updateMany({
-        where: { id: { in: [user.id, other.id] } },
-        data: { name: 'Anna' },
-      });
+      await models()
+        .User.where((row) => row.id.in([user.id, other.id]))
+        .updateAndCount({ name: 'Anna' });
 
       const created = await createExpense(event, token, { paidByName: 'Anna' });
 
-      const row = await prisma.expense.findUniqueOrThrow({
-        where: { id: created.id },
-      });
+      const row = await models()
+        .Expense.where({ id: created.id })
+        .firstOrThrow();
       expect([row.paidByUserId, row.paidByName]).toEqual([null, 'Anna']);
     });
 
@@ -342,9 +337,9 @@ describe('finances', () => {
 
       const created = await createExpense(event, token);
 
-      const entries = await prisma.auditLog.findMany({
-        where: { entityType: 'expense', entityId: created.id },
-      });
+      const entries = await models()
+        .AuditLog.where({ entityType: 'expense', entityId: created.id })
+        .all();
       expect(entries).toHaveLength(1);
       expect(entries[0]?.details).toMatchObject({
         context: { receiptNumber: 1, amount: 4780 },
@@ -357,9 +352,9 @@ describe('finances', () => {
       const created = await createExpense(event, token, {
         paidByUserId: counselor.user.id,
       });
-      await prisma.eventManager.deleteMany({
-        where: { eventId: event.id, userId: counselor.user.id },
-      });
+      await models()
+        .EventManager.where({ eventId: event.id, userId: counselor.user.id })
+        .deleteAndCount();
 
       const { body } = await request()
         .patch(`/api/v1/events/${event.id}/expenses/${created.id}`)
@@ -381,15 +376,14 @@ describe('finances', () => {
       const created = await createExpense(event, token, { paidByName: 'Anna' });
       // A manager named like the typed payer joins afterwards.
       const anna = await addManager(event, 'COUNSELOR');
-      await prisma.user.update({
-        where: { id: anna.user.id },
-        data: { name: 'Anna' },
-      });
+      await models()
+        .User.where({ id: anna.user.id })
+        .updateFirst({ name: 'Anna' });
       const path = `/api/v1/events/${event.id}/expenses/${created.id}`;
       const payer = async () => {
-        const row = await prisma.expense.findUniqueOrThrow({
-          where: { id: created.id },
-        });
+        const row = await models()
+          .Expense.where({ id: created.id })
+          .firstOrThrow();
         return [row.paidByUserId, row.paidByName];
       };
 
@@ -869,9 +863,7 @@ describe('finances', () => {
         paidByUserId: user.id,
       });
 
-      const row = await prisma.expense.findUniqueOrThrow({
-        where: { id: paid.id },
-      });
+      const row = await models().Expense.where({ id: paid.id }).firstOrThrow();
       // Paid on the receipt date unless said otherwise.
       expect(row.paidOn).toBe('2026-07-27');
 
@@ -910,15 +902,13 @@ describe('finances', () => {
       const { event, token } = await setup('TREASURER');
       await createExpense(event, token, { amount: 5000, paidByName: 'Anna' });
       // Another spelling from before names were matched, written directly.
-      await prisma.expense.create({
-        data: {
-          eventId: event.id,
-          receiptNumber: 901,
-          amount: 700,
-          description: 'Older',
-          paidOn: '2026-07-20',
-          paidByName: 'anna',
-        },
+      await models().Expense.create({
+        eventId: event.id,
+        receiptNumber: 901,
+        amount: 700,
+        description: 'Older',
+        paidOn: '2026-07-20',
+        paidByName: 'anna',
       });
       await request()
         .post(`/api/v1/events/${event.id}/payouts`)
@@ -931,10 +921,9 @@ describe('finances', () => {
         .auth(token, { type: 'bearer' })
         .expect(201);
       const { user: anna } = await addManager(event, 'COUNSELOR');
-      await prisma.user.update({
-        where: { id: anna.id },
-        data: { name: 'Anna Berg' },
-      });
+      await models()
+        .User.where({ id: anna.id })
+        .updateFirst({ name: 'Anna Berg' });
 
       const { body: linked } = await request()
         .post(`/api/v1/events/${event.id}/finances/parties/link`)
@@ -960,9 +949,9 @@ describe('finances', () => {
         ]),
       );
       expect(
-        await prisma.auditLog.count({
-          where: { eventId: event.id, action: 'updated' },
-        }),
+        await countRows(
+          models().AuditLog.where({ eventId: event.id, action: 'updated' }),
+        ),
       ).toBe(2);
     });
 
@@ -971,10 +960,9 @@ describe('finances', () => {
       const { user: anna } = await addManager(event, 'COUNSELOR', {
         expired: true,
       });
-      await prisma.user.update({
-        where: { id: anna.id },
-        data: { name: 'Anna Berg' },
-      });
+      await models()
+        .User.where({ id: anna.id })
+        .updateFirst({ name: 'Anna Berg' });
 
       // Picked by account, and a typed name matches the account too.
       await createExpense(event, token, {
@@ -1013,14 +1001,12 @@ describe('finances', () => {
     it('links a typed name to a manager whose access expired', async () => {
       const { event, token } = await setup('TREASURER');
       // Written directly: typed before Anna had an account here.
-      await prisma.expense.create({
-        data: {
-          eventId: event.id,
-          receiptNumber: 901,
-          amount: 700,
-          description: 'Older',
-          paidByName: 'Anna',
-        },
+      await models().Expense.create({
+        eventId: event.id,
+        receiptNumber: 901,
+        amount: 700,
+        description: 'Older',
+        paidByName: 'Anna',
       });
       const { user: anna } = await addManager(event, 'COUNSELOR', {
         expired: true,
@@ -1361,10 +1347,9 @@ describe('finances', () => {
         const lena = await addManager(event, 'COUNSELOR');
         await createExpense(event, token, { paidByUserId: lena.user.id });
         // Renamed in between: the two records hold different snapshots.
-        await prisma.user.update({
-          where: { id: lena.user.id },
-          data: { name: 'Lena Renamed' },
-        });
+        await models()
+          .User.where({ id: lena.user.id })
+          .updateFirst({ name: 'Lena Renamed' });
         const payout = await createPayout(event, token, lena.user.id);
 
         const admin = await UserFactory.create({ role: 'ADMIN' });
@@ -1440,19 +1425,19 @@ describe('finances', () => {
           .expect(200);
         expect(unsigned.data.files).toEqual([]);
         // Not even its uploader's session keeps the revoked slip.
-        const detached = await prisma.file.findMany({
-          where: { id: { in: [scan.id, page.id] } },
-          select: { payoutId: true, field: true },
-        });
+        const detached = await models()
+          .File.where((row) => row.id.in([scan.id, page.id]))
+          .select('payoutId', 'field')
+          .all();
         expect(detached).toEqual([
           { payoutId: null, field: null },
           { payoutId: null, field: null },
         ]);
 
         // Both are logged, the scans with them: the unsigned one is gone.
-        const logs = await prisma.auditLog.findMany({
-          where: { entityType: 'payout', entityId: payout.id },
-        });
+        const logs = await models()
+          .AuditLog.where({ entityType: 'payout', entityId: payout.id })
+          .all();
         expect(
           logs.map((log) => [
             log.action,
@@ -1507,13 +1492,10 @@ describe('finances', () => {
             .expect(200);
         }
 
-        const logs = await prisma.auditLog.findMany({
-          where: {
-            entityType: 'payout',
-            entityId: payout.id,
-            action: { in: ['signed', 'unsigned'] },
-          },
-        });
+        const logs = await models()
+          .AuditLog.where({ entityType: 'payout', entityId: payout.id })
+          .where((row) => row.action.in(['signed', 'unsigned']))
+          .all();
         expect(logs.map((log) => log.action).sort()).toEqual([
           'signed',
           'signed',
@@ -1573,9 +1555,9 @@ describe('finances', () => {
         expect(body.data.bankAccount).toBeNull();
         expect(body.data.outdated).toBe(false);
 
-        const entries = await prisma.auditLog.findMany({
-          where: { entityId: payout.id, action: 'updated' },
-        });
+        const entries = await models()
+          .AuditLog.where({ entityId: payout.id, action: 'updated' })
+          .all();
         expect(JSON.stringify(entries)).not.toContain('DE89');
         expect(entries[0]?.details).toMatchObject({
           changedFields: ['bankAccount'],
@@ -1632,9 +1614,9 @@ describe('finances', () => {
         expect(body.data.bankAccount.iban).toBe('DE89370400440532013000');
         expect(body.data.bankAccountLocked).toBe(true);
 
-        const signed = await prisma.auditLog.findFirstOrThrow({
-          where: { entityId: payout.id, action: 'signed' },
-        });
+        const signed = await models()
+          .AuditLog.where({ entityId: payout.id, action: 'signed' })
+          .firstOrThrow();
         expect(signed.details).toMatchObject({
           changedFields: ['bankAccount'],
         });
@@ -1823,8 +1805,8 @@ describe('finances', () => {
     const { user: former } = await addManager(event, 'COUNSELOR', {
       expired: true,
     });
-    await prisma.user.update({ where: { id: former.id }, data: { name: 'A' } });
-    await prisma.user.update({ where: { id: user.id }, data: { name: 'Z' } });
+    await models().User.where({ id: former.id }).updateFirst({ name: 'A' });
+    await models().User.where({ id: user.id }).updateFirst({ name: 'Z' });
 
     const { body } = await request()
       .get(`/api/v1/events/${event.id}/finances/parties`)

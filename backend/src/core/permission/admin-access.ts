@@ -1,7 +1,6 @@
 import type { Request } from 'express';
 import type { PermissionScope } from '@inscriva/common/permissions';
-import prisma from '#core/database/database.client';
-import { currentTransaction } from '#core/database/transaction';
+import { models } from '#core/database/orm.client';
 
 export interface ActiveAdminAccess {
   id: string;
@@ -14,22 +13,17 @@ const cache = new WeakMap<
   Map<string, Promise<ActiveAdminAccess | null>>
 >();
 
-export function findActiveAdminAccess(
+export async function findActiveAdminAccess(
   userId: string,
   scope: PermissionScope,
   scopeId: string,
 ): Promise<ActiveAdminAccess | null> {
-  return prisma.adminAccessGrant.findFirst({
-    where: {
-      userId,
-      scope,
-      scopeId,
-      endedAt: null,
-      expiresAt: { gt: new Date() },
-    },
-    select: { id: true, expiresAt: true },
-    orderBy: { expiresAt: 'desc' },
-  });
+  return models()
+    .AdminAccessGrant.select('id', 'expiresAt')
+    .where({ userId, scope, scopeId, endedAt: null })
+    .where((grant) => grant.expiresAt.gt(new Date()))
+    .orderBy((grant) => grant.expiresAt.desc())
+    .first();
 }
 
 /** The requesting administrator's active grant on the subject, if any. */
@@ -60,8 +54,8 @@ export async function endAdminAccessTo(
   scopeId: string,
 ): Promise<void> {
   const now = new Date();
-  await (currentTransaction() ?? prisma).adminAccessGrant.updateMany({
-    where: { scope, scopeId, endedAt: null, expiresAt: { gt: now } },
-    data: { endedAt: now },
-  });
+  await models()
+    .AdminAccessGrant.where({ scope, scopeId, endedAt: null })
+    .where((grant) => grant.expiresAt.gt(now))
+    .updateAndCount({ endedAt: now });
 }

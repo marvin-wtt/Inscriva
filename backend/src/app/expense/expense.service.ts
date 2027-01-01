@@ -1,7 +1,9 @@
-import type { Expense, File, Prisma } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import type { Expense, File } from '#core/database/models';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
-import { ownedWhere } from '#core/permission/ownership';
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
+import { ownedBy } from '#core/permission/ownership';
 import { AuditService } from '#app/audit/audit.service';
 import { FileService } from '#app/file/file.service';
 import { FinanceCategoryService } from '#app/financeCategory/finance-category.service';
@@ -39,12 +41,13 @@ export interface ExpenseWriteData {
   fileIds?: string[] | undefined;
 }
 
-const include = {
-  files: { orderBy: { id: 'asc' } },
-} as const satisfies Prisma.ExpenseInclude;
+const expenses = () =>
+  models().Expense.include('files', (files) =>
+    files.orderBy((file) => file.id.asc()),
+  );
 
 @injectable()
-export class ExpenseService extends BaseService {
+export class ExpenseService {
   constructor(
     @inject(AuditService) private readonly audit: AuditService,
     @inject(FileService) private readonly fileService: FileService,
@@ -54,38 +57,31 @@ export class ExpenseService extends BaseService {
     private readonly partyService: FinancePartyService,
     @inject(FinanceFundService)
     private readonly fundService: FinanceFundService,
-  ) {
-    super();
-  }
+  ) {}
 
   async getExpenseById(eventId: string, id: string) {
-    return this.prisma.expense.findFirst({
-      where: { id, eventId },
-      include,
-    });
+    return expenses().where({ id, eventId }).first();
   }
 
   /** Not scoped to an event: for the file guard, which starts from a file. */
   async findExpense(id: string) {
-    return this.prisma.expense.findUnique({
-      where: { id },
-      include,
-    });
+    return expenses().where({ id }).first();
   }
 
   async queryExpenses(eventId: string, filter: ExpenseFilter = {}) {
-    return this.prisma.expense.findMany({
-      where: {
-        eventId,
-        categoryId: filter.categoryId,
-        paidByUserId: filter.paidByUserId,
-        paidByName: filter.paidByUserId ? undefined : filter.paidByName,
-        files: filter.missingFile ? { none: {} } : undefined,
-        ...(filter.ownerId ? ownedWhere('expense', filter.ownerId) : {}),
-      },
-      include,
-      orderBy: { receiptNumber: 'asc' },
-    });
+    const { categoryId, paidByUserId, missingFile, ownerId } = filter;
+    const paidByName = paidByUserId ? undefined : filter.paidByName;
+
+    return expenses()
+      .where({ eventId })
+      .with(optionalFilters({ categoryId, paidByUserId, paidByName }))
+      .with(
+        (rows) =>
+          missingFile === true && rows.where((expense) => expense.files.none()),
+      )
+      .with((rows) => ownerId && rows.where(ownedBy('expense', ownerId)))
+      .orderBy((expense) => expense.receiptNumber.asc())
+      .all();
   }
 
   async createExpense(
@@ -97,7 +93,7 @@ export class ExpenseService extends BaseService {
     createdByUserId: string,
     sessionId: string,
   ) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       if (data.categoryId) {
         await this.categoryService.assertAssignable(
           eventId,
@@ -113,35 +109,36 @@ export class ExpenseService extends BaseService {
         ? null
         : await this.fundService.resolveFund(eventId, data.fundId);
 
-      const receiptNumber = await nextFinanceNumber(tx, eventId, 'receipt');
+      const receiptNumber = await nextFinanceNumber(eventId, 'receipt');
 
-      const expense = await tx.expense.create({
-        data: {
-          eventId,
-          receiptNumber,
-          type: data.type ?? 'EXPENSE',
-          amount: data.amount,
-          originalAmount: data.originalAmount ?? null,
-          originalCurrency: data.originalCurrency ?? null,
-          date: data.date ?? null,
-          // Unless said otherwise, paid when the receipt was issued.
-          paidOn:
-            data.paidOn === undefined
-              ? (data.date ?? toDateString(new Date()))
-              : data.paidOn,
-          description: data.description,
-          vendor: data.vendor ?? null,
-          categoryId: data.categoryId ?? null,
-          paidByUserId: payer.userId,
-          paidByName: payer.name,
-          fundId,
-          createdByUserId,
-          files: data.fileIds?.length
-            ? this.fileService.getFileConnectInput(data.fileIds, sessionId)
-            : undefined,
-        },
-        include,
+      const { id } = await models().Expense.create({
+        eventId,
+        receiptNumber,
+        type: data.type ?? 'EXPENSE',
+        amount: data.amount,
+        originalAmount: data.originalAmount ?? null,
+        originalCurrency: data.originalCurrency ?? null,
+        date: data.date ?? null,
+        // Unless said otherwise, paid when the receipt was issued.
+        paidOn:
+          data.paidOn === undefined
+            ? (data.date ?? toDateString(new Date()))
+            : data.paidOn,
+        description: data.description,
+        vendor: data.vendor ?? null,
+        categoryId: data.categoryId ?? null,
+        paidByUserId: payer.userId,
+        paidByName: payer.name,
+        fundId,
+        createdByUserId,
       });
+      await this.fileService.assignUploads(
+        'expenseId',
+        id,
+        data.fileIds ?? [],
+        sessionId,
+      );
+      const expense = found(await expenses().where({ id }).first());
 
       await this.audit.created(expenseAuditPolicy, expense);
 
@@ -154,7 +151,7 @@ export class ExpenseService extends BaseService {
     data: ExpenseWriteData,
     sessionId: string,
   ) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       if (data.categoryId && data.categoryId !== expense.categoryId) {
         await this.categoryService.assertAssignable(
           expense.eventId,
@@ -174,19 +171,17 @@ export class ExpenseService extends BaseService {
         data.fundId,
       );
 
-      const files = data.fileIds
-        ? await this.fileService.syncFilesForOwner(
-            tx,
-            'expenseId',
-            expense.id,
-            data.fileIds,
-            sessionId,
-          )
-        : undefined;
+      if (data.fileIds) {
+        await this.fileService.syncUploads(
+          'expenseId',
+          expense.id,
+          data.fileIds,
+          sessionId,
+        );
+      }
 
-      const after = await tx.expense.update({
-        where: { id: expense.id },
-        data: {
+      const after = found(
+        await expenses().where({ id: expense.id }).updateFirst({
           type: data.type,
           amount: data.amount,
           originalAmount: data.originalAmount,
@@ -199,10 +194,8 @@ export class ExpenseService extends BaseService {
           paidByUserId: payer?.userId,
           paidByName: payer?.name,
           fundId,
-          files,
-        },
-        include,
-      });
+        }),
+      );
 
       await this.audit.updated(expenseAuditPolicy, expense, after);
 
@@ -211,8 +204,8 @@ export class ExpenseService extends BaseService {
   }
 
   async deleteExpense(expense: ExpenseWithFiles) {
-    await this.transaction(async (tx) => {
-      await tx.expense.delete({ where: { id: expense.id } });
+    await ormTransaction(async () => {
+      found(await models().Expense.where({ id: expense.id }).deleteFirst());
       await this.audit.deleted(expenseAuditPolicy, expense);
     });
   }

@@ -79,8 +79,8 @@ Link to a page from the app with `docsUrl('section/page')` as a plain `href`, ne
 ### E2E
 
 ```bash
-npm run test --workspace e2e                         # Start backend + run Playwright
-npm run dev --workspace e2e                       # Playwright interactive UI
+npm run test --workspace e2e                         # Start backend + run Playwright (needs a build + services)
+npm run dev --workspace e2e                          # Start Docker services + Playwright UI
 ```
 
 ### Verification
@@ -113,8 +113,8 @@ is opened. Read the relevant one before changing that workspace:
 - **`frontend/CLAUDE.md`** — Pinia/API conventions, i18n, MD3 styling and tokens
 - **`architecture/*.md`** — the full designs (e.g. `organizations`, `live-updates-plan`,
   `country-groups`, `pricing`, `privacy`, `payments`, `finances`, `admin-access`)
+- **Nested `CLAUDE.md` files** in `backend/src/`: `core/permission`, `core/queue`, `core/metrics`, `core/seo`, `app/organization`
 - **`docs/src/self-hosting/postgres.md`** — moving an install from MySQL / MariaDB (`db:import-mysql`)
-- **`backend/prisma/data-migrations/README.md`** — the data migration runner
 
 ### Skills
 
@@ -124,19 +124,21 @@ reconstructing the steps:
 - **`add-permission`** — a new scoped RBAC permission, end to end
 - **`add-realtime-resource`** — wiring a resource into the SSE stream
 - **`prisma-migration`** — schema changes, backfills, and data migrations
+- **`add-captcha`** — bot protection for an anonymous endpoint, or a new captcha driver
+- **`verify`** — the gates CI runs, before a PR
 
 ### Hooks
 
 `.claude/hooks/` runs on every session: Prettier after each write, an i18n
 completeness check after touching translations, and approval prompts before
-destructive commands or edits under `prisma/migrations/`. The Prettier hook only
+destructive commands or edits under `database/migrations/`. The Prettier hook only
 covers Write/Edit — run `npx prettier --write` on files changed through Bash (sed,
 scripts) before finishing.
 
 ## Testing
 
 - **Unit tests** (backend): mock dependencies with `vitest-mock-extended`; no real I/O
-- **Integration tests** (backend): require PostgreSQL; migrations run automatically before the suite via `tests/integration/setup.ts`
+- **Integration tests** (backend): require PostgreSQL; `tests/integration/global-setup.ts` creates and migrates the databases first
 - **E2E** (Playwright): prefer `data-test` attributes for selectors (`page.getByTestId()`); use `support/maildev.ts` (
   MailDev REST API) for email assertions and `otplib` for TOTP code generation; suite runs `workers: 1` against a shared
   database, truncated/reseeded per test; desktop (Chromium/Firefox/WebKit) and mobile (Pixel 7/iPhone 14) device
@@ -146,10 +148,8 @@ scripts) before finishing.
 
 1. **Build order**: always build `common` before `backend` or `frontend`
 2. **ULID keys**: all PKs are ULID strings — never integers
-3. **Prisma migrations**: use `prisma migrate dev`; never edit a migration that has already been applied. Hand-written
-   backfill SQL added with `--create-only` before the first apply is fine — and is the only option when a `NOT NULL`
-   column needs data, since `prisma/data-migrations/runner.ts` runs after _all_ schema migrations of a deploy (skill:
-   `prisma-migration`). The PostgreSQL `init` migration is the baseline; the MySQL history before it is gone, and old
+3. **Prisma migrations**: plan them with `prisma migration plan`; never edit one that has already been applied. A migration
+   changes the schema and its rows in one transaction (skill: `prisma-migration`). The PostgreSQL `init` migration is the baseline; the MySQL history before it is gone, and old
    installs move over with `db:import-mysql`
 4. **i18n**: add translation keys to all 5 locale files
 5. **Type imports**: use `import type` for type-only imports (ESLint enforced)

@@ -9,7 +9,7 @@ services:
     ports:
       - '127.0.0.1:5434:5432'
     volumes:
-      - db:/var/lib/postgresql
+      - postgres:/var/lib/postgresql
     healthcheck:
       test:
         ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'user', '-d', 'database']
@@ -57,7 +57,7 @@ services:
       APP_NAME: 'Test App'
     volumes:
       - ../:/work
-      # Host node_modules and the generated Prisma client hold host-native
+      # Host node_modules and the generated Prisma contract hold host-native
       # binaries, so they are shadowed with Linux-side volumes. The volumes
       # double as a cache: only the first run pays for the install and build.
       - node-modules:/work/node_modules
@@ -69,7 +69,7 @@ services:
       - npm-cache:/root/.npm
 
 volumes:
-  db:
+  postgres:
     driver: local
   node-modules:
   nm-common:

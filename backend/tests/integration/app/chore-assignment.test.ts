@@ -8,11 +8,12 @@ import {
   RoomFactory,
   BedFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { generateAccessToken } from './utils/token.js';
-import { Event } from '#generated/prisma/client.js';
+import { Event } from '#core/database/models';
 import { ulid } from 'ulidx';
 
 describe('/api/v1/events/:eventId/chore-assignments', () => {
@@ -20,8 +21,8 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
     const event = await EventFactory.create();
     const user = await UserFactory.create();
     const manager = await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
     const accessToken = await generateAccessToken(user);
@@ -34,15 +35,13 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
     data?: Partial<Parameters<typeof ChoreFactory.create>[0]>,
   ) => {
     return ChoreFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       ...data,
     });
   };
 
   const createSlot = async (choreId: string, name = 'Lunch') => {
-    return prisma.choreSlot.create({
-      data: { choreId, name: { default: name } },
-    });
+    return models().ChoreSlot.create({ choreId, name: { default: name } });
   };
 
   const createRegistration = async (
@@ -50,7 +49,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
     data?: Partial<Parameters<typeof RegistrationFactory.create>[0]>,
   ) => {
     return RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       ...data,
     });
   };
@@ -61,8 +60,8 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
     data?: Partial<Parameters<typeof ChoreAssignmentFactory.create>[0]>,
   ) => {
     return ChoreAssignmentFactory.create({
-      event: { connect: { id: event.id } },
-      chore: { connect: { id: choreId } },
+      eventId: event.id,
+      choreId,
       rotationUnit: 'PERSON',
       ...data,
     });
@@ -84,8 +83,9 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         const registration = await createRegistration(event);
         await createAssignment(event, chore.id, {
           date: '2026-09-01',
-          choreSlot: { connect: { id: slot.id } },
-          members: { create: [{ registrationId: registration.id }] },
+          slotId: slot.id,
+          members: (members) =>
+            members.create([{ registrationId: registration.id }]),
         });
 
         const response = await request()
@@ -209,16 +209,16 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
 
       await createAssignment(event, chore.id, {
         date: '2026-08-01',
-        members: {
-          create: [
+        members: (members) =>
+          members.create([
             { registrationId: assignedTwice.id },
             { registrationId: assignedOnce.id },
-          ],
-        },
+          ]),
       });
       await createAssignment(event, chore.id, {
         date: '2026-08-10',
-        members: { create: [{ registrationId: assignedTwice.id }] },
+        members: (members) =>
+          members.create([{ registrationId: assignedTwice.id }]),
       });
 
       const { body } = await request()
@@ -269,28 +269,29 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const chore = await createChore(event);
 
       const usedRoom = await RoomFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       const unusedRoom = await RoomFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       const registration = await createRegistration(event);
       await BedFactory.create({
-        room: { connect: { id: usedRoom.id } },
-        registration: { connect: { id: registration.id } },
+        roomId: usedRoom.id,
+        registrationId: registration.id,
       });
       // Occupied but never assigned this chore — must still be a candidate,
       // as opposed to a genuinely empty room (see the "excludes empty rooms"
       // test below).
       await BedFactory.create({
-        room: { connect: { id: unusedRoom.id } },
-        registration: { connect: { id: (await createRegistration(event)).id } },
+        roomId: unusedRoom.id,
+        registrationId: (await createRegistration(event)).id,
       });
 
       await createAssignment(event, chore.id, {
         rotationUnit: 'ROOM',
         date: '2026-08-01',
-        members: { create: [{ registrationId: registration.id }] },
+        members: (members) =>
+          members.create([{ registrationId: registration.id }]),
       });
 
       const { body } = await request()
@@ -314,14 +315,14 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const chore = await createChore(event);
 
       const occupiedRoom = await RoomFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       const emptyRoom = await RoomFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       await BedFactory.create({
-        room: { connect: { id: occupiedRoom.id } },
-        registration: { connect: { id: (await createRegistration(event)).id } },
+        roomId: occupiedRoom.id,
+        registrationId: (await createRegistration(event)).id,
       });
 
       const { body } = await request()
@@ -340,29 +341,28 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const chore = await createChore(event);
 
       const room = await RoomFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       const roommateA = await createRegistration(event);
       const roommateB = await createRegistration(event);
       await BedFactory.create({
-        room: { connect: { id: room.id } },
-        registration: { connect: { id: roommateA.id } },
+        roomId: room.id,
+        registrationId: roommateA.id,
       });
       await BedFactory.create({
-        room: { connect: { id: room.id } },
-        registration: { connect: { id: roommateB.id } },
+        roomId: room.id,
+        registrationId: roommateB.id,
       });
 
       // A single occurrence with both roommates as members.
       await createAssignment(event, chore.id, {
         rotationUnit: 'ROOM',
         date: '2026-08-01',
-        members: {
-          create: [
+        members: (members) =>
+          members.create([
             { registrationId: roommateA.id },
             { registrationId: roommateB.id },
-          ],
-        },
+          ]),
       });
 
       const { body } = await request()
@@ -386,15 +386,15 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       await createAssignment(event, chore.id, {
         rotationUnit: 'ROOM',
         date: '2026-08-01',
-        members: { create: [{ registrationId: roomless.id }] },
+        members: (members) => members.create([{ registrationId: roomless.id }]),
       });
 
       const room = await RoomFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       await BedFactory.create({
-        room: { connect: { id: room.id } },
-        registration: { connect: { id: (await createRegistration(event)).id } },
+        roomId: room.id,
+        registrationId: (await createRegistration(event)).id,
       });
 
       const { body } = await request()
@@ -414,27 +414,22 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const chore = await createChore(event, { eligibility: 'PARTICIPANTS' });
 
       const participantRoom = await RoomFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       await BedFactory.create({
-        room: { connect: { id: participantRoom.id } },
-        registration: {
-          connect: {
-            id: (await createRegistration(event, { role: 'participant' })).id,
-          },
-        },
+        roomId: participantRoom.id,
+        registrationId: (
+          await createRegistration(event, { role: 'participant' })
+        ).id,
       });
 
       const staffRoom = await RoomFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       await BedFactory.create({
-        room: { connect: { id: staffRoom.id } },
-        registration: {
-          connect: {
-            id: (await createRegistration(event, { role: 'counselor' })).id,
-          },
-        },
+        roomId: staffRoom.id,
+        registrationId: (await createRegistration(event, { role: 'counselor' }))
+          .id,
       });
 
       const { body } = await request()
@@ -456,11 +451,13 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
 
       await createAssignment(event, chore.id, {
         date: '2026-01-01',
-        members: { create: [{ registrationId: assignedLongAgo.id }] },
+        members: (members) =>
+          members.create([{ registrationId: assignedLongAgo.id }]),
       });
       await createAssignment(event, chore.id, {
         date: '2026-08-01',
-        members: { create: [{ registrationId: assignedRecently.id }] },
+        members: (members) =>
+          members.create([{ registrationId: assignedRecently.id }]),
       });
 
       const { body } = await request()
@@ -497,15 +494,18 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
 
       await createAssignment(event, otherChore.id, {
         date: '2026-08-01',
-        members: { create: [{ registrationId: gbNeverAssigned.id }] },
+        members: (members) =>
+          members.create([{ registrationId: gbNeverAssigned.id }]),
       });
       await createAssignment(event, chore.id, {
         date: '2026-08-01',
-        members: { create: [{ registrationId: gbAssignedOnce.id }] },
+        members: (members) =>
+          members.create([{ registrationId: gbAssignedOnce.id }]),
       });
       await createAssignment(event, chore.id, {
         date: '2026-08-05',
-        members: { create: [{ registrationId: frAssignedLater.id }] },
+        members: (members) =>
+          members.create([{ registrationId: frAssignedLater.id }]),
       });
 
       const { body } = await request()
@@ -551,7 +551,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(expectedStatus);
 
-        const count = await prisma.choreAssignment.count();
+        const count = await countRows(models().ChoreAssignment);
         expect(count).toBe(expectedStatus === 201 ? 1 : 0);
       },
     );
@@ -606,8 +606,10 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         eligibility: 'PARTICIPANTS',
         supervisorCount: 1,
       });
-      const slot = await prisma.choreSlot.create({
-        data: { choreId: chore.id, name: { default: 'Dinner' }, headcount: 2 },
+      const slot = await models().ChoreSlot.create({
+        choreId: chore.id,
+        name: { default: 'Dinner' },
+        headcount: 2,
       });
       const busy = await createRegistration(event, { role: 'participant' });
       const fresh = await createRegistration(event, { role: 'participant' });
@@ -618,7 +620,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       // Already did a duty — the other two are fairer picks.
       await createAssignment(event, chore.id, {
         date: '2026-08-01',
-        members: { create: [{ registrationId: busy.id }] },
+        members: (members) => members.create([{ registrationId: busy.id }]),
       });
 
       const { body } = await request()
@@ -663,7 +665,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(404);
 
-      expect(await prisma.choreAssignment.count()).toBe(0);
+      expect(await countRows(models().ChoreAssignment)).toBe(0);
     });
 
     it('should respond with `400` when a registrationId belongs to another event', async () => {
@@ -683,7 +685,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(400);
 
-      expect(await prisma.choreAssignment.count()).toBe(0);
+      expect(await countRows(models().ChoreAssignment)).toBe(0);
     });
 
     it('should respond with `400` when choreId is missing', async () => {
@@ -811,7 +813,8 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const oldMember = await createRegistration(event);
       const newMember = await createRegistration(event);
       const assignment = await createAssignment(event, chore.id, {
-        members: { create: [{ registrationId: oldMember.id }] },
+        members: (members) =>
+          members.create([{ registrationId: oldMember.id }]),
       });
 
       const { body } = await request()
@@ -830,7 +833,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const chore = await createChore(event);
       const member = await createRegistration(event);
       const assignment = await createAssignment(event, chore.id, {
-        members: { create: [{ registrationId: member.id }] },
+        members: (members) => members.create([{ registrationId: member.id }]),
       });
 
       const { body } = await request()
@@ -851,12 +854,11 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
     it('should keep its own counts over the slot, and clear them with null', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const chore = await createChore(event);
-      const slot = await prisma.choreSlot.update({
-        where: { id: (await createSlot(chore.id)).id },
-        data: { headcount: 4, supervisorCount: 1 },
-      });
+      const slot = await models()
+        .ChoreSlot.where({ id: (await createSlot(chore.id)).id })
+        .updateFirst({ headcount: 4, supervisorCount: 1 });
       const assignment = await createAssignment(event, chore.id, {
-        choreSlot: { connect: { id: slot.id } },
+        slotId: slot!.id,
       });
       const url = `/api/v1/events/${event.id}/chore-assignments/${assignment.id}`;
 
@@ -883,7 +885,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const chore = await createChore(event);
       const member = await createRegistration(event);
       const assignment = await createAssignment(event, chore.id, {
-        members: { create: [{ registrationId: member.id }] },
+        members: (members) => members.create([{ registrationId: member.id }]),
       });
 
       const { body } = await request()
@@ -929,7 +931,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(expectedStatus);
 
-        const count = await prisma.choreAssignment.count();
+        const count = await countRows(models().ChoreAssignment);
         expect(count).toBe(expectedStatus === 204 ? 0 : 1);
       },
     );
@@ -939,7 +941,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const chore = await createChore(event);
       const member = await createRegistration(event);
       const assignment = await createAssignment(event, chore.id, {
-        members: { create: [{ registrationId: member.id }] },
+        members: (members) => members.create([{ registrationId: member.id }]),
       });
 
       await request()
@@ -947,7 +949,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      expect(await prisma.choreAssignmentMember.count()).toBe(0);
+      expect(await countRows(models().ChoreAssignmentMember)).toBe(0);
     });
 
     it('should respond with `404` when the assignment does not exist', async () => {
@@ -968,7 +970,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const other = await createRegistration(event);
       const assignment = await createAssignment(event, chore.id, {
         date: '2026-09-01',
-        members: { create: [{ registrationId: existing.id }] },
+        members: (members) => members.create([{ registrationId: existing.id }]),
       });
 
       const { body } = await request()
@@ -1027,12 +1029,12 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       for (const date of ['2020-07-01', '2020-07-02']) {
         await createAssignment(event, chore.id, {
           date,
-          members: { create: [{ registrationId: busy.id }] },
+          members: (members) => members.create([{ registrationId: busy.id }]),
         });
       }
       const upcoming = await createAssignment(event, chore.id, {
         date: '2099-07-10',
-        members: { create: [{ registrationId: busy.id }] },
+        members: (members) => members.create([{ registrationId: busy.id }]),
       });
       const url = `/api/v1/events/${event.id}/chore-assignments/rebalance`;
 
@@ -1054,9 +1056,9 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         .send({ changes: preview.data })
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
-      const members = await prisma.choreAssignmentMember.findMany({
-        where: { choreAssignmentId: upcoming.id },
-      });
+      const members = await models()
+        .ChoreAssignmentMember.where({ choreAssignmentId: upcoming.id })
+        .all();
       expect(members.map((m) => m.registrationId)).toEqual([idle.id]);
 
       // The same preview again no longer matches the duties.
@@ -1108,9 +1110,9 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       });
 
       expect(body.data).toMatchObject({ created: 6, filled: 0, skipped: 0 });
-      const assignments = await prisma.choreAssignment.findMany({
-        include: { members: true },
-      });
+      const assignments = await models()
+        .ChoreAssignment.include('members')
+        .all();
       expect(assignments).toHaveLength(6);
       expect(new Set(assignments.map((a) => a.batchId))).toEqual(
         new Set([body.data.batchId]),
@@ -1159,7 +1161,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         await Promise.all([1, 2, 3].map(() => createRegistration(event)));
         await createAssignment(event, chore.id, {
           date: '2026-09-01',
-          members: { create: [{ registrationId: kept.id }] },
+          members: (members) => members.create([{ registrationId: kept.id }]),
         });
 
         const { body } = await planSeries(event.id, accessToken, {
@@ -1171,10 +1173,10 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         });
 
         expect(body.data).toMatchObject({ created, filled, replaced, skipped });
-        const first = await prisma.choreAssignment.findFirstOrThrow({
-          where: { date: new Date('2026-09-01') },
-          include: { members: true },
-        });
+        const first = await models()
+          .ChoreAssignment.where({ date: '2026-09-01' })
+          .include('members')
+          .firstOrThrow();
         expect(first.members).toHaveLength(members);
       },
     );
@@ -1193,9 +1195,9 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       });
 
       expect(body.data).toMatchObject({ created: 3 });
-      const assignments = await prisma.choreAssignment.findMany({
-        include: { members: true },
-      });
+      const assignments = await models()
+        .ChoreAssignment.include('members')
+        .all();
       expect(assignments).toHaveLength(3);
       expect(assignments.every((a) => a.members.length === 0)).toBe(true);
     });
@@ -1220,9 +1222,9 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       expect(body.data).toMatchObject({ created: 0, filled: 2 });
       expect(body.data.batchId).toBeNull();
       // The deleted 2026-09-02 stays deleted.
-      const assignments = await prisma.choreAssignment.findMany({
-        include: { members: true },
-      });
+      const assignments = await models()
+        .ChoreAssignment.include('members')
+        .all();
       expect(assignments).toHaveLength(2);
       expect(assignments.every((a) => a.members.length === 1)).toBe(true);
       expect(assignments.every((a) => a.rotationUnit === 'PERSON')).toBe(true);
@@ -1235,7 +1237,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const duty = await createAssignment(event, chore.id, {
         date: '2026-09-01',
         note: 'Bring gloves',
-        members: { create: [{ registrationId: person.id }] },
+        members: (members) => members.create([{ registrationId: person.id }]),
       });
 
       const { body } = await planSeries(event.id, accessToken, {
@@ -1249,7 +1251,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       });
 
       expect(body.data).toMatchObject({ created: 0, replaced: 1 });
-      const assignments = await prisma.choreAssignment.findMany();
+      const assignments = await models().ChoreAssignment.all();
       expect(assignments).toHaveLength(1);
       expect(assignments[0]).toMatchObject({
         id: duty.id,
@@ -1278,7 +1280,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       expect(body.data).toMatchObject({ created: 0, skipped: 1 });
       expect(body.data.batchId).toBeNull();
       await expect(
-        prisma.choreAssignment.findUnique({ where: { id: done.id } }),
+        models().ChoreAssignment.where({ id: done.id }).first(),
       ).resolves.not.toBeNull();
     });
 
@@ -1347,7 +1349,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         .expect(200);
 
       expect(body.data.count).toBe(2);
-      expect(await prisma.choreAssignment.count()).toBe(1);
+      expect(await countRows(models().ChoreAssignment)).toBe(1);
     });
 
     it('deletes by chore and date range', async () => {
@@ -1364,7 +1366,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      expect(await prisma.choreAssignment.count()).toBe(2);
+      expect(await countRows(models().ChoreAssignment)).toBe(2);
     });
 
     it('deletes only the listed chores', async () => {
@@ -1388,7 +1390,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const remaining = await prisma.choreAssignment.findMany();
+      const remaining = await models().ChoreAssignment.all();
       expect(remaining.map((assignment) => assignment.choreId)).toEqual([
         hidden.id,
       ]);
@@ -1406,7 +1408,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      expect(await prisma.choreAssignment.count()).toBe(1);
+      expect(await countRows(models().ChoreAssignment)).toBe(1);
     });
 
     it('should respond with `400` without a filter', async () => {
@@ -1419,7 +1421,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(400);
 
-      expect(await prisma.choreAssignment.count()).toBe(1);
+      expect(await countRows(models().ChoreAssignment)).toBe(1);
     });
 
     it('should respond with `403` when user is VIEWER', async () => {
@@ -1437,9 +1439,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
   describe('DELETE /api/v1/events/:eventId/chore-assignments/members/:registrationId', () => {
     const membersOf = async (choreAssignmentId: string) =>
       (
-        await prisma.choreAssignmentMember.findMany({
-          where: { choreAssignmentId },
-        })
+        await models().ChoreAssignmentMember.where({ choreAssignmentId }).all()
       ).map((member) => member.registrationId);
 
     it('removes the person from planned duties in the range and refills', async () => {
@@ -1449,16 +1449,16 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const replacement = await createRegistration(event);
       const before = await createAssignment(event, chore.id, {
         date: '2026-08-31',
-        members: { create: [{ registrationId: sick.id }] },
+        members: (members) => members.create([{ registrationId: sick.id }]),
       });
       const inRange = await createAssignment(event, chore.id, {
         date: '2026-09-01',
-        members: { create: [{ registrationId: sick.id }] },
+        members: (members) => members.create([{ registrationId: sick.id }]),
       });
       const done = await createAssignment(event, chore.id, {
         date: '2026-09-02',
         status: 'DONE',
-        members: { create: [{ registrationId: sick.id }] },
+        members: (members) => members.create([{ registrationId: sick.id }]),
       });
 
       const { body } = await request()
@@ -1482,7 +1482,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       await createRegistration(event);
       const assignment = await createAssignment(event, chore.id, {
         date: '2026-09-01',
-        members: { create: [{ registrationId: sick.id }] },
+        members: (members) => members.create([{ registrationId: sick.id }]),
       });
 
       const { body } = await request()
@@ -1521,13 +1521,12 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
       const idle = await createRegistration(event, { role: 'participant' });
       const counselor = await createRegistration(event, { role: 'counselor' });
       await createAssignment(event, chore.id, {
-        members: {
-          create: [
+        members: (members) =>
+          members.create([
             { registrationId: participant.id },
             { registrationId: counselor.id, role: 'SUPERVISOR' },
             { registrationId: idle.id, missed: true },
-          ],
-        },
+          ]),
       });
 
       const { body } = await request()
@@ -1577,7 +1576,7 @@ describe('/api/v1/events/:eventId/chore-assignments', () => {
         .expect(200);
 
       expect(body.data).toHaveLength(2);
-      expect(await prisma.choreAssignment.count()).toBe(0);
+      expect(await countRows(models().ChoreAssignment)).toBe(0);
     });
   });
 });

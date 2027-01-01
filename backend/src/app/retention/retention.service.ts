@@ -1,6 +1,7 @@
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
-import { BaseService } from '#core/base/BaseService';
+import { models, ormTransaction } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
 import { AuditService } from '#app/audit/audit.service';
 import { RegistrationService } from '#app/registration/registration.service';
@@ -9,11 +10,7 @@ import { InternalFieldDefinitions } from '#app/internalField/internal-field.defi
 import { eventRegistrationStatus } from '#app/event/event.util';
 import { PrivacyNoticeService } from '#app/privacyNotice/privacy-notice.service';
 import type { EventWithFreePlaces } from '#app/event/event.types';
-import type {
-  Event,
-  EventRetentionState,
-  Prisma,
-} from '#generated/prisma/client.js';
+import type { Event, EventRetentionState } from '#core/database/models';
 import { getRequestContext } from '#core/context/requestContext';
 import { batchesById } from '#core/database/batches';
 import {
@@ -97,7 +94,7 @@ export function purgedAt(
  * postponement.
  */
 @injectable()
-export class RetentionService extends BaseService {
+export class RetentionService {
   constructor(
     @inject(AuditService) private readonly audit: AuditService,
     @inject(PrivacyNoticeService)
@@ -107,9 +104,7 @@ export class RetentionService extends BaseService {
     @inject(EventService) private readonly eventService: EventService,
     @inject(InternalFieldDefinitions)
     private readonly internalFields: InternalFieldDefinitions,
-  ) {
-    super();
-  }
+  ) {}
 
   /** The event's open deadlines, sensitive first as it falls due first. */
   async deadlines(
@@ -118,10 +113,10 @@ export class RetentionService extends BaseService {
   ): Promise<Deadline[]> {
     const [promised, states] = await Promise.all([
       this.promised(event),
-      this.prisma.eventRetentionState.findMany({
-        where: { eventId: event.id },
-        include: { postponedBy: { select: { name: true } } },
-      }),
+      models()
+        .EventRetentionState.where({ eventId: event.id })
+        .include('postponedBy', (user) => user.select('name'))
+        .all(),
     ]);
     const stateOf = (kind: EventRetentionDeadlineKind) =>
       states.find((state) => state.kind === kind) ?? null;
@@ -209,17 +204,17 @@ export class RetentionService extends BaseService {
       );
     }
 
-    await this.transaction(async (tx) => {
+    await ormTransaction(async () => {
       const postponement = {
         postponedUntil: data.until,
         postponeReason: data.reason,
         postponedAt: new Date(),
         postponedById: getRequestContext()?.userId ?? null,
       };
-      const state = await tx.eventRetentionState.upsert({
-        where: { eventId_kind: { eventId: event.id, kind } },
+      const state = await models().EventRetentionState.upsert({
         create: { eventId: event.id, kind, ...postponement },
         update: postponement,
+        conflictOn: ['eventId', 'kind'],
       });
 
       // The reason may name a person or a case, so only the date is logged.
@@ -256,10 +251,9 @@ export class RetentionService extends BaseService {
     // A rerun also clears answers to a question tagged since; the first
     // completion stays the date of the deletion.
     if (!event.sensitiveDataClearedAt) {
-      await this.prisma.event.update({
-        where: { id: event.id },
-        data: { sensitiveDataClearedAt: new Date() },
-      });
+      await models()
+        .Event.where({ id: event.id })
+        .updateAndCount({ sensitiveDataClearedAt: new Date() });
     }
     if (!event.sensitiveDataClearedAt || cleared > 0) {
       await this.audit.record({
@@ -282,7 +276,7 @@ export class RetentionService extends BaseService {
   async purgeRegistrationData(
     event: PurgeState & Pick<Event, 'id'>,
   ): Promise<number> {
-    return this.transaction(
+    return ormTransaction(
       async () => {
         // Sensitive data is a subset: deleting all of it deletes that too.
         const before = await this.markPurged(
@@ -307,7 +301,7 @@ export class RetentionService extends BaseService {
         return deleted;
       },
       // One statement, but it detaches every file, bed and audit entry of a
-      // large event: Prisma's default of 5 s is too short for that.
+      // large event: the default of 5 s is too short for that.
       { timeout: PURGE_TIMEOUT_MS },
     );
   }
@@ -324,7 +318,7 @@ export class RetentionService extends BaseService {
     eventId: string,
     kinds: readonly EventRetentionDeadlineKind[],
   ): Promise<PurgeState> {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       const event = await this.eventService.lockForUpdate(eventId);
       if (eventEndInstant(event) > new Date()) {
         throw new ApiError(
@@ -340,9 +334,9 @@ export class RetentionService extends BaseService {
       }
 
       const now = new Date();
-      await tx.event.update({
-        where: { id: eventId },
-        data: {
+      await models()
+        .Event.where({ id: eventId })
+        .updateAndCount({
           ...(kinds.includes('sensitive')
             ? { sensitiveDataPurgedAt: event.sensitiveDataPurgedAt ?? now }
             : {}),
@@ -351,13 +345,12 @@ export class RetentionService extends BaseService {
                 registrationDataPurgedAt: event.registrationDataPurgedAt ?? now,
               }
             : {}),
-        },
-      });
+        });
       // A reason may name a person or a case; once the data is gone, so is it.
-      await tx.eventRetentionState.updateMany({
-        where: { eventId, kind: { in: [...kinds] } },
-        data: { postponeReason: null },
-      });
+      await models()
+        .EventRetentionState.where({ eventId })
+        .where((state) => state.kind.in([...kinds]))
+        .updateAndCount({ postponeReason: null });
 
       return event;
     });
@@ -385,22 +378,22 @@ export class RetentionService extends BaseService {
    * notice, not all deleted. Read in batches by id, as each brings its form.
    */
   async *eventsWithRegistrations(
-    where: Prisma.EventWhereInput = {},
+    filter: { organizationId?: string } = {},
   ): AsyncGenerator<RetentionEventWithName> {
     const batches = batchesById(
-      (page) =>
-        this.prisma.event.findMany({
-          ...page,
-          where: {
-            ...where,
-            registrationDataPurgedAt: null,
-            registrations: {
-              some: { organizationPrivacyNoticeVersionId: { not: null } },
-            },
-            ...page.where,
-          },
-          select: RETENTION_EVENT_SELECT,
-        }),
+      ({ after, limit }) =>
+        retentionEvents()
+          .where({ registrationDataPurgedAt: null })
+          .with(optionalFilters(filter))
+          .where((event) =>
+            event.registrations.some((registration) =>
+              registration.organizationPrivacyNoticeVersionId.isNotNull(),
+            ),
+          )
+          .with((events) => after && events.where((row) => row.id.gt(after)))
+          .orderBy((event) => event.id.asc())
+          .limit(limit)
+          .all(),
       BATCH_SIZE,
     );
 
@@ -412,20 +405,18 @@ export class RetentionService extends BaseService {
   /** The earliest date each kind was promised to be deleted by. */
   private async promised(event: RetentionEvent): Promise<DeadlineDates> {
     // Each pair of notice versions the registrants were shown, once.
-    const stamps = await this.prisma.registration.findMany({
-      where: {
-        eventId: event.id,
-        organizationPrivacyNoticeVersionId: { not: null },
-      },
-      distinct: [
+    const stamps = await models()
+      .Registration.select(
         'organizationPrivacyNoticeVersionId',
         'eventPrivacyNoticeVersionId',
-      ],
-      select: {
-        organizationPrivacyNoticeVersionId: true,
-        eventPrivacyNoticeVersionId: true,
-      },
-    });
+      )
+      .where({ eventId: event.id })
+      .where((row) => row.organizationPrivacyNoticeVersionId.isNotNull())
+      .distinct(
+        'organizationPrivacyNoticeVersionId',
+        'eventPrivacyNoticeVersionId',
+      )
+      .all();
 
     const contentOf = await this.stampedContent(
       stamps.flatMap((stamp) => [
@@ -460,10 +451,11 @@ export class RetentionService extends BaseService {
 
   /** Resolves every stamped version in one query, as a lookup by id. */
   private async stampedContent(ids: (string | null)[]) {
-    const versions = await this.prisma.privacyNoticeVersion.findMany({
-      where: { id: { in: [...new Set(ids.filter((id) => id !== null))] } },
-      select: { id: true, content: true },
-    });
+    const wanted = [...new Set(ids.filter((id) => id !== null))];
+    const versions = await models()
+      .PrivacyNoticeVersion.select('id', 'content')
+      .where((version) => version.id.in(wanted))
+      .all();
     const byId = new Map<string, PrivacyNoticeContent>(
       versions.map(({ id, content }) => [id, content]),
     );
@@ -472,20 +464,19 @@ export class RetentionService extends BaseService {
   }
 }
 
-const RETENTION_EVENT_SELECT = {
-  id: true,
-  name: true,
-  endAt: true,
-  timezone: true,
-  form: true,
-  sensitiveDataPurgedAt: true,
-  sensitiveDataClearedAt: true,
-  registrationDataPurgedAt: true,
-} as const satisfies Prisma.EventSelect;
+const retentionEvents = () =>
+  models().Event.select(
+    'id',
+    'name',
+    'endAt',
+    'timezone',
+    'form',
+    'sensitiveDataPurgedAt',
+    'sensitiveDataClearedAt',
+    'registrationDataPurgedAt',
+  );
 
-export type RetentionEventWithName = Prisma.EventGetPayload<{
-  select: typeof RETENTION_EVENT_SELECT;
-}>;
+export type RetentionEventWithName = RetentionEvent & Pick<Event, 'name'>;
 
 /** The day the event ends, in its time zone: what every period counts from. */
 function eventEndDate(event: Pick<Event, 'endAt'>): string {

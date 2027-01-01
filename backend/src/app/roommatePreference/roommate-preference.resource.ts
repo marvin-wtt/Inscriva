@@ -1,4 +1,4 @@
-import type { RoommatePreference } from '#generated/prisma/client.js';
+import type { RoommatePreference } from '#core/database/models';
 import type { RoommatePreference as RoommatePreferenceData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 

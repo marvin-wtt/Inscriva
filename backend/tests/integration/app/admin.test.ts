@@ -5,9 +5,9 @@ import {
   EventFactory,
   RegistrationFactory,
   FileFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { generateAccessToken } from './utils/token.js';
 import { resolve } from '#core/ioc/container';
 import { FeaturePauseService } from '#app/featurePause/feature-pause.service';
@@ -104,9 +104,10 @@ describe('/api/v1/admin/overview', () => {
 
     it('should count paused features', async () => {
       const { accessToken } = await createAdminWithToken();
-      await prisma.featurePause.createMany({
-        data: [{ feature: 'signup' }, { feature: 'uploads' }],
-      });
+      await models().FeaturePause.createAndCount([
+        { feature: 'signup' },
+        { feature: 'uploads' },
+      ]);
       resolve(FeaturePauseService).invalidate();
 
       const { body } = await request()
@@ -183,10 +184,10 @@ describe('/api/v1/admin/overview', () => {
       const event = await EventFactory.create();
 
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
 
       const { body } = await request()
@@ -210,12 +211,10 @@ describe('/api/v1/admin/overview', () => {
 
     it('should report how many legal documents are configured', async () => {
       const { accessToken } = await createAdminWithToken();
-      await prisma.legalDocumentVersion.create({
-        data: {
-          type: 'IMPRINT',
-          version: 1,
-          content: { default: 'Imprint content' },
-        },
+      await models().LegalDocumentVersion.create({
+        type: 'IMPRINT',
+        version: 1,
+        content: { default: 'Imprint content' },
       });
 
       const { body } = await request()

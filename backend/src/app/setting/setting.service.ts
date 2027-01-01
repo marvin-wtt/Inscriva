@@ -1,19 +1,15 @@
 import type { SettingKey } from '@inscriva/common/settings';
-import { BaseService } from '#core/base/BaseService';
+import { models } from '#core/database/orm.client';
 import { injectable } from 'inversify';
 
 @injectable()
-export class SettingService extends BaseService {
+export class SettingService {
   async getSetting(eventId: string, key: SettingKey) {
-    return this.prisma.eventSetting.findUnique({
-      where: { eventId_key: { eventId, key } },
-    });
+    return models().EventSetting.where({ eventId, key }).first();
   }
 
   async querySettings(eventId: string) {
-    return this.prisma.eventSetting.findMany({
-      where: { eventId },
-    });
+    return models().EventSetting.where({ eventId }).all();
   }
 
   async upsertSetting(
@@ -21,10 +17,10 @@ export class SettingService extends BaseService {
     key: SettingKey,
     data: Record<string, unknown>,
   ) {
-    return this.prisma.eventSetting.upsert({
-      where: { eventId_key: { eventId, key } },
+    return models().EventSetting.upsert({
       create: { eventId, key, data },
       update: { data },
+      conflictOn: ['eventId', 'key'],
     });
   }
 }

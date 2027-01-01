@@ -1,10 +1,13 @@
+import { models } from '#core/database/orm.client';
 import { describe, expect, it } from 'vitest';
-import prisma from '../utils/prisma.js';
+import { countRows } from '../../../database/count-rows';
+import type { CreateInput } from '../../../database/factories/overrides';
 import { generateAccessToken } from './utils/token.js';
 import {
   EventFactory,
   UserFactory,
   EventManagerFactory,
+  InvitationFactory,
   RegistrationFactory,
   TableTemplateFactory,
   FileFactory,
@@ -13,8 +16,8 @@ import {
   OrganizationFactory,
   EventSettingFactory,
   PrivacyNoticeFactory,
-} from '../../../prisma/factories/index.js';
-import { Event, Prisma } from '#generated/prisma/client.js';
+} from '../../../database/factories/index.js';
+import { Event } from '#core/database/models';
 import { eventRegistrationStatus } from '#app/event/event.util';
 import { localesForCountries } from '@inscriva/common/locales';
 import moment from 'moment';
@@ -45,32 +48,37 @@ import {
   eventWithMaxParticipantsRolesInternational,
 } from './fixtures/registration.fixtures.js';
 
-type PartialBy<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
-
 const sumParticipants = (value: number | Record<string, number>): number =>
   typeof value === 'number'
     ? value
     : Object.values(value).reduce((sum, v) => sum + (v ?? 0), 0);
 
-// The unchecked variant: these assertions describe a request body and the row
-// it produces, both of which carry a scalar `organizationId` rather than the
-// nested `organization` relation of `EventCreateInput`.
-// Texts as sent: a bare text is still accepted.
-type EventCreateData = PartialBy<
-  Omit<Prisma.EventUncheckedCreateInput, 'name' | 'location'>,
-  'id' | 'form' | 'themes' | 'organizationId'
-> & { name: unknown; location?: unknown };
+// An event as sent: with dates as text, and a bare text is still accepted.
+type EventCreateData = Omit<
+  Partial<Event>,
+  | 'name'
+  | 'location'
+  | 'startAt'
+  | 'endAt'
+  | 'registrationOpensAt'
+  | 'registrationClosesAt'
+  | 'maxParticipants'
+> & {
+  name: unknown;
+  location?: unknown;
+  startAt: string;
+  endAt: string;
+  registrationOpensAt?: string | null;
+  registrationClosesAt?: string | null;
+  maxParticipants: number | Record<string, number>;
+};
 
 // The API still takes a bare text, and stores it as untranslated text.
 const stored = (value: unknown) =>
   typeof value === 'string' ? { default: value } : value;
 
 const assertEventModel = async (id: string, data: EventCreateData) => {
-  const event = (await prisma.event.findFirst({
-    where: {
-      id: id,
-    },
-  })) as Event;
+  const event = (await models().Event.where({ id: id }).first()) as Event;
   expect(event).not.toBeNull();
 
   expect(event).toEqual({
@@ -91,8 +99,8 @@ const assertEventModel = async (id: string, data: EventCreateData) => {
     maxParticipants: data.maxParticipants,
     minAge: data.minAge,
     maxAge: data.maxAge,
-    startAt: naiveDateTimeToUtcCarrier(data.startAt as string),
-    endAt: naiveDateTimeToUtcCarrier(data.endAt as string),
+    startAt: naiveDateTimeToUtcCarrier(data.startAt),
+    endAt: naiveDateTimeToUtcCarrier(data.endAt),
     timezone: data.timezone ?? 'Europe/Berlin',
     price: data.price,
     currency: data.currency ?? 'EUR',
@@ -148,10 +156,7 @@ const assertEventResponseBody = (
     registrationDataPurgedAt: null,
     registrationStatus: eventRegistrationStatus({
       ...data,
-      startAt:
-        typeof data.startAt === 'string'
-          ? naiveDateTimeToUtcCarrier(data.startAt)
-          : data.startAt,
+      startAt: naiveDateTimeToUtcCarrier(data.startAt),
       timezone: data.timezone ?? 'Europe/Berlin',
     } as unknown as Event),
     logo: null,
@@ -164,7 +169,7 @@ const assertEventResponseBody = (
 };
 
 const createEventWithManagerAndToken = async (
-  eventData: Partial<Prisma.EventCreateInput> = {},
+  eventData: Partial<CreateInput<'Event'>> = {},
   role = 'DIRECTOR',
 ) => {
   const user = await UserFactory.create();
@@ -174,8 +179,8 @@ const createEventWithManagerAndToken = async (
   await joinEventCreationOrganization(user.id);
   const event = await EventFactory.create(eventData);
   const manager = await EventManagerFactory.create({
-    event: { connect: { id: event.id } },
-    user: { connect: { id: user.id } },
+    eventId: event.id,
+    userId: user.id,
     role,
   });
   const accessToken = await generateAccessToken(user);
@@ -193,21 +198,24 @@ const createEventWithManagerAndToken = async (
  * fixtures point at ({@link EVENT_CREATE_ORGANIZATION_ID}) — creating a event now
  * requires membership of the organization named in the request body.
  *
- * Upserts so several users in one test can share it. Events built by
+ * Reuses it, so several users in one test can share it. Events built by
  * `EventFactory` get their own organization, so this never grants incidental
  * access to them.
  */
 const joinEventCreationOrganization = async (userId: string) => {
-  await prisma.organization.upsert({
-    where: { id: EVENT_CREATE_ORGANIZATION_ID },
-    update: { members: { create: { userId, role: 'ADMIN' } } },
-    create: {
-      ...OrganizationFactory.build({
-        id: EVENT_CREATE_ORGANIZATION_ID,
-        verificationStatus: 'VERIFIED',
-      }),
-      members: { create: { userId, role: 'ADMIN' } },
-    },
+  const organization = models().Organization.where({
+    id: EVENT_CREATE_ORGANIZATION_ID,
+  });
+  if (!(await organization.first())) {
+    await OrganizationFactory.create(
+      { id: EVENT_CREATE_ORGANIZATION_ID },
+      { privacyNotice: null },
+    );
+  }
+  await models().OrganizationMember.create({
+    organizationId: EVENT_CREATE_ORGANIZATION_ID,
+    userId,
+    role: 'ADMIN',
   });
 };
 
@@ -265,16 +273,16 @@ describe('/api/v1/events', () => {
 
       // Create registrations
       await RegistrationFactory.create({
-        event: { connect: { id: eventA.id } },
+        eventId: eventA.id,
         role: 'participant',
       });
       await RegistrationFactory.create({
-        event: { connect: { id: eventA.id } },
+        eventId: eventA.id,
         role: 'participant',
       });
 
       await RegistrationFactory.create({
-        event: { connect: { id: eventB.id } },
+        eventId: eventB.id,
         role: 'participant',
         group: 'fr',
       });
@@ -302,7 +310,7 @@ describe('/api/v1/events', () => {
         Promise.all(
           Array.from({ length: count }, () =>
             RegistrationFactory.create({
-              event: { connect: { id: eventId } },
+              eventId,
               role: 'participant',
               group: country,
               status,
@@ -428,22 +436,22 @@ describe('/api/v1/events', () => {
         const otherUser = await UserFactory.create();
 
         await EventManagerFactory.create({
-          event: { connect: { id: event1.id } },
-          user: { connect: { id: user.id } },
+          eventId: event1.id,
+          userId: user.id,
         });
         await EventManagerFactory.create({
-          event: { connect: { id: event2.id } },
-          user: { connect: { id: user.id } },
+          eventId: event2.id,
+          userId: user.id,
           expiresAt: new Date('2060-01-01'),
         });
         await EventManagerFactory.create({
-          event: { connect: { id: event3.id } },
-          user: { connect: { id: user.id } },
+          eventId: event3.id,
+          userId: user.id,
           expiresAt: new Date('2024-01-01'),
         });
         await EventManagerFactory.create({
-          event: { connect: { id: event4.id } },
-          user: { connect: { id: otherUser.id } },
+          eventId: event4.id,
+          userId: otherUser.id,
         });
 
         const accessToken = await generateAccessToken(user);
@@ -807,7 +815,7 @@ describe('/api/v1/events', () => {
       });
 
       it('should reject a sortBy column that is not offered', async () => {
-        // sortBy reaches the Prisma orderBy directly on a route anonymous
+        // sortBy reaches the orderBy directly on a route anonymous
         // users can call, so it has to be an allow-list.
         await request()
           .get('/api/v1/events/')
@@ -892,7 +900,7 @@ describe('/api/v1/events', () => {
       it('should respond with the slot URL when a logo was uploaded', async () => {
         const event = await EventFactory.create();
         await FileFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           field: 'logo',
           locale: 'de',
           type: 'image/png',
@@ -908,7 +916,7 @@ describe('/api/v1/events', () => {
       it('should ignore a logo that is not public', async () => {
         const event = await EventFactory.create();
         await FileFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           field: 'logo',
           accessLevel: 'private',
           type: 'image/png',
@@ -920,7 +928,7 @@ describe('/api/v1/events', () => {
       it('should ignore a logo whose upload has not finished', async () => {
         const event = await EventFactory.create();
         await FileFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           field: 'logo',
           uploadStatus: 'PENDING',
           type: 'image/png',
@@ -932,7 +940,7 @@ describe('/api/v1/events', () => {
       it('should ignore a file in another slot', async () => {
         const event = await EventFactory.create();
         await FileFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           field: 'toc',
         });
 
@@ -953,7 +961,7 @@ describe('/api/v1/events', () => {
       it('should respond with the slot URL when a banner was uploaded', async () => {
         const event = await EventFactory.create();
         await FileFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           field: 'banner',
           locale: 'de',
           type: 'image/png',
@@ -969,7 +977,7 @@ describe('/api/v1/events', () => {
       it('should ignore a banner that is not public', async () => {
         const event = await EventFactory.create();
         await FileFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           field: 'banner',
           accessLevel: 'private',
           type: 'image/png',
@@ -981,7 +989,7 @@ describe('/api/v1/events', () => {
       it('should ignore a banner whose upload has not finished', async () => {
         const event = await EventFactory.create();
         await FileFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           field: 'banner',
           uploadStatus: 'PENDING',
           type: 'image/png',
@@ -993,7 +1001,7 @@ describe('/api/v1/events', () => {
       it('should ignore a file in another slot', async () => {
         const event = await EventFactory.create();
         await FileFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           field: 'toc',
         });
 
@@ -1004,23 +1012,22 @@ describe('/api/v1/events', () => {
     describe('unverified organization', () => {
       // A private event stays reachable by link, but one owned by an unvetted
       // entity does not: its managers are the only audience.
-      const unverifiedEvent = {
-        ...eventListed,
-        organization: {
-          create: OrganizationFactory.build({
-            verificationStatus: 'PENDING' as const,
-          }),
-        },
+      const unverifiedEvent = async () => {
+        const organization = await OrganizationFactory.create({
+          verificationStatus: 'PENDING',
+        });
+
+        return { ...eventListed, organizationId: organization.id };
       };
 
       it('should respond with `401` status code when unauthenticated', async () => {
-        const event = await EventFactory.create(unverifiedEvent);
+        const event = await EventFactory.create(await unverifiedEvent());
 
         await request().get(`/api/v1/events/${event.id}`).send().expect(401);
       });
 
       it('should respond with `403` status code when user does not manage the event', async () => {
-        const event = await EventFactory.create(unverifiedEvent);
+        const event = await EventFactory.create(await unverifiedEvent());
         const accessToken = await createEventCreatorToken();
 
         await request()
@@ -1031,8 +1038,9 @@ describe('/api/v1/events', () => {
       });
 
       it('should respond with `200` status code when user manages the event', async () => {
-        const { event, accessToken } =
-          await createEventWithManagerAndToken(unverifiedEvent);
+        const { event, accessToken } = await createEventWithManagerAndToken(
+          await unverifiedEvent(),
+        );
 
         await request()
           .get(`/api/v1/events/${event.id}`)
@@ -1051,15 +1059,15 @@ describe('/api/v1/events', () => {
 
         // Create registrations
         await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           role: 'participant',
         });
         await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           role: 'participant',
         });
         await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           role: 'counselor',
         });
 
@@ -1085,17 +1093,17 @@ describe('/api/v1/events', () => {
 
         // Create registrations
         await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           role: 'participant',
           group: 'de',
         });
         await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           role: 'participant',
           group: 'fr',
         });
         await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           role: 'counselor',
           group: 'fr',
         });
@@ -1259,11 +1267,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const templates = await prisma.tableTemplate.findMany({
-          where: {
-            event: { id: body.data.id },
-          },
-        });
+        const templates = await models()
+          .TableTemplate.where({ eventId: body.data.id })
+          .all();
 
         expect(templates.length).not.toBe(0);
       });
@@ -1277,9 +1283,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const finance = await prisma.eventFinance.findUniqueOrThrow({
-          where: { eventId: body.data.id },
-        });
+        const finance = await models()
+          .EventFinance.where({ eventId: body.data.id })
+          .firstOrThrow();
 
         expect(finance).toMatchObject({
           payoutNumberPrefix: 'P',
@@ -1297,10 +1303,10 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const categories = await prisma.financeCategory.findMany({
-          where: { eventId: body.data.id },
-          orderBy: { position: 'asc' },
-        });
+        const categories = await models()
+          .FinanceCategory.where({ eventId: body.data.id })
+          .orderBy((row) => row.position.asc())
+          .all();
 
         expect(categories.filter((c) => c.kind === 'EXPENSE')).toHaveLength(6);
         expect(categories.filter((c) => c.kind === 'INCOME')).toHaveLength(4);
@@ -1320,11 +1326,9 @@ describe('/api/v1/events', () => {
             .auth(accessToken, { type: 'bearer' })
             .expect(201);
 
-          const templates = await prisma.messageTemplate.findMany({
-            where: {
-              event: { id: body.data.id },
-            },
-          });
+          const templates = await models()
+            .MessageTemplate.where({ eventId: body.data.id })
+            .all();
 
           expect(templates.length).not.toBe(0);
         });
@@ -1341,11 +1345,9 @@ describe('/api/v1/events', () => {
             .auth(accessToken, { type: 'bearer' })
             .expect(201);
 
-          const templates = await prisma.messageTemplate.findMany({
-            where: {
-              event: { id: body.data.id },
-            },
-          });
+          const templates = await models()
+            .MessageTemplate.where({ eventId: body.data.id })
+            .all();
 
           expect(templates.length).not.toBe(0);
         });
@@ -1363,11 +1365,9 @@ describe('/api/v1/events', () => {
             .auth(accessToken, { type: 'bearer' })
             .expect(201);
 
-          const templates = await prisma.messageTemplate.findMany({
-            where: {
-              event: { id: body.data.id },
-            },
-          });
+          const templates = await models()
+            .MessageTemplate.where({ eventId: body.data.id })
+            .all();
 
           expect(templates.length).not.toBe(0);
 
@@ -1424,28 +1424,22 @@ describe('/api/v1/events', () => {
       it('should copy the expense categories with their groups, not the archived ones', async () => {
         const { event: referenceEvent, accessToken } =
           await createEventWithManagerAndToken();
-        const group = await prisma.financeCategory.create({
-          data: {
-            eventId: referenceEvent.id,
-            name: { default: 'Eligible' },
-            position: 0,
-          },
+        const group = await models().FinanceCategory.create({
+          eventId: referenceEvent.id,
+          name: { default: 'Eligible' },
+          position: 0,
         });
-        await prisma.financeCategory.create({
-          data: {
-            eventId: referenceEvent.id,
-            parentId: group.id,
-            name: { default: 'Food' },
-            position: 0,
-          },
+        await models().FinanceCategory.create({
+          eventId: referenceEvent.id,
+          parentId: group.id,
+          name: { default: 'Food' },
+          position: 0,
         });
-        await prisma.financeCategory.create({
-          data: {
-            eventId: referenceEvent.id,
-            name: { default: 'Snacks' },
-            position: 1,
-            archivedAt: new Date(),
-          },
+        await models().FinanceCategory.create({
+          eventId: referenceEvent.id,
+          name: { default: 'Snacks' },
+          position: 1,
+          archivedAt: new Date(),
         });
 
         const { body } = await request()
@@ -1454,9 +1448,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const categories = await prisma.financeCategory.findMany({
-          where: { eventId: body.data.id },
-        });
+        const categories = await models()
+          .FinanceCategory.where({ eventId: body.data.id })
+          .all();
         const copiedGroup = categories.find(
           (c) => c.name.default === 'Eligible',
         );
@@ -1474,8 +1468,8 @@ describe('/api/v1/events', () => {
       it('should copy the internal fields, archived ones included', async () => {
         const { event: referenceEvent, accessToken } =
           await createEventWithManagerAndToken();
-        await prisma.internalField.createMany({
-          data: [
+        await models().InternalField.createAndCount(
+          [
             { key: 'bus', type: 'TEXT' as const },
             { key: 'old', type: 'FILE' as const, archivedAt: new Date() },
           ].map((field) => ({
@@ -1483,7 +1477,7 @@ describe('/api/v1/events', () => {
             eventId: referenceEvent.id,
             label: { default: field.key },
           })),
-        });
+        );
 
         const { body } = await request()
           .post(`/api/v1/events/`)
@@ -1491,10 +1485,10 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const fields = await prisma.internalField.findMany({
-          where: { eventId: body.data.id },
-          orderBy: { key: 'asc' },
-        });
+        const fields = await models()
+          .InternalField.where({ eventId: body.data.id })
+          .orderBy((row) => row.key.asc())
+          .all();
         expect(fields.map(({ key }) => key)).toEqual(['bus', 'old']);
         expect(fields[1]?.archivedAt).not.toBeNull();
       });
@@ -1502,15 +1496,14 @@ describe('/api/v1/events', () => {
       it('should copy the number prefixes but start the counters anew', async () => {
         const { event: referenceEvent, accessToken } =
           await createEventWithManagerAndToken();
-        await prisma.eventFinance.update({
-          where: { eventId: referenceEvent.id },
-          data: {
+        await models()
+          .EventFinance.where({ eventId: referenceEvent.id })
+          .updateFirst({
             payoutNumberPrefix: 'A',
             incomeNumberPrefix: 'E',
             lastPayoutNumber: 4,
             lastIncomeNumber: 2,
-          },
-        });
+          });
 
         const { body } = await request()
           .post(`/api/v1/events/`)
@@ -1518,9 +1511,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const finance = await prisma.eventFinance.findUniqueOrThrow({
-          where: { eventId: body.data.id },
-        });
+        const finance = await models()
+          .EventFinance.where({ eventId: body.data.id })
+          .firstOrThrow();
         expect(finance).toMatchObject({
           payoutNumberPrefix: 'A',
           incomeNumberPrefix: 'E',
@@ -1533,14 +1526,14 @@ describe('/api/v1/events', () => {
         const { event: referenceEvent, accessToken } =
           await createEventWithManagerAndToken();
         await TableTemplateFactory.create({
-          event: { connect: { id: referenceEvent.id } },
+          eventId: referenceEvent.id,
           data: {
             title: 'Template 1',
             columns: [],
           },
         });
         await TableTemplateFactory.create({
-          event: { connect: { id: referenceEvent.id } },
+          eventId: referenceEvent.id,
           data: {
             title: 'Template 2',
             columns: [],
@@ -1558,11 +1551,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const templates = await prisma.tableTemplate.findMany({
-          where: {
-            event: { id: body.data.id },
-          },
-        });
+        const templates = await models()
+          .TableTemplate.where({ eventId: body.data.id })
+          .all();
 
         expect(templates.length).toBe(2);
         expect(
@@ -1576,15 +1567,15 @@ describe('/api/v1/events', () => {
       it('should copy all message templates from the referenced event', async () => {
         const { event: referenceEvent, accessToken } =
           await createEventWithManagerAndToken({
-            messageTemplates: {},
+            messageTemplates: undefined,
           });
 
         await MessageTemplateFactory.create({
-          event: { connect: { id: referenceEvent.id } },
+          eventId: referenceEvent.id,
           trigger: 'registration_confirmed',
         });
         await MessageTemplateFactory.create({
-          event: { connect: { id: referenceEvent.id } },
+          eventId: referenceEvent.id,
           trigger: 'registration_waitlist_accepted',
         });
 
@@ -1599,11 +1590,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const templates = await prisma.messageTemplate.findMany({
-          where: {
-            event: { id: body.data.id },
-          },
-        });
+        const templates = await models()
+          .MessageTemplate.where({ eventId: body.data.id })
+          .all();
 
         expect(templates.length).toBe(2);
         expect(
@@ -1620,11 +1609,11 @@ describe('/api/v1/events', () => {
         const { event: referenceEvent, accessToken } =
           await createEventWithManagerAndToken();
         await FileFactory.create({
-          event: { connect: { id: referenceEvent.id } },
+          eventId: referenceEvent.id,
           originalName: 'File 1',
         });
         await FileFactory.create({
-          event: { connect: { id: referenceEvent.id } },
+          eventId: referenceEvent.id,
           originalName: 'File 2',
         });
 
@@ -1639,11 +1628,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const files = await prisma.file.findMany({
-          where: {
-            event: { id: body.data.id },
-          },
-        });
+        const files = await models()
+          .File.where({ eventId: body.data.id })
+          .all();
 
         expect(files.length).toBe(2);
         expect(
@@ -1658,12 +1645,12 @@ describe('/api/v1/events', () => {
         const { event: referenceEvent, accessToken } =
           await createEventWithManagerAndToken();
         await EventSettingFactory.create({
-          event: { connect: { id: referenceEvent.id } },
+          eventId: referenceEvent.id,
           key: 'room-planner',
           data: { skipGenderFilter: true, skipRoleFilter: false },
         });
         await EventSettingFactory.create({
-          event: { connect: { id: referenceEvent.id } },
+          eventId: referenceEvent.id,
           key: 'navigation',
           data: { order: ['participants', 'rooms'] },
         });
@@ -1679,9 +1666,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const settings = await prisma.eventSetting.findMany({
-          where: { eventId: body.data.id },
-        });
+        const settings = await models()
+          .EventSetting.where({ eventId: body.data.id })
+          .all();
 
         expect(settings.length).toBe(2);
         expect(
@@ -1710,9 +1697,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const addendum = await prisma.privacyNoticeVersion.findFirst({
-          where: { scope: 'EVENT', scopeId: body.data.id },
-        });
+        const addendum = await models()
+          .PrivacyNoticeVersion.where({ scope: 'EVENT', scopeId: body.data.id })
+          .first();
 
         expect(addendum?.content).toMatchObject({
           recipients: [{ key: 'transport_provider', name: 'Bus Co' }],
@@ -1744,9 +1731,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const addendum = await prisma.privacyNoticeVersion.findFirst({
-          where: { scope: 'EVENT', scopeId: body.data.id },
-        });
+        const addendum = await models()
+          .PrivacyNoticeVersion.where({ scope: 'EVENT', scopeId: body.data.id })
+          .first();
 
         expect(addendum).toBeNull();
       });
@@ -1777,12 +1764,12 @@ describe('/api/v1/events', () => {
 
         await FileFactory.create({
           id: fileId1,
-          event: { connect: { id: referenceEvent.id } },
+          eventId: referenceEvent.id,
           originalName: 'File 1',
         });
         await FileFactory.create({
           id: fileId2,
-          event: { connect: { id: referenceEvent.id } },
+          eventId: referenceEvent.id,
           originalName: 'File 2',
         });
 
@@ -1797,18 +1784,12 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(201);
 
-        const newFile1 = await prisma.file.findFirst({
-          where: {
-            event: { id: body.data.id },
-            originalName: 'File 1',
-          },
-        });
-        const newFile2 = await prisma.file.findFirst({
-          where: {
-            event: { id: body.data.id },
-            originalName: 'File 2',
-          },
-        });
+        const newFile1 = await models()
+          .File.where({ eventId: body.data.id, originalName: 'File 1' })
+          .first();
+        const newFile2 = await models()
+          .File.where({ eventId: body.data.id, originalName: 'File 2' })
+          .first();
 
         expect(newFile1).not.toBeNull();
         expect(newFile2).not.toBeNull();
@@ -1870,7 +1851,7 @@ describe('/api/v1/events', () => {
       it('should respond with `403` status code for an organization admin without a manager role', async () => {
         const accessToken = await createEventCreatorToken();
         const referenceEvent = await EventFactory.create({
-          organization: { connect: { id: EVENT_CREATE_ORGANIZATION_ID } },
+          organizationId: EVENT_CREATE_ORGANIZATION_ID,
         });
 
         await request()
@@ -1975,7 +1956,7 @@ describe('/api/v1/events', () => {
 
       for (const name of names) {
         await RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           data: {
             first_name: name,
             email: `${name}@example.com`,
@@ -1992,11 +1973,9 @@ describe('/api/v1/events', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const registrations = await prisma.registration.findMany({
-        where: {
-          event: { id: event.id },
-        },
-      });
+      const registrations = await models()
+        .Registration.where({ eventId: event.id })
+        .all();
 
       for (const name of names) {
         const registration = registrations.find(
@@ -2017,18 +1996,18 @@ describe('/api/v1/events', () => {
       );
       // Normal registrations
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         group: 'fr',
         role: 'participant',
       });
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         group: 'fr',
         role: 'participant',
       });
       // Counselor should not influence free places
       await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         group: 'fr',
         role: 'counselor',
       });
@@ -2070,10 +2049,10 @@ describe('/api/v1/events', () => {
         'DIRECTOR',
       );
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       await MessageDeliveryFactory.create({
-        registration: { connect: { id: registration.id } },
+        registrationId: registration.id,
       });
 
       await request()
@@ -2085,7 +2064,7 @@ describe('/api/v1/events', () => {
       // Deleting a event is the retention action the reminder mail asks for. It
       // used to leave every rendered body behind, orphaned and unreachable —
       // the cascade now runs event → registration → delivery.
-      const deliveries = await prisma.messageDelivery.count();
+      const deliveries = await countRows(models().MessageDelivery);
       expect(deliveries).toBe(0);
     });
 
@@ -2131,9 +2110,9 @@ describe('/api/v1/events', () => {
           .expect(200);
 
         expect(body.data.archivedAt).toEqual(expect.any(String));
-        const stored = await prisma.event.findUniqueOrThrow({
-          where: { id: event.id },
-        });
+        const stored = await models()
+          .Event.where({ id: event.id })
+          .firstOrThrow();
         expect(stored.archivedAt).toBeInstanceOf(Date);
       });
 
@@ -2149,9 +2128,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(200);
 
-        const stored = await prisma.event.findUniqueOrThrow({
-          where: { id: event.id },
-        });
+        const stored = await models()
+          .Event.where({ id: event.id })
+          .firstOrThrow();
         expect(stored.archivedAt).toEqual(archivedAt);
       });
 
@@ -2181,9 +2160,9 @@ describe('/api/v1/events', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(200);
 
-        const stored = await prisma.event.findUniqueOrThrow({
-          where: { id: event.id },
-        });
+        const stored = await models()
+          .Event.where({ id: event.id })
+          .firstOrThrow();
         expect(stored.archivedAt).toEqual(archivedAt);
       });
 
@@ -2255,7 +2234,7 @@ describe('/api/v1/events', () => {
       ]);
 
       expect(deletion.status).toBe(204);
-      expect(await prisma.registration.count()).toBe(0);
+      expect(await countRows(models().Registration)).toBe(0);
     });
 
     it.each([
@@ -2279,37 +2258,30 @@ describe('/api/v1/events', () => {
           .expect(expectedStatus);
 
         if (expectedStatus === 204) {
-          const eventCount = await prisma.event.count();
+          const eventCount = await countRows(models().Event);
           expect(eventCount).toBe(1);
 
-          const remainingEvent = await prisma.event.findFirst();
+          const remainingEvent = await models().Event.first();
           expect(remainingEvent?.id).toBe(otherEvent.id);
         } else {
-          const eventCount = await prisma.event.count();
+          const eventCount = await countRows(models().Event);
           expect(eventCount).toBe(2);
         }
       },
     );
 
-    it('deletes an event whose funds hold fee payments', async () => {
+    it('should delete the invitations of its managers only', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
-      const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+      const otherEvent = await EventFactory.create();
+      const invitation = await InvitationFactory.create();
+      const otherInvitation = await InvitationFactory.create();
+      await EventManagerFactory.create({
+        eventId: event.id,
+        invitationId: invitation.id,
       });
-      const fund = await prisma.financeFund.findFirstOrThrow({
-        where: { eventId: event.id },
-      });
-      await prisma.payment.create({
-        data: {
-          eventId: event.id,
-          registrationId: registration.id,
-          registrationRef: registration.id,
-          amount: 1000,
-          currency: 'EUR',
-          method: 'CASH',
-          paidOn: '2026-06-01',
-          fundId: fund.id,
-        },
+      await EventManagerFactory.create({
+        eventId: otherEvent.id,
+        invitationId: otherInvitation.id,
       });
 
       await request()
@@ -2317,7 +2289,86 @@ describe('/api/v1/events', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      expect(await prisma.financeFund.count()).toBe(0);
+      const left = await models().EventInvitation.select('id').all();
+      expect(left.map(({ id }) => id)).toEqual([otherInvitation.id]);
+    });
+
+    // Every record refuses the deletion of its fund; the event's cascade has to
+    // take both.
+    it('should delete the event with all its finance records', async () => {
+      const { event, accessToken } = await createEventWithManagerAndToken();
+      const eventId = event.id;
+      const registration = await RegistrationFactory.create({ eventId });
+      const fund = await models().FinanceFund.where({ eventId }).firstOrThrow();
+      const otherFund = await models().FinanceFund.create({
+        eventId,
+        name: { default: 'Cash box' },
+        kind: 'CASH',
+      });
+      const fundId = fund.id;
+
+      await models().FinanceFeeFund.create({ eventId, group: 'de', fundId });
+      await models().Expense.create({
+        eventId,
+        receiptNumber: 1,
+        amount: 1000,
+        description: 'Groceries',
+        fundId,
+      });
+      await models().Income.create({
+        eventId,
+        number: 1,
+        amount: 1000,
+        description: 'Grant',
+        fundId,
+      });
+      await models().Payout.create({
+        eventId,
+        number: 1,
+        recipientName: 'Jhon',
+        direction: 'OUT',
+        amount: 1000,
+        fundId,
+        statement: {},
+      });
+      await models().FundTransfer.create({
+        eventId,
+        number: 1,
+        fromFundId: fundId,
+        toFundId: otherFund.id,
+        amount: 1000,
+        locale: 'en',
+      });
+      const payment = await models().Payment.create({
+        eventId,
+        registrationId: registration.id,
+        registrationRef: registration.id,
+        amount: 1000,
+        currency: 'EUR',
+        method: 'CASH',
+        paidOn: '2026-06-01',
+        fundId,
+      });
+      await models().PaymentRefund.create({
+        paymentId: payment.id,
+        amount: 500,
+        refundedOn: '2026-06-02',
+      });
+
+      await request()
+        .delete(`/api/v1/events/${eventId}`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(204);
+
+      expect(await countRows(models().Event)).toBe(0);
+      expect(await countRows(models().FinanceFund)).toBe(0);
+      expect(await countRows(models().FinanceFeeFund)).toBe(0);
+      expect(await countRows(models().Expense)).toBe(0);
+      expect(await countRows(models().Income)).toBe(0);
+      expect(await countRows(models().Payout)).toBe(0);
+      expect(await countRows(models().FundTransfer)).toBe(0);
+      expect(await countRows(models().Payment)).toBe(0);
+      expect(await countRows(models().PaymentRefund)).toBe(0);
     });
 
     it('should respond with `403` status code when user is not event manager', async () => {
@@ -2330,7 +2381,7 @@ describe('/api/v1/events', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      const eventCount = await prisma.event.count();
+      const eventCount = await countRows(models().Event);
       expect(eventCount).toBe(1);
     });
 
@@ -2339,7 +2390,7 @@ describe('/api/v1/events', () => {
 
       await request().delete(`/api/v1/events/${event.id}`).send().expect(401);
 
-      const eventCount = await prisma.event.count();
+      const eventCount = await countRows(models().Event);
       expect(eventCount).toBe(1);
     });
 
@@ -2376,9 +2427,7 @@ describe('/api/v1/events', () => {
 
       expect(body).toHaveProperty('data.listed', true);
 
-      const movedEvent = await prisma.event.findFirst({
-        where: { id: event.id },
-      });
+      const movedEvent = await models().Event.where({ id: event.id }).first();
       expect(movedEvent?.listed).toBe(true);
       expect(movedEvent?.organizationId).toBe(organization.id);
     });

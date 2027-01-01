@@ -1,5 +1,6 @@
+import type { CreateInput } from '../../../../database/factories/overrides';
 import moment from 'moment';
-import { Prisma } from '#generated/prisma/client.js';
+
 import { createForm } from '../utils/form.js';
 import type { EventCreateData } from '@inscriva/common/entities';
 import { utcCarrierToNaiveDateTime } from '@inscriva/common/utils';
@@ -41,8 +42,8 @@ export const eventCreateNational = {
   location: { default: 'Somewhere' },
 } satisfies EventCreateData;
 
-export const eventInputNational: Partial<Prisma.EventCreateInput> = {
-  organization: { connect: { id: EVENT_CREATE_ORGANIZATION_ID } },
+export const eventInputNational: Partial<CreateInput<'Event'>> = {
+  organizationId: EVENT_CREATE_ORGANIZATION_ID,
   listed: false,
   confirmationMode: 'AUTOMATIC' as const,
   countries: ['de'],
@@ -52,8 +53,8 @@ export const eventInputNational: Partial<Prisma.EventCreateInput> = {
   maxParticipants: 10,
   minAge: 10,
   maxAge: 15,
-  startAt: moment().add(20, 'days').startOf('hour').toDate().toISOString(),
-  endAt: moment().add(22, 'days').startOf('hour').toDate().toISOString(),
+  startAt: moment().add(20, 'days').startOf('hour').toDate(),
+  endAt: moment().add(22, 'days').startOf('hour').toDate(),
   price: 10000,
   location: { default: 'Somewhere' },
 };
@@ -746,7 +747,7 @@ export const eventCreatedBody: CreateBodyData[] = [
 
 type UpdateBodyData = {
   name: string;
-  event?: Partial<Prisma.EventCreateInput>;
+  event?: Partial<CreateInput<'Event'>>;
   data: object;
   expected: number;
 };
@@ -782,7 +783,7 @@ export const eventUpdateBody: UpdateBodyData[] = [
   {
     name: 'Registration open at reaffirmed with close at already set',
     event: {
-      registrationClosesAt: '2100-02-01T00:00:00.000Z',
+      registrationClosesAt: new Date('2100-02-01T00:00:00.000Z'),
     },
     data: {
       registrationOpensAt: '2100-01-01T00:00:00.000Z',
@@ -810,7 +811,7 @@ export const eventUpdateBody: UpdateBodyData[] = [
     // already-configured opening date — still an inverted window.
     name: 'Registration close at before already-set open at',
     event: {
-      registrationOpensAt: '2100-03-01T00:00:00.000Z',
+      registrationOpensAt: new Date('2100-03-01T00:00:00.000Z'),
     },
     data: {
       registrationClosesAt: '2100-01-01T00:00:00.000Z',
@@ -852,8 +853,8 @@ export const eventUpdateBody: UpdateBodyData[] = [
   {
     name: 'Registration close at cleared with open at already set',
     event: {
-      registrationOpensAt: '2100-01-01T00:00:00.000Z',
-      registrationClosesAt: '2100-02-01T00:00:00.000Z',
+      registrationOpensAt: new Date('2100-01-01T00:00:00.000Z'),
+      registrationClosesAt: new Date('2100-02-01T00:00:00.000Z'),
     },
     data: {
       registrationClosesAt: null,
@@ -1281,7 +1282,7 @@ export const eventUpdateBody: UpdateBodyData[] = [
   {
     name: 'Start At',
     event: {
-      endAt: '2024-01-02T01:00:00.000Z',
+      endAt: new Date('2024-01-02T01:00:00.000Z'),
     },
     data: {
       startAt: '2024-01-01T01:00:00',
@@ -1312,7 +1313,7 @@ export const eventUpdateBody: UpdateBodyData[] = [
   {
     name: 'Start At before end at',
     event: {
-      endAt: '2024-01-01T01:00:00.000Z',
+      endAt: new Date('2024-01-01T01:00:00.000Z'),
     },
     data: {
       startAt: '2024-01-02T01:00:00',
@@ -1323,7 +1324,7 @@ export const eventUpdateBody: UpdateBodyData[] = [
   {
     name: 'End At',
     event: {
-      startAt: '2024-01-01T01:00:00.000Z',
+      startAt: new Date('2024-01-01T01:00:00.000Z'),
     },
     data: {
       endAt: '2024-01-02T01:00:00',
@@ -1362,7 +1363,7 @@ export const eventUpdateBody: UpdateBodyData[] = [
   {
     name: 'End At before Start At',
     event: {
-      startAt: '2024-01-02T01:00:00.000Z',
+      startAt: new Date('2024-01-02T01:00:00.000Z'),
     },
     data: {
       endAt: '2024-01-01T01:00:00',

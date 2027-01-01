@@ -2,58 +2,42 @@ import type {
   EventNoteCreateData,
   EventNoteUpdateData,
 } from '@inscriva/common/entities';
-import { Prisma as PrismaValues } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import { sortable } from '#core/database/expressions';
+import { found } from '#core/database/found';
+import { models } from '#core/database/orm.client';
 import { injectable } from 'inversify';
 
-const NOTE_INCLUDE = { updatedBy: true } as const;
-
-// No content is a database null, which Prisma takes only by name.
-function withBody<T extends EventNoteUpdateData>({ body, ...data }: T) {
-  return {
-    ...data,
-    ...(body !== undefined && { body: body ?? PrismaValues.DbNull }),
-  };
-}
+const notes = () => models().EventNote.include('updatedBy');
 
 @injectable()
-export class EventNoteService extends BaseService {
+export class EventNoteService {
   async getNoteById(eventId: string, id: string) {
-    return this.prisma.eventNote.findFirst({
-      where: { id, eventId },
-      include: NOTE_INCLUDE,
-    });
+    return notes().where({ id, eventId }).first();
   }
 
   async queryNotes(eventId: string) {
-    return this.prisma.eventNote.findMany({
-      where: { eventId },
-      orderBy: [{ pinned: 'desc' }, { createdAt: 'asc' }],
-      include: NOTE_INCLUDE,
-    });
+    return notes()
+      .where({ eventId })
+      .orderBy([
+        (note, { fns }) => sortable(fns.raw, note.pinned).desc(),
+        (note) => note.createdAt.asc(),
+      ])
+      .all();
   }
 
   async createNote(eventId: string, userId: string, data: EventNoteCreateData) {
-    return this.prisma.eventNote.create({
-      data: {
-        ...withBody(data),
-        title: data.title,
-        eventId,
-        updatedByUserId: userId,
-      },
-      include: NOTE_INCLUDE,
-    });
+    return notes().create({ ...data, eventId, updatedByUserId: userId });
   }
 
   async updateNoteById(id: string, userId: string, data: EventNoteUpdateData) {
-    return this.prisma.eventNote.update({
-      where: { id },
-      data: { ...withBody(data), updatedByUserId: userId },
-      include: NOTE_INCLUDE,
-    });
+    return found(
+      await notes()
+        .where({ id })
+        .updateFirst({ ...data, updatedByUserId: userId }),
+    );
   }
 
   async deleteNoteById(id: string) {
-    await this.prisma.eventNote.delete({ where: { id } });
+    found(await models().EventNote.where({ id }).deleteFirst());
   }
 }

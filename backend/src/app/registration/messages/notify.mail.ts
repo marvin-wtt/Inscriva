@@ -2,7 +2,7 @@ import type {
   Event,
   Registration,
   RegistrationStatus,
-} from '#generated/prisma/client.js';
+} from '#core/database/models';
 import { eventContactFor, translateEventContext } from '#app/event/event.util';
 import { MailBase } from '#core/mail/mail.base';
 import type { AddressLike, Content } from '#core/mail/mail.types';

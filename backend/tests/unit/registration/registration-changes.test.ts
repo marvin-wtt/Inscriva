@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Event, Registration } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
+import type { Registration } from '#core/database/models';
 import {
   changesForRegistration,
   diffRegistrationData,

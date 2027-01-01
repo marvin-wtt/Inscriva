@@ -7,12 +7,14 @@ import {
   bankAccountColumns,
   readBankAccount,
 } from '#app/finance/finance.bank-account';
-import { type FinanceFund, Prisma } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import type { FinanceFund } from '#core/database/models';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
+import { isForeignKeyViolation } from '#core/database/errors';
+import { or } from '@prisma/orm-postgres/orm-client';
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
-import type { PrismaTransaction } from '#core/database/transaction';
 import { AuditService } from '#app/audit/audit.service';
 import { financeFundAuditPolicy } from '#app/financeFund/finance-fund.audit';
 import {
@@ -22,47 +24,27 @@ import {
 import { ulid } from '#utils/ulid';
 import type { FinanceFeeFunds } from '@inscriva/common/entities';
 
-const usage = {
-  _count: {
-    select: {
-      expenses: true,
-      incomes: true,
-      payouts: true,
-      payments: true,
-      transfersOut: true,
-      transfersIn: true,
-    },
-  },
-} as const satisfies Prisma.FinanceFundInclude;
-
-const order = [
-  { position: 'asc' },
-  { id: 'asc' },
-] as const satisfies Prisma.FinanceFundOrderByWithRelationInput[];
+const funds = () =>
+  models().FinanceFund.orderBy([
+    (fund) => fund.position.asc(),
+    (fund) => fund.id.asc(),
+  ]);
 
 @injectable()
-export class FinanceFundService extends BaseService {
-  constructor(@inject(AuditService) private readonly audit: AuditService) {
-    super();
-  }
+export class FinanceFundService {
+  constructor(@inject(AuditService) private readonly audit: AuditService) {}
 
   async getFundById(eventId: string, id: string) {
-    return this.prisma.financeFund.findFirst({ where: { id, eventId } });
+    return models().FinanceFund.where({ id, eventId }).first();
   }
 
   /** Every fund, archived ones included: old records still name them. */
   async queryFunds(eventId: string) {
-    return this.prisma.financeFund.findMany({
-      where: { eventId },
-      orderBy: order,
-    });
+    return funds().where({ eventId }).all();
   }
 
   async queryActiveFunds(eventId: string) {
-    return this.db.financeFund.findMany({
-      where: { eventId, archivedAt: null },
-      orderBy: order,
-    });
+    return funds().where({ eventId, archivedAt: null }).all();
   }
 
   async createFund(
@@ -76,22 +58,18 @@ export class FinanceFundService extends BaseService {
   ) {
     const kind = data.kind ?? 'ACCOUNT';
 
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       // After the last, even with a gap left by a deleted fund.
-      const { _max } = await tx.financeFund.aggregate({
-        where: { eventId },
-        _max: { position: true },
-      });
-      const position = (_max.position ?? -1) + 1;
-      const fund = await tx.financeFund.create({
-        data: {
-          eventId,
-          name: data.name,
-          kind,
-          ...accountColumns(kind, data.bankAccount ?? null),
-          openingBalance: data.openingBalance ?? 0,
-          position,
-        },
+      const { last } = await models()
+        .FinanceFund.where({ eventId })
+        .aggregate((row) => ({ last: row.max('position') }));
+      const fund = await models().FinanceFund.create({
+        eventId,
+        name: data.name,
+        kind,
+        ...accountColumns(kind, data.bankAccount ?? null),
+        openingBalance: data.openingBalance ?? 0,
+        position: (last ?? -1) + 1,
       });
 
       await this.audit.created(financeFundAuditPolicy, fund);
@@ -112,33 +90,34 @@ export class FinanceFundService extends BaseService {
   ) {
     const kind = data.kind ?? fund.kind;
 
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       if (kind === 'CASH' && fund.kind !== 'CASH') {
-        await this.assertNoPendingTransfers(tx, fund);
+        await this.assertNoPendingTransfers(fund);
       }
       const archiving = data.archived === true && fund.archivedAt === null;
       if (archiving) {
-        await this.releaseFund(tx, fund);
+        await this.releaseFund(fund);
       }
 
-      const after = await tx.financeFund.update({
-        where: { id: fund.id },
-        data: {
-          name: data.name,
-          kind,
-          // A cash box has no account; one switched to cash loses it.
-          ...(kind === 'CASH' || data.bankAccount !== undefined
-            ? accountColumns(kind, data.bankAccount ?? null)
-            : {}),
-          openingBalance: data.openingBalance,
-          archivedAt:
-            data.archived === undefined
-              ? undefined
-              : data.archived
-                ? (fund.archivedAt ?? new Date())
-                : null,
-        },
-      });
+      const after = found(
+        await models()
+          .FinanceFund.where({ id: fund.id })
+          .updateFirst({
+            name: data.name,
+            kind,
+            // A cash box has no account; one switched to cash loses it.
+            ...(kind === 'CASH' || data.bankAccount !== undefined
+              ? accountColumns(kind, data.bankAccount ?? null)
+              : {}),
+            openingBalance: data.openingBalance,
+            archivedAt:
+              data.archived === undefined
+                ? undefined
+                : data.archived
+                  ? (fund.archivedAt ?? new Date())
+                  : null,
+          }),
+      );
 
       await this.audit.updated(financeFundAuditPolicy, fund, after);
 
@@ -147,17 +126,13 @@ export class FinanceFundService extends BaseService {
   }
 
   /** Pending transfers are bank transfers: both ends must stay accounts. */
-  private async assertNoPendingTransfers(
-    tx: PrismaTransaction,
-    fund: FinanceFund,
-  ) {
-    const pending = await tx.fundTransfer.count({
-      where: {
-        transferredOn: null,
-        OR: [{ fromFundId: fund.id }, { toFundId: fund.id }],
-      },
-    });
-    if (pending > 0) {
+  private async assertNoPendingTransfers(fund: FinanceFund) {
+    const pending = await models()
+      .FundTransfer.select('id')
+      .where({ transferredOn: null })
+      .where((row) => or(row.fromFundId.eq(fund.id), row.toFundId.eq(fund.id)))
+      .first();
+    if (pending) {
       throw new ApiError(
         httpStatus.CONFLICT,
         'A fund with transfers still to make stays an account.',
@@ -174,26 +149,39 @@ export class FinanceFundService extends BaseService {
       });
 
     try {
-      await this.transaction(async (tx) => {
-        const used = await tx.financeFund.findUniqueOrThrow({
-          where: { id: fund.id },
-          include: usage,
-        });
-        if (Object.values(used._count).some((count) => count > 0)) {
+      await ormTransaction(async () => {
+        const {
+          expenses,
+          incomes,
+          payouts,
+          payments,
+          transfersOut,
+          transfersIn,
+        } = found(
+          await models()
+            .FinanceFund.where({ id: fund.id })
+            .include('expenses', (rows) => rows.count())
+            .include('incomes', (rows) => rows.count())
+            .include('payouts', (rows) => rows.count())
+            .include('payments', (rows) => rows.count())
+            .include('transfersOut', (rows) => rows.count())
+            .include('transfersIn', (rows) => rows.count())
+            .first(),
+        );
+        const used =
+          expenses + incomes + payouts + payments + transfersOut + transfersIn;
+        if (used > 0) {
           throw inUse();
         }
         if (fund.archivedAt === null) {
-          await this.releaseFund(tx, fund);
+          await this.releaseFund(fund);
         }
-        await tx.financeFund.delete({ where: { id: fund.id } });
+        found(await models().FinanceFund.where({ id: fund.id }).deleteFirst());
         await this.audit.deleted(financeFundAuditPolicy, fund);
       });
     } catch (error) {
       // Something recorded against it after the check: the key refuses.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2003'
-      ) {
+      if (isForeignKeyViolation(error)) {
         throw inUse();
       }
       throw error;
@@ -202,8 +190,8 @@ export class FinanceFundService extends BaseService {
 
   /** Applies a new order; ids left out keep their place after the given ones. */
   async reorderFunds(eventId: string, ids: string[]) {
-    const funds = await this.queryFunds(eventId);
-    const known = new Set(funds.map((fund) => fund.id));
+    const current = await this.queryFunds(eventId);
+    const known = new Set<string>(current.map((fund) => fund.id));
     if (ids.some((id) => !known.has(id))) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Unknown fund.', {
         code: 'FINANCE_FUND_INVALID',
@@ -211,18 +199,22 @@ export class FinanceFundService extends BaseService {
     }
     const ordered = [
       ...ids,
-      ...funds.map((fund) => fund.id).filter((id) => !ids.includes(id)),
+      ...current
+        .map((fund): string => fund.id)
+        .filter((id) => !ids.includes(id)),
     ];
 
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       for (const [position, id] of ordered.entries()) {
-        const before = funds.find((fund) => fund.id === id);
+        const before = current.find((fund) => fund.id === id);
         if (before?.position !== position) {
-          await tx.financeFund.update({ where: { id }, data: { position } });
+          found(
+            await models().FinanceFund.where({ id }).updateFirst({ position }),
+          );
         }
       }
 
-      return tx.financeFund.findMany({ where: { eventId }, orderBy: order });
+      return this.queryFunds(eventId);
     });
   }
 
@@ -232,9 +224,7 @@ export class FinanceFundService extends BaseService {
     fundId: string,
     options: { allowArchived?: boolean } = {},
   ) {
-    const fund = await this.db.financeFund.findFirst({
-      where: { id: fundId, eventId },
-    });
+    const fund = await this.getFundById(eventId, fundId);
 
     if (!fund) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Unknown fund.', {
@@ -264,28 +254,26 @@ export class FinanceFundService extends BaseService {
       return fundId;
     }
 
-    return this.firstFundId(eventId);
+    return (await this.firstFund(eventId)).id;
   }
 
   /** The default fund of a group's fees, else the first active fund. */
-  async feeFundId(eventId: string, group: string | null) {
+  async feeFund(eventId: string, group: string | null): Promise<FinanceFund> {
     if (group) {
-      const entry = await this.db.financeFeeFund.findUnique({
-        where: { eventId_group: { eventId, group } },
-        include: { fund: { select: { archivedAt: true } } },
-      });
+      const entry = await models()
+        .FinanceFeeFund.where({ eventId, group })
+        .include('fund')
+        .first();
       if (entry?.fund.archivedAt === null) {
-        return entry.fundId;
+        return entry.fund;
       }
     }
 
-    return this.firstFundId(eventId);
+    return this.firstFund(eventId);
   }
 
   async getFeeFunds(eventId: string): Promise<FinanceFeeFunds> {
-    const entries = await this.prisma.financeFeeFund.findMany({
-      where: { eventId },
-    });
+    const entries = await models().FinanceFeeFund.where({ eventId }).all();
 
     return Object.fromEntries(entries.map((e) => [e.group, e.fundId]));
   }
@@ -296,7 +284,7 @@ export class FinanceFundService extends BaseService {
     countries: readonly string[],
     feeFunds: FinanceFeeFunds,
   ) {
-    await this.transaction(async (tx) => {
+    await ormTransaction(async () => {
       for (const [group, fundId] of Object.entries(feeFunds)) {
         if (!countries.includes(group)) {
           throw new ApiError(httpStatus.BAD_REQUEST, 'Unknown group.', {
@@ -304,8 +292,7 @@ export class FinanceFundService extends BaseService {
           });
         }
         await this.assertAssignable(eventId, fundId);
-        await tx.financeFeeFund.upsert({
-          where: { eventId_group: { eventId, group } },
+        await models().FinanceFeeFund.upsert({
           create: { eventId, group, fundId },
           update: { fundId },
         });
@@ -323,20 +310,19 @@ export class FinanceFundService extends BaseService {
     referenceEventId: string,
     countries: readonly string[],
   ): Promise<FinanceFundSeed> {
-    const funds = await this.prisma.financeFund.findMany({
-      where: { eventId: referenceEventId, archivedAt: null },
-      orderBy: order,
-    });
-    if (funds.length === 0) {
+    const active = await this.queryActiveFunds(referenceEventId);
+    if (active.length === 0) {
       return defaultFinanceFunds(countries);
     }
 
-    const ids = new Map(funds.map((fund) => [fund.id, ulid()]));
+    const ids = new Map<string, string>(
+      active.map((fund) => [fund.id, ulid()]),
+    );
     const feeFunds = await this.getFeeFunds(referenceEventId);
-    const first = ids.get(funds[0].id) ?? ulid();
+    const first = ids.get(active[0].id) ?? ulid();
 
     return {
-      funds: funds.map((fund, position) => ({
+      funds: active.map((fund, position) => ({
         id: ids.get(fund.id) ?? ulid(),
         name: fund.name as Translatable,
         kind: fund.kind,
@@ -350,12 +336,8 @@ export class FinanceFundService extends BaseService {
     };
   }
 
-  private async firstFundId(eventId: string) {
-    const fund = await this.db.financeFund.findFirst({
-      where: { eventId, archivedAt: null },
-      orderBy: order,
-      select: { id: true },
-    });
+  private async firstFund(eventId: string): Promise<FinanceFund> {
+    const fund = await funds().where({ eventId, archivedAt: null }).first();
     if (!fund) {
       throw new ApiError(
         httpStatus.INTERNAL_SERVER_ERROR,
@@ -363,19 +345,19 @@ export class FinanceFundService extends BaseService {
       );
     }
 
-    return fund.id;
+    return fund;
   }
 
   /**
    * Before a fund is archived or deleted: refuses for the last active one,
    * and hands its groups' fees to the first other active fund.
    */
-  private async releaseFund(tx: PrismaTransaction, fund: FinanceFund) {
-    const next = await tx.financeFund.findFirst({
-      where: { eventId: fund.eventId, archivedAt: null, id: { not: fund.id } },
-      orderBy: order,
-      select: { id: true },
-    });
+  private async releaseFund(fund: FinanceFund) {
+    const next = await funds()
+      .select('id')
+      .where({ eventId: fund.eventId, archivedAt: null })
+      .where((row) => row.id.neq(fund.id))
+      .first();
     if (!next) {
       throw new ApiError(
         httpStatus.CONFLICT,
@@ -384,10 +366,9 @@ export class FinanceFundService extends BaseService {
       );
     }
 
-    await tx.financeFeeFund.updateMany({
-      where: { fundId: fund.id },
-      data: { fundId: next.id },
-    });
+    await models()
+      .FinanceFeeFund.where({ fundId: fund.id })
+      .updateAndCount({ fundId: next.id });
   }
 }
 

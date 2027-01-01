@@ -3,7 +3,7 @@ import type {
   AdminAccessGrantReview,
   Translatable,
 } from '@inscriva/common/entities';
-import type { AdminAccessGrant, User } from '#generated/prisma/client';
+import type { AdminAccessGrant, User } from '#core/database/models';
 import { JsonResource } from '#core/resource/JsonResource';
 
 export class AdminAccessGrantResource extends JsonResource<

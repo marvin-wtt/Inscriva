@@ -1,5 +1,5 @@
 import type { AuditSubject } from '#app/audit/audit.policy';
-import type { AdminAccessGrant } from '#generated/prisma/client';
+import type { AdminAccessGrant } from '#core/database/models';
 
 // The reason is free text, so it stays on the grant; the log shows it through
 // the name resolver. No context: the entry's event and time already say the

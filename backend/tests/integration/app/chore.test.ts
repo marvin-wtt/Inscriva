@@ -4,11 +4,12 @@ import {
   EventFactory,
   EventManagerFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { generateAccessToken } from './utils/token.js';
-import { Event, Chore } from '#generated/prisma/client.js';
+import { Event, Chore } from '#core/database/models';
 import { ulid } from 'ulidx';
 
 describe('/api/v1/events/:eventId/chores', () => {
@@ -16,8 +17,8 @@ describe('/api/v1/events/:eventId/chores', () => {
     const event = await EventFactory.create();
     const user = await UserFactory.create();
     const manager = await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
     const accessToken = await generateAccessToken(user);
@@ -30,23 +31,22 @@ describe('/api/v1/events/:eventId/chores', () => {
     data?: Partial<Parameters<typeof ChoreFactory.create>[0]>,
   ): Promise<Chore> => {
     return ChoreFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       ...data,
     });
   };
 
   const createSlottedAssignment = async (event: Event, chore: Chore) => {
-    const slot = await prisma.choreSlot.create({
-      data: { choreId: chore.id, name: { default: 'Lunch' } },
+    const slot = await models().ChoreSlot.create({
+      choreId: chore.id,
+      name: { default: 'Lunch' },
     });
-    return prisma.choreAssignment.create({
-      data: {
-        eventId: event.id,
-        choreId: chore.id,
-        slotId: slot.id,
-        rotationUnit: 'PERSON',
-        date: new Date('2026-08-31'),
-      },
+    return models().ChoreAssignment.create({
+      eventId: event.id,
+      choreId: chore.id,
+      slotId: slot.id,
+      rotationUnit: 'PERSON',
+      date: '2026-08-31',
     });
   };
 
@@ -113,6 +113,25 @@ describe('/api/v1/events/:eventId/chores', () => {
     });
   });
 
+  it('should keep the order of the list when a chore is edited', async () => {
+    const { event, accessToken } = await createEventWithManagerAndToken();
+    const first = await createChoreForEvent(event);
+    const second = await createChoreForEvent(event);
+    await models()
+      .Chore.where({ id: first.id })
+      .updateAndCount({ name: { default: 'Renamed' } });
+
+    const { body } = await request()
+      .get(`/api/v1/events/${event.id}/chores`)
+      .auth(accessToken, { type: 'bearer' })
+      .expect(200);
+
+    expect(body.data.map(({ id }: { id: string }) => id)).toEqual([
+      first.id,
+      second.id,
+    ]);
+  });
+
   describe('GET /api/v1/events/:eventId/chores/:choreId', () => {
     it('should return the chore', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
@@ -165,7 +184,7 @@ describe('/api/v1/events/:eventId/chores', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(expectedStatus);
 
-        const count = await prisma.chore.count();
+        const count = await countRows(models().Chore);
         expect(count).toBe(expectedStatus === 201 ? 1 : 0);
       },
     );
@@ -347,11 +366,15 @@ describe('/api/v1/events/:eventId/chores', () => {
     it('should update, reorder, add and remove slots', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const chore = await createChoreForEvent(event);
-      const lunch = await prisma.choreSlot.create({
-        data: { choreId: chore.id, name: { default: 'Lunch' }, sortOrder: 0 },
+      const lunch = await models().ChoreSlot.create({
+        choreId: chore.id,
+        name: { default: 'Lunch' },
+        sortOrder: 0,
       });
-      await prisma.choreSlot.create({
-        data: { choreId: chore.id, name: { default: 'Snack' }, sortOrder: 1 },
+      await models().ChoreSlot.create({
+        choreId: chore.id,
+        name: { default: 'Snack' },
+        sortOrder: 1,
       });
 
       const { body } = await request()
@@ -379,17 +402,16 @@ describe('/api/v1/events/:eventId/chores', () => {
     it('should respond with `409` when removing a slot that duties still use', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const chore = await createChoreForEvent(event);
-      const slot = await prisma.choreSlot.create({
-        data: { choreId: chore.id, name: { default: 'Lunch' } },
+      const slot = await models().ChoreSlot.create({
+        choreId: chore.id,
+        name: { default: 'Lunch' },
       });
-      await prisma.choreAssignment.create({
-        data: {
-          eventId: event.id,
-          choreId: chore.id,
-          slotId: slot.id,
-          rotationUnit: 'PERSON',
-          date: new Date('2026-09-01'),
-        },
+      await models().ChoreAssignment.create({
+        eventId: event.id,
+        choreId: chore.id,
+        slotId: slot.id,
+        rotationUnit: 'PERSON',
+        date: '2026-09-01',
       });
 
       await request()
@@ -398,7 +420,7 @@ describe('/api/v1/events/:eventId/chores', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(409);
 
-      expect(await prisma.choreSlot.count()).toBe(1);
+      expect(await countRows(models().ChoreSlot)).toBe(1);
     });
 
     it('should update the defaultCount', async () => {
@@ -468,7 +490,7 @@ describe('/api/v1/events/:eventId/chores', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(expectedStatus);
 
-        const count = await prisma.chore.count();
+        const count = await countRows(models().Chore);
         expect(count).toBe(expectedStatus === 204 ? 0 : 1);
       },
     );
@@ -476,13 +498,11 @@ describe('/api/v1/events/:eventId/chores', () => {
     it('should cascade-delete its assignments', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const chore = await createChoreForEvent(event);
-      await prisma.choreAssignment.create({
-        data: {
-          eventId: event.id,
-          choreId: chore.id,
-          rotationUnit: 'PERSON',
-          date: new Date('2026-08-31'),
-        },
+      await models().ChoreAssignment.create({
+        eventId: event.id,
+        choreId: chore.id,
+        rotationUnit: 'PERSON',
+        date: '2026-08-31',
       });
 
       await request()
@@ -490,7 +510,7 @@ describe('/api/v1/events/:eventId/chores', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const count = await prisma.choreAssignment.count();
+      const count = await countRows(models().ChoreAssignment);
       expect(count).toBe(0);
     });
 
@@ -504,8 +524,8 @@ describe('/api/v1/events/:eventId/chores', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      expect(await prisma.choreSlot.count()).toBe(0);
-      expect(await prisma.choreAssignment.count()).toBe(0);
+      expect(await countRows(models().ChoreSlot)).toBe(0);
+      expect(await countRows(models().ChoreAssignment)).toBe(0);
     });
 
     it('should not block deleting the event when assignments use slots', async () => {
@@ -513,10 +533,10 @@ describe('/api/v1/events/:eventId/chores', () => {
       const chore = await createChoreForEvent(event);
       await createSlottedAssignment(event, chore);
 
-      await prisma.event.delete({ where: { id: event.id } });
+      await models().Event.where({ id: event.id }).deleteFirst();
 
-      expect(await prisma.choreSlot.count()).toBe(0);
-      expect(await prisma.choreAssignment.count()).toBe(0);
+      expect(await countRows(models().ChoreSlot)).toBe(0);
+      expect(await countRows(models().ChoreAssignment)).toBe(0);
     });
 
     it('should respond with `404` when the chore does not exist', async () => {

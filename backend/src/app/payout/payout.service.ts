@@ -2,10 +2,12 @@ import {
   bankAccountColumns,
   readBankAccount,
 } from '#app/finance/finance.bank-account';
-import type { File, Payout, Prisma } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import type { File, Payout } from '#core/database/models';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
-import { ownedWhere } from '#core/permission/ownership';
+import { ownedBy } from '#core/permission/ownership';
+import type { JsonValue } from '@prisma/orm-framework/contract/types';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
 import { AuditService } from '#app/audit/audit.service';
@@ -15,6 +17,7 @@ import { FinanceFundService } from '#app/financeFund/finance-fund.service';
 import { nextFinanceNumber } from '#app/finance/finance.sequence';
 import { payoutAuditPolicy } from '#app/payout/payout.audit';
 import {
+  type FrozenStatement,
   freezeStatement,
   isStatementOutdated,
   readStatement,
@@ -29,7 +32,6 @@ import type {
   PayoutDirection,
   PayoutStatementChange,
 } from '@inscriva/common/entities';
-import type { PrismaTransaction } from '#core/database/transaction';
 
 export interface PayoutWithPrefix extends Payout {
   finance: { payoutNumberPrefix: string };
@@ -43,35 +45,11 @@ export type PayoutView = PayoutWithPrefix & {
   statementChanges: PayoutStatementChange[];
 };
 
-const include = {
-  finance: { select: { payoutNumberPrefix: true } },
-  createdBy: { select: { name: true } },
-  files: { orderBy: { id: 'asc' } },
-} as const satisfies Prisma.PayoutInclude;
-
-const statementExpenseSelect = {
-  id: true,
-  receiptNumber: true,
-  type: true,
-  amount: true,
-  date: true,
-  paidOn: true,
-  description: true,
-  categoryId: true,
-  paidByUserId: true,
-  paidByName: true,
-} as const satisfies Prisma.ExpenseSelect;
-
-const statementPayoutSelect = {
-  id: true,
-  number: true,
-  direction: true,
-  amount: true,
-  paidOn: true,
-  recipientUserId: true,
-  recipientName: true,
-  createdAt: true,
-} as const satisfies Prisma.PayoutSelect;
+const payouts = () =>
+  models()
+    .Payout.include('finance')
+    .include('createdBy', (user) => user.select('name'))
+    .include('files', (files) => files.orderBy((file) => file.id.asc()));
 
 export interface PayoutCreateInput {
   recipientUserId?: string | null | undefined;
@@ -96,7 +74,7 @@ export interface PayoutUpdateInput {
 }
 
 @injectable()
-export class PayoutService extends BaseService {
+export class PayoutService {
   constructor(
     @inject(AuditService) private readonly audit: AuditService,
     @inject(FileService) private readonly fileService: FileService,
@@ -104,41 +82,39 @@ export class PayoutService extends BaseService {
     private readonly partyService: FinancePartyService,
     @inject(FinanceFundService)
     private readonly fundService: FinanceFundService,
-  ) {
-    super();
-  }
+  ) {}
 
   async getPayoutById(eventId: string, id: string) {
-    return this.prisma.payout.findFirst({ where: { id, eventId }, include });
+    return payouts().where({ id, eventId }).first();
   }
 
   /** Not scoped to an event: for the file guard, which starts from a file. */
   async findPayout(id: string) {
-    return this.prisma.payout.findUnique({ where: { id }, include });
+    return payouts().where({ id }).first();
   }
 
   /** With `ownerId`, only the payouts that person owns. */
   async queryPayouts(eventId: string, ownerId?: string): Promise<PayoutView[]> {
-    const payouts = await this.prisma.payout.findMany({
-      where: { eventId, ...(ownerId ? ownedWhere('payout', ownerId) : {}) },
-      include,
-      orderBy: { number: 'asc' },
-    });
+    const records = await payouts()
+      .where({ eventId })
+      .with((rows) => ownerId && rows.where(ownedBy('payout', ownerId)))
+      .orderBy((payout) => payout.number.asc())
+      .all();
 
-    return this.present(eventId, payouts);
+    return this.present(eventId, records);
   }
 
   /** Checks each statement against the event's current records. */
   async present(
     eventId: string,
-    payouts: PayoutWithPrefix[],
+    records: PayoutWithPrefix[],
   ): Promise<PayoutView[]> {
-    if (payouts.length === 0) {
+    if (records.length === 0) {
       return [];
     }
-    const ledger = await this.loadLedger(this.prisma, eventId);
+    const ledger = await this.loadLedger(eventId);
 
-    return payouts.map((payout) => checked(payout, ledger));
+    return records.map((payout) => checked(payout, ledger));
   }
 
   async createPayout(
@@ -151,18 +127,19 @@ export class PayoutService extends BaseService {
   ) {
     assertBankAccountAllowed(data.direction, data.bankAccount);
 
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       // The counter's row lock comes first: every read after it sees the
       // receipts up to `lastReceiptNumber`, none committed in between.
-      const number = await nextFinanceNumber(tx, eventId, 'payout');
+      const number = await nextFinanceNumber(eventId, 'payout');
       const recipient = await this.resolveRecipient(eventId, data);
       const fundId = await this.fundService.resolveFund(eventId, data.fundId, {
         allowArchived: keepsFund,
       });
-      const [{ context, lastReceiptNumber }, ledger] = await Promise.all([
-        this.statementContext(tx, eventId, locale),
-        this.loadLedger(tx, eventId),
-      ]);
+      const { context, lastReceiptNumber } = await this.statementContext(
+        eventId,
+        locale,
+      );
+      const ledger = await this.loadLedger(eventId);
 
       // Set here so the statement and the record agree on "as of when".
       const createdAt = new Date();
@@ -183,23 +160,20 @@ export class PayoutService extends BaseService {
         context,
       );
 
-      const payout = await tx.payout.create({
-        data: {
-          eventId,
-          number,
-          recipientUserId: recipient.userId,
-          recipientName: recipient.name,
-          direction: data.direction,
-          amount: data.amount,
-          paidOn: data.paidOn ?? null,
-          note: data.note ?? null,
-          fundId,
-          ...bankAccountColumns(data.bankAccount ?? null),
-          statement: statement as unknown as Prisma.InputJsonValue,
-          createdByUserId,
-          createdAt,
-        },
-        include,
+      const payout = await payouts().create({
+        eventId,
+        number,
+        recipientUserId: recipient.userId,
+        recipientName: recipient.name,
+        direction: data.direction,
+        amount: data.amount,
+        paidOn: data.paidOn ?? null,
+        note: data.note ?? null,
+        fundId,
+        ...bankAccountColumns(data.bankAccount ?? null),
+        statement: stored(statement),
+        createdByUserId,
+        createdAt,
       });
 
       await this.audit.created(payoutAuditPolicy, payout);
@@ -218,8 +192,8 @@ export class PayoutService extends BaseService {
     data: PayoutUpdateInput,
     sessionId: string,
   ): Promise<PayoutView> {
-    return this.transaction(async (tx) => {
-      const before = await this.lock(tx, payout);
+    return ormTransaction(async () => {
+      const before = await this.lock(payout);
       const bankAccount = changedBankAccount(before, data.bankAccount);
       if (bankAccount !== undefined) {
         assertBankAccountAllowed(before.direction, bankAccount);
@@ -244,33 +218,31 @@ export class PayoutService extends BaseService {
       const statement =
         data.locale &&
         data.locale !== readStatement(before.statement).content.locale
-          ? await this.restate(tx, before, data.locale)
+          ? await this.restate(before, data.locale)
           : undefined;
 
-      const files = data.fileIds
-        ? await this.fileService.syncFilesForOwner(
-            tx,
-            'payoutId',
-            payout.id,
-            data.fileIds,
-            sessionId,
-          )
-        : undefined;
+      if (data.fileIds) {
+        await this.fileService.syncUploads(
+          'payoutId',
+          payout.id,
+          data.fileIds,
+          sessionId,
+        );
+      }
 
-      const after = await tx.payout.update({
-        where: { id: payout.id },
-        data: {
-          paidOn: data.paidOn,
-          note: data.note,
-          fundId: data.fundId,
-          ...(bankAccount !== undefined ? bankAccountColumns(bankAccount) : {}),
-          ...(statement && {
-            statement: statement as unknown as Prisma.InputJsonValue,
+      const after = found(
+        await payouts()
+          .where({ id: payout.id })
+          .updateFirst({
+            paidOn: data.paidOn,
+            note: data.note,
+            fundId: data.fundId,
+            ...(bankAccount !== undefined
+              ? bankAccountColumns(bankAccount)
+              : {}),
+            ...(statement && { statement: stored(statement) }),
           }),
-          files,
-        },
-        include,
-      });
+      );
 
       await this.audit.updated(payoutAuditPolicy, before, after);
       // Further pages of a scan are an update. A scan replaced whole is
@@ -298,8 +270,8 @@ export class PayoutService extends BaseService {
     signature: string,
     bankAccountInput?: PayoutBankAccount | null,
   ): Promise<PayoutView> {
-    return this.transaction(async (tx) => {
-      const before = await this.lock(tx, payout);
+    return ormTransaction(async () => {
+      const before = await this.lock(payout);
       this.assertSignable(before);
       const bankAccount = changedBankAccount(before, bankAccountInput);
       if (bankAccount !== undefined) {
@@ -307,15 +279,17 @@ export class PayoutService extends BaseService {
         assertBankAccountEditable(before);
       }
 
-      const signed = await tx.payout.update({
-        where: { id: payout.id },
-        data: {
-          signature,
-          signedAt: new Date(),
-          ...(bankAccount !== undefined ? bankAccountColumns(bankAccount) : {}),
-        },
-        include,
-      });
+      const signed = found(
+        await payouts()
+          .where({ id: payout.id })
+          .updateFirst({
+            signature,
+            signedAt: new Date(),
+            ...(bankAccount !== undefined
+              ? bankAccountColumns(bankAccount)
+              : {}),
+          }),
+      );
 
       await this.audit.recordFor(payoutAuditPolicy, 'signed', signed, {
         details:
@@ -332,23 +306,22 @@ export class PayoutService extends BaseService {
    * be signed again.
    */
   async unsignPayout(payout: PayoutWithPrefix): Promise<PayoutView> {
-    return this.transaction(async (tx) => {
-      const before = await this.lock(tx, payout);
+    return ormTransaction(async () => {
+      const before = await this.lock(payout);
       if (before.signedAt === null && before.files.length === 0) {
         return before;
       }
 
       // Detached like any removed file: its uploader's session loses it
       // too, so a revoked slip can't be opened or attached elsewhere.
-      await tx.file.updateMany({
-        where: { payoutId: payout.id },
-        data: { payoutId: null, field: null },
-      });
-      const unsigned = await tx.payout.update({
-        where: { id: payout.id },
-        data: { signature: null, signedAt: null },
-        include,
-      });
+      await models()
+        .File.where({ payoutId: payout.id })
+        .updateAndCount({ payoutId: null, field: null });
+      const unsigned = found(
+        await payouts()
+          .where({ id: payout.id })
+          .updateFirst({ signature: null, signedAt: null }),
+      );
 
       await this.audit.recordFor(payoutAuditPolicy, 'unsigned', unsigned, {
         details:
@@ -371,8 +344,15 @@ export class PayoutService extends BaseService {
     payout: PayoutWithPrefix,
     createdByUserId: string,
   ): Promise<PayoutView> {
-    return this.transaction(async (tx) => {
-      const before = await this.lock(tx, payout);
+    return ormTransaction(async () => {
+      // Before the payout, as deleting the event does: `createPayout` takes a
+      // number from it.
+      await models()
+        .EventFinance.select('eventId')
+        .where({ eventId: payout.eventId })
+        .forUpdate()
+        .first();
+      const before = await this.lock(payout);
       if (before.paidOn !== null) {
         throw new ApiError(
           httpStatus.CONFLICT,
@@ -414,11 +394,7 @@ export class PayoutService extends BaseService {
    * The statement in another language. What was signed stays as signed, and
    * an outdated one would come out with other figures.
    */
-  private async restate(
-    tx: PrismaTransaction,
-    payout: PayoutWithPrefix,
-    locale: string,
-  ) {
+  private async restate(payout: PayoutWithPrefix, locale: string) {
     if (payout.signature !== null || payout.files.length > 0) {
       throw new ApiError(
         httpStatus.CONFLICT,
@@ -426,10 +402,8 @@ export class PayoutService extends BaseService {
         { code: 'PAYOUT_STATEMENT_SIGNED' },
       );
     }
-    const [{ context }, ledger] = await Promise.all([
-      this.statementContext(tx, payout.eventId, locale),
-      this.loadLedger(tx, payout.eventId),
-    ]);
+    const { context } = await this.statementContext(payout.eventId, locale);
+    const ledger = await this.loadLedger(payout.eventId);
     if (isStatementOutdated(payout, ledger.expenses, ledger.payouts)) {
       throw new ApiError(
         httpStatus.CONFLICT,
@@ -443,24 +417,25 @@ export class PayoutService extends BaseService {
 
   /** What a statement is written with, besides the records it lists. */
   private async statementContext(
-    tx: PrismaTransaction,
     eventId: string,
     locale: string,
   ): Promise<{ context: StatementContext; lastReceiptNumber: number }> {
-    const [event, finance, categories] = await Promise.all([
-      tx.event.findUniqueOrThrow({
-        where: { id: eventId },
-        select: { name: true, organizer: true, currency: true, timezone: true },
-      }),
-      tx.eventFinance.findUniqueOrThrow({
-        where: { eventId },
-        select: { payoutNumberPrefix: true, lastReceiptNumber: true },
-      }),
-      tx.financeCategory.findMany({
-        where: { eventId, kind: 'EXPENSE' },
-        select: { id: true, parentId: true, name: true, position: true },
-      }),
-    ]);
+    const event = found(
+      await models()
+        .Event.select('name', 'organizer', 'currency', 'timezone')
+        .where({ id: eventId })
+        .first(),
+    );
+    const finance = found(
+      await models()
+        .EventFinance.select('payoutNumberPrefix', 'lastReceiptNumber')
+        .where({ eventId })
+        .first(),
+    );
+    const categories = await models()
+      .FinanceCategory.select('id', 'parentId', 'name', 'position')
+      .where({ eventId, kind: 'EXPENSE' })
+      .all();
 
     return {
       context: {
@@ -477,8 +452,8 @@ export class PayoutService extends BaseService {
   }
 
   async deletePayout(payout: PayoutWithPrefix) {
-    await this.transaction(async (tx) => {
-      await tx.payout.delete({ where: { id: payout.id } });
+    await ormTransaction(async () => {
+      found(await models().Payout.where({ id: payout.id }).deleteFirst());
       await this.audit.deleted(payoutAuditPolicy, payout);
     });
   }
@@ -508,33 +483,35 @@ export class PayoutService extends BaseService {
    * The payout as it is now, its row locked until the transaction ends: two
    * signatures (or a signature and a scan) can't both pass the check.
    */
-  private async lock(
-    tx: PrismaTransaction,
-    payout: PayoutWithPrefix,
-  ): Promise<PayoutView> {
-    await tx.$queryRaw`SELECT id FROM payouts WHERE id = ${payout.id} FOR UPDATE`;
-    const current = await tx.payout.findUniqueOrThrow({
-      where: { id: payout.id },
-      include,
-    });
-    const ledger = await this.loadLedger(tx, payout.eventId);
+  private async lock(payout: PayoutWithPrefix): Promise<PayoutView> {
+    await models()
+      .Payout.select('id')
+      .where({ id: payout.id })
+      .forUpdate()
+      .first();
+    const current = found(await payouts().where({ id: payout.id }).first());
+    const ledger = await this.loadLedger(payout.eventId);
 
     return checked(current, ledger);
   }
 
-  private async loadLedger(
-    db: PrismaTransaction,
-    eventId: string,
-  ): Promise<Ledger> {
-    const [expenses, payouts] = await Promise.all([
-      db.expense.findMany({
-        where: { eventId },
-        select: statementExpenseSelect,
-      }),
-      db.payout.findMany({ where: { eventId }, select: statementPayoutSelect }),
-    ]);
-
-    return { expenses, payouts };
+  private async loadLedger(eventId: string): Promise<Ledger> {
+    return {
+      expenses: await models().Expense.where({ eventId }).all(),
+      payouts: await models()
+        .Payout.select(
+          'id',
+          'number',
+          'direction',
+          'amount',
+          'paidOn',
+          'recipientUserId',
+          'recipientName',
+          'createdAt',
+        )
+        .where({ eventId })
+        .all(),
+    };
   }
 
   /** A payout always goes to someone; event funds are the other side. */
@@ -556,6 +533,11 @@ export class PayoutService extends BaseService {
 
     return { userId: party.userId, name: party.name };
   }
+}
+
+/** As the JSON column takes it. */
+function stored(statement: FrozenStatement) {
+  return statement as unknown as JsonValue;
 }
 
 interface Ledger {

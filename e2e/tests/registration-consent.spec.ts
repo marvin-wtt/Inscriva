@@ -1,6 +1,6 @@
 import { test, expect } from '../support/fixtures';
 
-// Seeded by backend/prisma/seeders/e2e/event.seeder.ts.
+// Seeded by backend/database/seeders/e2e/event.seeder.ts.
 const CONSENT_FILE_EVENT = '01JHP0CXJFR4MQS8SF1HQJCF01';
 
 test.describe('registration consent', () => {

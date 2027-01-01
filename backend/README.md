@@ -56,7 +56,6 @@ include:
   Defaults to `Inscriva`. The brand color is not configurable: it is
   `BRAND_SOURCE_COLOR` in `common/src/brand`, shared by the web theme and emails
 - `DATABASE_URL` — PostgreSQL connection string
-- `SHADOW_DATABASE_URL` — shadow database used by Prisma migrations
 - `CSRF_SECRET`, `TOTP_RECOVERY_CODE_SECRET` — security secrets
   (generate fresh values with `npm run secrets:generate`)
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USERNAME`, `SMTP_PASSWORD` —
@@ -86,7 +85,7 @@ npm run dev
 ```
 
 This compiles the MJML email templates (in watch mode) and starts the server with
-hot reloading. The dev server also generates the Prisma client as part of the
+hot reloading. The dev server also generates the Prisma contract as part of the
 build step.
 
 ### Linting and Formatting
@@ -100,21 +99,20 @@ npm run format      # Format with Prettier
 ## Database
 
 Prisma manages the schema and migrations. The schema lives in
-`prisma/schema.prisma`.
+`database/contract.prisma`.
 
 ```bash
-npm run db:migrate   # Apply migrations (prisma migrate deploy)
-npm run migrate      # Apply schema + data migrations
+npm run db:migrate   # Apply migrations (prisma db migrate)
 npm run db:seed      # Seed initial data
 npm run db:reset     # DESTRUCTIVE — drops and recreates the schema
 npm run db:studio    # Open Prisma Studio (database GUI)
 ```
 
 > Primary keys are **ULID strings** (26 chars), never integers. Multilingual
-> fields are stored as **JSON columns**. After changing `schema.prisma`, run
-> `prisma migrate dev`. Never edit a migration that has already been applied;
-> data migrations are described in
-> [`prisma/data-migrations/README.md`](./prisma/data-migrations/README.md).
+> fields are stored as **JSON columns**. After changing the schema, run
+> `npx prisma contract emit`, then `npx prisma migration plan --name <name>
+--from <latest migration folder>`. Never edit a migration that has already been
+> applied.
 
 ## Testing
 
@@ -138,7 +136,7 @@ npm run test:int:ui  # Integration tests with the Vitest UI
 ## Building for Production
 
 ```bash
-npm run build       # Generate Prisma client, compile TypeScript, build email views
+npm run build       # Generate the Prisma contract, compile TypeScript, build email views
 npm run production   # Run the production build
 ```
 

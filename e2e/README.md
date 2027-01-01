@@ -21,11 +21,11 @@ The tests run against a real backend and frontend build. Before running them:
    npm run build
    ```
 
-2. Start the supporting services (PostgreSQL and MailDev). The test profile uses
-   a separate database on port 5433:
+2. Start the supporting services (PostgreSQL and MailDev). They use ports
+   of their own, 5434 for the database:
 
    ```bash
-   docker compose -f backend/docker-compose.yml --profile test up -d
+   docker compose -f e2e/docker-compose.yml up -d db mail
    ```
 
 The backend uses the `.env.e2e` configuration when run for end-to-end testing.
@@ -62,7 +62,7 @@ npm run update-snapshots --workspace e2e -- -g "registration closed"
 This runs the `snapshots` service from `docker-compose.yml`, which waits for the database to report healthy and then
 executes `scripts/update-snapshots.sh` (`npm ci`, the workspace builds, and the Chromium projects of the visual specs)
 inside the container, with the repository bind-mounted so the updated baselines land in the working tree
-(`e2e/tests/**/*-snapshots/`). Host `node_modules` and the generated Prisma client are shadowed with named Docker
+(`e2e/tests/**/*-snapshots/`). Host `node_modules` and the generated Prisma contract are shadowed with named Docker
 volumes because they contain host-native binaries; those volumes also act as a cache, so only the first run pays for the
 install and build.
 
@@ -78,7 +78,7 @@ Review the resulting PNG diffs before committing them.
 - Use `otplib` (`support/totp.ts`) to generate TOTP codes when testing 2FA.
 - Tests share a single PostgreSQL database and reseed it per test through a
   long-lived seeder process per worker (`support/fixtures.ts`,
-  `backend/prisma/seeders/e2e/server.ts`), so the suite runs with
+  `backend/database/seeders/e2e/server.ts`), so the suite runs with
   `workers: 1` — don't
   parallelize without giving each worker its own database.
 

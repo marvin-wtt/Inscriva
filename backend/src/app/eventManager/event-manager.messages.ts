@@ -3,7 +3,7 @@ import type {
   EventManager,
   EventInvitation,
   User,
-} from '#generated/prisma/client.js';
+} from '#core/database/models';
 import { translate } from '@inscriva/common/utils';
 import { localeForCountry } from '@inscriva/common/locales';
 import { MailBase } from '#core/mail/mail.base';

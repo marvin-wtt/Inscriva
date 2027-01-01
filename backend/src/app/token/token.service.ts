@@ -2,18 +2,17 @@ import moment, { type Moment } from 'moment';
 import httpStatus from 'http-status';
 import type { AppConfig } from '#config';
 import ApiError from '#core/router/ApiError';
-import { type Token, TokenType, type User } from '#generated/prisma/client.js';
-import { BaseService } from '#core/base/BaseService';
+import { type Token, TokenType, type User } from '#core/database/models';
+import { found } from '#core/database/found';
+import { models } from '#core/database/orm.client';
 import { injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators';
 import { randomBytes } from 'node:crypto';
 import { hashToken } from '#core/encryption';
 
 @injectable()
-export class TokenService extends BaseService {
-  constructor(@Config() private readonly config: AppConfig) {
-    super();
-  }
+export class TokenService {
+  constructor(@Config() private readonly config: AppConfig) {}
 
   /**
    * A random value for a link or sign-in step. Only its hash is stored, so a
@@ -27,37 +26,26 @@ export class TokenService extends BaseService {
   ): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     await this.revokeTokens(userId, type);
-    await this.prisma.token.create({
-      data: {
-        tokenHash: hashToken(token),
-        userId,
-        type,
-        email,
-        expiresAt: expires.toDate(),
-      },
+    await models().Token.create({
+      tokenHash: hashToken(token),
+      userId,
+      type,
+      email,
+      expiresAt: expires.toDate(),
     });
 
     return token;
   }
 
-  private async revokeTokens(userId: string, type?: TokenType) {
-    return this.prisma.token.deleteMany({
-      where: {
-        userId,
-        type,
-      },
-    });
+  private async revokeTokens(userId: string, type: TokenType) {
+    await models().Token.where({ userId, type }).deleteAndCount();
   }
 
   async verifyDatabaseToken(token: string, type: TokenType): Promise<Token> {
-    const tokenData = await this.prisma.token.findFirst({
-      where: {
-        tokenHash: hashToken(token),
-        type,
-        blacklisted: false,
-        expiresAt: { gte: new Date() },
-      },
-    });
+    const tokenData = await models()
+      .Token.where({ tokenHash: hashToken(token), type, blacklisted: false })
+      .where((row) => row.expiresAt.gte(new Date()))
+      .first();
 
     if (!tokenData) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token');
@@ -106,7 +94,7 @@ export class TokenService extends BaseService {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token');
     }
 
-    await this.prisma.token.delete({ where: { id: stored.id } });
+    await this.deleteTokenById(stored.id);
 
     return { userId: stored.userId, email: stored.email };
   }
@@ -133,9 +121,9 @@ export class TokenService extends BaseService {
 
   /** Once the code was accepted; a second sign-in with it fails. */
   async consumeTotpToken(token: string): Promise<void> {
-    const { count } = await this.prisma.token.deleteMany({
-      where: { tokenHash: hashToken(token), type: TokenType.TOTP_STEP },
-    });
+    const count = await models()
+      .Token.where({ tokenHash: hashToken(token), type: TokenType.TOTP_STEP })
+      .deleteAndCount();
 
     if (count === 0) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid token');
@@ -161,33 +149,20 @@ export class TokenService extends BaseService {
   }
 
   async blacklistTokens(userId: string): Promise<void> {
-    await this.prisma.token.updateMany({
-      data: {
-        blacklisted: true,
-      },
-      where: { userId },
-    });
-  }
-
-  async deleteExpiredTokens() {
-    const refDate = moment().subtract(1, 'hour').toDate();
-
-    return this.prisma.token.deleteMany({
-      where: {
-        expiresAt: {
-          lte: refDate,
-        },
-      },
-    });
+    await models()
+      .Token.where({ userId })
+      .updateAndCount({ blacklisted: true });
   }
 
   async purgeExpiredTokens(): Promise<number> {
-    const result = await this.deleteExpiredTokens();
+    const refDate = moment().subtract(1, 'hour').toDate();
 
-    return result.count;
+    return models()
+      .Token.where((token) => token.expiresAt.lte(refDate))
+      .deleteAndCount();
   }
 
   deleteTokenById = async (id: number) => {
-    await this.prisma.token.delete({ where: { id } });
+    found(await models().Token.where({ id }).deleteFirst());
   };
 }

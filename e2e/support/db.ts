@@ -50,7 +50,7 @@ export function resetDatabase(): void {
 const MARKER = '__e2e_seed__';
 
 /**
- * A long-lived `backend/prisma/seeders/e2e/server.ts` process. Reseeding
+ * A long-lived `backend/database/seeders/e2e/server.ts` process. Reseeding
  * through it costs only the database work; spawning `npm run db:seed:e2e`
  * per test paid for npm, tsx compilation and a new Prisma connection each
  * time.
@@ -63,7 +63,7 @@ export class E2eSeeder {
 
   constructor() {
     // A shell, so `npx` still resolves to `npx.cmd` for local Windows runs.
-    this.child = spawn('npx', ['tsx', 'prisma/seeders/e2e/server.ts'], {
+    this.child = spawn('npx', ['tsx', 'database/seeders/e2e/server.ts'], {
       cwd: backendDir,
       env: process.env,
       shell: true,

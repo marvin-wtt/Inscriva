@@ -67,19 +67,6 @@ try {
 }
 console.log('🟢 - Database is ready!');
 
-if (
-  run('npx', [
-    'prisma',
-    'db',
-    'push',
-    '--force-reset',
-    '--accept-data-loss',
-  ]) !== 0
-) {
-  console.error('🔴 - Resetting database failed. Exiting...');
-  process.exit(1);
-}
-
 const passthroughArgs = process.argv.slice(2);
 const status = run('npx', [
   'vitest',

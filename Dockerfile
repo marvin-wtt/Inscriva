@@ -2,18 +2,15 @@
 
 # Production image: builds the monorepo and runs the backend, which also serves
 # the Quasar SPA and the user documentation (/docs). The same image runs
-# migrations (`prisma`/`tsx` are runtime deps); the migrate service in
+# migrations (`prisma` is a runtime dep); the migrate service in
 # compose.yaml just overrides the command.
 # Build context is the repository root.
 
 # Stage 1 — build: install, compile common -> backend -> frontend -> docs, drop
 # dev deps.
 # Full source is copied before `npm ci` so package postinstalls (quasar prepare,
-# prisma engines, esbuild) have the files they need.
+# esbuild) have the files they need.
 FROM node:24-bookworm-slim AS build
-
-# Openssl required by prisma
-RUN apt-get update && apt-get install -y openssl
 
 WORKDIR /app
 
@@ -31,18 +28,15 @@ RUN npm prune --omit=dev --ignore-scripts
 FROM node:24-bookworm-slim AS runtime
 
 ENV NODE_ENV=production \
-    APP_PORT=3000
-
-# The migrate service runs the Prisma CLI here, whose schema engine needs libssl
-RUN apt-get update && apt-get install -y --no-install-recommends openssl \
-    && rm -rf /var/lib/apt/lists/*
+    APP_PORT=3000 \
+    PRISMA_DISABLE_TELEMETRY=1
 
 # /data is the mounted uploads/tmp volume. The app handles SIGTERM itself, so
 # no init (tini) is needed; set `init: true` in compose if you want one.
 RUN mkdir -p /data/uploads /data/tmp && chown -R node:node /data
 
 # Ship the whole pruned tree: preserves the workspace layout/symlinks and the
-# Prisma client + engine without enumerating files.
+# generated Prisma contract without enumerating files.
 COPY --from=build --chown=node:node /app /app
 
 USER node

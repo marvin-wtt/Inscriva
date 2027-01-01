@@ -1,3 +1,4 @@
+import type { Overrides } from '../../../database/factories/overrides';
 import { describe, expect, it } from 'vitest';
 import {
   BedFactory,
@@ -6,11 +7,12 @@ import {
   RegistrationFactory,
   RoomFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { generateAccessToken } from './utils/token.js';
-import { Event, Room } from '#generated/prisma/client.js';
+import { Event, Room } from '#core/database/models';
 import { ulid } from 'ulidx';
 import { ulid as monotonicUlid } from '#utils/ulid';
 
@@ -19,8 +21,8 @@ describe('/api/v1/events/:eventId/rooms/', () => {
     const event = await EventFactory.create();
     const user = await UserFactory.create();
     const manager = await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
     const accessToken = await generateAccessToken(user);
@@ -35,10 +37,10 @@ describe('/api/v1/events/:eventId/rooms/', () => {
 
   const createRoomWithEvent = async (
     event: Event,
-    room?: Parameters<typeof RoomFactory.create>[0],
+    room?: Overrides<'Room'>,
   ) => {
     return await RoomFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       ...room,
     });
   };
@@ -82,10 +84,9 @@ describe('/api/v1/events/:eventId/rooms/', () => {
         });
         ids.push(id);
       }
-      await prisma.room.update({
-        where: { id: ids[0] },
-        data: { name: { default: 'Renamed' } },
-      });
+      await models()
+        .Room.where({ id: ids[0] })
+        .updateFirst({ name: { default: 'Renamed' } });
 
       const { body } = await request()
         .get(`/api/v1/events/${event.id}/rooms`)
@@ -235,7 +236,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      const count = await prisma.room.count();
+      const count = await countRows(models().Room);
       expect(count).toBe(0);
     });
 
@@ -249,7 +250,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
         .send(data)
         .expect(401);
 
-      const count = await prisma.room.count();
+      const count = await countRows(models().Room);
       expect(count).toBe(0);
     });
   });
@@ -324,10 +325,10 @@ describe('/api/v1/events/:eventId/rooms/', () => {
           .expect(expectedStatus);
 
         if (expectedStatus === 201) {
-          const roomCount = await prisma.room.count();
+          const roomCount = await countRows(models().Room);
           expect(roomCount).toBeGreaterThan(0);
         } else {
-          const roomCount = await prisma.room.count();
+          const roomCount = await countRows(models().Room);
           expect(roomCount).toBe(0);
         }
       },
@@ -347,10 +348,10 @@ describe('/api/v1/events/:eventId/rooms/', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
 
-      const roomCount = await prisma.room.count();
+      const roomCount = await countRows(models().Room);
       expect(roomCount).toBe(1);
 
-      const bedCount = await prisma.bed.count();
+      const bedCount = await countRows(models().Bed);
       expect(bedCount).toBe(5);
     });
 
@@ -369,7 +370,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      const count = await prisma.room.count();
+      const count = await countRows(models().Room);
       expect(count).toBe(0);
     });
 
@@ -386,7 +387,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
         .send(data)
         .expect(401);
 
-      const count = await prisma.room.count();
+      const count = await countRows(models().Room);
       expect(count).toBe(0);
     });
   });
@@ -420,7 +421,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
             'Updated Room',
           );
 
-          const updatedRoom = await prisma.room.findFirst();
+          const updatedRoom = await models().Room.first();
           expect(updatedRoom).toBeDefined();
           expect(updatedRoom).toHaveProperty('name.default', 'Updated Room');
         }
@@ -433,15 +434,15 @@ describe('/api/v1/events/:eventId/rooms/', () => {
         for (const isOccupied of occupied) {
           const registration = isOccupied
             ? await RegistrationFactory.create({
-                event: { connect: { id: room.eventId } },
+                eventId: room.eventId,
               })
             : undefined;
           beds.push(
             await BedFactory.create({
               id: monotonicUlid(),
-              room: { connect: { id: room.id } },
+              roomId: room.id,
               ...(registration && {
-                registration: { connect: { id: registration.id } },
+                registrationId: registration.id,
               }),
             }),
           );
@@ -461,7 +462,9 @@ describe('/api/v1/events/:eventId/rooms/', () => {
           .expect(200);
 
         expect(body.data.beds).toHaveLength(3);
-        expect(await prisma.bed.count({ where: { roomId: room.id } })).toBe(3);
+        expect(await countRows(models().Bed.where({ roomId: room.id }))).toBe(
+          3,
+        );
       });
 
       it('should remove the last empty beds when the capacity shrinks', async () => {
@@ -494,15 +497,17 @@ describe('/api/v1/events/:eventId/rooms/', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(409);
 
-        expect(await prisma.bed.count({ where: { roomId: room.id } })).toBe(3);
+        expect(await countRows(models().Bed.where({ roomId: room.id }))).toBe(
+          3,
+        );
         expect(
-          await prisma.bed.count({
-            where: { roomId: room.id, registrationId: { not: null } },
-          }),
+          await countRows(
+            models()
+              .Bed.where({ roomId: room.id })
+              .where((row) => row.registrationId.isNotNull()),
+          ),
         ).toBe(2);
-        const unchanged = await prisma.room.findUnique({
-          where: { id: room.id },
-        });
+        const unchanged = await models().Room.where({ id: room.id }).first();
         expect(unchanged?.name).toEqual({ default: 'Before' });
       });
 
@@ -564,7 +569,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
         .send()
         .expect(401);
 
-      const count = await prisma.room.count();
+      const count = await countRows(models().Room);
       expect(count).toBe(1);
     });
   });
@@ -590,13 +595,13 @@ describe('/api/v1/events/:eventId/rooms/', () => {
           .expect(expectedStatus);
 
         if (expectedStatus === 204) {
-          const count = await prisma.room.count();
+          const count = await countRows(models().Room);
           expect(count).toBe(1);
 
-          const remainingRoom = await prisma.room.findFirst();
+          const remainingRoom = await models().Room.first();
           expect(remainingRoom?.id).toBe(otherRoom.id);
         } else {
-          const count = await prisma.room.count();
+          const count = await countRows(models().Room);
           expect(count).toBe(2);
         }
       },
@@ -613,7 +618,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      const count = await prisma.room.count();
+      const count = await countRows(models().Room);
       expect(count).toBe(1);
     });
 
@@ -626,7 +631,7 @@ describe('/api/v1/events/:eventId/rooms/', () => {
         .send()
         .expect(401);
 
-      const count = await prisma.room.count();
+      const count = await countRows(models().Room);
       expect(count).toBe(1);
     });
   });

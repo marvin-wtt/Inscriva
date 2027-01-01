@@ -1,25 +1,24 @@
 import { injectable } from 'inversify';
-import { BaseService } from '#core/base/BaseService';
+import { models, ormTransaction } from '#core/database/orm.client';
 
 @injectable()
-export class ProgramPublishedDayService extends BaseService {
+export class ProgramPublishedDayService {
   async listPublishedDays(eventId: string) {
-    return this.prisma.programPublishedDay.findMany({
-      where: { eventId },
-    });
+    return models()
+      .ProgramPublishedDay.where({ eventId })
+      .orderBy((day) => day.date.asc())
+      .all();
   }
 
   async getPublishedDay(eventId: string, date: string) {
-    return this.prisma.programPublishedDay.findUnique({
-      where: { eventId_date: { eventId, date } },
-    });
+    return models().ProgramPublishedDay.where({ eventId, date }).first();
   }
 
   async publishDay(eventId: string, date: string, plan: 'a' | 'b' | 'both') {
-    return this.prisma.programPublishedDay.upsert({
-      where: { eventId_date: { eventId, date } },
+    return models().ProgramPublishedDay.upsert({
       create: { eventId, date, plan },
       update: { plan },
+      conflictOn: ['eventId', 'date'],
     });
   }
 
@@ -29,15 +28,13 @@ export class ProgramPublishedDayService extends BaseService {
     dates: string[],
     plan: 'a' | 'b' | 'both',
   ) {
-    return this.prisma.$transaction(
-      dates.map((date) =>
-        this.prisma.programPublishedDay.upsert({
-          where: { eventId_date: { eventId, date } },
-          create: { eventId, date, plan },
-          update: { plan },
-        }),
-      ),
-    );
+    return ormTransaction(async () => {
+      const days = [];
+      for (const date of dates) {
+        days.push(await this.publishDay(eventId, date, plan));
+      }
+      return days;
+    });
   }
 
   /**
@@ -46,15 +43,10 @@ export class ProgramPublishedDayService extends BaseService {
    * (for the realtime emit) when there was one to delete.
    */
   async unpublishDay(eventId: string, date: string): Promise<string | null> {
-    const existing = await this.getPublishedDay(eventId, date);
-    if (!existing) {
-      return null;
-    }
+    const deleted = await models()
+      .ProgramPublishedDay.where({ eventId, date })
+      .deleteFirst();
 
-    await this.prisma.programPublishedDay.delete({
-      where: { id: existing.id },
-    });
-
-    return existing.id;
+    return deleted?.id ?? null;
   }
 }

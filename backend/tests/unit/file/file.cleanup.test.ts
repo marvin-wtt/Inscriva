@@ -1,23 +1,32 @@
 import { describe, expect, it, vi } from 'vitest';
 import config from '#config/index';
 import type { QueueManager } from '#core/queue/QueueManager';
-import { FileService } from '#app/file/file.service';
+import { modelMock } from '../utils/orm-mock.js';
+
+const model = modelMock();
+
+vi.mock('#core/database/orm.client', () => ({
+  models: () => ({ File: model }),
+}));
+
+const { FileService } = await import('#app/file/file.service');
 
 function createService(stored: string[], rows: string[]) {
   const storage = {
     getFileNames: vi.fn(() => Promise.resolve([...stored])),
     removeFile: vi.fn(() => Promise.resolve()),
   };
-  const findMany = vi.fn((args: { distinct?: string[] }) => {
-    const files = rows.map((name) => ({ name, storageLocation: 'disk' }));
-    return Promise.resolve(args.distinct ? files.slice(0, 1) : files);
-  });
+  const files = () => rows.map((name) => ({ name, storageLocation: 'disk' }));
+  // First the locations with rows, then the rows of each.
+  model.all
+    .mockReset()
+    .mockImplementationOnce(() => Promise.resolve(files().slice(0, 1)))
+    .mockImplementation(() => Promise.resolve(files()));
 
   const service = new FileService(config, {
     create: vi.fn(),
   } as unknown as QueueManager);
   Object.assign(service, {
-    prisma: { file: { findMany } },
     storageRegistry: { getStorage: () => storage },
   });
 

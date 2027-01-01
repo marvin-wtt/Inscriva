@@ -1,4 +1,4 @@
-import type { EventSetting as EventSettingModel } from '#generated/prisma/client.js';
+import type { EventSetting as EventSettingModel } from '#core/database/models';
 import type { EventSetting as EventSettingData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 

@@ -1,4 +1,4 @@
-import type { LegalDocumentVersion as PrismaLegalDocumentVersion } from '#generated/prisma/client.js';
+import type { LegalDocumentVersion as PrismaLegalDocumentVersion } from '#core/database/models';
 import type { LegalDocumentVersion } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 

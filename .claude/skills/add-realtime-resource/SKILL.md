@@ -30,7 +30,8 @@ void realtimeService.emit(eventId, '<resource>', id, op);
 void realtimeService.emitInvalidation(eventId, '<resource>'); // bulk operations
 ```
 
-- **Controllers only.** Never inject `RealtimeService` into a service.
+- **Controllers only.** Never inject `RealtimeService` into a service. Work without a
+  request emits at its own edge, like `message-bounce-notifier.ts`.
 - **Fire-and-forget** — `void`, not `await`. Errors are swallowed internally, so
   awaiting only adds latency to the response.
 - **Source ids from the bound model**, not the raw route param:

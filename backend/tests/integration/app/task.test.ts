@@ -4,11 +4,12 @@ import {
   EventManagerFactory,
   TaskFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { generateAccessToken } from './utils/token.js';
-import { Event, Task } from '#generated/prisma/client.js';
+import { Event, Task } from '#core/database/models';
 import { ulid } from 'ulidx';
 
 describe('/api/v1/events/:eventId/tasks', () => {
@@ -16,8 +17,8 @@ describe('/api/v1/events/:eventId/tasks', () => {
     const event = await EventFactory.create();
     const user = await UserFactory.create();
     const manager = await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
     const accessToken = await generateAccessToken(user);
@@ -30,7 +31,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
     data?: Partial<Parameters<typeof TaskFactory.create>[0]>,
   ): Promise<Task> => {
     return TaskFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       ...data,
     });
   };
@@ -70,7 +71,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
       const { event, user, manager, accessToken } =
         await createEventWithManagerAndToken();
       await createTaskForEvent(event, {
-        assignee: { connect: { id: manager.id } },
+        assigneeId: manager.id,
       });
 
       const response = await request()
@@ -230,7 +231,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(expectedStatus);
 
-        const count = await prisma.task.count();
+        const count = await countRows(models().Task);
         if (expectedStatus === 201) {
           expect(count).toBe(1);
         } else {
@@ -299,8 +300,8 @@ describe('/api/v1/events/:eventId/tasks', () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const otherEvent = await EventFactory.create();
       const otherManager = await EventManagerFactory.create({
-        event: { connect: { id: otherEvent.id } },
-        user: { connect: { id: (await UserFactory.create()).id } },
+        eventId: otherEvent.id,
+        userId: (await UserFactory.create()).id,
       });
 
       await request()
@@ -309,7 +310,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(400);
 
-      const count = await prisma.task.count();
+      const count = await countRows(models().Task);
       expect(count).toBe(0);
     });
 
@@ -337,7 +338,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(400);
 
-      const count = await prisma.task.count();
+      const count = await countRows(models().Task);
       expect(count).toBe(0);
     });
 
@@ -351,7 +352,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      const count = await prisma.task.count();
+      const count = await countRows(models().Task);
       expect(count).toBe(0);
     });
 
@@ -363,7 +364,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
         .send(validPayload)
         .expect(401);
 
-      const count = await prisma.task.count();
+      const count = await countRows(models().Task);
       expect(count).toBe(0);
     });
   });
@@ -435,7 +436,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
       const task = await createTaskForEvent(event, {
         notes: 'Some notes',
         dueDate: '2025-07-10',
-        assignee: { connect: { id: manager.id } },
+        assigneeId: manager.id,
       });
 
       const { body } = await request()
@@ -454,8 +455,8 @@ describe('/api/v1/events/:eventId/tasks', () => {
       const task = await createTaskForEvent(event);
       const otherEvent = await EventFactory.create();
       const otherManager = await EventManagerFactory.create({
-        event: { connect: { id: otherEvent.id } },
-        user: { connect: { id: (await UserFactory.create()).id } },
+        eventId: otherEvent.id,
+        userId: (await UserFactory.create()).id,
       });
 
       await request()
@@ -544,10 +545,10 @@ describe('/api/v1/events/:eventId/tasks', () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(expectedStatus);
 
-        const count = await prisma.task.count();
+        const count = await countRows(models().Task);
         if (expectedStatus === 204) {
           expect(count).toBe(1);
-          const remaining = await prisma.task.findFirst();
+          const remaining = await models().Task.first();
           expect(remaining?.id).toBe(otherTask.id);
         } else {
           expect(count).toBe(2);
@@ -574,7 +575,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(404);
 
-      const count = await prisma.task.count();
+      const count = await countRows(models().Task);
       expect(count).toBe(1);
     });
 
@@ -588,7 +589,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      const count = await prisma.task.count();
+      const count = await countRows(models().Task);
       expect(count).toBe(1);
     });
 
@@ -600,7 +601,7 @@ describe('/api/v1/events/:eventId/tasks', () => {
         .delete(`/api/v1/events/${event.id}/tasks/${task.id}`)
         .expect(401);
 
-      const count = await prisma.task.count();
+      const count = await countRows(models().Task);
       expect(count).toBe(1);
     });
   });

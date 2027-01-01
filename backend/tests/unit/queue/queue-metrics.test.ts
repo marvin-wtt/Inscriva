@@ -2,25 +2,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { metrics } from '#core/metrics/metrics.registry';
 import { PrometheusMetricsBackend } from '#core/metrics/prometheus.backend';
 import { QueueManager } from '#core/queue/QueueManager';
+import { modelMock } from '../utils/orm-mock.js';
 import { DatabaseQueue } from '#core/queue/DatabaseQueue';
 
 vi.mock('#core/logger', () => ({
   default: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('#core/database/database.client', () => ({
-  default: {
-    job: {
-      count: () => Promise.resolve(0),
-      updateMany: () => Promise.resolve({ count: 1 }),
-    },
-  },
-}));
+const Job = modelMock();
+vi.mock('#core/database/orm.client', () => ({ models: () => ({ Job }) }));
 
 let manager: QueueManager;
 
 beforeEach(() => {
   metrics.configure(new PrometheusMetricsBackend());
   manager = new QueueManager();
+  Job.aggregate.mockResolvedValue({ count: 0 });
+  Job.updateAndCount.mockResolvedValue(1);
 });
 
 afterEach(async () => {

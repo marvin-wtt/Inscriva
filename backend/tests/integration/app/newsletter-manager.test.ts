@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   NewsletterFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { ulid } from 'ulidx';
 import type { NewsletterManagerRole } from '@inscriva/common/permissions';
 
@@ -15,7 +15,7 @@ const createNewsletterWithManager = async () => {
   const user = await UserFactory.create();
   const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
-    managers: { create: { userId: user.id, role: 'OWNER' } },
+    managers: (managers) => managers.create({ userId: user.id, role: 'OWNER' }),
   });
   return { user, accessToken, newsletter };
 };
@@ -24,7 +24,7 @@ const createNewsletterWithRole = async (role: NewsletterManagerRole) => {
   const user = await UserFactory.create();
   const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
-    managers: { create: { userId: user.id, role } },
+    managers: (managers) => managers.create({ userId: user.id, role }),
   });
   return { accessToken, newsletter };
 };
@@ -52,8 +52,9 @@ describe(`${BASE}/:newsletterId/managers`, () => {
     it('should return all managers for the newsletter', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       const secondUser = await UserFactory.create();
-      await prisma.newsletterManager.create({
-        data: { newsletterId: newsletter.id, userId: secondUser.id },
+      await models().NewsletterManager.create({
+        newsletterId: newsletter.id,
+        userId: secondUser.id,
       });
 
       const { body } = await request()
@@ -122,9 +123,12 @@ describe(`${BASE}/:newsletterId/managers`, () => {
         role: 'EDITOR',
       });
 
-      const record = await prisma.newsletterManager.findFirst({
-        where: { newsletterId: newsletter.id, userId: newManager.id },
-      });
+      const record = await models()
+        .NewsletterManager.where({
+          newsletterId: newsletter.id,
+          userId: newManager.id,
+        })
+        .first();
       expect(record).not.toBeNull();
       expect(record?.role).toBe('EDITOR');
     });
@@ -236,12 +240,10 @@ describe(`${BASE}/:newsletterId/managers`, () => {
     it('should respond with `204` and remove the manager', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       const secondUser = await UserFactory.create();
-      const secondManager = await prisma.newsletterManager.create({
-        data: {
-          newsletterId: newsletter.id,
-          userId: secondUser.id,
-          role: 'EDITOR',
-        },
+      const secondManager = await models().NewsletterManager.create({
+        newsletterId: newsletter.id,
+        userId: secondUser.id,
+        role: 'EDITOR',
       });
 
       await request()
@@ -249,9 +251,9 @@ describe(`${BASE}/:newsletterId/managers`, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const deleted = await prisma.newsletterManager.findUnique({
-        where: { id: secondManager.id },
-      });
+      const deleted = await models()
+        .NewsletterManager.where({ id: secondManager.id })
+        .first();
       expect(deleted).toBeNull();
     });
 
@@ -259,9 +261,12 @@ describe(`${BASE}/:newsletterId/managers`, () => {
       const { user, accessToken, newsletter } =
         await createNewsletterWithManager();
 
-      const manager = await prisma.newsletterManager.findFirstOrThrow({
-        where: { newsletterId: newsletter.id, userId: user.id },
-      });
+      const manager = await models()
+        .NewsletterManager.where({
+          newsletterId: newsletter.id,
+          userId: user.id,
+        })
+        .firstOrThrow();
 
       await request()
         .delete(`${BASE}/${newsletter.id}/managers/${manager.id}`)
@@ -274,17 +279,18 @@ describe(`${BASE}/:newsletterId/managers`, () => {
         await createNewsletterWithManager();
 
       const editorUser = await UserFactory.create();
-      await prisma.newsletterManager.create({
-        data: {
-          newsletterId: newsletter.id,
-          userId: editorUser.id,
-          role: 'EDITOR',
-        },
+      await models().NewsletterManager.create({
+        newsletterId: newsletter.id,
+        userId: editorUser.id,
+        role: 'EDITOR',
       });
 
-      const ownerManager = await prisma.newsletterManager.findFirstOrThrow({
-        where: { newsletterId: newsletter.id, userId: user.id },
-      });
+      const ownerManager = await models()
+        .NewsletterManager.where({
+          newsletterId: newsletter.id,
+          userId: user.id,
+        })
+        .firstOrThrow();
 
       await request()
         .delete(`${BASE}/${newsletter.id}/managers/${ownerManager.id}`)
@@ -295,12 +301,10 @@ describe(`${BASE}/:newsletterId/managers`, () => {
     it('should respond with `204` when removing an owner if another owner remains', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       const secondOwnerUser = await UserFactory.create();
-      const secondOwner = await prisma.newsletterManager.create({
-        data: {
-          newsletterId: newsletter.id,
-          userId: secondOwnerUser.id,
-          role: 'OWNER',
-        },
+      const secondOwner = await models().NewsletterManager.create({
+        newsletterId: newsletter.id,
+        userId: secondOwnerUser.id,
+        role: 'OWNER',
       });
 
       await request()
@@ -332,11 +336,12 @@ describe(`${BASE}/:newsletterId/managers`, () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       const otherUser = await UserFactory.create();
       const otherNewsletter = await NewsletterFactory.create({
-        managers: { create: { userId: otherUser.id, role: 'OWNER' } },
+        managers: (managers) =>
+          managers.create({ userId: otherUser.id, role: 'OWNER' }),
       });
-      const otherManager = await prisma.newsletterManager.findFirstOrThrow({
-        where: { newsletterId: otherNewsletter.id },
-      });
+      const otherManager = await models()
+        .NewsletterManager.where({ newsletterId: otherNewsletter.id })
+        .firstOrThrow();
 
       await request()
         .delete(`${BASE}/${newsletter.id}/managers/${otherManager.id}`)
@@ -370,12 +375,10 @@ describe(`${BASE}/:newsletterId/managers`, () => {
     ] as const)('role %s → %i', async (role, status) => {
       const { accessToken, newsletter } = await createNewsletterWithRole(role);
       const targetUser = await UserFactory.create();
-      const targetManager = await prisma.newsletterManager.create({
-        data: {
-          newsletterId: newsletter.id,
-          userId: targetUser.id,
-          role: 'EDITOR',
-        },
+      const targetManager = await models().NewsletterManager.create({
+        newsletterId: newsletter.id,
+        userId: targetUser.id,
+        role: 'EDITOR',
       });
       await request()
         .delete(`${BASE}/${newsletter.id}/managers/${targetManager.id}`)

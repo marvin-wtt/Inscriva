@@ -1,14 +1,17 @@
-import type { Task } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import type { Task } from '#core/database/models';
+import { sortable } from '#core/database/expressions';
+import { found } from '#core/database/found';
+import { models } from '#core/database/orm.client';
 import { EventManagerService } from '#app/eventManager/event-manager.service';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { inject, injectable } from 'inversify';
 
 /** The assignee is embedded in every task response — see `TaskResource`. */
-const TASK_INCLUDE = {
-  assignee: { include: { user: true, invitation: true } },
-} as const;
+const tasks = () =>
+  models().Task.include('assignee', (assignee) =>
+    assignee.include('user').include('invitation'),
+  );
 
 interface TaskCreateDto {
   title: string;
@@ -26,30 +29,25 @@ interface TaskUpdateDto {
 }
 
 @injectable()
-export class TaskService extends BaseService {
+export class TaskService {
   constructor(
     @inject(EventManagerService)
     private readonly eventManagerService: EventManagerService,
-  ) {
-    super();
-  }
+  ) {}
 
   async getTaskById(eventId: string, id: string) {
-    return this.prisma.task.findFirst({
-      where: { id, eventId },
-      include: TASK_INCLUDE,
-    });
+    return tasks().where({ id, eventId }).first();
   }
 
   async queryTasks(eventId: string) {
-    return this.prisma.task.findMany({
-      where: { eventId },
-      orderBy: [
-        { completed: 'asc' },
-        { dueDate: { sort: 'asc', nulls: 'first' } },
-      ],
-      include: TASK_INCLUDE,
-    });
+    return tasks()
+      .where({ eventId })
+      .orderBy([
+        (task, { fns }) => sortable(fns.raw, task.completed).asc(),
+        (task) => task.dueDate.asc({ nulls: 'first' }),
+        (task) => task.id.asc(),
+      ])
+      .all();
   }
 
   async createTask(eventId: string, data: TaskCreateDto) {
@@ -57,16 +55,7 @@ export class TaskService extends BaseService {
       await this.assertAssigneeBelongsToEvent(eventId, data.assigneeId);
     }
 
-    return this.prisma.task.create({
-      data: {
-        eventId,
-        title: data.title,
-        notes: data.notes,
-        dueDate: data.dueDate,
-        assigneeId: data.assigneeId,
-      },
-      include: TASK_INCLUDE,
-    });
+    return tasks().create({ ...data, eventId });
   }
 
   async updateTaskById(
@@ -83,15 +72,15 @@ export class TaskService extends BaseService {
       (data.dueDate !== undefined && data.dueDate !== current.dueDate) ||
       (data.assigneeId !== undefined && data.assigneeId !== current.assigneeId);
 
-    return this.prisma.task.update({
-      where: { id: current.id },
-      data: resetReminder ? { ...data, reminderSentAt: null } : data,
-      include: TASK_INCLUDE,
-    });
+    return found(
+      await tasks()
+        .where({ id: current.id })
+        .updateFirst(resetReminder ? { ...data, reminderSentAt: null } : data),
+    );
   }
 
   async deleteTaskById(id: string) {
-    await this.prisma.task.delete({ where: { id } });
+    found(await models().Task.where({ id }).deleteFirst());
   }
 
   private async assertAssigneeBelongsToEvent(

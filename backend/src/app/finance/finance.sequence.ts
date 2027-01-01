@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
-import type { PrismaTransaction } from '#core/database/transaction';
-import type { Prisma } from '#generated/prisma/client';
+import { found } from '#core/database/found';
+import { models } from '#core/database/orm.client';
 import {
   formatPaymentReference,
   REFERENCE_ALPHABET,
@@ -13,24 +13,19 @@ import {
  * transaction ends; so does the one in `nextPaymentReference`.
  */
 export async function nextFinanceNumber(
-  tx: PrismaTransaction,
   eventId: string,
   sequence: keyof typeof COUNTERS,
 ): Promise<number> {
   const counter = COUNTERS[sequence];
-  const data: Prisma.EventFinanceUpdateInput = {
-    [counter]: { increment: 1 },
-  };
-  const finance = await tx.eventFinance.update({
-    where: { eventId },
-    data,
-    select: {
-      lastReceiptNumber: true,
-      lastPayoutNumber: true,
-      lastIncomeNumber: true,
-      lastTransferNumber: true,
-    },
-  });
+  const finance = found(
+    await models()
+      .EventFinance.where({ eventId })
+      .updateFirst((row, { fns }) => {
+        const next = fns.add(row[counter], 1);
+        const data: Partial<Record<Counter, typeof next>> = { [counter]: next };
+        return data;
+      }),
+  );
 
   return finance[counter];
 }
@@ -42,16 +37,17 @@ const COUNTERS = {
   transfer: 'lastTransferNumber',
 } as const;
 
+type Counter = (typeof COUNTERS)[keyof typeof COUNTERS];
+
 /** A new registration's transfer reference: `K7MX-0042`. */
-export async function nextPaymentReference(
-  tx: PrismaTransaction,
-  eventId: string,
-): Promise<string> {
-  const finance = await tx.eventFinance.update({
-    where: { eventId },
-    data: { lastReferenceNumber: { increment: 1 } },
-    select: { referenceCode: true, lastReferenceNumber: true },
-  });
+export async function nextPaymentReference(eventId: string): Promise<string> {
+  const finance = found(
+    await models()
+      .EventFinance.where({ eventId })
+      .updateFirst((row, { fns }) => ({
+        lastReferenceNumber: fns.add(row.lastReferenceNumber, 1),
+      })),
+  );
 
   return formatPaymentReference(
     finance.referenceCode,
@@ -67,16 +63,14 @@ export function randomReferenceCode(): string {
 }
 
 /** A reference code no event has yet: a new event's. */
-export async function freeReferenceCode(
-  tx: PrismaTransaction,
-): Promise<string> {
+export async function freeReferenceCode(): Promise<string> {
   // A million codes: a few tries only fail once nearly all are taken.
   for (let attempt = 0; attempt < 10; attempt++) {
     const code = randomReferenceCode();
-    const taken = await tx.eventFinance.count({
-      where: { referenceCode: code },
-    });
-    if (taken === 0) {
+    const taken = await models()
+      .EventFinance.where({ referenceCode: code })
+      .first();
+    if (!taken) {
       return code;
     }
   }

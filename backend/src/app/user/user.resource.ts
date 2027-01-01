@@ -1,4 +1,4 @@
-import { type User, Role } from '#generated/prisma/client.js';
+import type { User } from '#core/database/models';
 import type { User as UserResourceData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 import {
@@ -27,7 +27,7 @@ export class UserResource extends JsonResource<PartialUser, UserResourceData> {
       name: this.data.name,
       email: this.data.email,
       locale: this.data.locale,
-      role: convertRole(this.data.role),
+      role: this.data.role,
       emailVerified: this.data.emailVerified,
       secondFactorEnabled: hasSecondFactor(this.data),
       locked: this.data.locked,
@@ -36,12 +36,3 @@ export class UserResource extends JsonResource<PartialUser, UserResourceData> {
     };
   }
 }
-
-const convertRole = (role: Role): UserResourceData['role'] => {
-  switch (role) {
-    case Role.ADMIN:
-      return 'ADMIN';
-    case Role.USER:
-      return 'USER';
-  }
-};

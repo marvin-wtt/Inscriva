@@ -4,8 +4,8 @@ import {
   EventManagerFactory,
   TaskFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
-import prisma from '../utils/prisma.js';
+} from '../../../database/factories/index.js';
+import { models } from '#core/database/orm.client';
 import { request } from '../utils/request.js';
 import { generateAccessToken } from './utils/token.js';
 import { resolve } from '#core/ioc/container';
@@ -27,28 +27,32 @@ async function assignedTask(
   const event = await EventFactory.create({ timezone });
   const user = await UserFactory.create();
   const manager = await EventManagerFactory.create({
-    event: { connect: { id: event.id } },
-    user: { connect: { id: user.id } },
+    eventId: event.id,
+    userId: user.id,
     role: 'DIRECTOR',
   });
   const task = await TaskFactory.create({
-    event: { connect: { id: event.id } },
+    eventId: event.id,
     dueDate,
     completed,
-    ...(assigned ? { assignee: { connect: { id: manager.id } } } : {}),
+    ...(assigned ? { assigneeId: manager.id } : {}),
   });
 
   return { event, user, task };
 }
 
 const reminderSentAt = async (id: string) =>
-  prisma.task
-    .findUniqueOrThrow({ where: { id }, select: { reminderSentAt: true } })
+  models()
+    .Task.where({ id })
+    .select('reminderSentAt')
+    .firstOrThrow()
     .then((task) => task.reminderSentAt);
 
 describe('task due reminders', () => {
   beforeEach(async () => {
-    await prisma.event.deleteMany();
+    await models()
+      .Event.where((row) => row.id.isNotNull())
+      .deleteAndCount();
   });
 
   it('should remind the assignee the day before the due date', async () => {
@@ -76,9 +80,9 @@ describe('task due reminders', () => {
   it('should bundle an assignee’s due tasks into one mail', async () => {
     const { event, task } = await assignedTask('2026-11-12');
     const second = await TaskFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       dueDate: '2026-11-11',
-      assignee: { connect: { id: task.assigneeId! } },
+      assigneeId: task.assigneeId!,
     });
 
     await run();
@@ -170,10 +174,9 @@ describe('task due reminders', () => {
 
   it('should reset the reminder when the due date changes', async () => {
     const { event, user, task } = await assignedTask('2026-11-12');
-    await prisma.task.update({
-      where: { id: task.id },
-      data: { reminderSentAt: new Date() },
-    });
+    await models()
+      .Task.where({ id: task.id })
+      .updateFirst({ reminderSentAt: new Date() });
 
     await request()
       .patch(`/api/v1/events/${event.id}/tasks/${task.id}`)
@@ -186,10 +189,9 @@ describe('task due reminders', () => {
 
   it('should keep the reminder when other fields change', async () => {
     const { event, user, task } = await assignedTask('2026-11-12');
-    await prisma.task.update({
-      where: { id: task.id },
-      data: { reminderSentAt: new Date() },
-    });
+    await models()
+      .Task.where({ id: task.id })
+      .updateFirst({ reminderSentAt: new Date() });
 
     await request()
       .patch(`/api/v1/events/${event.id}/tasks/${task.id}`)

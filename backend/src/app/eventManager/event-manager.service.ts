@@ -1,6 +1,7 @@
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { permissionRegistry } from '#core/permission/permission.registry';
-import type { Prisma } from '#generated/prisma/client.js';
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import type {
   EventScopedPermission,
   ScopeGrant,
@@ -10,21 +11,24 @@ import { RESOURCE_VIEW_PERMISSION } from '@inscriva/common/realtime';
 import { inject, injectable } from 'inversify';
 import { OrganizationMemberService } from '#app/organizationMember/organization-member.service';
 import { AuditService } from '#app/audit/audit.service';
+import type { EventManager } from '#core/database/models';
+import { isActive } from '#app/eventManager/event-manager.access';
+import type { ManagerWithRelationships } from '#app/eventManager/event-manager.resource';
 import type { VerifiedAccount } from '#app/user/account.lifecycle';
 import {
   eventManagerAuditPolicy,
   managerGrant,
 } from '#app/eventManager/event-manager.audit';
 
-type ManagerCreateData = Pick<
-  Prisma.EventManagerCreateInput,
-  'role' | 'expiresAt'
->;
+interface ManagerCreateData {
+  role: string;
+  expiresAt?: Date | string | null | undefined;
+}
 
-type ManagerUpdateData = Pick<
-  Prisma.EventManagerUpdateInput,
-  'role' | 'expiresAt'
->;
+type ManagerUpdateData = Partial<ManagerCreateData>;
+
+const managers = () =>
+  models().EventManager.include('invitation').include('user');
 
 export interface ManagerAuthorization {
   managerId: string;
@@ -34,14 +38,12 @@ export interface ManagerAuthorization {
 }
 
 @injectable()
-export class EventManagerService extends BaseService {
+export class EventManagerService {
   constructor(
     @inject(OrganizationMemberService)
     private readonly organizationMembers: OrganizationMemberService,
     @inject(AuditService) private readonly audit: AuditService,
-  ) {
-    super();
-  }
+  ) {}
 
   /**
    * Resolves a user's current authorization for a event: their own manager
@@ -92,16 +94,13 @@ export class EventManagerService extends BaseService {
     eventId: string,
     permission: EventScopedPermission,
   ) {
-    const managers = await this.prisma.eventManager.findMany({
-      where: { eventId },
-      select: {
-        role: true,
-        expiresAt: true,
-        user: { select: { name: true, email: true, locale: true } },
-      },
-    });
+    const records = await models()
+      .EventManager.select('role', 'expiresAt')
+      .where({ eventId })
+      .include('user', (user) => user.select('name', 'email', 'locale'))
+      .all();
 
-    return managers.flatMap(({ user, ...manager }) =>
+    return records.flatMap(({ user, ...manager }) =>
       user && recordPermissions(manager).includes(permission) ? [user] : [],
     );
   }
@@ -131,40 +130,34 @@ export class EventManagerService extends BaseService {
     return authorization?.permissions.has(permission) ?? false;
   }
 
-  async getManagers(eventId: string) {
-    return this.prisma.eventManager.findMany({
-      where: { eventId },
-      orderBy: { id: 'asc' },
-      include: {
-        invitation: true,
-        user: true,
-      },
-    });
+  async getManagers(eventId: string): Promise<ManagerWithRelationships[]> {
+    return managers()
+      .where({ eventId })
+      .orderBy((manager) => manager.id.asc())
+      .all();
   }
 
-  async getManagerById(eventId: string, id: string) {
-    return this.prisma.eventManager.findFirst({
-      where: { id, eventId },
-      include: {
-        invitation: true,
-        user: true,
-      },
-    });
+  async getManagerById(
+    eventId: string,
+    id: string,
+  ): Promise<ManagerWithRelationships | null> {
+    return managers().where({ id, eventId }).first();
   }
 
-  async getManagerByUserId(eventId: string, userId: string) {
-    return this.prisma.eventManager.findFirst({
-      where: { userId, eventId },
-    });
+  async getManagerByUserId(
+    eventId: string,
+    userId: string,
+  ): Promise<EventManager | null> {
+    return models().EventManager.where({ userId, eventId }).first();
   }
 
   async getManagerByEmail(eventId: string, email: string) {
-    return this.prisma.eventManager.findFirst({
-      where: {
-        eventId,
-        OR: [{ user: { email } }, { invitation: { email } }],
-      },
-    });
+    return models()
+      .EventManager.where({ eventId })
+      .where((manager) =>
+        or(manager.user.some({ email }), manager.invitation.some({ email })),
+      )
+      .first();
   }
 
   /**
@@ -173,51 +166,48 @@ export class EventManagerService extends BaseService {
    * director's access can lapse.
    */
   async hasOtherNonExpiringDirector(eventId: string, excludeManagerId: string) {
-    return this.prisma.eventManager
-      .findFirst({
-        where: {
-          eventId,
-          role: 'DIRECTOR',
-          expiresAt: null,
-          id: { not: excludeManagerId },
-        },
-      })
-      .then((value) => value !== null);
+    const other = await models()
+      .EventManager.select('id')
+      .where({ eventId, role: 'DIRECTOR', expiresAt: null })
+      .where((manager) => manager.id.neq(excludeManagerId))
+      .first();
+
+    return other !== null;
   }
 
   async resolveManagerInvitations({ id: userId, email }: VerifiedAccount) {
-    await this.transaction(async (tx) => {
+    const pending = () =>
+      models()
+        .EventManager.where({ userId: null })
+        .where((manager) => manager.invitation.some({ email }));
+
+    await ormTransaction(async () => {
       // Selected first: only the oldest invitation per event is claimed, to
       // respect the (eventId, userId) unique constraint.
-      const claimable = await tx.eventManager.groupBy({
-        by: ['eventId'],
-        where: {
-          userId: null,
-          invitation: { email },
-          event: { eventManager: { none: { userId } } },
-        },
-        _min: { id: true },
-      });
+      const claimable = await pending()
+        .select('id')
+        .where((manager) =>
+          manager.event.some((event) => event.eventManager.none({ userId })),
+        )
+        .orderBy([
+          (manager) => manager.eventId.asc(),
+          (manager) => manager.id.asc(),
+        ])
+        .distinctOn('eventId')
+        .all();
 
       // Point the pending invitations to this email at the new user.
-      if (claimable.length > 0) {
-        const ids = claimable.flatMap((m) => m._min.id ?? []);
-        await tx.eventManager.updateMany({
-          where: { id: { in: ids } },
-          data: { userId },
-        });
-      }
+      await models()
+        .EventManager.where((manager) =>
+          manager.id.in(claimable.map(({ id }) => id)),
+        )
+        .updateAndCount({ userId });
 
       // Remove any pending invitations to this email that are now redundant.
-      await tx.eventManager.deleteMany({
-        where: {
-          userId: null,
-          invitation: { email },
-        },
-      });
+      await pending().deleteAndCount();
 
-      // Delete all claimed invalidations
-      await tx.eventInvitation.deleteMany({ where: { email } });
+      // Delete all claimed invitations
+      await models().EventInvitation.where({ email }).deleteAndCount();
     });
   }
 
@@ -226,29 +216,29 @@ export class EventManagerService extends BaseService {
   async getSoleDirectorEvents(
     userId: string,
   ): Promise<AccountDeletionBlocker[]> {
-    const events = await this.db.event.findMany({
-      select: { id: true, name: true },
-      where: {
-        eventManager: { some: { userId, role: 'DIRECTOR', expiresAt: null } },
-        NOT: {
-          eventManager: {
-            some: {
-              role: 'DIRECTOR',
-              expiresAt: null,
-              OR: [{ userId: null }, { userId: { not: userId } }],
-            },
-          },
-        },
-      },
-    });
+    const events = await models()
+      .Event.select('id', 'name')
+      .where((event) =>
+        event.eventManager.some({ userId, role: 'DIRECTOR', expiresAt: null }),
+      )
+      .where((event) =>
+        event.eventManager.none((manager) =>
+          and(
+            manager.role.eq('DIRECTOR'),
+            manager.expiresAt.isNull(),
+            or(manager.userId.isNull(), manager.userId.neq(userId)),
+          ),
+        ),
+      )
+      .all();
     return events.map((event) => ({ type: 'event', ...event }));
   }
 
   // Deleting an account cascades past `removeManager`, so record it here.
   async auditAccountDeletion(userId: string) {
-    await this.transaction(async (tx) => {
-      const managers = await tx.eventManager.findMany({ where: { userId } });
-      for (const manager of managers) {
+    await ormTransaction(async () => {
+      const records = await models().EventManager.where({ userId }).all();
+      for (const manager of records) {
         await this.audit.deleted(eventManagerAuditPolicy, manager, {
           details: { reason: 'account_deleted' },
         });
@@ -256,19 +246,17 @@ export class EventManagerService extends BaseService {
     });
   }
 
-  async addManager(eventId: string, userId: string, data: ManagerCreateData) {
-    return this.transaction(async (tx) => {
-      const manager = await tx.eventManager.create({
-        data: {
-          eventId,
-          userId,
-          role: data.role,
-          expiresAt: data.expiresAt,
-        },
-        include: {
-          user: true,
-          invitation: true,
-        },
+  async addManager(
+    eventId: string,
+    userId: string,
+    data: ManagerCreateData,
+  ): Promise<ManagerWithRelationships> {
+    return ormTransaction(async () => {
+      const manager = await managers().create({
+        eventId,
+        userId,
+        role: data.role,
+        expiresAt: toDate(data.expiresAt),
       });
 
       await this.audit.created(eventManagerAuditPolicy, manager, {
@@ -279,23 +267,18 @@ export class EventManagerService extends BaseService {
     });
   }
 
-  async inviteManager(eventId: string, email: string, data: ManagerCreateData) {
-    return this.transaction(async (tx) => {
-      const manager = await tx.eventManager.create({
-        data: {
-          event: { connect: { id: eventId } },
-          role: data.role,
-          expiresAt: data.expiresAt,
-          invitation: {
-            create: {
-              email,
-            },
-          },
-        },
-        include: {
-          invitation: true,
-          user: true,
-        },
+  async inviteManager(
+    eventId: string,
+    email: string,
+    data: ManagerCreateData,
+  ): Promise<ManagerWithRelationships> {
+    return ormTransaction(async () => {
+      const invitation = await models().EventInvitation.create({ email });
+      const manager = await managers().create({
+        eventId,
+        invitationId: invitation.id,
+        role: data.role,
+        expiresAt: toDate(data.expiresAt),
       });
 
       await this.audit.created(eventManagerAuditPolicy, manager, {
@@ -306,26 +289,20 @@ export class EventManagerService extends BaseService {
     });
   }
 
-  async updateManagerById(id: string, data: ManagerUpdateData) {
-    return this.transaction(async (tx) => {
-      const before = await tx.eventManager.findUniqueOrThrow({
-        where: { id },
-        include: { invitation: true },
-      });
+  async updateManagerById(
+    id: string,
+    data: ManagerUpdateData,
+  ): Promise<ManagerWithRelationships> {
+    return ormTransaction(async () => {
+      const before = found(
+        await models().EventManager.where({ id }).include('invitation').first(),
+      );
 
-      const after = await tx.eventManager.update({
-        where: {
-          id,
-        },
-        data: {
-          role: data.role,
-          expiresAt: data.expiresAt,
-        },
-        include: {
-          invitation: true,
-          user: true,
-        },
-      });
+      const after = found(
+        await managers()
+          .where({ id })
+          .updateFirst({ role: data.role, expiresAt: toDate(data.expiresAt) }),
+      );
 
       await this.audit.updated(eventManagerAuditPolicy, before, after);
 
@@ -334,17 +311,20 @@ export class EventManagerService extends BaseService {
   }
 
   async removeManager(id: string) {
-    return this.transaction(async (tx) => {
-      const deleted = await tx.eventManager.delete({
-        where: { id },
-        include: { invitation: true },
-      });
+    return ormTransaction(async () => {
+      const deleted = found(
+        await models()
+          .EventManager.where({ id })
+          .include('invitation')
+          .deleteFirst(),
+      );
 
       // A revoked invitation would otherwise keep the invitee's email forever.
       if (deleted.invitationId) {
-        await tx.eventInvitation.deleteMany({
-          where: { id: deleted.invitationId, eventManager: { none: {} } },
-        });
+        await models()
+          .EventInvitation.where({ id: deleted.invitationId })
+          .where((invitation) => invitation.eventManager.none())
+          .deleteAndCount();
       }
 
       await this.audit.deleted(eventManagerAuditPolicy, deleted);
@@ -359,13 +339,13 @@ interface ManagerRecord {
   expiresAt: Date | null;
 }
 
-function isActive(manager: ManagerRecord): boolean {
-  return manager.expiresAt === null || manager.expiresAt > new Date();
-}
-
 /** What a manager record grants: the one place a record is resolved. */
 function recordPermissions(manager: ManagerRecord) {
   return isActive(manager)
     ? permissionRegistry.for('event').getPermissions(manager.role)
     : [];
+}
+
+function toDate(date: Date | string | null | undefined) {
+  return typeof date === 'string' ? new Date(date) : date;
 }

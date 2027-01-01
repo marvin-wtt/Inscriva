@@ -1,6 +1,6 @@
 import { changedKeysByAllowList, composeDetails } from '#app/audit/audit.diff';
 import type { AuditChangePolicy } from '#app/audit/audit.policy';
-import type { MessageTemplate } from '#generated/prisma/client';
+import type { MessageTemplate } from '#core/database/models';
 import type { AuditDetails } from '@inscriva/common/entities';
 
 // Editable content — only the names of changed fields are recorded.

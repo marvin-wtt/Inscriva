@@ -4,10 +4,11 @@ import {
   UserFactory,
   EventManagerFactory,
   InvitationFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { ulid } from 'ulidx';
 
 describe('/api/v1/events/:eventId/managers', () => {
@@ -15,8 +16,8 @@ describe('/api/v1/events/:eventId/managers', () => {
     const event = await EventFactory.create();
     const user = await UserFactory.create();
     const manager = await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
     const accessToken = await generateAccessToken(user);
@@ -43,10 +44,10 @@ describe('/api/v1/events/:eventId/managers', () => {
 
         const invitation = await InvitationFactory.create();
         await EventManagerFactory.create({
-          event: { connect: { id: event.id } },
-          invitation: { connect: { id: invitation.id } },
+          eventId: event.id,
+          invitationId: invitation.id,
           role: 'DIRECTOR',
-          expiresAt: new Date(Date.UTC(2030, 0)).toISOString(),
+          expiresAt: new Date(Date.UTC(2030, 0)),
         });
 
         const response = await request()
@@ -134,8 +135,9 @@ describe('/api/v1/events/:eventId/managers', () => {
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const manager = await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        invitation: { create: InvitationFactory.build() },
+        eventId: event.id,
+        invitation: (invitation) =>
+          invitation.create(InvitationFactory.build()),
       });
       const accessToken = await generateAccessToken(await UserFactory.create());
 
@@ -149,8 +151,9 @@ describe('/api/v1/events/:eventId/managers', () => {
     it('should respond with `401` status code when unauthenticated', async () => {
       const event = await EventFactory.create();
       const manager = await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        invitation: { create: InvitationFactory.build() },
+        eventId: event.id,
+        invitation: (invitation) =>
+          invitation.create(InvitationFactory.build()),
       });
 
       await request()
@@ -208,13 +211,13 @@ describe('/api/v1/events/:eventId/managers', () => {
           });
 
           // Expect manager with user and without invitation
-          const count = await prisma.eventManager.count({
-            where: {
+          const count = await countRows(
+            models().EventManager.where({
               eventId: event.id,
               userId: invited.id,
               invitationId: null,
-            },
-          });
+            }),
+          );
 
           expect(count).toBe(1);
         }
@@ -233,7 +236,7 @@ describe('/api/v1/events/:eventId/managers', () => {
         .send({
           email: 'invited@email.net',
           role: 'COUNSELOR',
-          expiresAt: new Date(Date.UTC(2030, 0)).toISOString(),
+          expiresAt: new Date(Date.UTC(2030, 0)),
         })
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
@@ -249,13 +252,13 @@ describe('/api/v1/events/:eventId/managers', () => {
       });
 
       // Expect manager with user and without invitation
-      const count = await prisma.eventManager.count({
-        where: {
+      const count = await countRows(
+        models().EventManager.where({
           eventId: event.id,
           userId: invited.id,
           invitationId: null,
-        },
-      });
+        }),
+      );
 
       expect(count).toBe(1);
     });
@@ -283,15 +286,15 @@ describe('/api/v1/events/:eventId/managers', () => {
       });
 
       // Expect manager without user and with invitation
-      const count = await prisma.eventManager.count({
-        where: {
-          eventId: event.id,
-          invitation: {
-            email: 'invited@email.net',
-          },
-          userId: null,
-        },
-      });
+      const count = await countRows(
+        models()
+          .EventManager.where({ eventId: event.id, userId: null })
+          .where((manager) =>
+            manager.invitation.some((invitation) =>
+              invitation.email.eq('invited@email.net'),
+            ),
+          ),
+      );
 
       expect(count).toBe(1);
     });
@@ -304,7 +307,7 @@ describe('/api/v1/events/:eventId/managers', () => {
         .send({
           email: 'invited@email.net',
           role: 'COUNSELOR',
-          expiresAt: new Date(Date.UTC(2030, 0)).toISOString(),
+          expiresAt: new Date(Date.UTC(2030, 0)),
         })
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
@@ -320,15 +323,15 @@ describe('/api/v1/events/:eventId/managers', () => {
       });
 
       // Expect manager without user and with invitation
-      const count = await prisma.eventManager.count({
-        where: {
-          eventId: event.id,
-          invitation: {
-            email: 'invited@email.net',
-          },
-          userId: null,
-        },
-      });
+      const count = await countRows(
+        models()
+          .EventManager.where({ eventId: event.id, userId: null })
+          .where((manager) =>
+            manager.invitation.some((invitation) =>
+              invitation.email.eq('invited@email.net'),
+            ),
+          ),
+      );
 
       expect(count).toBe(1);
     });
@@ -371,8 +374,9 @@ describe('/api/v1/events/:eventId/managers', () => {
     it('should respond with `400` status code when invited is already manager', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { create: UserFactory.build({ email: 'invited@email.net' }) },
+        eventId: event.id,
+        user: (user) =>
+          user.create(UserFactory.build({ email: 'invited@email.net' })),
       });
 
       await request()
@@ -388,10 +392,11 @@ describe('/api/v1/events/:eventId/managers', () => {
     it('should respond with `400` status code when invited is already invited', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        invitation: {
-          create: InvitationFactory.build({ email: 'invited@email.net' }),
-        },
+        eventId: event.id,
+        invitation: (invitation) =>
+          invitation.create(
+            InvitationFactory.build({ email: 'invited@email.net' }),
+          ),
       });
 
       await request()
@@ -435,14 +440,14 @@ describe('/api/v1/events/:eventId/managers', () => {
       const user = await UserFactory.create();
       // Manager with wrong event but correct user
       await EventManagerFactory.create({
-        user: { connect: { id: user.id } },
-        event: { create: EventFactory.build() },
+        userId: user.id,
+        eventId: (await EventFactory.create()).id,
       });
       const event = await EventFactory.create();
       // Manager with correct event but wrong user
       await EventManagerFactory.create({
-        user: { create: UserFactory.build() },
-        event: { connect: { id: event.id } },
+        user: (user) => user.create(UserFactory.build()),
+        eventId: event.id,
       });
       const accessToken = await generateAccessToken(user);
 
@@ -483,14 +488,14 @@ describe('/api/v1/events/:eventId/managers', () => {
         // A second non-expiring director so this permission-focused case
         // doesn't also trip the "must keep a director" invariant.
         await EventManagerFactory.create({
-          event: { connect: { id: event.id } },
-          user: { create: UserFactory.build() },
+          eventId: event.id,
+          user: (user) => user.create(UserFactory.build()),
         });
 
         const response = await request()
           .patch(`/api/v1/events/${event.id}/managers/${manager.id}`)
           .send({
-            expiresAt: new Date(Date.UTC(2030, 0)).toISOString(),
+            expiresAt: new Date(Date.UTC(2030, 0)),
           })
           .auth(accessToken, { type: 'bearer' })
           .expect(expectedStatus);
@@ -539,8 +544,8 @@ describe('/api/v1/events/:eventId/managers', () => {
       // A second non-expiring director so demoting `manager` away from
       // DIRECTOR doesn't trip the "must keep a director" invariant.
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { create: UserFactory.build() },
+        eventId: event.id,
+        user: (user) => user.create(UserFactory.build()),
       });
 
       const { body } = await request()
@@ -566,9 +571,9 @@ describe('/api/v1/events/:eventId/managers', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(400);
 
-      const updated = await prisma.eventManager.findUniqueOrThrow({
-        where: { id: manager.id },
-      });
+      const updated = await models()
+        .EventManager.where({ id: manager.id })
+        .firstOrThrow();
       expect(updated.role).toBe('DIRECTOR');
     });
 
@@ -579,14 +584,14 @@ describe('/api/v1/events/:eventId/managers', () => {
       await request()
         .patch(`/api/v1/events/${event.id}/managers/${manager.id}`)
         .send({
-          expiresAt: new Date(Date.UTC(2030, 0)).toISOString(),
+          expiresAt: new Date(Date.UTC(2030, 0)),
         })
         .auth(accessToken, { type: 'bearer' })
         .expect(400);
 
-      const updated = await prisma.eventManager.findUniqueOrThrow({
-        where: { id: manager.id },
-      });
+      const updated = await models()
+        .EventManager.where({ id: manager.id })
+        .firstOrThrow();
       expect(updated.expiresAt).toBeNull();
     });
 
@@ -594,8 +599,8 @@ describe('/api/v1/events/:eventId/managers', () => {
       const { event, manager, accessToken } =
         await createEventWithManagerAndToken();
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { create: UserFactory.build() },
+        eventId: event.id,
+        user: (user) => user.create(UserFactory.build()),
       });
 
       const { body } = await request()
@@ -640,14 +645,14 @@ describe('/api/v1/events/:eventId/managers', () => {
       const user = await UserFactory.create();
       // Manager with wrong event but correct user
       await EventManagerFactory.create({
-        user: { connect: { id: user.id } },
-        event: { create: EventFactory.build() },
+        userId: user.id,
+        eventId: (await EventFactory.create()).id,
       });
       const event = await EventFactory.create();
       // Manager with correct event but wrong user
       const manager = await EventManagerFactory.create({
-        user: { create: UserFactory.build() },
-        event: { connect: { id: event.id } },
+        user: (user) => user.create(UserFactory.build()),
+        eventId: event.id,
       });
       const accessToken = await generateAccessToken(user);
 
@@ -665,14 +670,14 @@ describe('/api/v1/events/:eventId/managers', () => {
       const event = await EventFactory.create();
       // The requesting user has an expired manager record for this event
       await EventManagerFactory.create({
-        user: { connect: { id: user.id } },
-        event: { connect: { id: event.id } },
-        expiresAt: new Date(Date.UTC(2020, 0)).toISOString(),
+        userId: user.id,
+        eventId: event.id,
+        expiresAt: new Date(Date.UTC(2020, 0)),
       });
       // A second manager to be the target of the PATCH
       const target = await EventManagerFactory.create({
-        user: { create: UserFactory.build() },
-        event: { connect: { id: event.id } },
+        user: (user) => user.create(UserFactory.build()),
+        eventId: event.id,
       });
       const accessToken = await generateAccessToken(user);
 
@@ -686,8 +691,9 @@ describe('/api/v1/events/:eventId/managers', () => {
     it('should respond with `401` status code when unauthenticated', async () => {
       const event = await EventFactory.create();
       const manager = await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        invitation: { create: InvitationFactory.build() },
+        eventId: event.id,
+        invitation: (invitation) =>
+          invitation.create(InvitationFactory.build()),
       });
 
       await request()
@@ -722,8 +728,8 @@ describe('/api/v1/events/:eventId/managers', () => {
         const { event, accessToken } =
           await createEventWithManagerAndToken(role);
         const manager = await EventManagerFactory.create({
-          event: { connect: { id: event.id } },
-          user: { create: UserFactory.build() },
+          eventId: event.id,
+          user: (user) => user.create(UserFactory.build()),
         });
 
         await request()
@@ -733,9 +739,9 @@ describe('/api/v1/events/:eventId/managers', () => {
           .expect(expectedStatus);
 
         if (expectedStatus === 204) {
-          const count = await prisma.eventManager.count({
-            where: { eventId: event.id },
-          });
+          const count = await countRows(
+            models().EventManager.where({ eventId: event.id }),
+          );
 
           expect(count).toBe(1);
         }
@@ -745,8 +751,9 @@ describe('/api/v1/events/:eventId/managers', () => {
     it('should respond with `204` status code when user is event manager and status is pending', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const manager = await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        invitation: { create: InvitationFactory.build() },
+        eventId: event.id,
+        invitation: (invitation) =>
+          invitation.create(InvitationFactory.build()),
       });
 
       await request()
@@ -755,9 +762,9 @@ describe('/api/v1/events/:eventId/managers', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const count = await prisma.eventManager.count({
-        where: { eventId: event.id },
-      });
+      const count = await countRows(
+        models().EventManager.where({ eventId: event.id }),
+      );
 
       expect(count).toBe(1);
     });
@@ -765,11 +772,12 @@ describe('/api/v1/events/:eventId/managers', () => {
     it('should delete the invitation and audit a masked email when removing a pending invitation', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const manager = await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         role: 'VIEWER',
-        invitation: {
-          create: InvitationFactory.build({ email: 'jane.doe@example.com' }),
-        },
+        invitation: (invitation) =>
+          invitation.create(
+            InvitationFactory.build({ email: 'jane.doe@example.com' }),
+          ),
       });
 
       await request()
@@ -778,12 +786,12 @@ describe('/api/v1/events/:eventId/managers', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const invitation = await prisma.eventInvitation.findUnique({
-        where: { id: manager.invitationId ?? '' },
-      });
-      const entry = await prisma.auditLog.findFirst({
-        where: { entityId: manager.id, action: 'deleted' },
-      });
+      const invitation = await models()
+        .EventInvitation.where({ id: manager.invitationId ?? '' })
+        .first();
+      const entry = await models()
+        .AuditLog.where({ entityId: manager.id, action: 'deleted' })
+        .first();
 
       expect(invitation).toBeNull();
       expect(entry?.details).toEqual({
@@ -802,9 +810,9 @@ describe('/api/v1/events/:eventId/managers', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(400);
 
-      const count = await prisma.eventManager.count({
-        where: { eventId: event.id },
-      });
+      const count = await countRows(
+        models().EventManager.where({ eventId: event.id }),
+      );
 
       expect(count).toBe(1);
     });
@@ -815,8 +823,8 @@ describe('/api/v1/events/:eventId/managers', () => {
       // COORDINATOR lacks `event.managers.delete`; only `eventManagerSelf`
       // should allow this request through.
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { create: UserFactory.build() },
+        eventId: event.id,
+        user: (user) => user.create(UserFactory.build()),
       });
 
       await request()
@@ -825,9 +833,9 @@ describe('/api/v1/events/:eventId/managers', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const count = await prisma.eventManager.count({
-        where: { id: manager.id },
-      });
+      const count = await countRows(
+        models().EventManager.where({ id: manager.id }),
+      );
       expect(count).toBe(0);
     });
 
@@ -835,8 +843,8 @@ describe('/api/v1/events/:eventId/managers', () => {
       const { event, accessToken } =
         await createEventWithManagerAndToken('COORDINATOR');
       const target = await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { create: UserFactory.build() },
+        eventId: event.id,
+        user: (user) => user.create(UserFactory.build()),
       });
 
       await request()
@@ -849,8 +857,9 @@ describe('/api/v1/events/:eventId/managers', () => {
     it('should respond with `403` status code when user is not event manager', async () => {
       const event = await EventFactory.create();
       const manager = await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        invitation: { create: InvitationFactory.build() },
+        eventId: event.id,
+        invitation: (invitation) =>
+          invitation.create(InvitationFactory.build()),
       });
       const accessToken = await generateAccessToken(await UserFactory.create());
 
@@ -864,8 +873,9 @@ describe('/api/v1/events/:eventId/managers', () => {
     it('should respond with `401` status code when unauthenticated', async () => {
       const event = await EventFactory.create();
       const manager = await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        invitation: { create: InvitationFactory.build() },
+        eventId: event.id,
+        invitation: (invitation) =>
+          invitation.create(InvitationFactory.build()),
       });
 
       await request()

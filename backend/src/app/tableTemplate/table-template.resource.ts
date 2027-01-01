@@ -1,4 +1,4 @@
-import type { TableTemplate } from '#generated/prisma/client.js';
+import type { TableTemplate } from '#core/database/models';
 import type { TableTemplate as TableTemplateData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 

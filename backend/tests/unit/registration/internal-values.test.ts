@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { printedInternalValues } from '#app/registration/messages/internal-values';
-import type { InternalField } from '#generated/prisma/client.js';
+import type { InternalField } from '#core/database/models';
 
 const field = (
   key: string,

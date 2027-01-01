@@ -13,6 +13,7 @@ import { JobScheduler } from '#core/scheduler/JobScheduler';
 import { ContainerModule } from 'inversify';
 import { container, resolve } from '#core/ioc/container';
 import logger from '#core/logger';
+import config from '#config';
 
 type Module = CoreModule | AppModule;
 
@@ -118,6 +119,13 @@ function registerModuleWebRoutes(modules: AppModule[]) {
 }
 
 function registerModuleJobs(modules: Module[]) {
+  // Offline means the clean-up and mailbox jobs, too: against a database that
+  // is still being restored or imported they would drop what it doesn't know.
+  if (config.maintenance) {
+    logger.warn('Maintenance mode: scheduled jobs are off');
+    return;
+  }
+
   const scheduler = resolve(JobScheduler);
   for (const module of modules) {
     module.registerJobs?.(scheduler);

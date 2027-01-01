@@ -16,6 +16,11 @@ declare global {
     type InternalFieldOptions =
       import('@inscriva/common/entities').InternalFieldOption[];
 
+    type PaymentOptionKind =
+      import('@inscriva/common/entities').PaymentOptionKind;
+
+    type AuditDetails = import('@inscriva/common/entities').AuditDetails;
+
     type PrivacyNoticeContent =
       import('@inscriva/common/privacy').PrivacyNoticeContent;
     type PrivacyNoticeAddendum =

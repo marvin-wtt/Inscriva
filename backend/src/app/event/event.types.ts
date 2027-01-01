@@ -1,7 +1,10 @@
-import type { Event, File } from '#generated/prisma/client';
-import type { OrganizationVerificationStatus } from '#generated/prisma/enums';
+import type {
+  Event,
+  File,
+  OrganizationVerificationStatus,
+} from '#core/database/models';
 
-// The shape `eventResourceInclude()` fetches, enriched with the computed
+// The shape `loadedEvent()` gives: the row with its relations, enriched with the computed
 // `freePlaces` — what `EventResource` and registration validation see, not
 // just a plain `Event` row.
 export interface EventWithRelations extends Event {

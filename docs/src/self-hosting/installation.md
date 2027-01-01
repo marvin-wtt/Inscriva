@@ -9,12 +9,12 @@ in place. All commands run on the server.
 ```bash
 mkdir -p /opt/inscriva && cd /opt/inscriva
 curl -fsSL -o compose.yaml \
-  https://raw.githubusercontent.com/marvin-wtt/Inscriva/main/compose.example.yaml
+  https://raw.githubusercontent.com/marvin-wtt/Inscriva/v2.0.0/compose.example.yaml
 ```
 
 The file defines three services:
 
-- **`db`**: PostgreSQL 18, storing its data in the `db` volume.
+- **`db`**: PostgreSQL 18, storing its data in the `postgres` volume.
 - **`migrate`**: runs once on every start, applies database migrations, then
   exits.
 - **`app`**: Inscriva itself, on port 3000 of `127.0.0.1` only. It is reached
@@ -28,7 +28,7 @@ for the database password. Create it with the settings every instance needs:
 
 ```ini
 # Pin a release line; `docker compose pull` then updates within it.
-TAG=1.7
+TAG=2.0
 
 # The public address, exactly as users type it: https, no trailing slash.
 APP_URL=https://events.example.org
@@ -64,7 +64,7 @@ codes, plus a key that encrypts uploaded files. The image generates
 them:
 
 ```bash
-docker run --rm ghcr.io/marvin-wtt/inscriva:1.7 \
+docker run --rm ghcr.io/marvin-wtt/inscriva:2.0 \
   node scripts/generate-secrets.mjs >> .env
 ```
 
@@ -154,11 +154,11 @@ who verifies organizations and manages the instance.
 
 Docker is the recommended way: the image is what's built and tested. Inscriva
 also runs directly with Node.js, if you'd rather manage it yourself. You need
-Node.js 24 or newer and a PostgreSQL database (15 or newer), then:
+Node.js 24.11 or newer and a PostgreSQL database (15 or newer), then:
 
 ```bash
 git clone https://github.com/marvin-wtt/Inscriva.git && cd Inscriva
-git checkout v1.7.0                  # the release you want
+git checkout v2.0.0                  # the release you want
 npm ci
 cp backend/.env.example backend/.env # then fill it in
 npm run build-and-migrate

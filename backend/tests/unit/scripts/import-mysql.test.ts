@@ -1,10 +1,45 @@
-import { describe, expect, it, vi } from 'vitest';
+import { defaultOptions } from 'mariadb';
+import { describe, expect, it } from 'vitest';
 
-vi.mock('../../../prisma/client.js', () => ({ default: {} }));
-
-const { toParameter } = await import('../../../prisma/scripts/import-mysql.js');
+const { sourceUrl, toParameter } =
+  await import('../../../database/scripts/import-mysql.js');
 
 const column = (typname: string) => ({ name: 'c', type: typname, typname });
+
+describe('sourceUrl', () => {
+  // The connector's own reading of the URL.
+  const read = (raw: string) => defaultOptions(sourceUrl(raw));
+
+  it('keeps the options of the URL', () => {
+    expect(
+      read(
+        'mysql://u:p%40ss@db:3307/app?ssl=true&allowPublicKeyRetrieval=true',
+      ),
+    ).toMatchObject({
+      host: 'db',
+      port: 3307,
+      user: 'u',
+      password: 'p@ss',
+      database: 'app',
+      allowPublicKeyRetrieval: true,
+      ssl: expect.anything() as unknown,
+    });
+  });
+
+  it('always reads dates and JSON as text', () => {
+    const text = { dateStrings: true, jsonStrings: true, autoJsonMap: false };
+
+    expect(read('mariadb://u:p@db/app')).toMatchObject(text);
+    expect(
+      read('mysql://u:p@db/app?dateStrings=false&jsonStrings=false'),
+    ).toMatchObject(text);
+  });
+
+  it('refuses a URL without a database or of another kind', () => {
+    expect(() => sourceUrl('mysql://u:p@db:3306')).toThrow('name a database');
+    expect(() => sourceUrl('postgres://u:p@db/app')).toThrow('mysql://');
+  });
+});
 
 describe('toParameter', () => {
   it('keeps every byte of binary data', () => {

@@ -1,23 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import * as OTPAuth from 'otpauth';
-import { UserFactory } from '../../../prisma/factories/index.js';
-import type { User } from '#generated/prisma/client.js';
+import { UserFactory } from '../../../database/factories/index.js';
+import type { User } from '#core/database/models';
 import { request } from '../utils/request.js';
 import {
   generateAccessToken,
   generateStaleAccessToken,
 } from './utils/token.js';
 import { SoftwareAuthenticator } from './utils/passkey.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 
 const TOTP_SECRET = new OTPAuth.Secret().base32;
 
 const createTwoFactorUser = () =>
   UserFactory.create({
     password: 'password',
-    twoFactor: {
-      create: { secret: TOTP_SECRET, confirmedAt: new Date() },
-    },
+    twoFactor: { secret: TOTP_SECRET, confirmedAt: new Date() },
   });
 
 const requestRegistrationOptions = (accessToken: string) =>
@@ -94,9 +93,9 @@ describe('/api/v1/passkeys/', () => {
         },
       });
 
-      const challenges = await prisma.passkeyChallenge.findMany({
-        where: { userId: user.id },
-      });
+      const challenges = await models()
+        .PasskeyChallenge.where({ userId: user.id })
+        .all();
       expect(challenges).toHaveLength(1);
       expect(challenges[0]).toMatchObject({
         challenge: body.data.challenge,
@@ -124,7 +123,7 @@ describe('/api/v1/passkeys/', () => {
         await generateStaleAccessToken(user),
       ).expect(403);
 
-      expect(await prisma.passkeyChallenge.count()).toBe(0);
+      expect(await countRows(models().PasskeyChallenge)).toBe(0);
     });
 
     it('should respond with a `401` status code when unauthenticated', async () => {
@@ -151,9 +150,9 @@ describe('/api/v1/passkeys/', () => {
         lastUsedAt: null,
       });
 
-      const stored = await prisma.userPasskey.findUniqueOrThrow({
-        where: { id: passkey.id },
-      });
+      const stored = await models()
+        .UserPasskey.where({ id: passkey.id })
+        .firstOrThrow();
       expect(stored).toMatchObject({
         userId: user.id,
         credentialId: authenticator.id,
@@ -201,7 +200,7 @@ describe('/api/v1/passkeys/', () => {
         })
         .expect(400);
 
-      expect(await prisma.userPasskey.count()).toBe(0);
+      expect(await countRows(models().UserPasskey)).toBe(0);
     });
 
     it('should respond with a `400` status code for an expired challenge', async () => {
@@ -209,9 +208,9 @@ describe('/api/v1/passkeys/', () => {
       const { body: options } = await requestRegistrationOptions(
         await generateAccessToken(user),
       ).expect(200);
-      await prisma.passkeyChallenge.updateMany({
-        data: { expiresAt: new Date(Date.now() - 1000) },
-      });
+      await models()
+        .PasskeyChallenge.where((row) => row.id.isNotNull())
+        .updateAndCount({ expiresAt: new Date(Date.now() - 1000) });
 
       await request()
         .post('/api/v1/passkeys/registration/verify')
@@ -350,7 +349,7 @@ describe('/api/v1/passkeys/', () => {
         .auth(await generateAccessToken(user), { type: 'bearer' })
         .expect(204);
 
-      expect(await prisma.userPasskey.count()).toBe(0);
+      expect(await countRows(models().UserPasskey)).toBe(0);
     });
 
     it('should require a recent sign-in or confirmation', async () => {
@@ -362,7 +361,7 @@ describe('/api/v1/passkeys/', () => {
         .auth(await generateStaleAccessToken(user), { type: 'bearer' })
         .expect(403);
 
-      expect(await prisma.userPasskey.count()).toBe(1);
+      expect(await countRows(models().UserPasskey)).toBe(1);
     });
 
     it("should respond with a `404` status code for another user's passkey", async () => {
@@ -375,7 +374,7 @@ describe('/api/v1/passkeys/', () => {
         .auth(await generateAccessToken(other), { type: 'bearer' })
         .expect(404);
 
-      expect(await prisma.userPasskey.count()).toBe(1);
+      expect(await countRows(models().UserPasskey)).toBe(1);
     });
   });
 });
@@ -393,9 +392,9 @@ describe('/api/v1/auth/passkey/', () => {
       });
       expect(body.data.allowCredentials).toBeUndefined();
 
-      const challenge = await prisma.passkeyChallenge.findFirstOrThrow({
-        where: { challenge: body.data.challenge },
-      });
+      const challenge = await models()
+        .PasskeyChallenge.where({ challenge: body.data.challenge })
+        .firstOrThrow();
       expect(challenge).toMatchObject({
         type: 'AUTHENTICATION',
         userId: null,
@@ -417,9 +416,9 @@ describe('/api/v1/auth/passkey/', () => {
       expect(body.profile).toHaveProperty('email', user.email);
       expect(body.tokens).toHaveProperty('access');
 
-      const stored = await prisma.userPasskey.findUniqueOrThrow({
-        where: { id: passkey.id },
-      });
+      const stored = await models()
+        .UserPasskey.where({ id: passkey.id })
+        .firstOrThrow();
       expect(stored.counter).toBe(1);
       expect(stored.lastUsedAt).not.toBeNull();
     });
@@ -436,10 +435,9 @@ describe('/api/v1/auth/passkey/', () => {
     it('should respond with a partial auth when the email is not verified', async () => {
       const user = await UserFactory.create({ password: 'password' });
       const { authenticator } = await registerPasskey(user);
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { emailVerified: false },
-      });
+      await models()
+        .User.where({ id: user.id })
+        .updateFirst({ emailVerified: false });
 
       const { body } = await loginWithPasskey(authenticator, 403);
 
@@ -450,10 +448,7 @@ describe('/api/v1/auth/passkey/', () => {
     it('should respond with a `403` status code when the user is locked', async () => {
       const user = await UserFactory.create({ password: 'password' });
       const { authenticator } = await registerPasskey(user);
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { locked: true },
-      });
+      await models().User.where({ id: user.id }).updateFirst({ locked: true });
 
       await loginWithPasskey(authenticator, 403);
     });

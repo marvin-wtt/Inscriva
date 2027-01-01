@@ -1,4 +1,4 @@
-import type { Registration, Room, Bed } from '#generated/prisma/client.js';
+import type { Bed, Registration, Room } from '#core/database/models';
 import type {
   ProofRecords,
   ProofWordings,
@@ -37,7 +37,7 @@ export class RegistrationResource extends JsonResource<
       computedData: {
         firstName: this.data.firstName,
         lastName: this.data.lastName,
-        dateOfBirth: this.data.dateOfBirth?.toISOString().split('T')[0] ?? null,
+        dateOfBirth: this.data.dateOfBirth,
         gender: this.data.gender,
         address: {
           street: this.data.street,

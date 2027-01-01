@@ -4,7 +4,7 @@ import { signIn } from '../support/auth';
 
 const EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCY38';
 
-// Seeded in `backend/prisma/seeders/e2e`, all with the password "password".
+// Seeded in `backend/database/seeders/e2e`, all with the password "password".
 const ROLES = {
   director: 'john@example.com',
   coordinator: 'coordinator@example.com',

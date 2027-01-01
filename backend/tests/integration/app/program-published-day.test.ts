@@ -1,3 +1,4 @@
+import { models } from '#core/database/orm.client';
 import { describe, expect, it } from 'vitest';
 import {
   EventFactory,
@@ -5,10 +6,10 @@ import {
   OrganizationFactory,
   ProgramPublishedDayFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
 import { generateAccessToken } from './utils/token.js';
-import type { Event } from '#generated/prisma/client.js';
+import type { Event } from '#core/database/models';
 
 describe('/api/v1/events/:eventId/program-public/days', () => {
   // Fixed 10-day range (2026-01-01..2026-01-10) so bulk-publish assertions
@@ -18,9 +19,11 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
       startAt: new Date('2026-01-01T00:00:00Z'),
       endAt: new Date('2026-01-10T00:00:00Z'),
       timezone: 'UTC',
-      organization: {
-        create: OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
-      },
+      organizationId: (
+        await models().Organization.create(
+          OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
+        )
+      ).id,
     });
 
   const allEventDates = [
@@ -39,8 +42,8 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
   const addManager = async (event: Event, role = 'DIRECTOR') => {
     const user = await UserFactory.create();
     await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
 
@@ -58,7 +61,7 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
     it('lists published days for a manager', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       await ProgramPublishedDayFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-03',
         plan: 'a',
       });
@@ -75,12 +78,12 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const otherEvent = await createEvent();
       await ProgramPublishedDayFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-03',
         plan: 'a',
       });
       await ProgramPublishedDayFactory.create({
-        event: { connect: { id: otherEvent.id } },
+        eventId: otherEvent.id,
         date: '2026-01-03',
         plan: 'b',
       });
@@ -130,7 +133,7 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
     it('re-publishing an already-published day updates its plan in place', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       await ProgramPublishedDayFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-04',
         plan: 'a',
       });
@@ -208,7 +211,7 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
     it('unpublishes a previously published day', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       await ProgramPublishedDayFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-04',
         plan: 'both',
       });
@@ -277,7 +280,7 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
     it('updates the plan of already-published days rather than duplicating them', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       await ProgramPublishedDayFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         date: '2026-01-05',
         plan: 'a',
       });
@@ -300,7 +303,7 @@ describe('/api/v1/events/:eventId/program-public/days', () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const otherEvent = await createEvent();
       await ProgramPublishedDayFactory.create({
-        event: { connect: { id: otherEvent.id } },
+        eventId: otherEvent.id,
         date: '2026-01-05',
         plan: 'a',
       });

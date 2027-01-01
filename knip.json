@@ -12,10 +12,15 @@
       "entry": [
         "src/entry.cjs",
         "src/views/emails/*.vue",
-        "prisma/migrations/*/migration.ts",
-        "prisma/seeders/e2e/server.ts"
+        "database/migrations/app/*/migration.ts",
+        "database/seeders/e2e/server.ts"
       ],
-      "project": ["src/**/*.{ts,vue}", "prisma/**/*.ts", "scripts/**/*.mjs"],
+      "project": [
+        "src/**/*.{ts,vue}",
+        "database/**/*.ts",
+        "!database/migrations/snapshots/**",
+        "scripts/**/*.mjs"
+      ],
       "ignoreDependencies": ["reflect-metadata", "@inscriva/web"]
     },
     "frontend": {

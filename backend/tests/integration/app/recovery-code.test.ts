@@ -1,31 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { UserFactory } from '../../../prisma/factories/index.js';
+import { UserFactory } from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
 import {
   generateAccessToken,
   generateStaleAccessToken,
 } from './utils/token.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { expectEmailCount, expectEmailTo } from '../utils/mail.js';
 
 const createTwoFactorUser = () =>
   UserFactory.create({
     password: 'password',
-    twoFactor: {
-      create: { secret: 'JBSWY3DPEHPK3PXP', confirmedAt: new Date() },
-    },
+    twoFactor: { secret: 'JBSWY3DPEHPK3PXP', confirmedAt: new Date() },
   });
 
 const addPasskey = (userId: string) =>
-  prisma.userPasskey.create({
-    data: {
-      userId,
-      credentialId: `credential-${userId}`,
-      publicKey: Buffer.from('key'),
-      deviceType: 'multiDevice',
-      backedUp: true,
-      name: 'Phone',
-    },
+  models().UserPasskey.create({
+    userId,
+    credentialId: `credential-${userId}`,
+    publicKey: Buffer.from('key'),
+    deviceType: 'multiDevice',
+    backedUp: true,
+    name: 'Phone',
   });
 
 describe('/api/v1/recovery-codes', () => {
@@ -54,9 +51,9 @@ describe('/api/v1/recovery-codes', () => {
       expect(body.data.codes).toHaveLength(10);
       expect(body.data.codes[0]).toEqual(expect.any(String));
 
-      const stored = await prisma.twoFactorRecoveryCode.findMany({
-        where: { userId: user.id },
-      });
+      const stored = await models()
+        .TwoFactorRecoveryCode.where({ userId: user.id })
+        .all();
       expect(stored).toHaveLength(10);
       // Only hashes are stored, never the plaintext code.
       expect(stored.map((c) => c.code)).not.toContain(body.data.codes[0]);
@@ -78,9 +75,9 @@ describe('/api/v1/recovery-codes', () => {
 
       expect(second.body.data.codes).not.toEqual(first.body.data.codes);
 
-      const stored = await prisma.twoFactorRecoveryCode.findMany({
-        where: { userId: user.id },
-      });
+      const stored = await models()
+        .TwoFactorRecoveryCode.where({ userId: user.id })
+        .all();
       expect(stored).toHaveLength(10);
     });
 
@@ -95,10 +92,9 @@ describe('/api/v1/recovery-codes', () => {
       expectEmailCount(0);
 
       // Used codes count as codes the user had
-      await prisma.twoFactorRecoveryCode.updateMany({
-        where: { userId: user.id },
-        data: { usedAt: new Date() },
-      });
+      await models()
+        .TwoFactorRecoveryCode.where({ userId: user.id })
+        .updateAndCount({ usedAt: new Date() });
 
       await request()
         .post('/api/v1/recovery-codes')
@@ -116,9 +112,9 @@ describe('/api/v1/recovery-codes', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      const stored = await prisma.twoFactorRecoveryCode.findMany({
-        where: { userId: user.id },
-      });
+      const stored = await models()
+        .TwoFactorRecoveryCode.where({ userId: user.id })
+        .all();
       expect(stored).toHaveLength(0);
     });
 
@@ -159,9 +155,9 @@ describe('/api/v1/recovery-codes', () => {
         .expect(204);
 
       expect(
-        await prisma.twoFactorRecoveryCode.count({
-          where: { userId: user.id },
-        }),
+        await countRows(
+          models().TwoFactorRecoveryCode.where({ userId: user.id }),
+        ),
       ).toBe(10);
     });
 
@@ -177,9 +173,9 @@ describe('/api/v1/recovery-codes', () => {
         .expect(204);
 
       expect(
-        await prisma.twoFactorRecoveryCode.count({
-          where: { userId: user.id },
-        }),
+        await countRows(
+          models().TwoFactorRecoveryCode.where({ userId: user.id }),
+        ),
       ).toBe(0);
     });
   });

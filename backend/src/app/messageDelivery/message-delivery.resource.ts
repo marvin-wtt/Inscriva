@@ -1,7 +1,7 @@
 import { JsonResource } from '#core/resource/JsonResource';
 import type { MessageDelivery as MessageDeliveryData } from '@inscriva/common/entities';
 import { FileResource } from '#app/file/file.resource';
-import type { MessageDelivery, File, User } from '#generated/prisma/client.js';
+import type { MessageDelivery, File, User } from '#core/database/models';
 
 export interface MessageDeliveryWithFiles extends MessageDelivery {
   attachments: File[];

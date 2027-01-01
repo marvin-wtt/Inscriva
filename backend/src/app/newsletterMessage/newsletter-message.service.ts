@@ -1,25 +1,26 @@
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import { FileService } from '#app/file/file.service';
 
+const messages = () =>
+  models().NewsletterMessage.include('sentBy', (user) =>
+    user.select('id', 'name'),
+  );
+
 @injectable()
-export class NewsletterMessageService extends BaseService {
-  constructor(@inject(FileService) private readonly fileService: FileService) {
-    super();
-  }
+export class NewsletterMessageService {
+  constructor(@inject(FileService) private readonly fileService: FileService) {}
+
   async getMessages(newsletterId: string) {
-    return this.prisma.newsletterMessage.findMany({
-      where: { newsletterId },
-      include: { sentBy: { select: { id: true, name: true } } },
-      orderBy: { sentAt: 'desc' },
-    });
+    return messages()
+      .where({ newsletterId })
+      .orderBy((message) => message.sentAt.desc())
+      .all();
   }
 
   async getMessageById(newsletterId: string, id: string) {
-    return this.prisma.newsletterMessage.findFirst({
-      where: { id, newsletterId },
-      include: { sentBy: { select: { id: true, name: true } } },
-    });
+    return messages().where({ id, newsletterId }).first();
   }
 
   async storeMessage(
@@ -33,28 +34,32 @@ export class NewsletterMessageService extends BaseService {
       sessionId: string;
     },
   ) {
-    return this.prisma.newsletterMessage.create({
-      data: {
+    const { attachmentIds = [], sessionId, ...message } = data;
+
+    return ormTransaction(async () => {
+      const { id } = await models().NewsletterMessage.create({
+        ...message,
         newsletterId,
-        subject: data.subject,
-        body: data.body,
-        recipientCount: data.recipientCount,
-        sentByUserId: data.sentByUserId,
-        attachments: data.attachmentIds?.length
-          ? this.fileService.getFileConnectInput(
-              data.attachmentIds,
-              data.sessionId,
-            )
-          : undefined,
-      },
-      include: {
-        sentBy: { select: { id: true, name: true } },
-        attachments: true,
-      },
+      });
+      await this.fileService.assignUploads(
+        'newsletterMessageId',
+        id,
+        attachmentIds,
+        sessionId,
+      );
+
+      return found(
+        await messages()
+          .where({ id })
+          .include('attachments', (files) =>
+            files.orderBy((file) => file.id.asc()),
+          )
+          .first(),
+      );
     });
   }
 
   async deleteMessage(id: string) {
-    return this.prisma.newsletterMessage.delete({ where: { id } });
+    return found(await models().NewsletterMessage.where({ id }).deleteFirst());
   }
 }

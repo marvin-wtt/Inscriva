@@ -11,7 +11,7 @@ import {
 import { eventGroup, eventGroupFields } from '@inscriva/common/domain/event';
 import { groupPrice } from '@inscriva/common/domain/payment';
 import { localeForCountry } from '@inscriva/common/locales';
-import type { Event, Prisma, Registration } from '#generated/prisma/client';
+import type { Event, Registration } from '#core/database/models';
 import { EVENT_LOGO_SLOT } from '@inscriva/common/form';
 import { generateApiUrl } from '#utils/url';
 
@@ -143,7 +143,7 @@ export function calculateFreePlaces(
 export const notRetentionPurged = {
   sensitiveDataPurgedAt: null,
   registrationDataPurgedAt: null,
-} as const satisfies Prisma.EventWhereInput;
+} as const satisfies Partial<Event>;
 
 /**
  * The `{event.logo}` the form shows, so browser and server write it alike.

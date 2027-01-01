@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   OrganizationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { generateAccessToken, createEmailToken } from './utils/token.js';
-import { TokenType } from '#generated/prisma/client.js';
+import { TokenType } from '#core/database/models';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import type { OrganizationRole } from '@inscriva/common/permissions';
 
 const url = (organizationId: string) =>
@@ -16,7 +16,7 @@ const createOrganizationWithRole = async (role: OrganizationRole) => {
   const user = await UserFactory.create();
   const accessToken = await generateAccessToken(user);
   const organization = await OrganizationFactory.create({
-    members: { create: { userId: user.id, role } },
+    members: (members) => members.create({ userId: user.id, role }),
   });
 
   return { user, accessToken, organization };
@@ -83,9 +83,9 @@ describe('organization members', () => {
       expect(body.data.status).toBe('PENDING');
       expect(body.data.email).toBe('nobody@example.com');
 
-      const member = await prisma.organizationMember.findUnique({
-        where: { id: body.data.id },
-      });
+      const member = await models()
+        .OrganizationMember.where({ id: body.data.id })
+        .first();
       expect(member?.userId).toBeNull();
     });
 
@@ -151,12 +151,10 @@ describe('organization members', () => {
       const { accessToken, organization } =
         await createOrganizationWithRole('ADMIN');
       const other = await UserFactory.create();
-      const member = await prisma.organizationMember.create({
-        data: {
-          organizationId: organization.id,
-          userId: other.id,
-          role: 'MEMBER',
-        },
+      const member = await models().OrganizationMember.create({
+        organizationId: organization.id,
+        userId: other.id,
+        role: 'MEMBER',
       });
 
       const { body } = await request()
@@ -171,9 +169,12 @@ describe('organization members', () => {
     it('should respond with `409` when demoting the last administrator', async () => {
       const { accessToken, organization, user } =
         await createOrganizationWithRole('ADMIN');
-      const member = await prisma.organizationMember.findFirstOrThrow({
-        where: { organizationId: organization.id, userId: user.id },
-      });
+      const member = await models()
+        .OrganizationMember.where({
+          organizationId: organization.id,
+          userId: user.id,
+        })
+        .firstOrThrow();
 
       await request()
         .patch(`${url(organization.id)}/${member.id}`)
@@ -186,16 +187,17 @@ describe('organization members', () => {
       const { accessToken, organization, user } =
         await createOrganizationWithRole('ADMIN');
       const other = await UserFactory.create();
-      await prisma.organizationMember.create({
-        data: {
+      await models().OrganizationMember.create({
+        organizationId: organization.id,
+        userId: other.id,
+        role: 'ADMIN',
+      });
+      const member = await models()
+        .OrganizationMember.where({
           organizationId: organization.id,
-          userId: other.id,
-          role: 'ADMIN',
-        },
-      });
-      const member = await prisma.organizationMember.findFirstOrThrow({
-        where: { organizationId: organization.id, userId: user.id },
-      });
+          userId: user.id,
+        })
+        .firstOrThrow();
 
       await request()
         .patch(`${url(organization.id)}/${member.id}`)
@@ -209,9 +211,12 @@ describe('organization members', () => {
     it('should respond with `409` when removing the last administrator', async () => {
       const { accessToken, organization, user } =
         await createOrganizationWithRole('ADMIN');
-      const member = await prisma.organizationMember.findFirstOrThrow({
-        where: { organizationId: organization.id, userId: user.id },
-      });
+      const member = await models()
+        .OrganizationMember.where({
+          organizationId: organization.id,
+          userId: user.id,
+        })
+        .firstOrThrow();
 
       await request()
         .delete(`${url(organization.id)}/${member.id}`)
@@ -229,9 +234,12 @@ describe('organization members', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
 
-      const member = await prisma.organizationMember.findFirstOrThrow({
-        where: { organizationId: organization.id, userId: user.id },
-      });
+      const member = await models()
+        .OrganizationMember.where({
+          organizationId: organization.id,
+          userId: user.id,
+        })
+        .firstOrThrow();
 
       await request()
         .delete(`${url(organization.id)}/${member.id}`)
@@ -239,16 +247,37 @@ describe('organization members', () => {
         .expect(409);
     });
 
+    it('should forget the address of a revoked invitation', async () => {
+      const { accessToken, organization } =
+        await createOrganizationWithRole('ADMIN');
+      await request()
+        .post(url(organization.id))
+        .send({ email: 'nobody@example.com', role: 'MEMBER' })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(201);
+      const invited = await models()
+        .OrganizationMember.where({
+          organizationId: organization.id,
+          userId: null,
+        })
+        .firstOrThrow();
+
+      await request()
+        .delete(`${url(organization.id)}/${invited.id}`)
+        .auth(accessToken, { type: 'bearer' })
+        .expect(204);
+
+      await expect(models().OrganizationInvitation.first()).resolves.toBeNull();
+    });
+
     it('should let a member leave the organization', async () => {
       const { organization } = await createOrganizationWithRole('ADMIN');
       const other = await UserFactory.create();
       const otherToken = await generateAccessToken(other);
-      const member = await prisma.organizationMember.create({
-        data: {
-          organizationId: organization.id,
-          userId: other.id,
-          role: 'MEMBER',
-        },
+      const member = await models().OrganizationMember.create({
+        organizationId: organization.id,
+        userId: other.id,
+        role: 'MEMBER',
       });
 
       await request()
@@ -257,7 +286,7 @@ describe('organization members', () => {
         .expect(204);
 
       await expect(
-        prisma.organizationMember.findUnique({ where: { id: member.id } }),
+        models().OrganizationMember.where({ id: member.id }).first(),
       ).resolves.toBeNull();
     });
 
@@ -265,20 +294,16 @@ describe('organization members', () => {
       const { organization } = await createOrganizationWithRole('ADMIN');
       const other = await UserFactory.create();
       const otherToken = await generateAccessToken(other);
-      await prisma.organizationMember.create({
-        data: {
-          organizationId: organization.id,
-          userId: other.id,
-          role: 'MEMBER',
-        },
+      await models().OrganizationMember.create({
+        organizationId: organization.id,
+        userId: other.id,
+        role: 'MEMBER',
       });
       const victim = await UserFactory.create();
-      const victimMember = await prisma.organizationMember.create({
-        data: {
-          organizationId: organization.id,
-          userId: victim.id,
-          role: 'MEMBER',
-        },
+      const victimMember = await models().OrganizationMember.create({
+        organizationId: organization.id,
+        userId: victim.id,
+        role: 'MEMBER',
       });
 
       await request()
@@ -310,15 +335,15 @@ describe('organization members', () => {
         .send({ token })
         .expect(204);
 
-      const member = await prisma.organizationMember.findUniqueOrThrow({
-        where: { id: body.data.id },
-      });
+      const member = await models()
+        .OrganizationMember.where({ id: body.data.id })
+        .firstOrThrow();
       expect(member.userId).toBe(newcomer.id);
 
       await expect(
-        prisma.organizationInvitation.findFirst({
-          where: { email: 'newcomer@example.com' },
-        }),
+        models()
+          .OrganizationInvitation.where({ email: 'newcomer@example.com' })
+          .first(),
       ).resolves.toBeNull();
     });
   });

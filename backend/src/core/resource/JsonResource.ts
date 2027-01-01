@@ -75,7 +75,7 @@ export abstract class JsonResource<TInput, TOutput> {
       input: TData,
       metadata?: ResourceMetadata,
     ) => TResource & { transform(): TOutput },
-    dataArray: TData[],
+    dataArray: NoInfer<TData>[],
     meta: ResourceMetadata = {},
   ) {
     // The second argument is a reference to the class that extends JsonResource

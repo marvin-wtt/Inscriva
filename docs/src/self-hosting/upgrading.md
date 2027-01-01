@@ -11,11 +11,16 @@ its notes what to do before upgrading.
 
 | `TAG`    | Upgrades to                                          |
 | -------- | ---------------------------------------------------- |
-| `1.7`    | patch releases of 1.7 only. Change it to move to 1.8 |
-| `1.7.2`  | nothing: stays on exactly this version               |
+| `2.0`    | patch releases of 2.0 only. Change it to move to 2.1 |
+| `2.0.2`  | nothing: stays on exactly this version               |
 | `latest` | every release, including major ones. Not recommended |
 
 ## Upgrading
+
+::: warning From 1.x to 2.0
+2.0 runs on PostgreSQL instead of MySQL / MariaDB, so the steps below are not
+enough. Follow [Moving to PostgreSQL](./postgres).
+:::
 
 1. Read the release notes of every version between yours and the new one.
 2. [Back up](./backups) the database. Migrations only move forward, so the

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EventFactory, UserFactory } from '../../../prisma/factories/index.js';
+import {
+  EventFactory,
+  UserFactory,
+} from '../../../database/factories/index.js';
 import { EMAIL_TAKEN } from '@inscriva/common/entities';
 import { request } from '../utils/request.js';
 import { createEmailToken, generateAccessToken } from './utils/token.js';
-import { TokenType } from '#generated/prisma/client.js';
-import prisma from '../utils/prisma.js';
+import { TokenType } from '#core/database/models';
+import { models } from '#core/database/orm.client';
 import { mailedToken, mailer } from '../utils/mail.js';
 
 const NEW_EMAIL = 'new-address@example.com';
@@ -33,9 +36,7 @@ describe('email change', () => {
 
     await requestChange(accessToken);
 
-    const unchanged = await prisma.user.findUniqueOrThrow({
-      where: { id: user.id },
-    });
+    const unchanged = await models().User.where({ id: user.id }).firstOrThrow();
     expect(unchanged.email).toBe(user.email);
     expectMailTo(NEW_EMAIL);
   });
@@ -48,9 +49,7 @@ describe('email change', () => {
 
     await confirm(mailedToken(NEW_EMAIL)).expect(204);
 
-    const changed = await prisma.user.findUniqueOrThrow({
-      where: { id: user.id },
-    });
+    const changed = await models().User.where({ id: user.id }).firstOrThrow();
     expect(changed.email).toBe(NEW_EMAIL);
     expect(changed.emailVerified).toBe(true);
     await request()
@@ -104,29 +103,25 @@ describe('email change', () => {
     const { body } = await confirm(mailedToken(NEW_EMAIL)).expect(400);
 
     expect(body.errorCode).toBe(EMAIL_TAKEN);
-    const unchanged = await prisma.user.findUniqueOrThrow({
-      where: { id: user.id },
-    });
+    const unchanged = await models().User.where({ id: user.id }).firstOrThrow();
     expect(unchanged.email).toBe(user.email);
   });
 
   it('should claim pending invitations to the new address', async () => {
     const user = await UserFactory.create({ password: 'password' });
     const event = await EventFactory.create();
-    const invited = await prisma.eventManager.create({
-      data: {
-        event: { connect: { id: event.id } },
-        role: 'COUNSELOR',
-        invitation: { create: { email: NEW_EMAIL } },
-      },
+    const invited = await models().EventManager.create({
+      eventId: event.id,
+      role: 'COUNSELOR',
+      invitation: (invitation) => invitation.create({ email: NEW_EMAIL }),
     });
     await requestChange(await generateAccessToken(user));
 
     await confirm(mailedToken(NEW_EMAIL)).expect(204);
 
-    const manager = await prisma.eventManager.findUniqueOrThrow({
-      where: { id: invited.id },
-    });
+    const manager = await models()
+      .EventManager.where({ id: invited.id })
+      .firstOrThrow();
     expect(manager.userId).toBe(user.id);
   });
 });

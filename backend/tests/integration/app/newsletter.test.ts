@@ -4,10 +4,10 @@ import {
   NewsletterSubscriberFactory,
   OrganizationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { ulid } from 'ulidx';
 import type { NewsletterManagerRole } from '@inscriva/common/permissions';
 
@@ -29,7 +29,7 @@ const createOrganizationAdmin = async (
   await OrganizationFactory.create({
     id: NEWSLETTER_ORGANIZATION_ID,
     verificationStatus,
-    members: { create: { userId: user.id, role: 'ADMIN' } },
+    members: (members) => members.create({ userId: user.id, role: 'ADMIN' }),
   });
 
   return { user, accessToken: await generateAccessToken(user) };
@@ -39,7 +39,7 @@ const createNewsletterWithManager = async () => {
   const user = await UserFactory.create();
   const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
-    managers: { create: { userId: user.id, role: 'OWNER' } },
+    managers: (managers) => managers.create({ userId: user.id, role: 'OWNER' }),
   });
   return { user, accessToken, newsletter };
 };
@@ -48,7 +48,7 @@ const createNewsletterWithRole = async (role: NewsletterManagerRole) => {
   const user = await UserFactory.create();
   const accessToken = await generateAccessToken(user);
   const newsletter = await NewsletterFactory.create({
-    managers: { create: { userId: user.id, role } },
+    managers: (managers) => managers.create({ userId: user.id, role }),
   });
   return { accessToken, newsletter };
 };
@@ -165,9 +165,12 @@ describe(BASE, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
 
-      const manager = await prisma.newsletterManager.findFirst({
-        where: { newsletterId: body.data.id, userId: user.id },
-      });
+      const manager = await models()
+        .NewsletterManager.where({
+          newsletterId: body.data.id,
+          userId: user.id,
+        })
+        .first();
       expect(manager).not.toBeNull();
     });
 
@@ -183,9 +186,12 @@ describe(BASE, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
 
-      const manager = await prisma.newsletterManager.findFirst({
-        where: { newsletterId: body.data.id, userId: user.id },
-      });
+      const manager = await models()
+        .NewsletterManager.where({
+          newsletterId: body.data.id,
+          userId: user.id,
+        })
+        .first();
       expect(manager?.role).toBe('OWNER');
     });
 
@@ -250,7 +256,8 @@ describe(BASE, () => {
       await OrganizationFactory.create({
         id: NEWSLETTER_ORGANIZATION_ID,
         verificationStatus: 'VERIFIED',
-        members: { create: { userId: user.id, role: 'ADMIN' } },
+        members: (members) =>
+          members.create({ userId: user.id, role: 'ADMIN' }),
       });
 
       await request()
@@ -308,8 +315,9 @@ describe(BASE, () => {
       const accessToken = await generateAccessToken(user);
       const organization = await OrganizationFactory.create();
       const newsletter = await NewsletterFactory.create({
-        organization: { connect: { id: organization.id } },
-        managers: { create: { userId: user.id, role: 'OWNER' } },
+        organizationId: organization.id,
+        managers: (managers) =>
+          managers.create({ userId: user.id, role: 'OWNER' }),
       });
 
       const { body } = await request()
@@ -505,16 +513,16 @@ describe(BASE, () => {
         organizationName: organization.name,
       });
 
-      const moved = await prisma.newsletter.findUnique({
-        where: { id: newsletter.id },
-      });
+      const moved = await models()
+        .Newsletter.where({ id: newsletter.id })
+        .first();
       expect(moved?.organizationId).toBe(organization.id);
     });
 
     it('should keep subscribers and managers when moving', async () => {
       const { newsletter } = await createNewsletterWithManager();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
       const organization = await OrganizationFactory.create();
       const admin = await UserFactory.create({ role: 'ADMIN' });
@@ -525,12 +533,12 @@ describe(BASE, () => {
         .auth(await generateAccessToken(admin), { type: 'bearer' })
         .expect(200);
 
-      const managers = await prisma.newsletterManager.findMany({
-        where: { newsletterId: newsletter.id },
-      });
-      const subscribers = await prisma.newsletterSubscriber.findMany({
-        where: { newsletterId: newsletter.id },
-      });
+      const managers = await models()
+        .NewsletterManager.where({ newsletterId: newsletter.id })
+        .all();
+      const subscribers = await models()
+        .NewsletterSubscriber.where({ newsletterId: newsletter.id })
+        .all();
       expect(managers).toHaveLength(1);
       expect(subscribers).toHaveLength(1);
     });
@@ -608,16 +616,16 @@ describe(BASE, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const deleted = await prisma.newsletter.findUnique({
-        where: { id: newsletter.id },
-      });
+      const deleted = await models()
+        .Newsletter.where({ id: newsletter.id })
+        .first();
       expect(deleted).toBeNull();
     });
 
     it('should cascade-delete related managers and subscribers', async () => {
       const { accessToken, newsletter } = await createNewsletterWithManager();
       await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
       });
 
       await request()
@@ -625,12 +633,12 @@ describe(BASE, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const managers = await prisma.newsletterManager.findMany({
-        where: { newsletterId: newsletter.id },
-      });
-      const subscribers = await prisma.newsletterSubscriber.findMany({
-        where: { newsletterId: newsletter.id },
-      });
+      const managers = await models()
+        .NewsletterManager.where({ newsletterId: newsletter.id })
+        .all();
+      const subscribers = await models()
+        .NewsletterSubscriber.where({ newsletterId: newsletter.id })
+        .all();
       expect(managers).toHaveLength(0);
       expect(subscribers).toHaveLength(0);
     });

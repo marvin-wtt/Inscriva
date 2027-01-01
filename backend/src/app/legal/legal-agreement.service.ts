@@ -1,6 +1,7 @@
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
 import {
   LEGAL_AGREEMENT_TYPES,
@@ -13,26 +14,26 @@ import { LegalService } from './legal.service.js';
 const RETENTION_YEARS = 3;
 
 @injectable()
-export class LegalAgreementService extends BaseService {
+export class LegalAgreementService {
   constructor(
     @inject(LegalService) private readonly legalService: LegalService,
-  ) {
-    super();
-  }
+  ) {}
 
   /** The current versions the organization has not accepted yet. */
   async getPending(organizationId: string) {
     const current = await this.legalService.getCurrentVersions(
       LEGAL_AGREEMENT_TYPES,
     );
-    const accepted = await this.db.legalAgreementAcceptance.findMany({
-      where: {
-        organizationId,
-        versionId: { in: current.map(({ id }) => id) },
-      },
-      select: { versionId: true },
-    });
-    const acceptedIds = new Set(accepted.map(({ versionId }) => versionId));
+    const accepted = await models()
+      .LegalAgreementAcceptance.select('versionId')
+      .where({ organizationId })
+      .where((acceptance) =>
+        acceptance.versionId.in(current.map(({ id }) => id)),
+      )
+      .all();
+    const acceptedIds = new Set<string>(
+      accepted.map(({ versionId }) => versionId),
+    );
 
     return current.filter(({ id }) => !acceptedIds.has(id));
   }
@@ -47,7 +48,7 @@ export class LegalAgreementService extends BaseService {
     userId: string,
     acceptedVersionIds: LegalAgreementAcceptedVersions,
   ) {
-    await this.transaction(async () => {
+    await ormTransaction(async () => {
       const pending = await this.getPending(organization.id);
       const given = Object.entries(acceptedVersionIds);
       const matches =
@@ -63,39 +64,41 @@ export class LegalAgreementService extends BaseService {
         );
       }
 
-      const user = await this.db.user.findUniqueOrThrow({
-        where: { id: userId },
-        select: { name: true },
-      });
+      if (pending.length === 0) {
+        return;
+      }
 
-      await this.db.legalAgreementAcceptance.createMany({
-        data: pending.map(({ id }) => ({
+      const user = found(
+        await models().User.select('name').where({ id: userId }).first(),
+      );
+
+      await models().LegalAgreementAcceptance.createAndCount(
+        pending.map(({ id }) => ({
           versionId: id,
           organizationId: organization.id,
           organizationName: organization.name,
           userId,
           userName: user.name,
         })),
-      });
+      );
     });
   }
 
   /** Starts the retention period; call before deleting the organization. */
   async markOrganizationDeleted(organizationId: string) {
-    await this.db.legalAgreementAcceptance.updateMany({
-      where: { organizationId },
-      data: { organizationDeletedAt: new Date() },
-    });
+    await models()
+      .LegalAgreementAcceptance.where({ organizationId })
+      .updateAndCount({ organizationDeletedAt: new Date() });
   }
 
   async purgeExpired(now = new Date()) {
     const cutoff = new Date(now);
     cutoff.setFullYear(cutoff.getFullYear() - RETENTION_YEARS);
 
-    const { count } = await this.prisma.legalAgreementAcceptance.deleteMany({
-      where: { organizationDeletedAt: { lt: cutoff } },
-    });
-
-    return count;
+    return models()
+      .LegalAgreementAcceptance.where((acceptance) =>
+        acceptance.organizationDeletedAt.lt(cutoff),
+      )
+      .deleteAndCount();
   }
 }

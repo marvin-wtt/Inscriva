@@ -1,4 +1,4 @@
-import type { Event, Registration } from '#generated/prisma/client.js';
+import type { Event, Registration } from '#core/database/models';
 import logger from '#core/logger';
 import { resolve } from '#core/ioc/container';
 import { InternalFieldDefinitions } from '#app/internalField/internal-field.definitions';

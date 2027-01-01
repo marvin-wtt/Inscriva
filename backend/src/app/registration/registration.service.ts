@@ -1,12 +1,9 @@
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { notRetentionPurged } from '#app/event/event.util';
-import {
-  Prisma,
-  type File,
-  type InternalField,
-  type Registration,
-} from '#generated/prisma/client.js';
+import { or } from '@prisma/orm-postgres/orm-client';
+import type { File, InternalField, Registration } from '#core/database/models';
+import type { RegistrationWithBed } from '#app/registration/registration.resource';
 import type {
   EventForRegistration,
   EventWithFreePlaces,
@@ -26,7 +23,12 @@ import {
   RegistrationForm,
   registrationForms,
 } from '#app/registration/registration.form';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import {
+  type ModelFilter,
+  models,
+  ormTransaction,
+} from '#core/database/orm.client';
 import {
   CUSTOM_FILE_FIELD_PREFIX,
   PROOF_FILE_FIELD_PREFIX,
@@ -59,8 +61,6 @@ import {
   type AuditedRegistration,
   registrationAuditPolicy,
 } from '#app/registration/registration.audit';
-import type { PrismaTransaction } from '#core/database/transaction';
-import { isRecordNotFound } from '#core/database/errors';
 import { batchesById } from '#core/database/batches';
 import { nextPaymentReference } from '#app/finance/finance.sequence';
 import {
@@ -73,13 +73,25 @@ import { assertConsentsGiven } from './registration.privacy.js';
 /** Registrations read per round trip by the bulk operations. */
 const BATCH_SIZE = 100;
 
-/** What the bulk operations read of a registration. */
-const BULK_REGISTRATION_SELECT = {
-  id: true,
-  data: true,
-  locale: true,
-  group: true,
-} as const satisfies Prisma.RegistrationSelect;
+/**
+ * `files` is the read model for custom file slots: the slot assignments live
+ * solely on the File rows (`field = 'custom:<slot>'`) and are projected into
+ * the resource's `files` record on read; the kept proof files are projected
+ * the same way.
+ */
+const registrations = () =>
+  models()
+    .Registration.include('bed', (bed) => bed.include('room'))
+    .include('files', (files) =>
+      files
+        .select('id', 'field', 'originalName')
+        .where((file) =>
+          or(
+            file.field.like(`${CUSTOM_FILE_FIELD_PREFIX}%`),
+            file.field.like(`${PROOF_FILE_FIELD_PREFIX}%`),
+          ),
+        ),
+    );
 
 /** A submission validation accepted, as the controller hands it over. */
 export interface NewRegistration extends Pick<
@@ -106,11 +118,6 @@ interface PreparedSubmission {
   proofFiles: Map<string, File>;
 }
 
-/** The create uses relation connects throughout, so the stamp must too. */
-function connectVersion(id: string | null) {
-  return id ? { connect: { id } } : undefined;
-}
-
 const registrationsCreated = metrics.counter<'status'>({
   name: 'inscriva.registrations.created',
   description:
@@ -122,26 +129,7 @@ const registrationsCreated = metrics.counter<'status'>({
 });
 
 @injectable()
-export class RegistrationService extends BaseService {
-  /**
-   * `files` is the read model for custom file slots: the slot assignments
-   * live solely on the File rows (`field = 'custom:<slot>'`) and are projected
-   * into the resource's `files` record on read; the kept proof files are
-   * projected the same way.
-   */
-  private readonly registrationInclude = {
-    bed: { include: { room: true } },
-    files: {
-      select: { id: true, field: true, originalName: true },
-      where: {
-        OR: [
-          { field: { startsWith: CUSTOM_FILE_FIELD_PREFIX } },
-          { field: { startsWith: PROOF_FILE_FIELD_PREFIX } },
-        ],
-      },
-    },
-  } satisfies Prisma.RegistrationInclude;
-
+export class RegistrationService {
   constructor(
     @inject(FileService) private readonly fileService: FileService,
     @inject(PrivacyNoticeService)
@@ -150,83 +138,90 @@ export class RegistrationService extends BaseService {
     @inject(PaymentService) private readonly paymentService: PaymentService,
     @inject(InternalFieldDefinitions)
     private readonly internalFields: InternalFieldDefinitions,
-  ) {
-    super();
+  ) {}
+
+  async getRegistrationById(
+    eventId: string,
+    id: string,
+  ): Promise<RegistrationWithBed | null> {
+    return registrations().where({ id, eventId }).first();
   }
 
-  async getRegistrationById(eventId: string, id: string) {
-    return this.prisma.registration.findFirst({
-      where: { id, eventId },
-      include: this.registrationInclude,
-    });
+  async getRegistrationsByIds(
+    eventId: string,
+    ids: string[],
+  ): Promise<RegistrationWithBed[]> {
+    return registrations()
+      .where({ eventId })
+      .where((registration) => registration.id.in(ids))
+      .where((registration) => registration.status.neq('PENDING'))
+      .orderBy((registration) => registration.id.asc())
+      .all();
   }
 
-  async getRegistrationsByIds(eventId: string, ids: string[]) {
-    return this.prisma.registration.findMany({
-      where: {
-        id: { in: ids },
-        eventId,
-        status: { not: 'PENDING' },
-      },
-      include: this.registrationInclude,
-    });
+  /** Not scoped to an event: for the file guard, which starts from a file. */
+  async findRegistration(id: string): Promise<RegistrationWithBed | null> {
+    return registrations().where({ id }).first();
   }
 
-  async getRegistrationWithEventById(id: string) {
-    return this.prisma.registration.findUnique({
-      where: { id },
-      include: {
-        ...this.registrationInclude,
-        event: { select: { id: true } },
-      },
-    });
-  }
-
-  async queryRegistrations(eventId: string) {
-    return this.prisma.registration.findMany({
-      where: { eventId },
-      orderBy: { id: 'asc' },
-      include: this.registrationInclude,
-    });
+  async queryRegistrations(eventId: string): Promise<RegistrationWithBed[]> {
+    return registrations()
+      .where({ eventId })
+      .orderBy((registration) => registration.id.asc())
+      .all();
   }
 
   async getOverviewCounts() {
-    const total = await this.prisma.registration.count();
-
-    return { total };
+    return models().Registration.aggregate((rows) => ({ total: rows.count() }));
   }
 
   async createRegistration(
     event: EventForRegistration,
     input: NewRegistration,
-  ) {
+  ): Promise<Registration> {
     const submission = await this.prepareSubmission(event, input);
 
-    const registration = await this.transaction(
-      async (tx) => {
+    const registration = await ormTransaction(
+      async () => {
         // Concurrent registrations of the event queue on this row lock, so
         // the capacity count below sees every one committed before it.
-        const paymentReference = await nextPaymentReference(tx, event.id);
-        const status = await initialStatus(tx, event, {
+        const paymentReference = await nextPaymentReference(event.id);
+        const status = await initialStatus(event, {
           role: submission.columns.role,
           group: input.group,
           flagged: submission.displayedProof !== null,
         });
 
-        const proofFiles = await lockProofFiles(tx, submission.proofFiles);
+        const proofFiles = await lockProofFiles(submission.proofFiles);
 
-        const registration = await tx.registration.create({
-          data: this.toCreateInput(event, input, submission, {
+        const registration = await models().Registration.create(
+          this.toCreateInput(event, input, submission, {
             status,
             paymentReference,
-            proofFiles,
           }),
-        });
+        );
+        await this.fileService.assignUploads(
+          'registrationId',
+          registration.id,
+          input.form.getFileIds(),
+          input.uploadSessionId,
+        );
+        if (proofFiles.size > 0) {
+          await models().File.createAndCount(
+            [...proofFiles].map(([slot, file]) => ({
+              ...this.fileService.sharedCopyData(
+                file,
+                PROOF_FILE_FIELD_PREFIX + slot,
+              ),
+              registrationId: registration.id,
+            })),
+          );
+        }
 
         // After the insert, never before: its foreign key holds the event row
         // (KEY SHARE), so a deletion (FOR UPDATE) either waits for this commit
         // and deletes it too, or committed first and this read sees it.
-        await assertNotPurged(tx, event.id);
+        await assertNotPurged(event.id);
 
         // Submitted through the public form: never attributed to a manager
         // who may happen to share the session.
@@ -236,12 +231,9 @@ export class RegistrationService extends BaseService {
 
         return registration;
       },
-      // Not Serializable: in Postgres every registration queued behind the
-      // counter lock would then fail with a serialization error instead.
-      {
-        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
-        retryOnConflict: true,
-      },
+      // At the default isolation level, not Serializable: every registration
+      // queued behind the counter lock would then fail instead.
+      { retryOnConflict: true },
     );
 
     registrationsCreated.add(1, { status: registration.status.toLowerCase() });
@@ -305,13 +297,8 @@ export class RegistrationService extends BaseService {
     event: EventWithFreePlaces,
     input: NewRegistration,
     submission: PreparedSubmission,
-    {
-      proofFiles,
-      ...assigned
-    }: Pick<Registration, 'status' | 'paymentReference'> & {
-      proofFiles: Map<string, File>;
-    },
-  ): Prisma.RegistrationCreateInput {
+    assigned: Pick<Registration, 'status' | 'paymentReference'>,
+  ) {
     const { columns, quotedAmount, proof, displayedProof, privacyStamp } =
       submission;
 
@@ -325,25 +312,8 @@ export class RegistrationService extends BaseService {
       currency: event.currency,
       proofRecords: Object.keys(proof).length > 0 ? proof : undefined,
       displayedProofRecords: displayedProof ?? undefined,
-      platformPrivacyPolicy: connectVersion(
-        privacyStamp.platformPrivacyPolicyVersionId,
-      ),
-      organizationPrivacyNotice: connectVersion(
-        privacyStamp.organizationPrivacyNoticeVersionId,
-      ),
-      eventPrivacyNotice: connectVersion(
-        privacyStamp.eventPrivacyNoticeVersionId,
-      ),
-      event: { connect: { id: event.id } },
-      files: {
-        ...this.fileService.getFileConnectInput(
-          input.form.getFileIds(),
-          input.uploadSessionId,
-        ),
-        create: [...proofFiles].map(([slot, file]) =>
-          this.fileService.sharedCopyData(file, PROOF_FILE_FIELD_PREFIX + slot),
-        ),
-      },
+      ...privacyStamp,
+      eventId: event.id,
     };
   }
 
@@ -352,23 +322,20 @@ export class RegistrationService extends BaseService {
     registrationId: string,
     update: RegistrationUpdateData,
     sessionId: string,
-  ) {
-    return this.transaction(async (tx) => {
+  ): Promise<RegistrationWithBed> {
+    return ormTransaction(async () => {
       const editsInternal = !!update.customData || !!update.customFiles;
       if (editsInternal) {
-        await this.internalFields.lockShared(tx, event.id);
+        await this.internalFields.lockShared(event.id);
       }
       // Two edits of different internal fields must both survive the merge.
-      await this.lockRegistration(tx, registrationId);
+      const before = found(await this.lockRegistration(registrationId));
       const internal = editsInternal
         ? validateInternalValues(
             await this.internalFields.ofEvent(event.id),
             update,
           )
         : undefined;
-      const before = await tx.registration.findUniqueOrThrow({
-        where: { id: registrationId },
-      });
       assertReviewConfirmed(before, update.status, update.confirmProofMismatch);
 
       const answers = update.data
@@ -377,46 +344,38 @@ export class RegistrationService extends BaseService {
       const sensitive = !!answers?.sensitive || !!internal?.sensitive;
       const customFilesBefore = internal?.customFiles
         ? await this.syncCustomFiles(
-            tx,
             registrationId,
             internal.customFiles,
             sessionId,
           )
         : undefined;
-      const files = answers
-        ? await this.syncFormFiles(tx, registrationId, answers.files, sessionId)
-        : undefined;
+      if (answers) {
+        await this.syncFormFiles(registrationId, answers.files, sessionId);
+      }
 
-      const after = await tx.registration
-        .update({
-          where: {
-            id: registrationId,
-            // Sensitive answers deleted for good never come back through an
-            // edit (architecture/privacy.md, 8). Part of the write, so a
-            // deletion that started since is caught too.
-            ...(sensitive ? { event: notRetentionPurged } : {}),
-          },
-          data: {
-            ...answers?.columns,
-            data: answers?.data,
-            customData:
-              internal?.customData &&
-              (mergeCustomData(
-                before.customData,
-                internal.customData,
-              ) as Prisma.InputJsonObject),
-            status: update.status,
-            group: update.group,
-            files,
-          },
-          include: this.registrationInclude,
-        })
-        .catch((error: unknown) => {
-          // The registration was read above, so a miss is the purge filter.
-          throw sensitive && isRecordNotFound(error)
-            ? sensitiveDataPurgedError()
-            : error;
+      const after = await registrations()
+        .where({ id: registrationId })
+        // Sensitive answers deleted for good never come back through an
+        // edit (architecture/privacy.md, 8). Part of the write, so a
+        // deletion that started since is caught too.
+        .with(
+          (rows) =>
+            sensitive &&
+            rows.where((row) => row.event.some(notRetentionPurged)),
+        )
+        .updateFirst({
+          ...answers?.columns,
+          data: answers?.data,
+          customData:
+            internal?.customData &&
+            mergeCustomData(before.customData, internal.customData),
+          status: update.status,
+          group: update.group,
         });
+      if (!after) {
+        // The registration was read above, so a miss is the purge filter.
+        throw sensitiveDataPurgedError();
+      }
 
       await this.audit.updated(
         registrationAuditPolicy,
@@ -434,25 +393,20 @@ export class RegistrationService extends BaseService {
     });
   }
 
-  /** Taken before the first read, so that read sees the latest version. */
-  private async lockRegistration(
-    tx: PrismaTransaction,
-    registrationId: string,
-  ): Promise<void> {
-    await tx.$queryRaw`SELECT id FROM registrations WHERE id = ${registrationId} FOR UPDATE`;
+  /** The registration as it is now; other writes to it wait until this is done. */
+  private async lockRegistration(id: string) {
+    return models().Registration.where({ id }).forUpdate().first();
   }
 
   /** Assigns custom file slots; returns the assignments they replaced. */
   private async syncCustomFiles(
-    tx: PrismaTransaction,
     registrationId: string,
     slots: Record<string, string | null>,
     sessionId: string,
   ): Promise<Record<string, string>> {
-    const previous = await this.customFileSlots(tx, registrationId);
+    const previous = await this.customFileSlots(registrationId);
 
     const invalidSlots = await this.fileService.syncFileSlots(
-      tx,
       'registrationId',
       registrationId,
       CUSTOM_FILE_FIELD_PREFIX,
@@ -470,16 +424,13 @@ export class RegistrationService extends BaseService {
   }
 
   private async customFileSlots(
-    tx: PrismaTransaction,
     registrationId: string,
   ): Promise<Record<string, string>> {
-    const files = await tx.file.findMany({
-      where: {
-        registrationId,
-        field: { startsWith: CUSTOM_FILE_FIELD_PREFIX },
-      },
-      select: { id: true, field: true },
-    });
+    const files = await models()
+      .File.select('id', 'field')
+      .where({ registrationId })
+      .where((file) => file.field.like(`${CUSTOM_FILE_FIELD_PREFIX}%`))
+      .all();
 
     return customFileSlots(files);
   }
@@ -488,13 +439,14 @@ export class RegistrationService extends BaseService {
     eventId: string,
     ids: string[],
   ): Promise<Map<string, string>> {
-    const registrations = await this.prisma.registration.findMany({
-      where: { eventId, id: { in: ids } },
-      select: { id: true, firstName: true, lastName: true },
-    });
+    const rows = await models()
+      .Registration.select('id', 'firstName', 'lastName')
+      .where({ eventId })
+      .where((registration) => registration.id.in(ids))
+      .all();
 
     return new Map(
-      registrations.map(({ id, firstName, lastName }) => [
+      rows.map(({ id, firstName, lastName }) => [
         id,
         [firstName, lastName].filter(Boolean).join(' '),
       ]),
@@ -510,25 +462,36 @@ export class RegistrationService extends BaseService {
     eventId: string,
     registrationId: string,
   ): Promise<RegistrationExportData | null> {
-    const registration = await this.prisma.registration.findFirst({
-      where: { id: registrationId, eventId },
-      include: {
-        bed: { include: { room: true } },
-        files: {
-          where: { uploadStatus: 'READY' },
-          orderBy: { createdAt: 'asc' },
-        },
-        payments: { orderBy: [{ paidOn: 'asc' }, { createdAt: 'asc' }] },
-        paymentRequests: { orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }] },
-        deliveries: { orderBy: { createdAt: 'asc' } },
-        choreAssignmentMembers: {
-          include: { choreAssignment: { include: { chore: true } } },
-        },
-        organizationPrivacyNotice: true,
-        eventPrivacyNotice: true,
-        platformPrivacyPolicy: true,
-      },
-    });
+    const registration = await models()
+      .Registration.where({ id: registrationId, eventId })
+      .include('bed', (bed) => bed.include('room'))
+      .include('files', (files) =>
+        files
+          .where({ uploadStatus: 'READY' })
+          .orderBy((file) => file.createdAt.asc()),
+      )
+      .include('payments', (payments) =>
+        payments.orderBy([
+          (payment) => payment.paidOn.asc(),
+          (payment) => payment.createdAt.asc(),
+        ]),
+      )
+      .include('paymentRequests', (requests) =>
+        requests.orderBy([
+          (request) => request.requestedAt.asc(),
+          (request) => request.id.asc(),
+        ]),
+      )
+      .include('deliveries', (deliveries) =>
+        deliveries.orderBy((delivery) => delivery.createdAt.asc()),
+      )
+      .include('choreAssignmentMembers', (members) =>
+        members.include('choreAssignment', (duty) => duty.include('chore')),
+      )
+      .include('organizationPrivacyNotice')
+      .include('eventPrivacyNotice')
+      .include('platformPrivacyPolicy')
+      .first();
     if (!registration) {
       return null;
     }
@@ -538,7 +501,15 @@ export class RegistrationService extends BaseService {
       registrationId,
     );
 
-    return { registration, history: history.reverse() };
+    const choreAssignmentMembers = registration.choreAssignmentMembers.flatMap(
+      ({ choreAssignment, ...member }) =>
+        choreAssignment ? [{ ...member, choreAssignment }] : [],
+    );
+
+    return {
+      registration: { ...registration, choreAssignmentMembers },
+      history: history.reverse(),
+    };
   }
 
   /** Records that a registration's data was handed out (Art. 5(2)). */
@@ -555,12 +526,16 @@ export class RegistrationService extends BaseService {
     reason?: RegistrationDeleteReason,
     settlement?: PaymentSettlement,
   ) {
-    await this.transaction(async (tx) => {
+    await ormTransaction(async () => {
+      // So no payment or refund is recorded between the check and the deletion.
+      found(await this.lockRegistration(registration.id));
       // Its payments stay as the accounting record (architecture/payments.md).
       await this.paymentService.settleForDeletion(registration, settlement);
-      const deleted = await tx.registration.delete({
-        where: { id: registration.id },
-      });
+      const deleted = found(
+        await models()
+          .Registration.where({ id: registration.id })
+          .deleteFirst(),
+      );
 
       await this.audit.deleted(registrationAuditPolicy, deleted, {
         details: { reason },
@@ -575,10 +550,9 @@ export class RegistrationService extends BaseService {
     for await (const batch of this.registrationBatchesOfEvent(event.id)) {
       await Promise.all(
         batch.map((registration) =>
-          this.prisma.registration.update({
-            where: { id: registration.id },
-            data: formFor(registration, registrationColumns),
-          }),
+          models()
+            .Registration.where({ id: registration.id })
+            .updateAndCount(formFor(registration, registrationColumns)),
         ),
       );
     }
@@ -617,16 +591,8 @@ export class RegistrationService extends BaseService {
     sensitiveFields: readonly InternalFieldDefinition[],
     registrationId: string,
   ): Promise<boolean> {
-    return this.transaction(async (tx) => {
-      await this.lockRegistration(tx, registrationId);
-      const registration = await tx.registration.findUnique({
-        where: { id: registrationId },
-        select: {
-          ...BULK_REGISTRATION_SELECT,
-          proofRecords: true,
-          customData: true,
-        },
-      });
+    return ormTransaction(async () => {
+      const registration = await this.lockRegistration(registrationId);
       if (!registration) {
         return false;
       }
@@ -635,7 +601,7 @@ export class RegistrationService extends BaseService {
         registration.customData,
         sensitiveFields,
       );
-      const customFiles = await this.customFileSlots(tx, registrationId);
+      const customFiles = await this.customFileSlots(registrationId);
       const internalFiles = sensitiveFields.flatMap(
         ({ key }) => customFiles[key] ?? [],
       );
@@ -667,14 +633,13 @@ export class RegistrationService extends BaseService {
         return false;
       }
 
-      await tx.registration.update({
-        where: { id: registrationId },
-        data: {
+      await models()
+        .Registration.where({ id: registrationId })
+        .updateAndCount({
           ...cleared?.data,
           ...(customData ? { customData } : {}),
-        },
-      });
-      await this.fileService.detachFiles(tx, 'registrationId', registrationId, [
+        });
+      await this.fileService.detachFiles('registrationId', registrationId, [
         ...(cleared?.removed ?? []),
         ...internalFiles,
       ]);
@@ -686,13 +651,18 @@ export class RegistrationService extends BaseService {
   /** Whether any registration of the event holds a value or file for the field. */
   async holdsInternalValues(field: InternalFieldRow): Promise<boolean> {
     if (field.type === 'FILE') {
-      const files = await this.db.file.count({
-        where: internalFilesWhere(field),
-      });
+      const { files } = await internalFiles(field).aggregate((rows) => ({
+        files: rows.count(),
+      }));
       return files > 0;
     }
 
-    return (await this.internalValues(field)).length > 0;
+    const holder = await models()
+      .Registration.select('id')
+      .where({ eventId: field.eventId })
+      .where(holdsKey(field.key))
+      .first();
+    return holder !== null;
   }
 
   /** The values the event's registrations hold for the field. */
@@ -700,12 +670,13 @@ export class RegistrationService extends BaseService {
     eventId,
     key,
   }: Pick<InternalFieldRow, 'eventId' | 'key'>): Promise<unknown[]> {
-    const registrations = await this.db.registration.findMany({
-      where: { eventId, customData: { not: Prisma.DbNull } },
-      select: { customData: true },
-    });
+    const rows = await models()
+      .Registration.select('customData')
+      .where({ eventId })
+      .where((registration) => registration.customData.isNotNull())
+      .all();
 
-    return registrations
+    return rows
       .map(({ customData }) => customData?.[key])
       .filter((value) => value !== undefined);
   }
@@ -715,50 +686,39 @@ export class RegistrationService extends BaseService {
    * removes those), in every registration of the event. Returns how many held
    * one. No audit entry per registration.
    */
-  async clearInternalField(
-    tx: PrismaTransaction,
-    field: InternalFieldRow,
-  ): Promise<number> {
+  async clearInternalField(field: InternalFieldRow): Promise<number> {
     if (field.type !== 'FILE') {
-      return tx.$executeRaw`
-        UPDATE registrations SET custom_data = custom_data - ${field.key}::text
-        WHERE event_id = ${field.eventId}
-          AND custom_data ? ${field.key}`;
+      const { key } = field;
+
+      return models()
+        .Registration.where({ eventId: field.eventId })
+        .where(holdsKey(key))
+        .updateAndCount((row, { fns }) => ({
+          customData: fns.raw`${row.customData} - ${key}::text`.returns({
+            codecId: 'typed/json@1',
+            nullable: true,
+          }),
+        }));
     }
 
-    const files = await tx.file.findMany({
-      where: internalFilesWhere(field),
-      select: { id: true, registrationId: true },
+    return internalFiles(field).updateAndCount({
+      registrationId: null,
+      field: null,
     });
-    for (const { id, registrationId } of files) {
-      if (registrationId) {
-        await this.fileService.detachFiles(
-          tx,
-          'registrationId',
-          registrationId,
-          [id],
-        );
-      }
-    }
-
-    return files.length;
   }
 
-  /** Detaches the uploads a changed response removed and connects its new ones. */
+  /** Detaches the uploads a changed response removed and attaches its new ones. */
   private async syncFormFiles(
-    tx: PrismaTransaction,
     registrationId: string,
     files: FileChange,
     sessionId: string,
   ) {
     await this.fileService.detachFiles(
-      tx,
       'registrationId',
       registrationId,
       removedFiles(files),
     );
-
-    return this.fileService.fileConnections(
+    await this.fileService.attachUploads(
       'registrationId',
       registrationId,
       files.next,
@@ -769,12 +729,14 @@ export class RegistrationService extends BaseService {
   /** The event's registrations, read in batches by id. */
   private registrationBatchesOfEvent(eventId: string) {
     return batchesById(
-      (page) =>
-        this.prisma.registration.findMany({
-          ...page,
-          where: { eventId, ...page.where },
-          select: BULK_REGISTRATION_SELECT,
-        }),
+      ({ after, limit }) =>
+        models()
+          .Registration.select('id', 'data', 'locale', 'group')
+          .where({ eventId })
+          .with((rows) => after && rows.where((row) => row.id.gt(after)))
+          .orderBy((row) => row.id.asc())
+          .limit(limit)
+          .all(),
       BATCH_SIZE,
     );
   }
@@ -786,11 +748,7 @@ export class RegistrationService extends BaseService {
    * Returns how many were deleted.
    */
   async deleteRegistrationsForEvent(eventId: string): Promise<number> {
-    const { count } = await this.db.registration.deleteMany({
-      where: { eventId },
-    });
-
-    return count;
+    return models().Registration.where({ eventId }).deleteAndCount();
   }
 }
 
@@ -839,14 +797,12 @@ function sensitiveDataPurgedError(): ApiError {
 }
 
 /** Deleted data is never restored (architecture/privacy.md, 8). */
-async function assertNotPurged(
-  tx: PrismaTransaction,
-  eventId: string,
-): Promise<void> {
-  const open = await tx.event.count({
-    where: { id: eventId, ...notRetentionPurged },
-  });
-  if (open === 0) {
+async function assertNotPurged(eventId: string): Promise<void> {
+  const open = await models()
+    .Event.select('id')
+    .where({ id: eventId, ...notRetentionPurged })
+    .first();
+  if (!open) {
     throw new ApiError(
       httpStatus.CONFLICT,
       'Registration data of this event was deleted; it takes no registrations.',
@@ -856,11 +812,16 @@ async function assertNotPurged(
 
 type InternalFieldRow = Pick<InternalField, 'eventId' | 'key' | 'type'>;
 
-function internalFilesWhere(field: InternalFieldRow): Prisma.FileWhereInput {
-  return {
-    registration: { eventId: field.eventId },
-    field: CUSTOM_FILE_FIELD_PREFIX + field.key,
-  };
+/** Whether a registration's custom data has a value under `key`. */
+const holdsKey =
+  (key: string): ModelFilter<'Registration'> =>
+  (row, { fns }) =>
+    fns.raw`jsonb_exists(${row.customData}, ${key})`.returns('pg/bool@1');
+
+function internalFiles({ eventId, key }: InternalFieldRow) {
+  return models()
+    .File.where({ field: CUSTOM_FILE_FIELD_PREFIX + key })
+    .where((file) => file.registration.some({ eventId }));
 }
 
 /** The uploads a response's file questions read, before and after a change. */

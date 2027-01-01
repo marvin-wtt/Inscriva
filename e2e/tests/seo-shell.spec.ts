@@ -10,7 +10,7 @@ import type { APIResponse, Page } from '@playwright/test';
 // The HTML is fetched with `page.request`, i.e. as served — before the SPA
 // boots and rewrites the title — and with `page` so the fixture seeds first.
 
-// From the e2e seed (backend/prisma/seeders/e2e/event.seeder.ts).
+// From the e2e seed (backend/database/seeders/e2e/event.seeder.ts).
 const LISTED_EVENT = { id: '01JHP0CXJFR4MQS8SF1HQJCY38', name: 'Simple Event' };
 const UNLISTED_EVENT = '01JHP0CXJFR4MQS8SF1HQJCG01';
 

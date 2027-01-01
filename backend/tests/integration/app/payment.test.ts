@@ -5,24 +5,25 @@ import {
   MessageTemplateFactory,
   RegistrationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { generateAccessToken } from './utils/token.js';
 import { expectEmailCount, expectEmailTo, mailer } from '../utils/mail.js';
 import { EVENT_PRESETS } from '#app/event/presets/index';
 import type { BuiltMail } from '#core/mail/mail.types';
 import { resolve } from '#core/ioc/container';
 import { PaymentService } from '#app/payment/payment.service';
-import type { Event, Registration } from '#generated/prisma/client.js';
+import type { Event, Registration } from '#core/database/models';
 import type { Payment, RegistrationFee } from '@inscriva/common/entities';
 
 describe('payments', () => {
   const addManager = async (event: Event, role: string) => {
     const user = await UserFactory.create();
     await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
 
@@ -33,7 +34,7 @@ describe('payments', () => {
     const event = await EventFactory.create({ currency: 'EUR' });
     const token = await addManager(event, role);
     const registration = await RegistrationFactory.create({
-      event: { connect: { id: event.id } },
+      eventId: event.id,
       quotedAmount: 20000,
       currency: 'EUR',
       data: { secret: 'never in the fees view' },
@@ -75,11 +76,11 @@ describe('payments', () => {
     it('numbers registrations per event after the event code', async () => {
       const { event, registration } = await setup();
       const second = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
-      const finance = await prisma.eventFinance.findUniqueOrThrow({
-        where: { eventId: event.id },
-      });
+      const finance = await models()
+        .EventFinance.where({ eventId: event.id })
+        .firstOrThrow();
 
       expect(finance.referenceCode).toMatch(/^[2-9A-HJ-NP-Z]{4}$/);
       expect([registration.paymentReference, second.paymentReference]).toEqual([
@@ -170,18 +171,20 @@ describe('payments', () => {
   describe('moving funds', () => {
     const moveSetup = async () => {
       const { event, token } = await setup();
-      const [shared] = await prisma.financeFund.findMany({
-        where: { eventId: event.id },
-      });
+      const [shared] = await models()
+        .FinanceFund.where({ eventId: event.id })
+        .all();
       const fund = (name: string, position: number) =>
-        prisma.financeFund.create({
-          data: { eventId: event.id, name: { en: name }, position },
+        models().FinanceFund.create({
+          eventId: event.id,
+          name: { en: name },
+          position,
         });
       const account = await fund('Account', 1);
       const cashBox = await fund('Cash box', 2);
       const registration = (group: string) =>
         RegistrationFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           group,
           quotedAmount: 20000,
           currency: 'EUR',
@@ -231,7 +234,7 @@ describe('payments', () => {
       ]).expect(204);
 
       const fundOf = async (payment: Payment) =>
-        (await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }))
+        (await models().Payment.where({ id: payment.id }).firstOrThrow())
           .fundId;
       expect(await fundOf(wrong)).toBe(account.id);
       expect(await fundOf(onPurpose)).toBe(cashBox.id);
@@ -240,10 +243,9 @@ describe('payments', () => {
 
     it('refuses an archived target fund', async () => {
       const { event, token, shared, account } = await moveSetup();
-      await prisma.financeFund.update({
-        where: { id: account.id },
-        data: { archivedAt: new Date() },
-      });
+      await models()
+        .FinanceFund.where({ id: account.id })
+        .updateFirst({ archivedAt: new Date() });
 
       await move(event, token, [
         { group: 'de', fromFundId: shared.id, toFundId: account.id },
@@ -266,7 +268,7 @@ describe('payments', () => {
     const withTemplate = async () => {
       const context = await setup();
       await MessageTemplateFactory.create({
-        event: { connect: { id: context.event.id } },
+        eventId: context.event.id,
         trigger: 'payment_received',
         group: 'de',
         subject: preset.subject.en,
@@ -489,7 +491,7 @@ describe('payments', () => {
     it('clears payer names of deleted registrations after ten years', async () => {
       const { event, token, registration } = await setup();
       const [payment] = (await pay(event, registration, token, 5000)).payments;
-      await prisma.registration.delete({ where: { id: registration.id } });
+      await models().Registration.where({ id: registration.id }).deleteFirst();
 
       const service = resolve(PaymentService);
       // Paid 2026-06-01: kept through 2036.
@@ -500,9 +502,9 @@ describe('payments', () => {
         1,
       );
 
-      const cleared = await prisma.payment.findUniqueOrThrow({
-        where: { id: payment!.id },
-      });
+      const cleared = await models()
+        .Payment.where({ id: payment!.id })
+        .firstOrThrow();
       expect(cleared).toMatchObject({ payerName: null, amount: 5000 });
     });
   });
@@ -511,9 +513,9 @@ describe('payments', () => {
     const { event, token, registration } = await setup();
     await pay(event, registration, token, 5000);
 
-    await prisma.event.delete({ where: { id: event.id } });
+    await models().Event.where({ id: event.id }).deleteFirst();
 
-    expect(await prisma.payment.count({ where: { eventId: event.id } })).toBe(
+    expect(await countRows(models().Payment.where({ eventId: event.id }))).toBe(
       0,
     );
   });

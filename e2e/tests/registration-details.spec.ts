@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { signIn } from '../support/auth';
 
-// Seeded in backend/prisma/seeders/e2e: one table whose contact name and
+// Seeded in backend/database/seeders/e2e: one table whose contact name and
 // phone columns read the same repeated question, and Mia with two contacts.
 const CONTACTS_EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCC01';
 

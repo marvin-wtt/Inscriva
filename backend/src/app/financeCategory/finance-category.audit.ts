@@ -1,6 +1,6 @@
 import { changedKeysByAllowList, composeDetails } from '#app/audit/audit.diff';
 import type { AuditChangePolicy } from '#app/audit/audit.policy';
-import type { FinanceCategory } from '#generated/prisma/client';
+import type { FinanceCategory } from '#core/database/models';
 
 const FIELD_ALLOWLIST: (keyof FinanceCategory)[] = [
   'name',

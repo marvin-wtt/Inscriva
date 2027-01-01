@@ -1,6 +1,6 @@
 import { changedKeysByAllowList, composeDetails } from '#app/audit/audit.diff';
 import type { AuditChangePolicy } from '#app/audit/audit.policy';
-import type { InternalField } from '#generated/prisma/client';
+import type { InternalField } from '#core/database/models';
 
 const FIELD_ALLOWLIST: (keyof InternalField)[] = [
   'label',

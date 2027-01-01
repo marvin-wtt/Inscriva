@@ -5,7 +5,7 @@ import type {
   OrganizationMember,
   OrganizationVerificationStatus,
   User,
-} from '#generated/prisma/client.js';
+} from '#core/database/models';
 
 interface ProfileOrganizationMembership extends OrganizationMember {
   organization: {
@@ -21,6 +21,9 @@ export interface ProfileUser extends Omit<User, 'password'> {
   newsletterManagers: NewsletterManager[];
   organizationMembers: ProfileOrganizationMembership[];
   twoFactor?: { confirmedAt: Date | null } | null;
-  _count: { passkeys: number; recoveryCodes: number };
+  /** How many there are. */
+  passkeys: number;
+  /** How many are unused. */
+  recoveryCodes: number;
   adminAccessGrants: AdminAccessGrant[];
 }

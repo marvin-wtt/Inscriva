@@ -1,7 +1,6 @@
 import { injectable } from 'inversify';
-import { Prisma } from '#generated/prisma/client.js';
-import type { FeaturePause, User } from '#generated/prisma/client.js';
-import { BaseService } from '#core/base/BaseService';
+import type { FeaturePause, User } from '#core/database/models';
+import { models } from '#core/database/orm.client';
 import logger from '#core/logger';
 import {
   isPausableFeature,
@@ -9,7 +8,7 @@ import {
 } from '@inscriva/common/feature-pause';
 import type { Translatable } from '@inscriva/common/entities';
 
-export type FeaturePauseWithUser = FeaturePause & {
+export type FeaturePauseWithUser = Omit<FeaturePause, 'feature'> & {
   feature: PausableFeature;
   pausedBy: Pick<User, 'id' | 'name'> | null;
 };
@@ -21,12 +20,13 @@ export type FeaturePauseWithUser = FeaturePause & {
  */
 const CACHE_TTL_MS = 10_000;
 
-const INCLUDE = {
-  pausedBy: { select: { id: true, name: true } },
-} as const;
+const pauses = () =>
+  models().FeaturePause.include('pausedBy', (user) =>
+    user.select('id', 'name'),
+  );
 
 @injectable()
-export class FeaturePauseService extends BaseService {
+export class FeaturePauseService {
   private cache: { pauses: FeaturePauseWithUser[]; expiresAt: number } | null =
     null;
   // Bumped by every invalidation. A read that started before one may hold the
@@ -40,25 +40,24 @@ export class FeaturePauseService extends BaseService {
     }
 
     const generation = this.generation;
-    const rows = await this.prisma.featurePause.findMany({
-      include: INCLUDE,
-      orderBy: { pausedAt: 'asc' },
-    });
-    const pauses = rows.filter((row): row is FeaturePauseWithUser =>
-      isPausableFeature(row.feature),
+    const rows = await pauses()
+      .orderBy((pause) => pause.pausedAt.asc())
+      .all();
+    const paused = rows.flatMap(({ feature, ...row }) =>
+      isPausableFeature(feature) ? [{ ...row, feature }] : [],
     );
 
     if (generation === this.generation) {
-      this.cache = { pauses, expiresAt: Date.now() + CACHE_TTL_MS };
+      this.cache = { pauses: paused, expiresAt: Date.now() + CACHE_TTL_MS };
     }
 
-    return pauses;
+    return paused;
   }
 
   async isPaused(feature: PausableFeature): Promise<boolean> {
-    const pauses = await this.paused();
+    const paused = await this.paused();
 
-    return pauses.some((pause) => pause.feature === feature);
+    return paused.some((pause) => pause.feature === feature);
   }
 
   /** Pauses the feature, or edits the note of a pause already in place. */
@@ -67,12 +66,9 @@ export class FeaturePauseService extends BaseService {
     note: Translatable | null,
     userId: string,
   ): Promise<FeaturePauseWithUser> {
-    const jsonNote = note ?? Prisma.JsonNull;
-    const pause = await this.prisma.featurePause.upsert({
-      where: { feature },
-      create: { feature, note: jsonNote, pausedByUserId: userId },
-      update: { note: jsonNote },
-      include: INCLUDE,
+    const pause = await pauses().upsert({
+      create: { feature, note, pausedByUserId: userId },
+      update: { note },
     });
     this.invalidate();
 
@@ -82,9 +78,9 @@ export class FeaturePauseService extends BaseService {
   }
 
   async resume(feature: PausableFeature): Promise<void> {
-    const { count } = await this.prisma.featurePause.deleteMany({
-      where: { feature },
-    });
+    const count = await models()
+      .FeaturePause.where({ feature })
+      .deleteAndCount();
     this.invalidate();
 
     if (count > 0) {

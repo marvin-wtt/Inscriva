@@ -6,7 +6,7 @@ import {
   composeDetails,
 } from '#app/audit/audit.diff';
 import type { AuditChangePolicy } from '#app/audit/audit.policy';
-import type { Registration } from '#generated/prisma/client';
+import type { Registration } from '#core/database/models';
 import type { AuditDetails } from '@inscriva/common/entities';
 
 // Bounded, non-identifying fields whose new value is recorded, not just the name.

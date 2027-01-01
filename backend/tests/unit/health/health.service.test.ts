@@ -1,21 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const { queryRaw } = vi.hoisted(() => ({ queryRaw: vi.fn() }));
+const { pingDatabase } = vi.hoisted(() => ({ pingDatabase: vi.fn() }));
 
-vi.mock('#core/database/database.client', () => ({
-  default: { $queryRaw: queryRaw },
-}));
+vi.mock('#core/database/orm.client', () => ({ pingDatabase }));
 
 const { HealthService } = await import('#app/health/health.service');
 
 afterEach(() => {
   vi.useRealTimers();
-  queryRaw.mockReset();
+  pingDatabase.mockReset();
 });
 
 describe('HealthService', () => {
   it('reports only whether the database can be reached', async () => {
-    queryRaw.mockResolvedValue([]);
+    pingDatabase.mockResolvedValue(undefined);
 
     const health = await new HealthService().check();
 
@@ -28,7 +26,7 @@ describe('HealthService', () => {
   });
 
   it('is degraded when the database cannot be reached', async () => {
-    queryRaw.mockRejectedValue(new Error('down'));
+    pingDatabase.mockRejectedValue(new Error('down'));
 
     expect(await new HealthService().check()).toMatchObject({
       status: 'degraded',
@@ -38,7 +36,7 @@ describe('HealthService', () => {
 
   it('gives up on a database that does not answer', async () => {
     vi.useFakeTimers();
-    queryRaw.mockReturnValue(new Promise(() => {}));
+    pingDatabase.mockReturnValue(new Promise(() => {}));
 
     const pending = new HealthService().check();
     await vi.advanceTimersByTimeAsync(3000);

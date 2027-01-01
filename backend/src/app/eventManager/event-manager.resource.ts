@@ -2,7 +2,7 @@ import type {
   EventManager,
   EventInvitation,
   User,
-} from '#generated/prisma/client.js';
+} from '#core/database/models';
 import type {
   EventManager as EventManagerData,
   EventManagerIdentity as EventManagerIdentityData,

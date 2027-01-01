@@ -17,7 +17,7 @@ import type {
   FundTransfer,
   Income,
   Payout,
-} from '#generated/prisma/client';
+} from '#core/database/models';
 
 export interface FinanceExportData {
   currency: string;

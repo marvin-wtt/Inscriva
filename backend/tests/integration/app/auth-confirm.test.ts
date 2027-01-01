@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as OTPAuth from 'otpauth';
-import { UserFactory } from '../../../prisma/factories/index.js';
-import type { User } from '#generated/prisma/client.js';
+import { UserFactory } from '../../../database/factories/index.js';
+import type { User } from '#core/database/models';
 import { request } from '../utils/request.js';
 import {
   generateAccessToken,
@@ -9,7 +9,7 @@ import {
 } from './utils/token.js';
 import { SoftwareAuthenticator } from './utils/passkey.js';
 import { hashRecoveryCode } from './utils/recoveryCode.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 
 const TOTP_SECRET = new OTPAuth.Secret().base32;
 
@@ -24,9 +24,7 @@ const generateTOTP = () =>
 const createTwoFactorUser = () =>
   UserFactory.create({
     password: 'password',
-    twoFactor: {
-      create: { secret: TOTP_SECRET, confirmedAt: new Date() },
-    },
+    twoFactor: { secret: TOTP_SECRET, confirmedAt: new Date() },
   });
 
 const registerPasskey = async (user: User) => {
@@ -112,8 +110,9 @@ describe('POST /api/v1/auth/confirm', () => {
 
     it('should accept a recovery code as the second factor', async () => {
       const user = await createTwoFactorUser();
-      await prisma.twoFactorRecoveryCode.create({
-        data: { userId: user.id, code: hashRecoveryCode('ABCDE12345') },
+      await models().TwoFactorRecoveryCode.create({
+        userId: user.id,
+        code: hashRecoveryCode('ABCDE12345'),
       });
       const accessToken = await generateStaleAccessToken(user);
 
@@ -174,8 +173,9 @@ describe('POST /api/v1/auth/confirm', () => {
     it('should accept a password and a recovery code in its place', async () => {
       const user = await UserFactory.create({ password: 'password' });
       await registerPasskey(user);
-      await prisma.twoFactorRecoveryCode.create({
-        data: { userId: user.id, code: hashRecoveryCode('ABCDE12345') },
+      await models().TwoFactorRecoveryCode.create({
+        userId: user.id,
+        code: hashRecoveryCode('ABCDE12345'),
       });
       const accessToken = await generateStaleAccessToken(user);
 

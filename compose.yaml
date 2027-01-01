@@ -7,15 +7,13 @@ name: inscriva
 x-image: &image ghcr.io/marvin-wtt/inscriva:${TAG:-latest}
 
 services:
-  # One-shot: applies schema + data migrations, then exits.
+  # One-shot: applies the database migrations, then exits.
   migrate:
     image: *image
     pull_policy: always
     command: npm run migrate
     environment:
       DATABASE_URL: ${DATABASE_URL}
-      # Encrypts the stored TOTP seeds (data migration)
-      TOTP_RECOVERY_CODE_SECRET: ${TOTP_RECOVERY_CODE_SECRET:?}
     init: true
     restart: 'no'
 

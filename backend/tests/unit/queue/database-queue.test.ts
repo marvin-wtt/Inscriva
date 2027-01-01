@@ -1,19 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PrismaClient } from '#generated/prisma/client';
-import {
-  type PrismaTransaction,
-  transactional,
-} from '#core/database/transaction';
 import type { QueuedJob } from '#core/queue/Queue';
 import { DatabaseQueue } from '#core/queue/DatabaseQueue';
 
-const job = vi.hoisted(() => ({
-  create: vi.fn(),
-  updateMany: vi.fn(),
-  deleteMany: vi.fn(),
-}));
+// Gets the fields a chain of `where`s names, and what is written to them.
+const update = vi.hoisted(() =>
+  vi.fn<(where: { id?: string }, data: object) => Promise<number>>(),
+);
 
-vi.mock('#core/database/database.client', () => ({ default: { job } }));
+vi.mock('#core/database/orm.client', () => {
+  const jobs = (where: object) => ({
+    where: (filter: unknown) =>
+      jobs(typeof filter === 'object' ? { ...where, ...filter } : where),
+    updateAndCount: (data: object) => update(where, data),
+  });
+  return { models: () => ({ Job: jobs({}) }) };
+});
 vi.mock('#core/logger', () => ({
   default: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
@@ -46,8 +47,8 @@ function createQueue() {
 
 /** The writes to the claimed job, leaving out the search for stalled ones. */
 const writes = () =>
-  job.updateMany.mock.calls
-    .map(([args]) => args as { where: { id?: string }; data: object })
+  update.mock.calls
+    .map(([where, data]) => ({ where, data }))
     .filter(({ where }) => where.id === claimed.id);
 
 const outcomes = () => writes().filter(({ data }) => 'status' in data);
@@ -55,7 +56,7 @@ const outcomes = () => writes().filter(({ data }) => 'status' in data);
 beforeEach(() => {
   vi.useFakeTimers();
   vi.resetAllMocks();
-  job.updateMany.mockResolvedValue({ count: 1 });
+  update.mockResolvedValue(1);
 });
 
 afterEach(async () => {
@@ -88,10 +89,10 @@ describe('DatabaseQueue', () => {
     createQueue();
     const handler = vi.fn(() => Promise.resolve());
     let failures = 3;
-    job.updateMany.mockImplementation(({ data }: { data: object }) =>
+    update.mockImplementation((_where, data) =>
       'status' in data && failures-- > 0
         ? Promise.reject(new Error('Connection lost'))
-        : Promise.resolve({ count: 1 }),
+        : Promise.resolve(1),
     );
     // It writes too, and would use up the failures.
     vi.spyOn(
@@ -112,10 +113,8 @@ describe('DatabaseQueue', () => {
 
   it('should give up saving an outcome that never goes through', async () => {
     const poll = createQueue();
-    job.updateMany.mockImplementation(({ where }: { where: object }) =>
-      'id' in where
-        ? Promise.reject(new Error('Refused'))
-        : Promise.resolve({ count: 0 }),
+    update.mockImplementation((where) =>
+      'id' in where ? Promise.reject(new Error('Refused')) : Promise.resolve(0),
     );
     queue.process(() => Promise.resolve());
 
@@ -129,7 +128,7 @@ describe('DatabaseQueue', () => {
   it('should stop saving the outcome when the queue closes', async () => {
     createQueue();
     queue.process(() => Promise.resolve());
-    job.updateMany.mockRejectedValue(new Error('Connection lost'));
+    update.mockRejectedValue(new Error('Connection lost'));
     vi.spyOn(
       queue as unknown as { handleStalled: () => Promise<void> },
       'handleStalled',
@@ -181,21 +180,5 @@ describe('DatabaseQueue', () => {
     expect(poll).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(2_000);
     expect(most).toBe(1);
-  });
-
-  it('should add a job in the open transaction', async () => {
-    createQueue();
-    const tx = { job: { create: vi.fn() } };
-    const client = {
-      $transaction: (fn: (tx: PrismaTransaction) => Promise<void>) =>
-        fn(tx as unknown as PrismaTransaction),
-    } as unknown as PrismaClient;
-
-    await transactional(client, () => queue.add('test', null));
-    expect(tx.job.create).toHaveBeenCalledOnce();
-    expect(job.create).not.toHaveBeenCalled();
-
-    await queue.add('test', null);
-    expect(job.create).toHaveBeenCalledOnce();
   });
 });

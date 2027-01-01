@@ -1,17 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mock, mockReset } from 'vitest-mock-extended';
-import type { InternalField, PrismaClient } from '#generated/prisma/client.js';
+import { modelMock } from '../utils/orm-mock.js';
+import type { InternalField } from '#core/database/models';
 import type { AuditService } from '#app/audit/audit.service';
 import type { RegistrationService } from '#app/registration/registration.service';
 import type { TableTemplateService } from '#app/tableTemplate/table-template.service';
 
-const { prismaMock } = await vi.hoisted(async () => ({
-  prismaMock: (await import('vitest-mock-extended')).mockDeep<PrismaClient>(),
-}));
+const fields = modelMock();
 
-vi.mock('#core/database/database.client', () => ({
-  default: prismaMock,
-  prisma: prismaMock,
+vi.mock('#core/database/orm.client', () => ({
+  models: () => ({ InternalField: fields }),
+  ormTransaction: (fn: () => Promise<unknown>) => fn(),
 }));
 
 const { InternalFieldService } =
@@ -50,25 +49,22 @@ const choice: InternalField = {
 };
 
 const stored = (current: InternalField, values: unknown[] = []) => {
-  prismaMock.internalField.findUnique.mockResolvedValue(current);
+  fields.first.mockResolvedValue(current);
   registrations.holdsInternalValues.mockResolvedValue(values.length > 0);
   registrations.internalValues.mockResolvedValue(values);
 };
-const written = () => prismaMock.internalField.update.mock.calls[0]?.[0].data;
+const written = () =>
+  fields.updateFirst.mock.calls[0]?.[0] as Partial<InternalField>;
 
 beforeEach(() => {
-  mockReset(prismaMock);
+  vi.clearAllMocks();
   mockReset(audit);
   mockReset(registrations);
   mockReset(tables);
-  prismaMock.$transaction.mockImplementation(((
-    fn: (tx: PrismaClient) => unknown,
-  ) => fn(prismaMock)) as never);
-  prismaMock.internalField.update.mockImplementation((({
-    data,
-  }: {
-    data: Partial<InternalField>;
-  }) => Promise.resolve({ ...field, ...data })) as never);
+  fields.updateFirst.mockImplementation((data: Partial<InternalField>) =>
+    Promise.resolve({ ...field, ...data }),
+  );
+  fields.deleteFirst.mockResolvedValue(field);
 });
 
 describe('InternalFieldService', () => {
@@ -78,7 +74,7 @@ describe('InternalFieldService', () => {
     await expect(
       service.updateField(event, field, { type: 'DATE' }),
     ).rejects.toMatchObject({ statusCode: 409 });
-    expect(prismaMock.internalField.update).not.toHaveBeenCalled();
+    expect(fields.updateFirst).not.toHaveBeenCalled();
   });
 
   it('moves the columns with a field that becomes a file', async () => {
@@ -87,7 +83,6 @@ describe('InternalFieldService', () => {
     await service.updateField(event, field, { type: 'FILE' });
 
     expect(tables.moveColumns).toHaveBeenCalledWith(
-      prismaMock,
       event.id,
       'customData.bus',
       'customFiles.bus',
@@ -109,7 +104,7 @@ describe('InternalFieldService', () => {
         { label: { en: 'S' } },
       ],
     });
-    expect(written()?.options).toEqual([
+    expect(written().options).toEqual([
       { value: 'n', label: { en: 'Up' } },
       south,
       { value: 's_2', label: { en: 'S' } },
@@ -126,7 +121,7 @@ describe('InternalFieldService', () => {
 
     stored(choice, ['n', ['n']]);
     await service.updateField(event, choice, { options: [north] });
-    expect(written()?.options).toEqual([north]);
+    expect(written().options).toEqual([north]);
   });
 
   it('keeps filled values from becoming sensitive after the purge', async () => {
@@ -141,7 +136,7 @@ describe('InternalFieldService', () => {
     ).rejects.toMatchObject({ statusCode: 409 });
 
     await service.updateField(event, field, { privacyCategory: 'health' });
-    expect(written()?.privacyCategory).toBe('health');
+    expect(written().privacyCategory).toBe('health');
   });
 
   it('keeps the archiving date when archived again', async () => {
@@ -150,7 +145,7 @@ describe('InternalFieldService', () => {
 
     await service.updateField(event, field, { archived: true });
 
-    expect(written()?.archivedAt).toBe(archivedAt);
+    expect(written().archivedAt).toBe(archivedAt);
   });
 
   it('deletes a field in use only once archived', async () => {
@@ -165,11 +160,10 @@ describe('InternalFieldService', () => {
     await service.deleteField(field);
 
     expect(tables.removeColumns).toHaveBeenCalledWith(
-      prismaMock,
       event.id,
       'customData.bus',
     );
-    expect(prismaMock.internalField.delete).toHaveBeenCalled();
+    expect(fields.deleteFirst).toHaveBeenCalled();
     expect(audit.deleted.mock.calls[0]?.[2]).toEqual({
       details: { values: { count: 2 } },
     });

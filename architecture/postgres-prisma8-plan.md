@@ -1,6 +1,7 @@
 # Plan: PostgreSQL and Prisma 8
 
-Status: proposed, 2026-12-28. Based on `main` at `328f3994c` (after v1.12.0).
+Status, 2027-01-01: both parts are implemented and pass CI. Part A is #766, part B is #768. Open
+before the merge: the [production import](#a5-verify). Planned on `main` at `328f3994c` (after v1.12.0).
 
 ## Decisions
 
@@ -75,7 +76,8 @@ Every transaction was read against the ways PostgreSQL differs from MariaDB:
 | Each statement has its own snapshot        | Capacity, counters and one-time tokens decide under a row lock or in one write  |
 | An error aborts the transaction            | No unique or foreign key error is caught inside one                             |
 
-Accepted: two saves of one list within milliseconds (chore members, roommate preferences, attached
+Accepted: two resizes of one room can add beds twice, and two internal fields created at once with the same
+label fail for one caller (commit `0e70e808e`). Two saves of one list within milliseconds (chore members, roommate preferences, attached
 files, recovery codes) can keep both lists. That is visible and easy to correct, and a lock would
 only drop one of them silently.
 
@@ -90,7 +92,8 @@ seeded data from `main`: all 59 tables, dry run and import.
 - [x] Pin it to the last MariaDB release: its last schema migration and all its data migrations.
       Do this last, since any migration merged to `main` meanwhile changes the pin
 - [x] Recheck the list of email columns against the new tables
-- [ ] Check in the source: zero dates and `\u0000` in JSON, which PostgreSQL refuses
+- [x] Leave out `\u0000`, which PostgreSQL refuses
+- [ ] Check in the source: zero dates, which PostgreSQL refuses too. The dry run in A5 shows them
 
 ### A4. Docs and tooling
 
@@ -100,7 +103,7 @@ seeded data from `main`: all 59 tables, dry run and import.
 
 ### A5. Verify
 
-- [ ] Build, typecheck, lint, unit tests; integration and E2E in CI
+- [x] Build, typecheck, lint, unit tests; integration and E2E in CI
 - [x] `prisma migrate diff` from migrations to schema is empty
 - [x] Concurrent registrations for the last free place, and two workers polling the queue
 - [ ] **Full import of a restored production backup**, timed, then a check of events,
@@ -137,8 +140,9 @@ and the `P2002` codes no longer exist.
 - **`@db.Date` reads as a string**: `dateOfBirth` and the date of one other model.
 - **Error codes** become SQLSTATE; `errors.ts` already holds most of that, so move the remaining
   direct `P20xx` checks there during part A.
-- **Data migrations**: Prisma 8 has its own migration format, so `runner.ts` and the
-  `prisma-migration` skill need a new design.
+- **Data migrations**: Prisma 8 has its own migration format, which changes rows
+  in the same transaction as the schema. `runner.ts` is gone; the `prisma-migration` skill describes
+  the new way.
 
 ### Typed JSON
 
@@ -147,9 +151,10 @@ CHECK that refuses any other. That rules out `Translatable`, `PerGroup<T>` and
 `Record<string, unknown>`, which are 27 of the 36 annotations. The five arrays could become native
 lists; the other four may fit in part.
 
-**Preferred: our own extension**, a folder in `backend/`, not a published package. It keeps the
-columns `jsonb`, the schema in PSL and the `PrismaJson` namespace, and types at compile time only, as
-today: `typed.Json("PrismaJson.Translatable")`. The cost is upkeep, since Prisma expects the extension
+**Solved by our own extension**, `src/core/database/typed-json.ts`. It keeps the columns `jsonb`, the
+schema in PSL and the `PrismaJson` namespace, and types at compile time only, as before. The types are
+listed there by name and used as `name json.Translatable`: Prisma 8.0.1 refuses a type expression as an
+argument, since `jsonb` declares no parameters. The cost is upkeep, since Prisma expects the extension
 interface to keep changing.
 
 | Alternative                             | Why not                                                                                                |
@@ -164,37 +169,58 @@ interface to keep changing.
 Everything on one branch from `v2`, merged as one PR. No side-by-side phase: the two clients can't
 share a transaction.
 
-- [ ] **B1. Port one small module first**, with a `Translatable` column, a transaction, query metrics and
-      its tests. Settle the typed JSON extension here. If it goes badly, stop: 2.0 ships on Prisma 7
-- [ ] **B2. Settle the schema**: value objects, native lists and `jsonb` can still change freely, since
-      the importer fills a new database
-- [ ] **B3. Port** the other modules, the queue, seeders, factories and tests
-- [ ] **B4. New first migration** in Prisma 8's format, replacing the Prisma 7 ones. Carry over what the
-      schema doesn't show: the name collations. Redesign `runner.ts` and the `prisma-migration` skill
-- [ ] **B5. Port the importer**, which uses the Prisma client and reads the target's columns
-- [ ] **B6. Rename `backend/prisma` to `backend/database`**: the folder also holds seeders, factories and
-      scripts, and Prisma 8 moves the config and migrations anyway. Update the package scripts,
-      `knip.json`, the migration guard hook, skills, docs and test imports
-- [ ] **B7. Remove Prisma 7**, its adapter and `prisma-json-types-generator`
-- [ ] **B8. Repeat A5**, the production import above all: queries, schema and importer all changed
-
-Until B1, keep `prisma` on `^7`: `latest` on npm is now 8.
+- [x] **B1. Port one small module first**: rooms. Typed JSON, transactions, row locks, metrics and error
+      codes work, and Prisma 8 accepts the database our migrations build. The contract doesn't mention
+      the name collations, so that check says nothing about them. To watch in B3:
+  - `updateFirst` and `deleteFirst` return `null` for a missing row where Prisma 7 threw
+  - a nested create refuses an empty list
+  - Prisma 8 errors carry the SQLSTATE
+  - no sorting by a boolean; use `sortable` from `expressions.ts`
+  - a pool we create needs its own `error` listener, or a lost connection ends the process
+  - a refined to-one include is typed nullable even when the relation is required
+- [x] **B2. Settle the schema**: the `jsonb` columns stay as they are, so the importer keeps copying them
+      unchanged. Only two queries look inside one (event countries, audit details); they become raw
+      expressions
+- [x] **B3. Port** the other modules, the queue, seeders, factories and tests. Services use `models()` and
+      `ormTransaction()` from `orm.client.ts`
+  - [x] Rooms, beds, roommate wishes, notes, tasks, tokens, settings, feature pauses, chores, programme
+  - [x] Second factor: TOTP, passkeys, recovery codes, sessions
+  - [x] Newsletters
+  - [x] Finance
+  - [x] Events, registrations, files, internal fields, messages, table templates, retention
+  - [x] Users, organizations, legal, admin access, audit, queue. `src` no longer queries with Prisma 7
+  - [x] Run the integration tests as they are: still on Prisma 7, they check the port independently
+  - [x] Seeders, factories, tests
+- [x] **B4. New first migration** in Prisma 8's format, replacing the Prisma 7 ones. It builds the same
+      columns, constraints, indexes, enums and name collations. A migration can't run TypeScript over
+      rows, as `runner.ts` did: complex JSON changes need SQL
+- [x] **B5. Port the importer**: it ran only raw SQL, so it now uses the `pg` driver
+- [x] **B6. Rename `backend/prisma` to `backend/database`**: the folder also holds seeders, factories and
+      scripts
+- [x] **B7. Remove Prisma 7**, its adapter and `prisma-json-types-generator`
+- [ ] **B8. Repeat A5**: queries, schema and importer all changed. CI passes, and the importer moved a
+      seeded v1.13.0 database; the production import is open
 
 ## Release 2.0
 
 1. Hold migrations on `main` from the last MariaDB release on (v1.13.0); a new one changes the importer's pin
 2. Merge `v2` as a breaking change. The image contains the importer
 3. Stop the app, back up, migrate the empty PostgreSQL database, dry run, import, start
+   - Production follows the Coolify steps in `postgres.md`, except that merging the release PR deploys
+     by itself: do steps 1–5 before the merge, which then takes the place of the deploy in step 6
+   - It needs no pinned `TAG`: `latest` is 2.0.0 then. After a rollback, set it to `latest` again, or later
+     releases won't deploy
 4. Rollback: point `DATABASE_URL` and `TAG` back at MariaDB. Anything written since is lost, so
    check thoroughly before reopening
 5. Two to four weeks later: remove `mariadb`, the importer and `db:import-mysql`, and delete the old database
 
-## What was checked
+## What was checked before the start
 
 - Trial merge of the branch into `main`: 26 conflicts
 - `main`'s schema, converted by script: Prisma 7 generates a PostgreSQL init from it (59 tables, 28
   enums), and Prisma 8.0.1 emits a contract from it once the index names above are dropped
-- **Not checked**: nothing ran against a PostgreSQL server, and no query was ported to Prisma 8
+- Since then, CI runs everything against PostgreSQL 18 on Prisma 8
+- **Not checked**: an import of production data
 
 Sources: [release status](https://www.prisma.io/docs/orm/release-status),
 [coming from Prisma 7](https://www.prisma.io/docs/orm/coming-from-prisma-orm-7),

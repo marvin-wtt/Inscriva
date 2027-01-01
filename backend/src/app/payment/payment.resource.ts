@@ -8,7 +8,7 @@ import {
   amountDueReductions,
   refundableAmount,
 } from '@inscriva/common/domain/payment';
-import type { PaymentRefund } from '#generated/prisma/client';
+import type { PaymentRefund } from '#core/database/models';
 import { latestMailBounced } from '#app/paymentRequest/payment-request.bounce';
 import { JsonResource } from '#core/resource/JsonResource';
 import type {
@@ -44,7 +44,7 @@ export class PaymentResource extends JsonResource<
   }
 }
 
-/** The fixed projection the fees view reads; see `feeSelect`. */
+/** The fixed projection the fees view reads; see `feeRegistrations`. */
 export class RegistrationFeeResource extends JsonResource<
   RegistrationFeeData,
   RegistrationFee

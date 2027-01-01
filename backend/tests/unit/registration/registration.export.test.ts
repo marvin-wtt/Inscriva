@@ -13,7 +13,7 @@ import type {
   MessageDelivery,
   Payment,
   PaymentRequest,
-} from '#generated/prisma/client';
+} from '#core/database/models';
 
 beforeAll(async () => {
   await initI18n();
@@ -44,7 +44,7 @@ function exportData(
       status: 'ACCEPTED',
       firstName: 'Ada',
       lastName: 'Lovelace',
-      dateOfBirth: new Date('2012-03-04T00:00:00Z'),
+      dateOfBirth: '2012-03-04',
       data: { first_name: 'Ada' },
       customData: { note: 'vegetarian' },
       proofRecords: null,

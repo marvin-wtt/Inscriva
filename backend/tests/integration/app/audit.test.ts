@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import type { CreateInput } from '../../../database/factories/overrides';
 import { generateAccessToken } from './utils/token.js';
 import {
   EventFactory,
   RegistrationFactory,
   UserFactory,
   EventManagerFactory,
-} from '../../../prisma/factories';
-import { type Event, type Prisma } from '#generated/prisma/client.js';
+} from '../../../database/factories';
+import { type Event } from '#core/database/models';
 import { ulid } from 'ulidx';
 import moment from 'moment';
 import { request } from '../utils/request.js';
@@ -16,14 +17,14 @@ import { AuditService } from '#app/audit/audit.service';
 
 describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
   const createEventWithManagerAndToken = async (
-    eventData: Partial<Prisma.EventCreateInput> = {},
+    eventData: Partial<CreateInput<'Event'>> = {},
     role = 'DIRECTOR',
   ) => {
     const event = await EventFactory.create(eventData);
     const user = await UserFactory.create();
     const manager = await EventManagerFactory.create({
-      event: { connect: { id: event.id } },
-      user: { connect: { id: user.id } },
+      eventId: event.id,
+      userId: user.id,
       role,
     });
     const accessToken = await generateAccessToken(user);
@@ -33,11 +34,11 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
 
   const createRegistration = async (
     event: Event,
-    data?: Partial<Prisma.RegistrationCreateInput>,
+    data?: Partial<CreateInput<'Registration'>>,
   ) => {
     return RegistrationFactory.create({
       ...data,
-      event: { connect: { id: event.id } },
+      eventId: event.id,
     });
   };
 
@@ -115,8 +116,8 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
       } = await createEventWithManagerAndToken();
       const userB = await UserFactory.create();
       await EventManagerFactory.create({
-        event: { connect: { id: event.id } },
-        user: { connect: { id: userB.id } },
+        eventId: event.id,
+        userId: userB.id,
         role: 'COORDINATOR',
       });
       const tokenB = await generateAccessToken(userB);
@@ -164,9 +165,12 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
 
       // Registration row is gone, but the audit event survives (no FK) — and it
       // carries no snapshot (only the status), so no personal data lingers.
-      const logs = await prisma.auditLog.findMany({
-        where: { entityType: 'registration', entityId: registration.id },
-      });
+      const logs = await models()
+        .AuditLog.where({
+          entityType: 'registration',
+          entityId: registration.id,
+        })
+        .all();
       const deleteLog = logs.find((log) => log.action === 'deleted');
       expect(deleteLog).toBeDefined();
       expect(deleteLog?.details).toEqual({
@@ -232,17 +236,15 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
 
     const createLog = (
       eventId: string,
-      data: Partial<Prisma.AuditLogUncheckedCreateInput> = {},
+      data: Partial<CreateInput<'AuditLog'>> = {},
     ) =>
-      prisma.auditLog.create({
-        data: {
-          action: 'updated',
-          entityType: 'registration',
-          entityId: ulid(),
-          eventId,
-          createdAt: new Date(),
-          ...data,
-        },
+      models().AuditLog.create({
+        action: 'updated',
+        entityType: 'registration',
+        entityId: ulid(),
+        eventId,
+        createdAt: new Date(),
+        ...data,
       });
 
     it('paginates newest-first with a cursor and a total on the first page', async () => {
@@ -402,8 +404,9 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
     it('names deleted users from the kept name until it is purged', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const deletedUserId = ulid();
-      await prisma.auditDeletedUser.create({
-        data: { id: deletedUserId, name: 'Jane Doe' },
+      await models().AuditDeletedUser.create({
+        id: deletedUserId,
+        name: 'Jane Doe',
       });
       await createLog(event.id, { actorId: deletedUserId });
 
@@ -461,16 +464,12 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
   });
 
   describe('retention jobs', () => {
-    const createAuditLog = (
-      data: Partial<Prisma.AuditLogUncheckedCreateInput> = {},
-    ) =>
-      prisma.auditLog.create({
-        data: {
-          action: 'updated',
-          entityType: 'registration',
-          entityId: ulid(),
-          ...data,
-        },
+    const createAuditLog = (data: Partial<CreateInput<'AuditLog'>> = {}) =>
+      models().AuditLog.create({
+        action: 'updated',
+        entityType: 'registration',
+        entityId: ulid(),
+        ...data,
       });
 
     describe('purgeExpiredAuditLogs', () => {
@@ -483,7 +482,7 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
         await resolve(AuditService).purgeExpiredAuditLogs();
 
         expect(
-          await prisma.auditLog.findUnique({ where: { id: expired.id } }),
+          await models().AuditLog.where({ id: expired.id }).first(),
         ).toBeNull();
       });
 
@@ -496,7 +495,7 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
         await resolve(AuditService).purgeExpiredAuditLogs();
 
         expect(
-          await prisma.auditLog.findUnique({ where: { id: recent.id } }),
+          await models().AuditLog.where({ id: recent.id }).first(),
         ).not.toBeNull();
       });
 
@@ -510,35 +509,30 @@ describe('/api/v1/events/:eventId/registrations/:registrationId/audit', () => {
         await resolve(AuditService).purgeExpiredAuditLogs();
 
         expect(
-          await prisma.auditLog.findUnique({ where: { id: old.id } }),
+          await models().AuditLog.where({ id: old.id }).first(),
         ).not.toBeNull();
       });
     });
 
     describe('purgeExpiredDeletedUsers', () => {
       it('deletes names kept past the retention window only', async () => {
-        const expired = await prisma.auditDeletedUser.create({
-          data: {
-            id: ulid(),
-            name: 'Expired',
-            deletedAt: moment().subtract(3, 'years').toDate(),
-          },
+        const expired = await models().AuditDeletedUser.create({
+          id: ulid(),
+          name: 'Expired',
+          deletedAt: moment().subtract(3, 'years').toDate(),
         });
-        const recent = await prisma.auditDeletedUser.create({
-          data: { id: ulid(), name: 'Recent' },
+        const recent = await models().AuditDeletedUser.create({
+          id: ulid(),
+          name: 'Recent',
         });
 
         await resolve(AuditService).purgeExpiredDeletedUsers();
 
         expect(
-          await prisma.auditDeletedUser.findUnique({
-            where: { id: expired.id },
-          }),
+          await models().AuditDeletedUser.where({ id: expired.id }).first(),
         ).toBeNull();
         expect(
-          await prisma.auditDeletedUser.findUnique({
-            where: { id: recent.id },
-          }),
+          await models().AuditDeletedUser.where({ id: recent.id }).first(),
         ).not.toBeNull();
       });
     });

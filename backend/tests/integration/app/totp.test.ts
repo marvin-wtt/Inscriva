@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import * as OTPAuth from 'otpauth';
-import { UserFactory } from '../../../prisma/factories/index.js';
+import { UserFactory } from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
 import {
   generateAccessToken,
   generateStaleAccessToken,
 } from './utils/token.js';
 import { hashRecoveryCode } from './utils/recoveryCode.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 import { decryptTotpSecret } from '#app/totp/totp.secret';
 
 describe('/api/v1/totp/', () => {
@@ -28,10 +28,8 @@ describe('/api/v1/totp/', () => {
     return UserFactory.create({
       password: 'password',
       twoFactor: {
-        create: {
-          secret: TOTP_SECRET,
-          confirmedAt: confirmed ? new Date() : null,
-        },
+        secret: TOTP_SECRET,
+        confirmedAt: confirmed ? new Date() : null,
       },
     });
   };
@@ -53,9 +51,9 @@ describe('/api/v1/totp/', () => {
         secret: expect.any(String),
       });
 
-      const dbTwoFactor = await prisma.userTwoFactor.findUnique({
-        where: { userId: user.id },
-      });
+      const dbTwoFactor = await models()
+        .UserTwoFactor.where({ userId: user.id })
+        .first();
 
       // Setup is pending until the user confirms with a valid code
       expect(dbTwoFactor?.confirmedAt).toBeNull();
@@ -109,9 +107,9 @@ describe('/api/v1/totp/', () => {
         })
         .expect(204);
 
-      const dbTwoFactor = await prisma.userTwoFactor.findUnique({
-        where: { userId: user.id },
-      });
+      const dbTwoFactor = await models()
+        .UserTwoFactor.where({ userId: user.id })
+        .first();
       expect(dbTwoFactor?.confirmedAt).not.toBeNull();
     });
 
@@ -140,9 +138,9 @@ describe('/api/v1/totp/', () => {
         .send({ otp: generateTOTP() })
         .expect(403);
 
-      const session = await prisma.session.findFirstOrThrow({
-        where: { userId: user.id },
-      });
+      const session = await models()
+        .Session.where({ userId: user.id })
+        .firstOrThrow();
       expect(session.secondFactor).toBe(false);
     });
 
@@ -174,8 +172,9 @@ describe('/api/v1/totp/', () => {
   describe('POST /api/v1/totp/disable', () => {
     it('should respond with a `204` status code', async () => {
       const user = await createTwoFactorUser();
-      await prisma.twoFactorRecoveryCode.create({
-        data: { userId: user.id, code: hashRecoveryCode('ABCDE12345') },
+      await models().TwoFactorRecoveryCode.create({
+        userId: user.id,
+        code: hashRecoveryCode('ABCDE12345'),
       });
       const accessToken = await generateAccessToken(user);
 
@@ -184,14 +183,14 @@ describe('/api/v1/totp/', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const dbTwoFactor = await prisma.userTwoFactor.findUnique({
-        where: { userId: user.id },
-      });
+      const dbTwoFactor = await models()
+        .UserTwoFactor.where({ userId: user.id })
+        .first();
       expect(dbTwoFactor).toBeNull();
       // Disabling 2FA clears any remaining recovery codes.
-      const codes = await prisma.twoFactorRecoveryCode.findMany({
-        where: { userId: user.id },
-      });
+      const codes = await models()
+        .TwoFactorRecoveryCode.where({ userId: user.id })
+        .all();
       expect(codes).toHaveLength(0);
     });
 
@@ -205,23 +204,21 @@ describe('/api/v1/totp/', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const sessions = await prisma.session.findMany({
-        where: { userId: user.id, secondFactor: true },
-      });
+      const sessions = await models()
+        .Session.where({ userId: user.id, secondFactor: true })
+        .all();
       expect(sessions).toHaveLength(0);
     });
 
     it('should keep sessions verified while a passkey remains', async () => {
       const user = await createTwoFactorUser();
-      await prisma.userPasskey.create({
-        data: {
-          userId: user.id,
-          credentialId: `credential-${user.id}`,
-          publicKey: Buffer.from('key'),
-          deviceType: 'multiDevice',
-          backedUp: true,
-          name: 'Phone',
-        },
+      await models().UserPasskey.create({
+        userId: user.id,
+        credentialId: `credential-${user.id}`,
+        publicKey: Buffer.from('key'),
+        deviceType: 'multiDevice',
+        backedUp: true,
+        name: 'Phone',
       });
       const accessToken = await generateAccessToken(user);
 
@@ -230,9 +227,9 @@ describe('/api/v1/totp/', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const session = await prisma.session.findFirstOrThrow({
-        where: { userId: user.id },
-      });
+      const session = await models()
+        .Session.where({ userId: user.id })
+        .firstOrThrow();
       expect(session.secondFactor).toBe(true);
     });
 
@@ -245,9 +242,9 @@ describe('/api/v1/totp/', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(403);
 
-      const dbTwoFactor = await prisma.userTwoFactor.findUnique({
-        where: { userId: user.id },
-      });
+      const dbTwoFactor = await models()
+        .UserTwoFactor.where({ userId: user.id })
+        .first();
       expect(dbTwoFactor).not.toBeNull();
     });
 

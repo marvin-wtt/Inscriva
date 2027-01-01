@@ -28,10 +28,10 @@ Frontend-specific conventions. The repo-wide overview, commands, and pitfalls li
 
 ## Internationalization
 
-- Locales: `en`, `de`, `fr`, `cs`, `pl`
-- Frontend translations: `frontend/src/i18n/{locale}/`
-- Backend translations: `backend/src/i18n/{locale}/`
-- Every user-facing string must be added to **all** locale files
+- Locales: `en`, `de`, `fr`, `cs`, `pl`, in folders named by region: `en-US`, `de-DE`, `fr-FR`, `cs-CZ`, `pl-PL`
+- Frontend translations: an `<i18n>` block in the component, or `frontend/src/i18n/{region}/` for shared ones
+- Backend translations: `backend/src/i18n/{region}/`
+- Every user-facing string must be added to **all** locales; `npm run i18n:check` checks it
 
 ## MD3 Styling (Material Design 3 Expressive)
 

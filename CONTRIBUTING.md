@@ -111,7 +111,8 @@ Important conventions include:
   where appropriate.
 - Avoid unrelated refactoring and formatting changes.
 
-Database changes require a Prisma migration (`prisma migrate dev`).
+Database changes require a Prisma migration (`prisma migration plan`, see
+[`backend/README.md`](backend/README.md#database)).
 Never modify a migration that has already been included in a release.
 
 User-facing changes should include corresponding documentation

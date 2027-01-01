@@ -4,12 +4,12 @@ import {
   EventFactory,
   EventManagerFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
-import type { Prisma } from '#generated/prisma/client.js';
+} from '../../../database/factories/index.js';
+
 import { request } from '../utils/request.js';
 import { generateAccessToken } from './utils/token.js';
 import { SoftwareAuthenticator } from './utils/passkey.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
 
 const TOTP_SECRET = new OTPAuth.Secret().base32;
 
@@ -22,15 +22,17 @@ const generateTOTP = () =>
   }).generate();
 
 const withTotp = {
-  twoFactor: { create: { secret: TOTP_SECRET, confirmedAt: new Date() } },
+  twoFactor: { secret: TOTP_SECRET, confirmedAt: new Date() },
 };
 
-const createManager = async (user: Prisma.UserCreateInput | object = {}) => {
+const createManager = async (
+  user: Parameters<typeof UserFactory.create>[0] = {},
+) => {
   const event = await EventFactory.create();
   const manager = await UserFactory.create({ password: 'password', ...user });
   await EventManagerFactory.create({
-    event: { connect: { id: event.id } },
-    user: { connect: { id: manager.id } },
+    eventId: event.id,
+    userId: manager.id,
     role: 'DIRECTOR',
   });
 
@@ -39,7 +41,7 @@ const createManager = async (user: Prisma.UserCreateInput | object = {}) => {
 
 const addPasskey = async (userId: string) => {
   const authenticator = new SoftwareAuthenticator();
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  const user = await models().User.where({ id: userId }).firstOrThrow();
   const accessToken = await generateAccessToken(user);
   const { body: options } = await request()
     .post('/api/v1/passkeys/registration/options')
@@ -63,8 +65,7 @@ const listRooms = (eventId: string, accessToken: string) =>
     .get(`/api/v1/events/${eventId}/rooms`)
     .auth(accessToken, { type: 'bearer' });
 
-const sessionsOf = (userId: string) =>
-  prisma.session.findMany({ where: { userId } });
+const sessionsOf = (userId: string) => models().Session.where({ userId }).all();
 
 describe('second factor', () => {
   describe('sign-in', () => {

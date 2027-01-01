@@ -4,10 +4,11 @@ import {
   NewsletterSubscriberFactory,
   OrganizationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { expectEmailCount, expectEmailWith } from '../utils/mail.js';
 import { resolve } from '#core/ioc/container';
 import { CaptchaService } from '#core/captcha/captcha.service';
@@ -28,12 +29,14 @@ const createNewsletter = async ({
     name: 'Summer News',
     description: 'What happens next summer',
     publicSignup,
-    organization: {
-      create: OrganizationFactory.build({
-        name: 'Youth Club',
-        verificationStatus,
-      }),
-    },
+    organizationId: (
+      await models().Organization.create(
+        OrganizationFactory.build({
+          name: 'Youth Club',
+          verificationStatus,
+        }),
+      )
+    ).id,
   });
 };
 
@@ -77,9 +80,12 @@ describe('newsletter public sign-up', () => {
         .send({ ...signup, name: 'Sam', locale: 'fr-FR' })
         .expect(202);
 
-      const record = await prisma.newsletterSubscriber.findFirstOrThrow({
-        where: { newsletterId: newsletter.id, email: signup.email },
-      });
+      const record = await models()
+        .NewsletterSubscriber.where({
+          newsletterId: newsletter.id,
+          email: signup.email,
+        })
+        .firstOrThrow();
       expect(record).toMatchObject({
         name: 'Sam',
         locale: 'fr-FR',
@@ -93,15 +99,15 @@ describe('newsletter public sign-up', () => {
     it('should not resend right after a confirmation was sent', async () => {
       const newsletter = await createNewsletter();
       const subscriber = await NewsletterSubscriberFactory.pending({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: signup.email,
       });
 
       await request().post(url(newsletter.id)).send(signup).expect(202);
 
-      const record = await prisma.newsletterSubscriber.findUniqueOrThrow({
-        where: { id: subscriber.id },
-      });
+      const record = await models()
+        .NewsletterSubscriber.where({ id: subscriber.id })
+        .firstOrThrow();
       expect(record.confirmationToken).toBe(subscriber.confirmationToken);
       expectEmailCount(0);
     });
@@ -109,16 +115,16 @@ describe('newsletter public sign-up', () => {
     it('should resend to a pending address once the cooldown passed', async () => {
       const newsletter = await createNewsletter();
       const subscriber = await NewsletterSubscriberFactory.pending({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: signup.email,
         subscribedAt: new Date(Date.now() - 2 * DAY),
       });
 
       await request().post(url(newsletter.id)).send(signup).expect(202);
 
-      const record = await prisma.newsletterSubscriber.findUniqueOrThrow({
-        where: { id: subscriber.id },
-      });
+      const record = await models()
+        .NewsletterSubscriber.where({ id: subscriber.id })
+        .firstOrThrow();
       expect(record.confirmationToken).not.toBe(subscriber.confirmationToken);
       expectEmailCount(1);
     });
@@ -126,7 +132,7 @@ describe('newsletter public sign-up', () => {
     it('should answer the same for a confirmed address and leave it alone', async () => {
       const newsletter = await createNewsletter();
       const subscriber = await NewsletterSubscriberFactory.create({
-        newsletter: { connect: { id: newsletter.id } },
+        newsletterId: newsletter.id,
         email: signup.email,
       });
 
@@ -136,9 +142,9 @@ describe('newsletter public sign-up', () => {
         .expect(202);
 
       expect(body).toEqual({});
-      const record = await prisma.newsletterSubscriber.findUniqueOrThrow({
-        where: { id: subscriber.id },
-      });
+      const record = await models()
+        .NewsletterSubscriber.where({ id: subscriber.id })
+        .firstOrThrow();
       expect(record).toEqual(subscriber);
       expectEmailCount(0);
     });
@@ -159,7 +165,7 @@ describe('newsletter public sign-up', () => {
 
       await request().post(url(newsletter.id)).send(signup).expect(404);
 
-      expect(await prisma.newsletterSubscriber.count()).toBe(0);
+      expect(await countRows(models().NewsletterSubscriber)).toBe(0);
       expectEmailCount(0);
     });
 
@@ -198,10 +204,13 @@ describe('newsletter public sign-up', () => {
     it('should be disabled by default and switchable by an owner', async () => {
       const user = await UserFactory.create();
       const newsletter = await NewsletterFactory.create({
-        organization: {
-          create: OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
-        },
-        managers: { create: { userId: user.id, role: 'OWNER' } },
+        organizationId: (
+          await models().Organization.create(
+            OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
+          )
+        ).id,
+        managers: (managers) =>
+          managers.create({ userId: user.id, role: 'OWNER' }),
       });
       const accessToken = await generateAccessToken(user);
 
@@ -222,10 +231,13 @@ describe('newsletter public sign-up', () => {
     it('should not let a viewer switch it on', async () => {
       const user = await UserFactory.create();
       const newsletter = await NewsletterFactory.create({
-        organization: {
-          create: OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
-        },
-        managers: { create: { userId: user.id, role: 'VIEWER' } },
+        organizationId: (
+          await models().Organization.create(
+            OrganizationFactory.build({ verificationStatus: 'VERIFIED' }),
+          )
+        ).id,
+        managers: (managers) =>
+          managers.create({ userId: user.id, role: 'VIEWER' }),
       });
 
       await request()

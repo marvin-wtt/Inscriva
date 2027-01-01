@@ -1,32 +1,24 @@
-import type { Translatable } from '@inscriva/common/entities';
-import { Prisma } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import type { ProgramItem } from '#core/database/models';
+import { found } from '#core/database/found';
+import { models } from '#core/database/orm.client';
 import { injectable } from 'inversify';
 
-type NullableTranslation = Translatable | null | undefined;
-
-interface ProgramItemUpdateDto extends Omit<
-  Prisma.ProgramItemUpdateInput,
-  'id' | 'description' | 'notes' | 'location'
-> {
-  description: NullableTranslation;
-  notes: NullableTranslation;
-  location: NullableTranslation;
-}
+type ProgramItemUpdateDto = {
+  [K in keyof Omit<ProgramItem, 'id' | 'eventId'>]?: ProgramItem[K] | undefined;
+};
+type ProgramItemCreateDto = ProgramItemUpdateDto & Pick<ProgramItem, 'title'>;
 
 @injectable()
-export class ProgramItemService extends BaseService {
+export class ProgramItemService {
   async getProgramItemById(eventId: string, id: string) {
-    return this.prisma.programItem.findFirst({
-      where: { id, eventId },
-    });
+    return models().ProgramItem.where({ id, eventId }).first();
   }
 
   async queryProgramItem(eventId: string) {
-    return this.prisma.programItem.findMany({
-      where: { eventId },
-      orderBy: { id: 'asc' },
-    });
+    return models()
+      .ProgramItem.where({ eventId })
+      .orderBy((item) => item.id.asc())
+      .all();
   }
 
   /**
@@ -40,44 +32,28 @@ export class ProgramItemService extends BaseService {
     eventId: string,
     range: { from: string; to: string; plan: 'a' | 'b' | 'both' },
   ) {
-    return this.prisma.programItem.findMany({
-      where: {
-        eventId,
-        date: { gte: range.from, lte: range.to },
-        ...(range.plan !== 'both'
-          ? { OR: [{ plan: range.plan }, { plan: 'both' }] }
-          : {}),
-      },
-      orderBy: { id: 'asc' },
-    });
+    return models()
+      .ProgramItem.where({ eventId })
+      .where((item) => item.date.gte(range.from))
+      .where((item) => item.date.lte(range.to))
+      .with(
+        (items) =>
+          range.plan !== 'both' &&
+          items.where((item) => item.plan.in([range.plan, 'both'])),
+      )
+      .orderBy((item) => item.id.asc())
+      .all();
   }
 
-  async createProgramItem(
-    eventId: string,
-    data: Omit<Prisma.ProgramItemCreateInput, 'id' | 'event'>,
-  ) {
-    return this.prisma.programItem.create({
-      data: {
-        eventId,
-        ...data,
-      },
-    });
+  async createProgramItem(eventId: string, data: ProgramItemCreateDto) {
+    return models().ProgramItem.create({ ...data, eventId });
   }
 
   async updateProgramItemById(id: string, data: ProgramItemUpdateDto) {
-    return this.prisma.programItem.update({
-      where: { id },
-      data: {
-        ...data,
-        location: data.location === null ? Prisma.JsonNull : data.location,
-        description:
-          data.description === null ? Prisma.JsonNull : data.description,
-        notes: data.notes === null ? Prisma.JsonNull : data.notes,
-      },
-    });
+    return found(await models().ProgramItem.where({ id }).updateFirst(data));
   }
 
   async deleteProgramItemById(id: string) {
-    await this.prisma.programItem.delete({ where: { id } });
+    found(await models().ProgramItem.where({ id }).deleteFirst());
   }
 }

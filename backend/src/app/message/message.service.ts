@@ -1,4 +1,5 @@
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import { FileService } from '#app/file/file.service.js';
 import { AuditService } from '#app/audit/audit.service';
@@ -6,18 +7,17 @@ import { messageAuditSubject } from '#app/message/message.audit';
 import { sanitizeHtmlContent } from '#utils/sanitize';
 import type { MessageWithFiles } from '#app/message/message.resource';
 
-const MESSAGE_INCLUDE = {
-  attachments: true,
-  sentBy: { select: { id: true, name: true } },
-  deliveries: {
-    select: {
-      registrationId: true,
-      to: true,
-      bouncedAt: true,
-      bounceReason: true,
-    },
-  },
-} as const;
+const messages = () =>
+  models()
+    .Message.include('attachments', (files) =>
+      files.orderBy((file) => file.id.asc()),
+    )
+    .include('sentBy', (user) => user.select('id', 'name'))
+    .include('deliveries', (deliveries) =>
+      deliveries
+        .select('registrationId', 'to', 'bouncedAt', 'bounceReason')
+        .orderBy((delivery) => delivery.id.asc()),
+    );
 
 export interface MessageContent {
   subject: string;
@@ -40,44 +40,30 @@ export function prepareMessageContent(content: MessageContent): MessageContent {
 }
 
 @injectable()
-export class MessageService extends BaseService {
+export class MessageService {
   constructor(
     @inject(FileService) private readonly fileService: FileService,
     @inject(AuditService) private readonly audit: AuditService,
-  ) {
-    super();
-  }
+  ) {}
 
   async queryMessages(eventId: string): Promise<MessageWithFiles[]> {
-    return this.prisma.message.findMany({
-      where: { eventId },
-      orderBy: { createdAt: 'desc' },
-      include: MESSAGE_INCLUDE,
-    });
+    return messages()
+      .where({ eventId })
+      .orderBy((message) => message.createdAt.desc())
+      .all();
   }
 
   async getMessageById(
     eventId: string,
     id: string,
   ): Promise<MessageWithFiles | null> {
-    return this.prisma.message.findFirst({
-      where: {
-        id,
-        eventId,
-      },
-      include: MESSAGE_INCLUDE,
-    });
+    return messages().where({ id, eventId }).first();
   }
 
   // Resolves a message by id alone (no event scope) so the file guard can
   // derive the owning event from the returned `eventId`.
   async findMessageById(id: string) {
-    return this.prisma.message.findUnique({
-      where: { id },
-      include: {
-        attachments: true,
-      },
-    });
+    return models().Message.where({ id }).include('attachments').first();
   }
 
   async createMessage(
@@ -93,24 +79,19 @@ export class MessageService extends BaseService {
     },
     fileFieldId: string,
   ) {
-    return this.transaction(async (tx) => {
-      const message = await tx.message.create({
-        data: {
-          ...prepareMessageContent(data),
-          eventId,
-          sentByUserId: userId,
-          attachments: data.attachmentIds
-            ? this.fileService.getFileConnectInput(
-                data.attachmentIds,
-                fileFieldId,
-              )
-            : undefined,
-        },
-        include: {
-          attachments: true,
-          sentBy: { select: { id: true, name: true } },
-        },
+    return ormTransaction(async () => {
+      const { id } = await models().Message.create({
+        ...prepareMessageContent(data),
+        eventId,
+        sentByUserId: userId,
       });
+      await this.fileService.assignUploads(
+        'messageId',
+        id,
+        data.attachmentIds ?? [],
+        fileFieldId,
+      );
+      const message = found(await messages().where({ id }).first());
 
       await this.audit.recordFor(messageAuditSubject, 'sent', message, {
         details: { values: { recipients: data.recipientCount } },
@@ -124,22 +105,20 @@ export class MessageService extends BaseService {
     eventId: string,
     ids: string[],
   ): Promise<Map<string, string>> {
-    const messages = await this.prisma.message.findMany({
-      where: { eventId, id: { in: ids } },
-      select: { id: true, subject: true },
-    });
+    const rows = await models()
+      .Message.select('id', 'subject')
+      .where({ eventId })
+      .where((message) => message.id.in(ids))
+      .all();
 
-    return new Map(messages.map(({ id, subject }) => [id, subject]));
+    return new Map(rows.map(({ id, subject }) => [id, subject]));
   }
 
   async deleteMessageById(id: string, eventId: string) {
-    return this.transaction(async (tx) => {
-      const deleted = await tx.message.delete({
-        where: {
-          id,
-          eventId,
-        },
-      });
+    return ormTransaction(async () => {
+      const deleted = found(
+        await models().Message.where({ id, eventId }).deleteFirst(),
+      );
 
       await this.audit.deleted(messageAuditSubject, deleted);
 

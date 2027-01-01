@@ -1,11 +1,14 @@
-import { BaseService } from '#core/base/BaseService';
+import { optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+import { found } from '#core/database/found';
+import { INSERT_BATCHES_TIMEOUT_MS, inBatches } from '#core/database/batches';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { injectable } from 'inversify';
 import crypto from 'crypto';
 import {
   NEWSLETTER_CONFIRMATION_RESEND_COOLDOWN_MS,
   type NewsletterSubscriberImportResult,
 } from '@inscriva/common/entities';
-import type { NewsletterSubscriber } from '#generated/prisma/client';
+import type { NewsletterSubscriber } from '#core/database/models';
 import { uniqueLowerCase } from '#utils/string';
 
 /** How long a confirmation link stays valid; pending entries are then deleted. */
@@ -23,55 +26,48 @@ function confirmationExpiry(): Date {
 const MAX_COLUMN_LENGTH = 255;
 
 @injectable()
-export class NewsletterSubscriberService extends BaseService {
+export class NewsletterSubscriberService {
   async getSubscriberById(newsletterId: string, id: string) {
-    return this.prisma.newsletterSubscriber.findFirst({
-      where: { id, newsletterId },
-    });
+    return models().NewsletterSubscriber.where({ id, newsletterId }).first();
   }
 
   async getSubscriberByToken(token: string) {
-    return this.prisma.newsletterSubscriber.findUnique({
-      where: { unsubscribeToken: token },
-    });
+    return models()
+      .NewsletterSubscriber.where({ unsubscribeToken: token })
+      .first();
   }
 
   async getSubscriberByEmail(newsletterId: string, email: string) {
-    return this.prisma.newsletterSubscriber.findUnique({
-      where: { newsletterId_email: { newsletterId, email } },
-    });
+    return models().NewsletterSubscriber.where({ newsletterId, email }).first();
   }
 
   async getSubscribers(newsletterId: string) {
-    return this.prisma.newsletterSubscriber.findMany({
-      where: { newsletterId },
-      orderBy: { subscribedAt: 'desc' },
-    });
+    return models()
+      .NewsletterSubscriber.where({ newsletterId })
+      .orderBy((subscriber) => subscriber.subscribedAt.desc())
+      .all();
   }
 
   async getConfirmedSubscribers(newsletterId: string) {
-    return this.prisma.newsletterSubscriber.findMany({
-      where: { newsletterId, confirmedAt: { not: null } },
-      orderBy: { subscribedAt: 'desc' },
-    });
+    return models()
+      .NewsletterSubscriber.where({ newsletterId })
+      .where((subscriber) => subscriber.confirmedAt.isNotNull())
+      .orderBy((subscriber) => subscriber.subscribedAt.desc())
+      .all();
   }
 
   /** A still valid confirmation link; confirmed subscribers keep theirs. */
   async getSubscriberByConfirmationToken(token: string) {
-    return this.prisma.newsletterSubscriber.findFirst({
-      where: {
-        confirmationToken: token,
-        OR: [
-          { confirmedAt: { not: null } },
-          { confirmationSentAt: { gte: confirmationExpiry() } },
-        ],
-      },
-      include: {
-        newsletter: {
-          select: { name: true, organization: { select: { name: true } } },
-        },
-      },
-    });
+    return models()
+      .NewsletterSubscriber.where({ confirmationToken: token })
+      .where((subscriber) =>
+        or(
+          subscriber.confirmedAt.isNotNull(),
+          subscriber.confirmationSentAt.gte(confirmationExpiry()),
+        ),
+      )
+      .include('newsletter', (newsletter) => newsletter.include('organization'))
+      .first();
   }
 
   async createPendingSubscriber(
@@ -83,17 +79,15 @@ export class NewsletterSubscriberService extends BaseService {
       consentedAt?: Date;
     },
   ) {
-    return this.prisma.newsletterSubscriber.create({
-      data: {
-        newsletterId,
-        email: data.email,
-        name: data.name ?? null,
-        locale: data.locale ?? null,
-        consentedAt: data.consentedAt ?? new Date(),
-        unsubscribeToken: generateToken(),
-        confirmationToken: generateToken(),
-        confirmationSentAt: new Date(),
-      },
+    return models().NewsletterSubscriber.create({
+      newsletterId,
+      email: data.email,
+      name: data.name ?? null,
+      locale: data.locale ?? null,
+      consentedAt: data.consentedAt ?? new Date(),
+      unsubscribeToken: generateToken(),
+      confirmationToken: generateToken(),
+      confirmationSentAt: new Date(),
     });
   }
 
@@ -108,24 +102,15 @@ export class NewsletterSubscriberService extends BaseService {
   ): Promise<
     NewsletterSubscriberImportResult & { created: NewsletterSubscriber[] }
   > {
-    const registrations = await this.prisma.registration.findMany({
-      where: {
-        eventId,
-        // The registrations' group, not where people live.
-        group,
-        // Only a consent the form recorded is a basis for sending (Art. 6(1)(a)).
-        newsletterConsent: true,
-      },
-      select: {
-        emails: true,
-        firstName: true,
-        lastName: true,
-        locale: true,
-        createdAt: true,
-      },
+    // Only a consent the form recorded is a basis for sending (Art. 6(1)(a)).
+    const registrations = await models()
+      .Registration.where({ eventId, newsletterConsent: true })
+      // The registrations' group, not where people live.
+      .with(optionalFilters({ group }))
+      .select('emails', 'firstName', 'lastName', 'locale', 'createdAt')
       // The earliest registration's consent wins for a shared address.
-      orderBy: { createdAt: 'asc' },
-    });
+      .orderBy((registration) => registration.createdAt.asc())
+      .all();
 
     const seen = new Set<string>();
     const now = new Date();
@@ -176,13 +161,20 @@ export class NewsletterSubscriberService extends BaseService {
       }
     }
 
-    const created =
-      candidates.length > 0
-        ? await this.prisma.newsletterSubscriber.createManyAndReturn({
-            data: candidates,
-            skipDuplicates: true,
-          })
-        : [];
+    const created = await ormTransaction(
+      async () => {
+        const subscribers: NewsletterSubscriber[] = [];
+        for (const batch of inBatches(candidates)) {
+          subscribers.push(
+            ...(await models().NewsletterSubscriber.createAll(batch, {
+              onConflict: 'skip',
+            })),
+          );
+        }
+        return subscribers;
+      },
+      { timeout: INSERT_BATCHES_TIMEOUT_MS },
+    );
 
     return {
       added: created.length,
@@ -205,40 +197,42 @@ export class NewsletterSubscriberService extends BaseService {
 
   /** Issues a new link, so a mail sent earlier no longer confirms. */
   async renewConfirmation(id: string) {
-    return this.prisma.newsletterSubscriber.update({
-      where: { id },
-      data: {
+    return found(
+      await models().NewsletterSubscriber.where({ id }).updateFirst({
         confirmationToken: generateToken(),
         confirmationSentAt: new Date(),
-      },
-    });
+      }),
+    );
   }
 
   async confirm(id: string) {
-    return this.prisma.newsletterSubscriber.update({
-      where: { id },
-      data: { confirmedAt: new Date() },
-    });
+    return found(
+      await models()
+        .NewsletterSubscriber.where({ id })
+        .updateFirst({ confirmedAt: new Date() }),
+    );
   }
 
   async deleteExpiredPendingSubscribers(): Promise<number> {
-    const result = await this.prisma.newsletterSubscriber.deleteMany({
-      where: {
-        confirmedAt: null,
-        confirmationSentAt: { lt: confirmationExpiry() },
-      },
-    });
-
-    return result.count;
+    return models()
+      .NewsletterSubscriber.where({ confirmedAt: null })
+      .where((subscriber) =>
+        subscriber.confirmationSentAt.lt(confirmationExpiry()),
+      )
+      .deleteAndCount();
   }
 
   async removeSubscriber(id: string) {
-    return this.prisma.newsletterSubscriber.delete({ where: { id } });
+    return found(
+      await models().NewsletterSubscriber.where({ id }).deleteFirst(),
+    );
   }
 
   async unsubscribeByToken(token: string) {
-    return this.prisma.newsletterSubscriber.delete({
-      where: { unsubscribeToken: token },
-    });
+    return found(
+      await models()
+        .NewsletterSubscriber.where({ unsubscribeToken: token })
+        .deleteFirst(),
+    );
   }
 }

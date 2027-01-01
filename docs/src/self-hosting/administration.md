@@ -94,7 +94,7 @@ seconds on every server of the instance.
 
 To take the whole instance offline instead, set `MAINTENANCE_MODE=true` in the
 server environment; every API request is then answered with _503 Service
-Unavailable_.
+Unavailable_, and scheduled jobs such as clean-ups don't run.
 
 ## Administrator access
 

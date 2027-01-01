@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Event } from '#generated/prisma/client';
+import type { Event } from '#core/database/models';
 import { eventRegistrationStatus } from '#app/event/event.util';
 
 // Starts at 11:00 Berlin summer time (09:00 UTC); stored as a UTC carrier.

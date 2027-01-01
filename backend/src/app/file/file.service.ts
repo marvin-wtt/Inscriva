@@ -1,17 +1,20 @@
-import { type File, Prisma } from '#generated/prisma/client.js';
-import type { PrismaTransaction } from '#core/database/transaction';
+import type { File } from '#core/database/models';
 import { decodeTime, isValid } from 'ulidx';
 import moment from 'moment';
 import logger from '#core/logger';
 import { DiskStorage } from '#core/storage/disk.storage';
 import { StorageRegistry } from '#core/storage/storage.registry';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { inBatches } from '#core/database/batches';
+import { escapeLike } from '#core/database/like';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { extractKeyFromFieldName } from '#app/file/file.utils';
 import { fileNameExtension } from '#core/storage/tmp-files';
 import { isClientDisconnect } from '#utils/stream';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { buffer } from 'node:stream/consumers';
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
 import { inject, injectable } from 'inversify';
 import { Config } from '#core/ioc/decorators';
 import type { AppConfig } from '#config';
@@ -37,18 +40,10 @@ interface ModelData {
   name: string;
 }
 
-type PickIds<T> = {
-  [K in keyof T as K extends `${string}Id` ? K : never]: T[K];
-};
+/** The column naming what a file belongs to. */
+type FileOwnerKey = Extract<keyof File, `${string}Id`>;
 
-type RequireIdKeys<TSource, TValue> = {
-  [K in keyof TSource as K extends `${string}Id` ? K : never]-?: TValue;
-};
-
-type FileOwnerKey = keyof PickIds<Prisma.FileWhereInput>;
-
-// Relational fields for where input fields
-const fileRelationIdFieldsNull: RequireIdKeys<Prisma.FileWhereInput, null> = {
+const NO_OWNER: Record<FileOwnerKey, null> = {
   eventId: null,
   registrationId: null,
   messageId: null,
@@ -61,16 +56,11 @@ const fileRelationIdFieldsNull: RequireIdKeys<Prisma.FileWhereInput, null> = {
   fundTransferId: null,
 };
 
-// Relational fields for create input fields
-const fileRelationIdFieldsUndefined = Object.keys(
-  fileRelationIdFieldsNull,
-).reduce((acc, key) => ({ ...acc, [key]: undefined }), {});
-
 // Storage removals issued at once by `deleteUnassignedFiles`.
 const STORAGE_DELETE_CONCURRENCY = 25;
 
 @injectable()
-export class FileService extends BaseService {
+export class FileService {
   private tmpStorage: DiskStorage;
   private storageRegistry: StorageRegistry;
   private queue: Queue<FileUploadJobPayload>;
@@ -79,8 +69,6 @@ export class FileService extends BaseService {
     @Config() private readonly config: AppConfig,
     @inject(QueueManager) queueManager: QueueManager,
   ) {
-    super();
-
     this.tmpStorage = new DiskStorage(config.storage.tmpDir);
     this.storageRegistry = new StorageRegistry(config.storage);
 
@@ -106,7 +94,7 @@ export class FileService extends BaseService {
     field?: string,
     locale?: string | null,
     accessLevel?: string,
-  ): Prisma.FileCreateInput => {
+  ) => {
     return {
       type: file.mimetype,
       originalName: name ?? file.originalname,
@@ -120,9 +108,7 @@ export class FileService extends BaseService {
   };
 
   async getFileById(id: string) {
-    return this.prisma.file.findUnique({
-      where: { id },
-    });
+    return models().File.where({ id }).first();
   }
 
   private async uploadFile(payload: FileUploadJobPayload) {
@@ -130,87 +116,122 @@ export class FileService extends BaseService {
       .getStorage(payload.storageLocation)
       .moveToStorage(payload);
 
-    await this.transaction(async (tx) => {
+    await ormTransaction(async () => {
+      const files = () => models().File.where({ name: payload.name });
       // First, on its own: a registration copying the file holds this lock, and
       // only a statement begun after its commit sees the copy (`lockProofFiles`).
-      await tx.$queryRaw`SELECT id FROM files WHERE name = ${payload.name} FOR UPDATE`;
-      await tx.file.updateMany({
-        where: { name: payload.name },
-        data: {
-          uploadStatus: 'READY',
-          encryption: this.storageRegistry.getEncryptionFormat(),
-        },
+      await files().select('id').forUpdate().all();
+      await files().updateAndCount({
+        uploadStatus: 'READY',
+        encryption: this.storageRegistry.getEncryptionFormat(),
       });
     });
   }
 
-  public getFileConnectInput(
-    files: Pick<File, 'id'>[] | string[],
-    field: string,
-  ) {
-    return {
-      connect: files
-        .map((file) => (typeof file === 'string' ? file : file.id))
-        .map((id) => ({
-          ...this.getUnreferencedModelArgs(),
-          id,
-          field,
-        })),
-    };
-  }
+  /** Gives files uploaded in this session, and not used yet, to their owner. */
+  async assignUploads(
+    ownerKey: FileOwnerKey,
+    ownerId: string,
+    fileIds: string[],
+    sessionId: string,
+  ): Promise<void> {
+    if (fileIds.length === 0) {
+      return;
+    }
 
-  public getFileCreateManyInput(files: File[]) {
-    return {
-      createMany: {
-        data: files.map((file) => ({
-          ...file,
-          ...this.getUnassignedModelArgs(),
-          id: undefined,
-        })),
-      },
-    };
-  }
-
-  public getUnreferencedModelArgs() {
-    return fileRelationIdFieldsNull;
-  }
-
-  public getUnassignedModelArgs() {
-    return fileRelationIdFieldsUndefined;
+    const count = await models()
+      .File.where({ ...NO_OWNER, field: sessionId })
+      .where((file) => file.id.in(fileIds))
+      .updateAndCount({ [ownerKey]: ownerId });
+    if (count !== new Set(fileIds).size) {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'Invalid file id');
+    }
   }
 
   /**
-   * Detaches the owner's files not in `keepIds`; the unassigned-file cleanup
-   * removes them. Files in `excludeFieldPrefix` are managed by another sync
-   * (e.g. custom-data files during a form-data sync) and stay.
+   * Gives the owner its own rows of these files, for the same stored blobs.
+   * Reads them again, as `files` can be older than a finished upload or a
+   * deletion, and locks them until the caller's transaction commits the copies
+   * (see `uploadFile`). Files gone by now are left out.
    */
-  async detachFilesExcept(
-    tx: PrismaTransaction,
+  async copyFilesTo(
     ownerKey: FileOwnerKey,
     ownerId: string,
-    keepIds: string[],
-    options?: { excludeFieldPrefix?: string },
+    files: Pick<File, 'id'>[],
   ): Promise<void> {
-    await tx.file.updateMany({
-      where: {
-        [ownerKey]: ownerId,
-        id: { notIn: keepIds.length ? keepIds : ['__none__'] }, // avoid `notIn: []` edge cases
-        // A plain NOT would skip files without a field: SQL's NOT on NULL is
-        // NULL, not true.
-        ...(options?.excludeFieldPrefix
-          ? {
-              OR: [
-                { field: null },
-                { NOT: { field: { startsWith: options.excludeFieldPrefix } } },
-              ],
-            }
-          : {}),
-      },
-      data: {
-        [ownerKey]: null,
-        field: null,
-      },
+    if (files.length === 0) {
+      return;
+    }
+
+    await ormTransaction(async () => {
+      const current = await models()
+        .File.where((file) => file.id.in(files.map(({ id }) => id)))
+        .orderBy((file) => file.id.asc())
+        .forShare()
+        .all();
+      if (current.length === 0) {
+        return;
+      }
+
+      await models().File.createAndCount(
+        current.map((file) => ({
+          ...file,
+          ...NO_OWNER,
+          id: undefined,
+          [ownerKey]: ownerId,
+        })),
+      );
     });
+  }
+
+  /** Makes `fileIds` the owner's complete file list: all others are detached. */
+  async syncUploads(
+    ownerKey: FileOwnerKey,
+    ownerId: string,
+    fileIds: string[],
+    sessionId: string,
+  ): Promise<void> {
+    const owned = await this.ownedIds(ownerKey, ownerId);
+    await this.detachFiles(
+      ownerKey,
+      ownerId,
+      [...owned].filter((id) => !fileIds.includes(id)),
+    );
+    await this.assignUploads(
+      ownerKey,
+      ownerId,
+      fileIds.filter((id) => !owned.has(id)),
+      sessionId,
+    );
+  }
+
+  /** Adds this session's uploads among `fileIds`; the others are the owner's. */
+  async attachUploads(
+    ownerKey: FileOwnerKey,
+    ownerId: string,
+    fileIds: string[],
+    sessionId: string,
+  ): Promise<void> {
+    const owned = await this.ownedIds(ownerKey, ownerId);
+    await this.assignUploads(
+      ownerKey,
+      ownerId,
+      fileIds.filter((id) => !owned.has(id)),
+      sessionId,
+    );
+  }
+
+  private async ownedIds(ownerKey: FileOwnerKey, ownerId: string) {
+    const files = await models()
+      .File.select('id')
+      .where({ [ownerKey]: ownerId })
+      .all();
+
+    return new Set<string>(files.map((file) => file.id));
+  }
+
+  public getUnreferencedModelArgs() {
+    return NO_OWNER;
   }
 
   /**
@@ -218,7 +239,6 @@ export class FileService extends BaseService {
    * removes them. For owners whose file list is not complete in one place.
    */
   async detachFiles(
-    tx: PrismaTransaction,
     ownerKey: FileOwnerKey,
     ownerId: string,
     fileIds: string[],
@@ -227,45 +247,10 @@ export class FileService extends BaseService {
       return;
     }
 
-    await tx.file.updateMany({
-      where: { [ownerKey]: ownerId, id: { in: fileIds } },
-      data: { [ownerKey]: null, field: null },
-    });
-  }
-
-  /**
-   * Connects the files to the owner: those it already holds, and unreferenced
-   * temporary uploads of this session.
-   */
-  fileConnections(
-    ownerKey: FileOwnerKey,
-    ownerId: string,
-    fileIds: string[],
-    sessionId: string,
-  ) {
-    const connect = fileIds.map((id) => ({
-      id,
-      OR: [
-        { [ownerKey]: ownerId },
-        { ...this.getUnreferencedModelArgs(), field: sessionId },
-      ],
-    }));
-
-    return { connect };
-  }
-
-  /** Makes `fileIds` the owner's complete file list: all others are detached. */
-  async syncFilesForOwner(
-    tx: PrismaTransaction,
-    ownerKey: FileOwnerKey,
-    ownerId: string,
-    fileIds: string[],
-    sessionId: string,
-    options?: { excludeFieldPrefix?: string },
-  ) {
-    await this.detachFilesExcept(tx, ownerKey, ownerId, fileIds, options);
-
-    return this.fileConnections(ownerKey, ownerId, fileIds, sessionId);
+    await models()
+      .File.where({ [ownerKey]: ownerId })
+      .where((file) => file.id.in(fileIds))
+      .updateAndCount({ [ownerKey]: null, field: null });
   }
 
   /**
@@ -280,7 +265,6 @@ export class FileService extends BaseService {
    * their names are returned so the caller can decide how to fail.
    */
   async syncFileSlots(
-    tx: PrismaTransaction,
     ownerKey: FileOwnerKey,
     ownerId: string,
     prefix: string,
@@ -292,58 +276,46 @@ export class FileService extends BaseService {
       .map(([, fileId]) => fileId)
       .filter((id) => id !== null);
 
-    // One query validates every requested id at once.
-    const validIds = new Set(
-      requestedIds.length
-        ? await tx.file
-            .findMany({
-              where: {
-                id: { in: requestedIds },
-                OR: [
-                  { [ownerKey]: ownerId, field: { startsWith: prefix } },
-                  { ...this.getUnreferencedModelArgs(), field: sessionId },
-                ],
-              },
-              select: { id: true },
-            })
-            .then((files) => files.map((file) => file.id))
-        : [],
+    const requested = requestedIds.length
+      ? await models()
+          .File.where((file) => file.id.in(requestedIds))
+          .all()
+      : [];
+    const validIds = new Set<string>(
+      requested
+        .filter((file) =>
+          file[ownerKey] === ownerId
+            ? file.field?.startsWith(prefix)
+            : file.field === sessionId &&
+              Object.keys(NO_OWNER).every(
+                (key) => file[key as FileOwnerKey] === null,
+              ),
+        )
+        .map((file) => file.id),
     );
 
     const invalidNames: string[] = [];
-    const toAttach: { name: string; fileId: string }[] = [];
-    const toDetach: Prisma.FileWhereInput[] = [];
-
     for (const [name, fileId] of entries) {
       if (fileId !== null && !validIds.has(fileId)) {
         invalidNames.push(name);
         continue;
       }
 
+      const field = prefix + name;
       if (fileId !== null) {
-        toAttach.push({ name, fileId });
+        found(
+          await models()
+            .File.where({ id: fileId })
+            .updateFirst({ [ownerKey]: ownerId, field }),
+        );
       }
-
-      toDetach.push({
-        field: prefix + name,
-        ...(fileId !== null ? { id: { not: fileId } } : {}),
-      });
-    }
-
-    await Promise.all(
-      toAttach.map(({ name, fileId }) =>
-        tx.file.update({
-          where: { id: fileId },
-          data: { [ownerKey]: ownerId, field: prefix + name },
-        }),
-      ),
-    );
-
-    if (toDetach.length > 0) {
-      await tx.file.updateMany({
-        where: { [ownerKey]: ownerId, OR: toDetach },
-        data: { [ownerKey]: null, field: null },
-      });
+      await models()
+        .File.where({ [ownerKey]: ownerId, field })
+        .with(
+          (files) =>
+            fileId !== null && files.where((file) => file.id.neq(fileId)),
+        )
+        .updateAndCount({ [ownerKey]: null, field: null });
     }
 
     return invalidNames;
@@ -371,13 +343,11 @@ export class FileService extends BaseService {
     );
     const modelData = model ? { [`${model.name}Id`]: model.id } : {};
 
-    const created = await this.prisma.file.create({
-      data: {
-        ...fileData,
-        ...modelData,
-        group: group ?? null,
-        uploadStatus: 'PENDING',
-      },
+    const created = await models().File.create({
+      ...fileData,
+      ...modelData,
+      group: group ?? null,
+      uploadStatus: 'PENDING',
     });
 
     await this.queue.add('upload', {
@@ -393,12 +363,9 @@ export class FileService extends BaseService {
   }
 
   async getModelFile(modelName: string, modelId: string, id: string) {
-    return this.prisma.file.findFirst({
-      where: {
-        id,
-        [`${modelName}Id`]: modelId,
-      },
-    });
+    return models()
+      .File.where({ id, [`${modelName}Id`]: modelId })
+      .first();
   }
 
   /** The file a form slot ({_file.<slot>}) links to on a model (`pickSlotFile`). */
@@ -408,14 +375,12 @@ export class FileService extends BaseService {
     locale: string | undefined,
     group: string | null = null,
   ): Promise<File | null> {
-    const files = await this.prisma.file.findMany({
-      where: {
-        [`${model.name}Id`]: model.id,
-        // As `isSameSlot`, which `pickSlotFile` then matches exactly by.
-        field: { equals: slot, mode: 'insensitive' },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const files = await models()
+      .File.where({ [`${model.name}Id`]: model.id })
+      // As `isSameSlot`, which `pickSlotFile` then matches exactly by.
+      .where((file) => file.field.ilike(escapeLike(slot)))
+      .orderBy((file) => file.createdAt.desc())
+      .all();
 
     return pickSlotFile(files, slot, locale, group);
   }
@@ -429,29 +394,31 @@ export class FileService extends BaseService {
     options: {
       limit?: number;
       page?: number;
-      sortBy?: string;
+      sortBy?: 'id' | 'name';
       sortType?: 'asc' | 'desc';
     } = {},
   ) {
-    const sortBy = options.sortBy ?? 'name';
-    const sortType = options.sortType ?? 'desc';
+    const { limit, page, sortBy = 'name', sortType = 'desc' } = options;
 
-    const skip =
-      options.page && options.limit
-        ? (options.page - 1) * options.limit
-        : undefined;
-    const take = options.limit;
-
-    return this.prisma.file.findMany({
-      where: {
-        name: filter.name ? { startsWith: `_${filter.name}_` } : undefined,
-        type: filter.type,
-        [`${model.name}Id`]: model.id,
-      },
-      skip,
-      take,
-      orderBy: sortBy ? { [sortBy]: sortType } : undefined,
-    });
+    return models()
+      .File.where({ [`${model.name}Id`]: model.id })
+      .with(optionalFilters({ type: filter.type }))
+      .with(
+        (files) =>
+          filter.name &&
+          files.where((file) =>
+            file.name.like(escapeLike(`_${filter.name ?? ''}_`) + '%'),
+          ),
+      )
+      .orderBy((file) => file[sortBy][sortType]())
+      .with((files) => limit !== undefined && files.limit(limit))
+      .with(
+        (files) =>
+          limit !== undefined &&
+          page !== undefined &&
+          files.offset((page - 1) * limit),
+      )
+      .all();
   }
 
   async getFileStream(
@@ -533,31 +500,24 @@ export class FileService extends BaseService {
       accessLevel?: string;
     },
   ) {
-    return this.prisma.file.update({
-      where: { id },
-      data: {
+    return found(
+      await models().File.where({ id }).updateFirst({
         originalName: data.name,
         field: data.field,
         locale: data.locale,
         group: data.group,
         accessLevel: data.accessLevel,
-      },
-    });
+      }),
+    );
   }
 
   async deleteFile(id: string) {
-    const file = await this.prisma.file.delete({
-      where: {
-        id,
-      },
-    });
+    const file = found(await models().File.where({ id }).deleteFirst());
 
     // Check if other files still reference the file on the disk
-    const remainingReferences = await this.prisma.file.count({
-      where: {
-        name: file.name,
-      },
-    });
+    const { remainingReferences } = await models()
+      .File.where({ name: file.name })
+      .aggregate((rows) => ({ remainingReferences: rows.count() }));
 
     // Only delete the file if no further references are present
     if (remainingReferences > 0) {
@@ -577,9 +537,11 @@ export class FileService extends BaseService {
    * Duplicates the file models without model relationship so that they can be attached to a new model by another request
    */
   async duplicateFiles(files: File[], sessionId: string) {
-    return this.prisma.file.createManyAndReturn({
-      data: files.map((file) => this.sharedCopyData(file, sessionId)),
-    });
+    return files.length > 0
+      ? models().File.createAll(
+          files.map((file) => this.sharedCopyData(file, sessionId)),
+        )
+      : [];
   }
 
   /**
@@ -599,7 +561,7 @@ export class FileService extends BaseService {
       // Same blob, so the same encryption format.
       encryption: file.encryption,
       field,
-    } satisfies Prisma.FileCreateWithoutRegistrationInput;
+    };
   }
 
   /**
@@ -612,11 +574,11 @@ export class FileService extends BaseService {
     { location: string; count: number }[]
   > {
     // Only locations with rows: storage none points at is left alone.
-    const locations = await this.prisma.file.findMany({
-      where: { storageLocation: { in: ['disk', 's3'] } },
-      distinct: ['storageLocation'],
-      select: { storageLocation: true },
-    });
+    const locations = await models()
+      .File.select('storageLocation')
+      .where((file) => file.storageLocation.in(['disk', 's3']))
+      .distinct('storageLocation')
+      .all();
 
     const deletions: { location: string; count: number }[] = [];
 
@@ -624,11 +586,11 @@ export class FileService extends BaseService {
       const storage = this.storageRegistry.getStorage(location);
       const storedNames = await storage.getFileNames();
 
-      const files = await this.prisma.file.findMany({
-        where: { storageLocation: location },
-        select: { name: true },
-      });
-      const usedNames = new Set(files.map((file) => file.name));
+      const files = await models()
+        .File.select('name')
+        .where({ storageLocation: location })
+        .all();
+      const usedNames = new Set<string>(files.map((file) => file.name));
       const unused = storedNames.filter((name) => !usedNames.has(name));
 
       await Promise.all(unused.map((name) => storage.removeFile(name)));
@@ -642,51 +604,46 @@ export class FileService extends BaseService {
   async deleteUnassignedFiles(): Promise<void> {
     const minAge = moment().subtract(1, 'day').toDate();
 
-    const files = await this.prisma.file.findMany({
-      where: {
-        ...fileRelationIdFieldsNull,
-        createdAt: { lt: minAge },
-      },
-      select: {
-        id: true,
-        name: true,
-        storageLocation: true,
-      },
-    });
+    const files = await models()
+      .File.select('id', 'name', 'storageLocation')
+      .where(NO_OWNER)
+      .where((file) => file.createdAt.lt(minAge))
+      .all();
 
     // Delete files from database first so that the files can no longer be accessed.
-    const fileIds = files.map((file) => file.id);
-    const result = await this.prisma.file.deleteMany({
-      where: {
-        id: { in: fileIds },
+    let count = 0;
+    for (const batch of inBatches(files)) {
+      const fileIds = batch.map((file) => file.id);
+      count += await models()
         // Just verify that it is really unassigned to avoid race conditions
-        ...fileRelationIdFieldsNull,
-      },
-    });
+        .File.where(NO_OWNER)
+        .where((file) => file.id.in(fileIds))
+        .deleteAndCount();
+    }
 
     logger.info(
-      `Deleted ${result.count.toString()} unassigned file record(s) from database`,
+      `Deleted ${count.toString()} unassigned file record(s) from database`,
     );
 
     // Check if any file is still referenced by another model
-    const fileNames = files.map((file) => file.name);
-    const usedFiles = await this.prisma.file.findMany({
-      where: { name: { in: fileNames } },
-      select: { name: true },
-    });
+    const usedNames = new Set<string>();
+    for (const batch of inBatches(files)) {
+      const fileNames = batch.map((file) => file.name);
+      const used = await models()
+        .File.select('name')
+        .where((file) => file.name.in(fileNames))
+        .all();
+      used.forEach((file) => usedNames.add(file.name));
+    }
 
     // Delete files from storage that are no longer in use. Batched because a
     // bulk unassignment can orphan thousands of files at once, and settled
     // rather than all-or-nothing so one failure cannot hide the rest — a blob
     // left behind is swept by `deleteUnreferencedFiles`.
-    const orphans = files.filter(
-      (file) => !usedFiles.some((value) => value.name === file.name),
-    );
+    const orphans = files.filter((file) => !usedNames.has(file.name));
 
     let deletedCount = 0;
-    for (let i = 0; i < orphans.length; i += STORAGE_DELETE_CONCURRENCY) {
-      const batch = orphans.slice(i, i + STORAGE_DELETE_CONCURRENCY);
-
+    for (const batch of inBatches(orphans, STORAGE_DELETE_CONCURRENCY)) {
       const results = await Promise.allSettled(
         batch.map((file) =>
           this.storageRegistry
@@ -722,11 +679,13 @@ export class FileService extends BaseService {
     // the upload recover once storage is reachable again instead of the file
     // being lost to cleanup. Encryption staging files (`<name>.<uuid>.enc`)
     // never match a File name, so orphaned ones are still pruned.
-    const pendingUploads = await this.prisma.file.findMany({
-      where: { uploadStatus: 'PENDING' },
-      select: { name: true },
-    });
-    const pendingNames = new Set(pendingUploads.map((file) => file.name));
+    const pendingUploads = await models()
+      .File.select('name')
+      .where({ uploadStatus: 'PENDING' })
+      .all();
+    const pendingNames = new Set<string>(
+      pendingUploads.map((file) => file.name),
+    );
 
     const getFileCreationTime = (fileName: string) => {
       const id = fileName.split('.')[0];
@@ -755,9 +714,7 @@ export class FileService extends BaseService {
   }
 
   public async getOverviewCounts() {
-    const total = await this.prisma.file.count();
-
-    return { total };
+    return models().File.aggregate((files) => ({ total: files.count() }));
   }
 
   public async close() {

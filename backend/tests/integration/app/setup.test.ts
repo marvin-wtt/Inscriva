@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import argon2 from 'argon2';
-import prisma from '../utils/prisma.js';
-import { UserFactory } from '../../../prisma/factories/index.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
+import { UserFactory } from '../../../database/factories/index.js';
 import { request } from '../utils/request.js';
 import { hashSessionToken } from './utils/token.js';
 import { fetchCsrf } from '../utils/csrf';
@@ -61,7 +62,7 @@ describe('/api/v1/setup', () => {
           .send({ ...validData, token })
           .expect(400);
 
-        const userCount = await prisma.user.count();
+        const userCount = await countRows(models().User);
         expect(userCount).toBe(0);
       },
     );
@@ -87,7 +88,9 @@ describe('/api/v1/setup', () => {
 
       const created = responses.filter((res) => res.status === 201);
       expect(created).toHaveLength(1);
-      const adminCount = await prisma.user.count({ where: { role: 'ADMIN' } });
+      const adminCount = await countRows(
+        models().User.where({ role: 'ADMIN' }),
+      );
       expect(adminCount).toBe(1);
     });
 
@@ -98,9 +101,9 @@ describe('/api/v1/setup', () => {
     it('should create the user with the `ADMIN` role', async () => {
       await request().post('/api/v1/setup').send(validData).expect(201);
 
-      const user = await prisma.user.findUnique({
-        where: { email: validData.email },
-      });
+      const user = await models()
+        .User.where({ email: validData.email })
+        .first();
 
       expect(user?.role).toBe('ADMIN');
     });
@@ -108,9 +111,9 @@ describe('/api/v1/setup', () => {
     it('should mark the created admin email as verified', async () => {
       await request().post('/api/v1/setup').send(validData).expect(201);
 
-      const user = await prisma.user.findUnique({
-        where: { email: validData.email },
-      });
+      const user = await models()
+        .User.where({ email: validData.email })
+        .first();
 
       expect(user?.emailVerified).toBe(true);
     });
@@ -118,9 +121,9 @@ describe('/api/v1/setup', () => {
     it('should encode the user password', async () => {
       await request().post('/api/v1/setup').send(validData).expect(201);
 
-      const user = await prisma.user.findUniqueOrThrow({
-        where: { email: validData.email },
-      });
+      const user = await models()
+        .User.where({ email: validData.email })
+        .firstOrThrow();
 
       expect(user.password).not.toBe(validData.password);
       expect(await argon2.verify(user.password, validData.password)).toBe(true);
@@ -133,9 +136,9 @@ describe('/api/v1/setup', () => {
         .send(validData)
         .expect(201);
 
-      const user = await prisma.user.findUniqueOrThrow({
-        where: { email: validData.email },
-      });
+      const user = await models()
+        .User.where({ email: validData.email })
+        .firstOrThrow();
 
       expect(user.locale).toBe('fr-CH');
     });
@@ -151,7 +154,7 @@ describe('/api/v1/setup', () => {
       expect(body).toHaveProperty('tokens.access.token');
       expect(body).toHaveProperty('tokens.access.expires');
 
-      const session = await prisma.session.findFirstOrThrow();
+      const session = await models().Session.firstOrThrow();
       expect(session.tokenHash).toBe(
         hashSessionToken(body.tokens.access.token),
       );
@@ -180,9 +183,9 @@ describe('/api/v1/setup', () => {
         .send({ ...validData, role: 'USER' })
         .expect(201);
 
-      const user = await prisma.user.findUniqueOrThrow({
-        where: { email: validData.email },
-      });
+      const user = await models()
+        .User.where({ email: validData.email })
+        .firstOrThrow();
 
       expect(user.role).toBe('ADMIN');
     });
@@ -201,12 +204,14 @@ describe('/api/v1/setup', () => {
 
       await request().post('/api/v1/setup').send(validData).expect(403);
 
-      const adminCount = await prisma.user.count({ where: { role: 'ADMIN' } });
+      const adminCount = await countRows(
+        models().User.where({ role: 'ADMIN' }),
+      );
       expect(adminCount).toBe(1);
 
-      const created = await prisma.user.findUnique({
-        where: { email: validData.email },
-      });
+      const created = await models()
+        .User.where({ email: validData.email })
+        .first();
       expect(created).toBeNull();
     });
 
@@ -216,7 +221,7 @@ describe('/api/v1/setup', () => {
         .send({ ...validData, email: 'not-an-email' })
         .expect(400);
 
-      const userCount = await prisma.user.count();
+      const userCount = await countRows(models().User);
       expect(userCount).toBe(0);
     });
 
@@ -226,7 +231,7 @@ describe('/api/v1/setup', () => {
         .send({ ...validData, password: 'short' })
         .expect(400);
 
-      const userCount = await prisma.user.count();
+      const userCount = await countRows(models().User);
       expect(userCount).toBe(0);
     });
 
@@ -240,7 +245,7 @@ describe('/api/v1/setup', () => {
         })
         .expect(400);
 
-      const userCount = await prisma.user.count();
+      const userCount = await countRows(models().User);
       expect(userCount).toBe(0);
     });
 
@@ -254,7 +259,7 @@ describe('/api/v1/setup', () => {
 
       await request().post('/api/v1/setup').send(validData).expect(400);
 
-      const userCount = await prisma.user.count();
+      const userCount = await countRows(models().User);
       expect(userCount).toBe(1);
     });
   });

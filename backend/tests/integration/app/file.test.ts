@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
+import type { CreateInput } from '../../../database/factories/overrides';
 import {
   EventFactory,
   EventManagerFactory,
   FileFactory,
   RegistrationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { uploadFile, verifyFileExists, stageUpload } from './utils/file.js';
 import { generateAccessToken } from './utils/token.js';
-import { Prisma } from '#generated/prisma/client.js';
+
 import { ulid } from 'ulidx';
 import crypto from 'crypto';
 import config from '#config/index';
@@ -21,14 +23,14 @@ import path from 'path';
 import moment from 'moment';
 
 const createEventWithManagerAndToken = async (
-  eventData: Partial<Prisma.EventCreateInput> = {},
+  eventData: Partial<CreateInput<'Event'>> = {},
   role = 'DIRECTOR',
 ) => {
   const event = await EventFactory.create(eventData);
   const user = await UserFactory.create();
   const manager = await EventManagerFactory.create({
-    event: { connect: { id: event.id } },
-    user: { connect: { id: user.id } },
+    eventId: event.id,
+    userId: user.id,
     role,
   });
   const accessToken = await generateAccessToken(user);
@@ -42,7 +44,7 @@ const createEventWithFileAndToken = async (accessLevel: string = 'private') => {
   const fileName = crypto.randomUUID() + '.pdf';
 
   const file = await FileFactory.create({
-    event: { connect: { id: event.id } },
+    eventId: event.id,
     name: fileName,
     accessLevel,
   });
@@ -65,9 +67,7 @@ describe('/api/v1/files/', () => {
 
       const id = body.data.id;
 
-      const file = await prisma.file.findFirst({
-        where: { id },
-      });
+      const file = await models().File.where({ id }).first();
 
       expect(file).not.toBeNull();
       expect(file?.eventId).toBeNull();
@@ -80,9 +80,7 @@ describe('/api/v1/files/', () => {
         .attach('file', `${__dirname}/resources/blank.pdf`)
         .expect(201);
 
-      const file = await prisma.file.findFirst({
-        where: { id: body.data.id },
-      });
+      const file = await models().File.where({ id: body.data.id }).first();
 
       if (!file) {
         throw new Error('File not found');
@@ -293,9 +291,7 @@ describe('/api/v1/files/', () => {
       expect(body).toHaveProperty('data.locale', 'de');
       expect(body).toHaveProperty('data.accessLevel', 'public');
 
-      const updated = await prisma.file.findUnique({
-        where: { id: file.id },
-      });
+      const updated = await models().File.where({ id: file.id }).first();
 
       expect(updated).toMatchObject({
         originalName: 'Updated Rules.pdf',
@@ -322,8 +318,8 @@ describe('/api/v1/files/', () => {
       }
       const counselor = await UserFactory.create();
       await EventManagerFactory.create({
-        event: { connect: { id: file.eventId } },
-        user: { connect: { id: counselor.id } },
+        eventId: file.eventId,
+        userId: counselor.id,
         role: 'COUNSELOR',
       });
 
@@ -337,13 +333,13 @@ describe('/api/v1/files/', () => {
     describe('group', () => {
       const createEventFile = async (
         countries: string[],
-        data: Partial<Prisma.FileCreateInput> = {},
+        data: Partial<CreateInput<'File'>> = {},
       ) => {
         const { event, accessToken } = await createEventWithManagerAndToken({
           countries,
         });
         const file = await FileFactory.create({
-          event: { connect: { id: event.id } },
+          eventId: event.id,
           name: crypto.randomUUID() + '.pdf',
           ...data,
         });
@@ -408,7 +404,7 @@ describe('/api/v1/files/', () => {
       await uploadFile('blank.pdf', fileName);
 
       const file = await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         name: fileName,
       });
 
@@ -417,7 +413,7 @@ describe('/api/v1/files/', () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const deleted = await prisma.file.findFirst({ where: { id: file.id } });
+      const deleted = await models().File.where({ id: file.id }).first();
       expect(deleted).toBeNull();
     });
 
@@ -428,7 +424,7 @@ describe('/api/v1/files/', () => {
       await uploadFile('blank.pdf', fileName);
 
       const file = await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         name: fileName,
       });
 
@@ -449,7 +445,7 @@ describe('/api/v1/files/', () => {
       await uploadFile('blank.pdf', fileName);
 
       const file1 = await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         name: fileName,
       });
       // Second record referencing the same physical file name
@@ -467,7 +463,7 @@ describe('/api/v1/files/', () => {
     it('should respond with `401` when not authenticated', async () => {
       const event = await EventFactory.create();
       const file = await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
 
       await request().delete(`/api/v1/files/${file.id}`).expect(401);
@@ -480,7 +476,7 @@ describe('/api/v1/files/', () => {
       );
 
       const file = await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
 
       await request()
@@ -558,8 +554,8 @@ describe('/api/v1/files/', () => {
     it('should respond with `200` and return event files', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
 
-      await FileFactory.create({ event: { connect: { id: event.id } } });
-      await FileFactory.create({ event: { connect: { id: event.id } } });
+      await FileFactory.create({ eventId: event.id });
+      await FileFactory.create({ eventId: event.id });
 
       const { body } = await request()
         .get(`/api/v1/events/${event.id}/files`)
@@ -574,7 +570,7 @@ describe('/api/v1/files/', () => {
     it('should return every file when no page is requested', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       for (let i = 0; i < 25; i++) {
-        await FileFactory.create({ event: { connect: { id: event.id } } });
+        await FileFactory.create({ eventId: event.id });
       }
 
       const { body } = await request()
@@ -588,7 +584,7 @@ describe('/api/v1/files/', () => {
     it('should only return files belonging to the event', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();
       const file = await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       // Unrelated file that must not be returned
       await FileFactory.create();
@@ -625,7 +621,7 @@ describe('/api/v1/files/', () => {
     it('should redirect to the file API endpoint', async () => {
       const event = await EventFactory.create();
       const file = await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
 
       await request()
@@ -641,7 +637,7 @@ describe('/api/v1/files/', () => {
       const fileName = crypto.randomUUID() + '.pdf';
       await uploadFile('blank.pdf', fileName);
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         accessLevel: 'public',
         name: fileName,
@@ -658,7 +654,7 @@ describe('/api/v1/files/', () => {
       const defaultName = crypto.randomUUID() + '.pdf';
       await uploadFile('blank.pdf', defaultName);
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         locale: null,
         accessLevel: 'public',
@@ -669,7 +665,7 @@ describe('/api/v1/files/', () => {
       const localizedName = crypto.randomUUID() + '.pdf';
       await uploadFile('blank.pdf', localizedName);
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         locale: 'de',
         accessLevel: 'public',
@@ -692,7 +688,7 @@ describe('/api/v1/files/', () => {
       const defaultName = crypto.randomUUID() + '.pdf';
       await uploadFile('blank.pdf', defaultName);
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         locale: 'en',
         accessLevel: 'public',
@@ -703,7 +699,7 @@ describe('/api/v1/files/', () => {
       const localizedName = crypto.randomUUID() + '.pdf';
       await uploadFile('blank.pdf', localizedName);
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         locale: 'de',
         accessLevel: 'public',
@@ -732,7 +728,7 @@ describe('/api/v1/files/', () => {
         const name = crypto.randomUUID() + '.pdf';
         await uploadFile('blank.pdf', name);
         await FileFactory.create({
-          event: { connect: { id: eventId } },
+          eventId,
           field: 'terms',
           accessLevel: 'public',
           originalName,
@@ -806,7 +802,7 @@ describe('/api/v1/files/', () => {
     it('should respond with `401` when the matching file is private and the user is anonymous', async () => {
       const event = await EventFactory.create({ listed: true });
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         accessLevel: 'private',
       });
@@ -822,7 +818,7 @@ describe('/api/v1/files/', () => {
       const name = crypto.randomUUID() + '.pdf';
       await stageUpload('blank.pdf', name);
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         accessLevel: 'public',
         originalName: 'pending.pdf',
@@ -840,7 +836,7 @@ describe('/api/v1/files/', () => {
     it('should respond with `404` when a pending file is found nowhere', async () => {
       const event = await EventFactory.create({ listed: true });
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         accessLevel: 'public',
         uploadStatus: 'PENDING',
@@ -856,7 +852,7 @@ describe('/api/v1/files/', () => {
       const readyName = crypto.randomUUID() + '.pdf';
       await uploadFile('blank.pdf', readyName);
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         accessLevel: 'public',
         originalName: 'ready.pdf',
@@ -864,7 +860,7 @@ describe('/api/v1/files/', () => {
         createdAt: new Date(Date.now() - 60_000),
       });
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         accessLevel: 'public',
         uploadStatus: 'PENDING',
@@ -882,7 +878,7 @@ describe('/api/v1/files/', () => {
       const publicName = crypto.randomUUID() + '.pdf';
       await uploadFile('blank.pdf', publicName);
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         accessLevel: 'public',
         originalName: 'public.pdf',
@@ -890,7 +886,7 @@ describe('/api/v1/files/', () => {
         createdAt: new Date(Date.now() - 60_000),
       });
       await FileFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         field: 'rules',
         accessLevel: 'private',
       });
@@ -960,18 +956,18 @@ describe('file cleanup', () => {
       const event = await EventFactory.create();
       await FileFactory.create({
         name: eventFileName,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         createdAt: date,
       });
 
       const registrationFileName = ulid() + '.pdf';
       await copyResource(uploadDir, registrationFileName);
       const registration = await RegistrationFactory.create({
-        event: { connect: { id: event.id } },
+        eventId: event.id,
       });
       await FileFactory.create({
         name: registrationFileName,
-        registration: { connect: { id: registration.id } },
+        registrationId: registration.id,
         createdAt: date,
       });
 
@@ -984,7 +980,7 @@ describe('file cleanup', () => {
 
       await resolve(FileService).deleteUnassignedFiles();
 
-      const fileCount = await prisma.file.count();
+      const fileCount = await countRows(models().File);
       expect(fileCount).toBe(2);
 
       expect(
@@ -1012,7 +1008,7 @@ describe('file cleanup', () => {
 
       await resolve(FileService).deleteUnassignedFiles();
 
-      const fileCount = await prisma.file.count();
+      const fileCount = await countRows(models().File);
       expect(fileCount).toBe(1);
 
       expect(
@@ -1031,7 +1027,7 @@ describe('file cleanup', () => {
       const event = await EventFactory.create();
       await FileFactory.create({
         name: fileName,
-        event: { connect: { id: event.id } },
+        eventId: event.id,
         createdAt,
       });
 
@@ -1042,7 +1038,7 @@ describe('file cleanup', () => {
 
       await resolve(FileService).deleteUnassignedFiles();
 
-      const fileCount = await prisma.file.count();
+      const fileCount = await countRows(models().File);
       expect(fileCount).toBe(1);
 
       expect(

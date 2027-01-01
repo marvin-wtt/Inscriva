@@ -2,7 +2,7 @@ import type {
   OrganizationInvitation,
   OrganizationMember,
   User,
-} from '#generated/prisma/client.js';
+} from '#core/database/models';
 import type { OrganizationMember as OrganizationMemberData } from '@inscriva/common/entities';
 import { JsonResource } from '#core/resource/JsonResource';
 

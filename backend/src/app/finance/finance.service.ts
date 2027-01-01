@@ -2,7 +2,8 @@ import { inject, injectable } from 'inversify';
 import { AuditService } from '#app/audit/audit.service';
 import { FinancePartyService } from '#app/finance/finance-party.service';
 import httpStatus from 'http-status';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
 import {
   computeBalances,
@@ -22,14 +23,12 @@ import type {
 } from '@inscriva/common/entities';
 
 @injectable()
-export class FinanceService extends BaseService {
+export class FinanceService {
   constructor(
     @inject(AuditService) private readonly audit: AuditService,
     @inject(FinancePartyService)
     private readonly partyService: FinancePartyService,
-  ) {
-    super();
-  }
+  ) {}
 
   /** With `userId`, only that person's balance (possibly none). */
   async getBalances(
@@ -50,20 +49,20 @@ export class FinanceService extends BaseService {
       currency,
     );
     const [funds, transfers] = await Promise.all([
-      this.prisma.financeFund.findMany({
-        where: { eventId },
-        select: { id: true, openingBalance: true },
-        orderBy: [{ position: 'asc' }, { id: 'asc' }],
-      }),
-      this.prisma.fundTransfer.findMany({
-        where: { eventId },
-        select: {
-          fromFundId: true,
-          toFundId: true,
-          amount: true,
-          transferredOn: true,
-        },
-      }),
+      models()
+        .FinanceFund.select('id', 'openingBalance')
+        .where({ eventId })
+        .orderBy([(fund) => fund.position.asc(), (fund) => fund.id.asc()])
+        .all(),
+      models()
+        .FundTransfer.select(
+          'fromFundId',
+          'toFundId',
+          'amount',
+          'transferredOn',
+        )
+        .where({ eventId })
+        .all(),
     ]);
 
     const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
@@ -98,7 +97,7 @@ export class FinanceService extends BaseService {
       ),
       receiptCount: expenses.length,
       receiptsWithoutFile: expenses
-        .filter((e) => e._count.files === 0)
+        .filter((e) => e.files === 0)
         .map((e) => e.receiptNumber),
       receiptsPending: expenses
         .filter((e) => e.date === null)
@@ -112,18 +111,9 @@ export class FinanceService extends BaseService {
   }
 
   async getSettings(eventId: string): Promise<FinanceSettings> {
-    const finance = await this.prisma.eventFinance.findUniqueOrThrow({
-      where: { eventId },
-      select: {
-        payoutNumberPrefix: true,
-        lastPayoutNumber: true,
-        incomeNumberPrefix: true,
-        lastIncomeNumber: true,
-        transferNumberPrefix: true,
-        lastTransferNumber: true,
-        lockedAt: true,
-      },
-    });
+    const finance = found(
+      await models().EventFinance.where({ eventId }).first(),
+    );
 
     return {
       payoutNumberPrefix: finance.payoutNumberPrefix,
@@ -139,10 +129,9 @@ export class FinanceService extends BaseService {
   }
 
   async isLocked(eventId: string): Promise<boolean> {
-    const finance = await this.prisma.eventFinance.findUniqueOrThrow({
-      where: { eventId },
-      select: { lockedAt: true },
-    });
+    const finance = found(
+      await models().EventFinance.select('lockedAt').where({ eventId }).first(),
+    );
 
     return finance.lockedAt !== null;
   }
@@ -160,13 +149,12 @@ export class FinanceService extends BaseService {
         continue;
       }
 
-      await this.transaction(async (tx) => {
+      await ormTransaction(async () => {
         // Conditional on the counter, so a record created meanwhile can't
         // end up with the old prefix.
-        const { count } = await tx.eventFinance.updateMany({
-          where: { eventId, [counter]: 0 },
-          data: { [field]: prefix },
-        });
+        const count = await models()
+          .EventFinance.where({ eventId, [counter]: 0 })
+          .updateAndCount({ [field]: prefix });
         if (count === 0) {
           throw new ApiError(
             httpStatus.CONFLICT,
@@ -187,11 +175,12 @@ export class FinanceService extends BaseService {
 
     const { locked } = data;
     if (locked !== undefined && locked !== (settings.lockedAt !== null)) {
-      await this.transaction(async (tx) => {
-        await tx.eventFinance.update({
-          where: { eventId },
-          data: { lockedAt: locked ? new Date() : null },
-        });
+      await ormTransaction(async () => {
+        found(
+          await models()
+            .EventFinance.where({ eventId })
+            .updateFirst({ lockedAt: locked ? new Date() : null }),
+        );
         await this.audit.record({
           action: 'updated',
           entityType: 'event',
@@ -215,11 +204,11 @@ export class FinanceService extends BaseService {
   ): Promise<FinanceParties> {
     const [{ managers, names }, funds] = await Promise.all([
       this.partyService.listKnown(eventId),
-      this.prisma.financeFund.findMany({
-        where: { eventId, archivedAt: null },
-        select: { id: true, name: true },
-        orderBy: [{ position: 'asc' }, { id: 'asc' }],
-      }),
+      models()
+        .FinanceFund.select('id', 'name')
+        .where({ eventId, archivedAt: null })
+        .orderBy([(fund) => fund.position.asc(), (fund) => fund.id.asc()])
+        .all(),
     ]);
 
     return {
@@ -249,62 +238,54 @@ export class FinanceService extends BaseService {
       transfers,
       payments,
     ] = await Promise.all([
-      this.prisma.event.findUniqueOrThrow({
-        where: { id: eventId },
-        select: { currency: true },
-      }),
-      this.prisma.eventFinance.findUniqueOrThrow({
-        where: { eventId },
-        select: {
-          payoutNumberPrefix: true,
-          incomeNumberPrefix: true,
-          transferNumberPrefix: true,
-        },
-      }),
-      this.prisma.expense.findMany({
-        where: { eventId },
-        include: { files: { orderBy: { id: 'asc' } } },
-        orderBy: { receiptNumber: 'asc' },
-      }),
-      this.prisma.payout.findMany({
-        where: { eventId },
-        orderBy: { number: 'asc' },
-      }),
-      this.prisma.income.findMany({
-        where: { eventId },
-        include: { files: { orderBy: { id: 'asc' } } },
-        orderBy: { number: 'asc' },
-      }),
-      this.prisma.financeCategory.findMany({ where: { eventId } }),
-      this.prisma.financeFund.findMany({
-        where: { eventId },
-        orderBy: [{ position: 'asc' }, { id: 'asc' }],
-      }),
-      this.prisma.fundTransfer.findMany({
-        where: { eventId },
-        include: { files: { orderBy: { id: 'asc' } } },
-        orderBy: { number: 'asc' },
-      }),
+      models().Event.select('currency').where({ id: eventId }).first(),
+      models()
+        .EventFinance.select(
+          'payoutNumberPrefix',
+          'incomeNumberPrefix',
+          'transferNumberPrefix',
+        )
+        .where({ eventId })
+        .first(),
+      models()
+        .Expense.where({ eventId })
+        .include('files', (files) => files.orderBy((file) => file.id.asc()))
+        .orderBy((expense) => expense.receiptNumber.asc())
+        .all(),
+      models()
+        .Payout.where({ eventId })
+        .orderBy((payout) => payout.number.asc())
+        .all(),
+      models()
+        .Income.where({ eventId })
+        .include('files', (files) => files.orderBy((file) => file.id.asc()))
+        .orderBy((income) => income.number.asc())
+        .all(),
+      models().FinanceCategory.where({ eventId }).all(),
+      models()
+        .FinanceFund.where({ eventId })
+        .orderBy([(fund) => fund.position.asc(), (fund) => fund.id.asc()])
+        .all(),
+      models()
+        .FundTransfer.where({ eventId })
+        .include('files', (files) => files.orderBy((file) => file.id.asc()))
+        .orderBy((transfer) => transfer.number.asc())
+        .all(),
       // Totals per fund only: no payer data, unlike the fee sheet.
-      this.prisma.payment.findMany({
-        where: { eventId, status: 'PAID' },
-        select: {
-          fundId: true,
-          amount: true,
-          currency: true,
-          refunds: {
-            where: { status: 'REFUNDED' },
-            select: { amount: true },
-          },
-        },
-      }),
+      models()
+        .Payment.select('fundId', 'amount', 'currency')
+        .where({ eventId, status: 'PAID' })
+        .include('refunds', (refunds) =>
+          refunds.select('amount').where({ status: 'REFUNDED' }),
+        )
+        .all(),
     ]);
 
+    const { currency } = found(event);
+
     return {
-      currency: event.currency,
-      payoutNumberPrefix: finance.payoutNumberPrefix,
-      incomeNumberPrefix: finance.incomeNumberPrefix,
-      transferNumberPrefix: finance.transferNumberPrefix,
+      currency,
+      ...found(finance),
       expenses,
       payouts,
       incomes,
@@ -314,41 +295,41 @@ export class FinanceService extends BaseService {
       fundBalances: computeFundBalances(
         funds,
         { expenses, incomes, payments, payouts, transfers },
-        event.currency,
+        currency,
       ),
     };
   }
 
   private async loadLedger(eventId: string) {
     const [expenses, payouts] = await Promise.all([
-      this.prisma.expense.findMany({
-        where: { eventId },
-        select: {
-          receiptNumber: true,
-          date: true,
-          paidOn: true,
-          type: true,
-          amount: true,
-          categoryId: true,
-          paidByUserId: true,
-          paidByName: true,
-          fundId: true,
-          _count: { select: { files: true } },
-        },
-        orderBy: { receiptNumber: 'asc' },
-      }),
-      this.prisma.payout.findMany({
-        where: { eventId },
-        select: {
-          direction: true,
-          amount: true,
-          paidOn: true,
-          recipientUserId: true,
-          recipientName: true,
-          fundId: true,
-        },
-        orderBy: { number: 'asc' },
-      }),
+      models()
+        .Expense.select(
+          'receiptNumber',
+          'date',
+          'paidOn',
+          'type',
+          'amount',
+          'categoryId',
+          'paidByUserId',
+          'paidByName',
+          'fundId',
+        )
+        .where({ eventId })
+        .include('files', (files) => files.count())
+        .orderBy((expense) => expense.receiptNumber.asc())
+        .all(),
+      models()
+        .Payout.select(
+          'direction',
+          'amount',
+          'paidOn',
+          'recipientUserId',
+          'recipientName',
+          'fundId',
+        )
+        .where({ eventId })
+        .orderBy((payout) => payout.number.asc())
+        .all(),
     ]);
 
     return { expenses, payouts };
@@ -356,50 +337,39 @@ export class FinanceService extends BaseService {
 
   /** Manual income, and the registration fees received and still owed. */
   private async loadIncome(eventId: string, currency: string) {
-    const paid = {
-      where: { status: 'PAID' },
-      select: {
-        amount: true,
-        refunds: {
-          where: { status: 'REFUNDED' },
-          select: { amount: true, amountDueReduction: true },
-        },
-      },
-    } as const;
     const [incomes, payments, registrations] = await Promise.all([
-      this.prisma.income.findMany({
-        where: { eventId },
-        select: {
-          amount: true,
-          receivedOn: true,
-          categoryId: true,
-          fundId: true,
-        },
-      }),
-      this.prisma.payment.findMany({
-        where: { eventId, status: 'PAID' },
-        select: {
-          amount: true,
-          currency: true,
-          fundId: true,
-          registration: { select: { group: true } },
-          refunds: {
-            where: { status: 'REFUNDED' },
-            select: { amount: true },
-          },
-        },
-      }),
-      this.prisma.registration.findMany({
-        where: { eventId },
-        select: {
-          group: true,
-          status: true,
-          currency: true,
-          quotedAmount: true,
-          amountDueOverride: true,
-          payments: paid,
-        },
-      }),
+      models()
+        .Income.select('amount', 'receivedOn', 'categoryId', 'fundId')
+        .where({ eventId })
+        .all(),
+      models()
+        .Payment.select('amount', 'currency', 'fundId')
+        .where({ eventId, status: 'PAID' })
+        .include('registration', (rows) => rows.select('group'))
+        .include('refunds', (refunds) =>
+          refunds.select('amount').where({ status: 'REFUNDED' }),
+        )
+        .all(),
+      models()
+        .Registration.select(
+          'group',
+          'status',
+          'currency',
+          'quotedAmount',
+          'amountDueOverride',
+        )
+        .where({ eventId })
+        .include('payments', (rows) =>
+          rows
+            .select('amount')
+            .where({ status: 'PAID' })
+            .include('refunds', (refunds) =>
+              refunds
+                .select('amount', 'amountDueReduction')
+                .where({ status: 'REFUNDED' }),
+            ),
+        )
+        .all(),
     ]);
 
     const feeRegistrations = registrations.map((registration) => ({

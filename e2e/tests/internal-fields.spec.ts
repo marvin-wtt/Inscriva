@@ -1,7 +1,7 @@
 import { test, expect } from '../support/fixtures';
 import { signIn } from '../support/auth';
 
-// Seeded in backend/prisma/seeders/e2e, with one table and Mia registered.
+// Seeded in backend/database/seeders/e2e, with one table and Mia registered.
 const EVENT_ID = '01JHP0CXJFR4MQS8SF1HQJCC01';
 
 test.describe('internal fields', () => {

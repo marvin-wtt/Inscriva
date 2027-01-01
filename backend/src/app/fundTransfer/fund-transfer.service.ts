@@ -1,5 +1,6 @@
-import type { File, FundTransfer, Prisma } from '#generated/prisma/client';
-import { BaseService } from '#core/base/BaseService';
+import type { File, FundTransfer } from '#core/database/models';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
 import ApiError from '#core/router/ApiError';
@@ -25,41 +26,35 @@ export interface FundTransferWriteData {
   fileIds?: string[] | undefined;
 }
 
-const include = {
-  finance: { select: { transferNumberPrefix: true } },
-  createdBy: { select: { name: true } },
-  files: { orderBy: { id: 'asc' } },
-} as const satisfies Prisma.FundTransferInclude;
+const transfers = () =>
+  models()
+    .FundTransfer.include('finance')
+    .include('createdBy', (user) => user.select('name'))
+    .include('files', (files) => files.orderBy((file) => file.id.asc()));
 
 @injectable()
-export class FundTransferService extends BaseService {
+export class FundTransferService {
   constructor(
     @inject(AuditService) private readonly audit: AuditService,
     @inject(FileService) private readonly fileService: FileService,
     @inject(FinanceFundService)
     private readonly fundService: FinanceFundService,
-  ) {
-    super();
-  }
+  ) {}
 
   async getTransferById(eventId: string, id: string) {
-    return this.prisma.fundTransfer.findFirst({
-      where: { id, eventId },
-      include,
-    });
+    return transfers().where({ id, eventId }).first();
   }
 
   /** Not scoped to an event: for the file guard, which starts from a file. */
   async findTransfer(id: string) {
-    return this.prisma.fundTransfer.findUnique({ where: { id }, include });
+    return transfers().where({ id }).first();
   }
 
   async queryTransfers(eventId: string) {
-    return this.prisma.fundTransfer.findMany({
-      where: { eventId },
-      include,
-      orderBy: { number: 'asc' },
-    });
+    return transfers()
+      .where({ eventId })
+      .orderBy((transfer) => transfer.number.asc())
+      .all();
   }
 
   async createTransfer(
@@ -74,7 +69,7 @@ export class FundTransferService extends BaseService {
     createdByUserId: string,
     sessionId: string,
   ) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       await this.assertFunds(
         eventId,
         data.fromFundId,
@@ -82,25 +77,26 @@ export class FundTransferService extends BaseService {
         data.transferredOn,
       );
 
-      const number = await nextFinanceNumber(tx, eventId, 'transfer');
+      const number = await nextFinanceNumber(eventId, 'transfer');
 
-      const transfer = await tx.fundTransfer.create({
-        data: {
-          eventId,
-          number,
-          fromFundId: data.fromFundId,
-          toFundId: data.toFundId,
-          amount: data.amount,
-          transferredOn: data.transferredOn,
-          note: data.note ?? null,
-          locale: data.locale,
-          createdByUserId,
-          files: data.fileIds?.length
-            ? this.fileService.getFileConnectInput(data.fileIds, sessionId)
-            : undefined,
-        },
-        include,
+      const { id } = await models().FundTransfer.create({
+        eventId,
+        number,
+        fromFundId: data.fromFundId,
+        toFundId: data.toFundId,
+        amount: data.amount,
+        transferredOn: data.transferredOn,
+        note: data.note ?? null,
+        locale: data.locale,
+        createdByUserId,
       });
+      await this.fileService.assignUploads(
+        'fundTransferId',
+        id,
+        data.fileIds ?? [],
+        sessionId,
+      );
+      const transfer = found(await transfers().where({ id }).first());
 
       await this.audit.created(fundTransferAuditPolicy, transfer);
 
@@ -113,7 +109,7 @@ export class FundTransferService extends BaseService {
     data: FundTransferWriteData,
     sessionId: string,
   ) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       const fromFundId = data.fromFundId ?? transfer.fromFundId;
       const toFundId = data.toFundId ?? transfer.toFundId;
       const transferredOn =
@@ -129,29 +125,25 @@ export class FundTransferService extends BaseService {
         { keep: [transfer.fromFundId, transfer.toFundId] },
       );
 
-      const files = data.fileIds
-        ? await this.fileService.syncFilesForOwner(
-            tx,
-            'fundTransferId',
-            transfer.id,
-            data.fileIds,
-            sessionId,
-          )
-        : undefined;
+      if (data.fileIds) {
+        await this.fileService.syncUploads(
+          'fundTransferId',
+          transfer.id,
+          data.fileIds,
+          sessionId,
+        );
+      }
 
-      const after = await tx.fundTransfer.update({
-        where: { id: transfer.id },
-        data: {
+      const after = found(
+        await transfers().where({ id: transfer.id }).updateFirst({
           fromFundId: data.fromFundId,
           toFundId: data.toFundId,
           amount: data.amount,
           transferredOn: data.transferredOn,
           note: data.note,
           locale: data.locale,
-          files,
-        },
-        include,
-      });
+        }),
+      );
 
       await this.audit.updated(fundTransferAuditPolicy, transfer, after);
 
@@ -160,8 +152,10 @@ export class FundTransferService extends BaseService {
   }
 
   async deleteTransfer(transfer: FundTransferView) {
-    await this.transaction(async (tx) => {
-      await tx.fundTransfer.delete({ where: { id: transfer.id } });
+    await ormTransaction(async () => {
+      found(
+        await models().FundTransfer.where({ id: transfer.id }).deleteFirst(),
+      );
       await this.audit.deleted(fundTransferAuditPolicy, transfer);
     });
   }

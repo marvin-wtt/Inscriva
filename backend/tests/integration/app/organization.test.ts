@@ -5,10 +5,11 @@ import {
   LegalAgreementFactory,
   OrganizationFactory,
   UserFactory,
-} from '../../../prisma/factories/index.js';
+} from '../../../database/factories/index.js';
 import { generateAccessToken } from './utils/token.js';
 import { request } from '../utils/request.js';
-import prisma from '../utils/prisma.js';
+import { models } from '#core/database/orm.client';
+import { countRows } from '../../../database/count-rows';
 import { ulid } from 'ulidx';
 import type { OrganizationRole } from '@inscriva/common/permissions';
 import type { OrganizationVerificationStatus } from '@inscriva/common/entities';
@@ -42,7 +43,7 @@ const createOrganizationWithRole = async (
   const accessToken = await generateAccessToken(user);
   const organization = await OrganizationFactory.create({
     verificationStatus,
-    members: { create: { userId: user.id, role } },
+    members: (members) => members.create({ userId: user.id, role }),
   });
 
   return { user, accessToken, organization };
@@ -123,9 +124,12 @@ describe(BASE, () => {
       expect(body.data.ownedEvents).toBe(0);
       expect(body.data.ownedNewsletters).toBe(0);
 
-      const member = await prisma.organizationMember.findFirst({
-        where: { organizationId: body.data.id, userId: user.id },
-      });
+      const member = await models()
+        .OrganizationMember.where({
+          organizationId: body.data.id,
+          userId: user.id,
+        })
+        .first();
       expect(member?.role).toBe('ADMIN');
     });
 
@@ -194,9 +198,9 @@ describe(BASE, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(201);
 
-      const acceptances = await prisma.legalAgreementAcceptance.findMany({
-        where: { organizationId: body.data.id },
-      });
+      const acceptances = await models()
+        .LegalAgreementAcceptance.where({ organizationId: body.data.id })
+        .all();
       expect(acceptances.map(({ versionId }) => versionId).sort()).toEqual(
         [terms.id, dpa.id].sort(),
       );
@@ -243,7 +247,7 @@ describe(BASE, () => {
           .auth(accessToken, { type: 'bearer' })
           .expect(409);
 
-        await expect(prisma.organization.count()).resolves.toBe(0);
+        await expect(countRows(models().Organization)).resolves.toBe(0);
       },
     );
 
@@ -327,10 +331,10 @@ describe(BASE, () => {
       const { accessToken, organization } =
         await createOrganizationWithRole('ADMIN');
       await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
       await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       const { body } = await request()
@@ -428,7 +432,8 @@ describe(BASE, () => {
       const organization = await OrganizationFactory.create(
         {
           verificationStatus: 'REJECTED',
-          members: { create: { userId: user.id, role: 'ADMIN' } },
+          members: (members) =>
+            members.create({ userId: user.id, role: 'ADMIN' }),
         },
         { privacyNotice: null },
       );
@@ -508,7 +513,7 @@ describe(BASE, () => {
       );
       const event = await EventFactory.create({
         listed: true,
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       await request()
@@ -517,9 +522,7 @@ describe(BASE, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const updated = await prisma.event.findUnique({
-        where: { id: event.id },
-      });
+      const updated = await models().Event.where({ id: event.id }).first();
       expect(updated?.listed).toBe(true);
     });
   });
@@ -535,7 +538,7 @@ describe(BASE, () => {
         .expect(204);
 
       await expect(
-        prisma.organization.findUnique({ where: { id: organization.id } }),
+        models().Organization.where({ id: organization.id }).first(),
       ).resolves.toBeNull();
     });
 
@@ -544,14 +547,12 @@ describe(BASE, () => {
         await createOrganizationWithRole('ADMIN');
       const terms =
         await LegalAgreementFactory.createVersion('TERMS_OF_SERVICE');
-      const acceptance = await prisma.legalAgreementAcceptance.create({
-        data: {
-          versionId: terms.id,
-          organizationId: organization.id,
-          organizationName: organization.name,
-          userId: user.id,
-          userName: user.name,
-        },
+      const acceptance = await models().LegalAgreementAcceptance.create({
+        versionId: terms.id,
+        organizationId: organization.id,
+        organizationName: organization.name,
+        userId: user.id,
+        userName: user.name,
       });
 
       await request()
@@ -559,9 +560,9 @@ describe(BASE, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(204);
 
-      const kept = await prisma.legalAgreementAcceptance.findUniqueOrThrow({
-        where: { id: acceptance.id },
-      });
+      const kept = await models()
+        .LegalAgreementAcceptance.where({ id: acceptance.id })
+        .firstOrThrow();
       expect(kept.organizationId).toBeNull();
       expect(kept.organizationDeletedAt).not.toBeNull();
     });
@@ -570,7 +571,7 @@ describe(BASE, () => {
       const { accessToken, organization } =
         await createOrganizationWithRole('ADMIN');
       await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       await request()
@@ -579,7 +580,7 @@ describe(BASE, () => {
         .expect(409);
 
       await expect(
-        prisma.organization.findUnique({ where: { id: organization.id } }),
+        models().Organization.where({ id: organization.id }).first(),
       ).resolves.not.toBeNull();
     });
   });
@@ -644,7 +645,8 @@ describe(BASE, () => {
       const owner = await UserFactory.create({ email: 'owner@example.com' });
       const organization = await OrganizationFactory.create({
         verificationStatus: 'PENDING',
-        members: { create: { userId: owner.id, role: 'ADMIN' } },
+        members: (members) =>
+          members.create({ userId: owner.id, role: 'ADMIN' }),
       });
 
       await request()
@@ -666,7 +668,8 @@ describe(BASE, () => {
       const owner = await UserFactory.create({ email: 'owner@example.com' });
       const organization = await OrganizationFactory.create({
         verificationStatus: 'PENDING',
-        members: { create: { userId: owner.id, role: 'ADMIN' } },
+        members: (members) =>
+          members.create({ userId: owner.id, role: 'ADMIN' }),
       });
 
       await request()
@@ -690,7 +693,8 @@ describe(BASE, () => {
       const accessToken = await generateAccessToken(admin);
       const organization = await OrganizationFactory.create({
         verificationStatus: 'PENDING',
-        invitations: { create: { email: 'invited@example.com' } },
+        invitations: (invitations) =>
+          invitations.create({ email: 'invited@example.com' }),
       });
 
       await request()
@@ -708,7 +712,7 @@ describe(BASE, () => {
       const { accessToken, organization } =
         await createOrganizationWithRole('ADMIN');
       const event = await EventFactory.create({
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
       // Belongs to a different organization created by the factory.
       await EventFactory.create();
@@ -727,7 +731,7 @@ describe(BASE, () => {
         await createOrganizationWithRole('ADMIN');
       await EventFactory.create({
         listed: false,
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       const { body } = await request()
@@ -793,7 +797,7 @@ describe(BASE, () => {
       });
       const event = await EventFactory.create({
         listed: true,
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       await request()
@@ -832,7 +836,7 @@ describe(BASE, () => {
       });
       const event = await EventFactory.create({
         listed: true,
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       const { body } = await request()
@@ -845,9 +849,7 @@ describe(BASE, () => {
 
       // Revoking leaves `listed` alone just as a first-time rejection does; the
       // event stops reaching the public through the read-time gates instead.
-      const updated = await prisma.event.findUnique({
-        where: { id: event.id },
-      });
+      const updated = await models().Event.where({ id: event.id }).first();
       expect(updated?.listed).toBe(true);
     });
 
@@ -879,7 +881,7 @@ describe(BASE, () => {
       });
       const event = await EventFactory.create({
         listed: false,
-        organization: { connect: { id: organization.id } },
+        organizationId: organization.id,
       });
 
       await request()
@@ -888,9 +890,7 @@ describe(BASE, () => {
         .auth(accessToken, { type: 'bearer' })
         .expect(200);
 
-      const updated = await prisma.event.findUnique({
-        where: { id: event.id },
-      });
+      const updated = await models().Event.where({ id: event.id }).first();
       expect(updated?.listed).toBe(false);
     });
   });
@@ -917,7 +917,8 @@ describe(BASE, () => {
       const organization = await OrganizationFactory.create(
         {
           verificationStatus: 'REJECTED',
-          members: { create: { userId: user.id, role: 'ADMIN' } },
+          members: (members) =>
+            members.create({ userId: user.id, role: 'ADMIN' }),
         },
         { privacyNotice: null },
       );

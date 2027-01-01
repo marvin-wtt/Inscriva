@@ -1,5 +1,6 @@
 import { isParticipant } from '@inscriva/common/domain/registration';
-import { BaseService } from '#core/base/BaseService';
+import { found } from '#core/database/found';
+import { models, ormTransaction } from '#core/database/orm.client';
 import ApiError from '#core/router/ApiError';
 import httpStatus from 'http-status';
 import { injectable } from 'inversify';
@@ -19,7 +20,8 @@ import type {
   ChoreSeriesPlanData,
   ChoreSeriesPlanResult,
 } from '@inscriva/common/entities';
-import type { ChoreSlot, Prisma } from '#generated/prisma/client.js';
+import { and, optionalFilters } from '@prisma/orm-postgres/orm-client';
+import type { ChoreSlot } from '#core/database/models';
 import {
   buildLedger,
   eligibleFor,
@@ -43,40 +45,32 @@ import {
 import type { ChoreAssignmentWithRelations } from '#app/choreAssignment/chore-assignment.types';
 import type { ChoreWithSlots } from '#app/chore/chore.types';
 import { ulid } from '#utils/ulid';
-import { eachDate, toDateString, toDbDate } from '#utils/date';
+import { eachDate, toDateString } from '#utils/date';
 
-const CHORE_ASSIGNMENT_INCLUDE = {
-  chore: true,
-  members: { orderBy: { id: 'asc' } },
-} as const satisfies Prisma.ChoreAssignmentInclude;
+const assignmentsWithChore = () =>
+  models()
+    .ChoreAssignment.include('chore')
+    .include('members', (members) => members.orderBy((row) => row.id.asc()));
 
-const REBALANCE_INCLUDE = {
-  chore: { select: { effort: true, eligibility: true, defaultCount: true } },
-  choreSlot: { select: { effort: true, headcount: true } },
-  members: true,
-} as const satisfies Prisma.ChoreAssignmentInclude;
-
-const LEDGER_INCLUDE = {
-  chore: { select: { effort: true } },
-  choreSlot: { select: { effort: true } },
-  members: true,
-} as const satisfies Prisma.ChoreAssignmentInclude;
+const assignmentsWithSlots = () =>
+  models()
+    .ChoreAssignment.include('chore', (chore) => chore.include('slots'))
+    .include('members', (members) => members.orderBy((row) => row.id.asc()));
 
 @injectable()
-export class ChoreAssignmentService extends BaseService {
+export class ChoreAssignmentService {
   async getChoreAssignmentById(eventId: string, id: string) {
-    return this.prisma.choreAssignment.findFirst({
-      where: { id, eventId },
-      include: CHORE_ASSIGNMENT_INCLUDE,
-    });
+    return assignmentsWithChore().where({ id, eventId }).first();
   }
 
   async queryChoreAssignments(eventId: string) {
-    return this.prisma.choreAssignment.findMany({
-      where: { eventId },
-      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
-      include: CHORE_ASSIGNMENT_INCLUDE,
-    });
+    return assignmentsWithChore()
+      .where({ eventId })
+      .orderBy([
+        (assignment) => assignment.date.asc(),
+        (assignment) => assignment.createdAt.asc(),
+      ])
+      .all();
   }
 
   async createChoreAssignment(
@@ -84,13 +78,11 @@ export class ChoreAssignmentService extends BaseService {
     chore: ChoreWithSlots,
     data: ChoreAssignmentCreateData,
   ) {
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
       let members: MemberPick[] = normalizeMembers(data.members ?? []);
       if (data.autoFill) {
-        const [ledger, pool] = await Promise.all([
-          this.loadLedger(eventId),
-          this.loadPool(eventId),
-        ]);
+        const ledger = await this.loadLedger(eventId);
+        const pool = await this.loadPool(eventId);
         const spec = occurrenceSpec(
           chore,
           findSlot(chore, data.slotId),
@@ -104,81 +96,61 @@ export class ChoreAssignmentService extends BaseService {
         ];
       }
 
-      return tx.choreAssignment.create({
-        data: {
-          eventId,
-          choreId: chore.id,
-          slotId: data.slotId ?? null,
-          rotationUnit: data.rotationUnit,
-          date: toDbDate(data.date),
-          note: data.note ?? null,
-          headcount: data.headcount ?? null,
-          supervisorCount: data.supervisorCount ?? null,
-          members: { createMany: { data: members } },
-        },
-        include: CHORE_ASSIGNMENT_INCLUDE,
+      const { id } = await models().ChoreAssignment.create({
+        eventId,
+        choreId: chore.id,
+        slotId: data.slotId ?? null,
+        rotationUnit: data.rotationUnit,
+        date: data.date,
+        note: data.note ?? null,
+        headcount: data.headcount ?? null,
+        supervisorCount: data.supervisorCount ?? null,
       });
+      await this.addMembers(id, members);
+
+      return found(await assignmentsWithChore().where({ id }).first());
     });
   }
 
   async updateChoreAssignmentById(id: string, data: ChoreAssignmentUpdateData) {
-    const { members, date, ...rest } = data;
+    const { members, ...fields } = data;
 
-    return this.transaction(async (tx) => {
+    return ormTransaction(async () => {
+      found(await models().ChoreAssignment.where({ id }).updateFirst(fields));
       if (members !== undefined) {
-        await tx.choreAssignmentMember.deleteMany({
-          where: { choreAssignmentId: id },
-        });
+        await this.removeMembers(id);
+        await this.addMembers(id, normalizeMembers(members));
       }
 
-      return tx.choreAssignment.update({
-        where: { id },
-        data: {
-          ...rest,
-          ...(date !== undefined ? { date: toDbDate(date) } : {}),
-          ...(members !== undefined
-            ? { members: { createMany: { data: normalizeMembers(members) } } }
-            : {}),
-        },
-        include: CHORE_ASSIGNMENT_INCLUDE,
-      });
+      return found(await assignmentsWithChore().where({ id }).first());
     });
   }
 
   async deleteChoreAssignmentById(id: string) {
-    await this.prisma.choreAssignment.delete({ where: { id } });
+    found(await models().ChoreAssignment.where({ id }).deleteFirst());
   }
 
   /** Tops the assignment up to its headcount and supervisor count. */
   async fillChoreAssignment(eventId: string, id: string) {
-    return this.transaction(async (tx) => {
-      const before = await tx.choreAssignment.findUniqueOrThrow({
-        where: { id },
-        include: {
-          ...CHORE_ASSIGNMENT_INCLUDE,
-          chore: { include: { slots: true } },
-        },
-      });
-      const [ledger, pool] = await Promise.all([
-        this.loadLedger(eventId),
-        this.loadPool(eventId),
-      ]);
+    return ormTransaction(async () => {
+      const before = found(await assignmentsWithSlots().where({ id }).first());
+      if (!before.chore) {
+        throw new ApiError(httpStatus.NOT_FOUND, 'Not found');
+      }
+      const ledger = await this.loadLedger(eventId);
+      const pool = await this.loadPool(eventId);
       const spec = occurrenceSpec(
         before.chore,
         findSlot(before.chore, before.slotId),
-        toDateString(before.date),
+        before.date,
         before.rotationUnit,
         before,
       );
       const picks = pickForOccurrence(ledger, pool, spec, before.members);
 
-      await tx.choreAssignmentMember.createMany({
-        data: picks.map((pick) => ({ ...pick, choreAssignmentId: id })),
-      });
-      return tx.choreAssignment.findUniqueOrThrow({
-        where: { id },
-        include: CHORE_ASSIGNMENT_INCLUDE,
-      });
+      await this.addMembers(id, picks);
+
+      return found(await assignmentsWithChore().where({ id }).first());
     });
   }
 
@@ -231,22 +203,15 @@ export class ChoreAssignmentService extends BaseService {
         ? chore.slots.filter((slot) => data.slotIds.includes(slot.id))
         : [null];
 
-    return this.transaction(async (tx) => {
-      const existing = await tx.choreAssignment.findMany({
-        where: {
-          eventId,
-          choreId: chore.id,
-          date: { gte: toDbDate(data.from), lte: toDbDate(data.to) },
-        },
-        include: CHORE_ASSIGNMENT_INCLUDE,
-        orderBy: { createdAt: 'asc' },
-      });
+    return ormTransaction(async () => {
+      const existing = await assignmentsWithChore()
+        .where({ eventId, choreId: chore.id })
+        .where((row) => and(row.date.gte(data.from), row.date.lte(data.to)))
+        .orderBy((row) => row.createdAt.asc())
+        .all();
       const existingByKey = new Map<string, ChoreAssignmentWithRelations>();
       for (const assignment of existing) {
-        const key = occurrenceKey(
-          toDateString(assignment.date),
-          assignment.slotId,
-        );
+        const key = occurrenceKey(assignment.date, assignment.slotId);
         if (!existingByKey.has(key)) {
           existingByKey.set(key, assignment);
         }
@@ -302,15 +267,13 @@ export class ChoreAssignmentService extends BaseService {
 
       let picks: MemberPick[][] = [];
       if (data.assign ?? true) {
-        const [ledger, pool] = await Promise.all([
-          this.loadLedger(
-            eventId,
-            occurrences.flatMap((o) =>
-              o.replace && o.target ? [o.target.id] : [],
-            ),
+        const ledger = await this.loadLedger(
+          eventId,
+          occurrences.flatMap((o) =>
+            o.replace && o.target ? [o.target.id] : [],
           ),
-          this.loadPool(eventId),
-        ]);
+        );
+        const pool = await this.loadPool(eventId);
         picks = planOccurrences(ledger, pool, occurrences);
       }
 
@@ -324,33 +287,28 @@ export class ChoreAssignmentService extends BaseService {
         const target = occurrence.target;
 
         if (!target) {
-          await tx.choreAssignment.create({
-            data: {
-              eventId,
-              choreId: chore.id,
-              slotId: occurrence.slotId,
-              batchId,
-              rotationUnit: data.rotationUnit,
-              date: toDbDate(occurrence.spec.date),
-              members: { createMany: { data: members } },
-            },
+          const { id } = await models().ChoreAssignment.create({
+            eventId,
+            choreId: chore.id,
+            slotId: occurrence.slotId,
+            batchId,
+            rotationUnit: data.rotationUnit,
+            date: occurrence.spec.date,
           });
+          await this.addMembers(id, members);
           created++;
           continue;
         }
 
         // In place, so the duty keeps its id, note, counts and series.
         if (occurrence.replace) {
-          await tx.choreAssignmentMember.deleteMany({
-            where: { choreAssignmentId: target.id },
-          });
-          await tx.choreAssignment.update({
-            where: { id: target.id },
-            data: {
-              rotationUnit: data.rotationUnit,
-              members: { createMany: { data: members } },
-            },
-          });
+          await this.removeMembers(target.id);
+          found(
+            await models()
+              .ChoreAssignment.where({ id: target.id })
+              .updateFirst({ rotationUnit: data.rotationUnit }),
+          );
+          await this.addMembers(target.id, members);
           replaced++;
           continue;
         }
@@ -358,9 +316,7 @@ export class ChoreAssignmentService extends BaseService {
         if (members.length === 0) {
           continue;
         }
-        await tx.choreAssignmentMember.createMany({
-          data: members.map((m) => ({ ...m, choreAssignmentId: target.id })),
-        });
+        await this.addMembers(target.id, members);
         filled++;
       }
 
@@ -378,23 +334,19 @@ export class ChoreAssignmentService extends BaseService {
     eventId: string,
     query: ChoreAssignmentBulkDeleteQuery,
   ): Promise<number> {
-    const { count } = await this.prisma.choreAssignment.deleteMany({
-      where: {
-        eventId,
-        batchId: query.batchId,
-        choreId: query.choreId ? { in: [query.choreId].flat() } : undefined,
-        slotId: query.slotId,
-        date:
-          query.from || query.to
-            ? {
-                gte: query.from ? toDbDate(query.from) : undefined,
-                lte: query.to ? toDbDate(query.to) : undefined,
-              }
-            : undefined,
-      },
-    });
+    const { batchId, choreId, slotId, from, to } = query;
 
-    return count;
+    return models()
+      .ChoreAssignment.where({ eventId })
+      .with(optionalFilters({ batchId, slotId }))
+      .with(
+        (rows) =>
+          choreId !== undefined &&
+          rows.where((row) => row.choreId.in([choreId].flat())),
+      )
+      .with((rows) => from && rows.where((row) => row.date.gte(from)))
+      .with((rows) => to && rows.where((row) => row.date.lte(to)))
+      .deleteAndCount();
   }
 
   /**
@@ -407,35 +359,30 @@ export class ChoreAssignmentService extends BaseService {
     registrationId: string,
     query: ChoreMemberRemovalQuery,
   ): Promise<ChoreMemberRemovalResult> {
-    return this.transaction(async (tx) => {
-      const assignments = await tx.choreAssignment.findMany({
-        where: {
-          eventId,
-          status: 'PLANNED',
-          date: {
-            gte: toDbDate(query.from),
-            lte: query.to ? toDbDate(query.to) : undefined,
-          },
-          members: { some: { registrationId } },
-        },
-        include: {
-          ...CHORE_ASSIGNMENT_INCLUDE,
-          chore: { include: { slots: true } },
-        },
-        orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
-      });
+    return ormTransaction(async () => {
+      const { from, to } = query;
+      const assignments = await assignmentsWithSlots()
+        .where({ eventId, status: 'PLANNED' })
+        .where((row) =>
+          and(row.date.gte(from), row.members.some({ registrationId })),
+        )
+        .with((rows) => to && rows.where((row) => row.date.lte(to)))
+        .orderBy([(row) => row.date.asc(), (row) => row.createdAt.asc()])
+        .all();
 
-      const [ledger, fullPool] = await Promise.all([
-        this.loadLedger(
-          eventId,
-          assignments.map((assignment) => assignment.id),
-        ),
-        this.loadPool(eventId),
-      ]);
+      const ledger = await this.loadLedger(
+        eventId,
+        assignments.map((assignment) => assignment.id),
+      );
+      const fullPool = await this.loadPool(eventId);
       const pool = fullPool.filter((person) => person.id !== registrationId);
 
       let replaced = 0;
       for (const before of assignments) {
+        const { chore } = before;
+        if (!chore) {
+          continue;
+        }
         const remaining = before.members.filter(
           (member) => member.registrationId !== registrationId,
         );
@@ -446,9 +393,9 @@ export class ChoreAssignmentService extends BaseService {
         let picks: MemberPick[] = [];
         if (query.replace && removed && !removed.missed) {
           const spec = occurrenceSpec(
-            before.chore,
-            findSlot(before.chore, before.slotId),
-            toDateString(before.date),
+            chore,
+            findSlot(chore, before.slotId),
+            before.date,
             'PERSON',
           );
           // Exactly one spot, in the removed person's role.
@@ -473,29 +420,16 @@ export class ChoreAssignmentService extends BaseService {
               member.registrationId,
               {
                 choreId: before.choreId,
-                date: toDateString(before.date),
-                effort: effortOf(
-                  before.chore,
-                  findSlot(before.chore, before.slotId),
-                ),
+                date: before.date,
+                effort: effortOf(chore, findSlot(chore, before.slotId)),
               },
               member.role,
             );
           }
         }
 
-        await tx.choreAssignmentMember.deleteMany({
-          where: {
-            choreAssignmentId: before.id,
-            registrationId,
-          },
-        });
-        await tx.choreAssignmentMember.createMany({
-          data: picks.map((pick) => ({
-            ...pick,
-            choreAssignmentId: before.id,
-          })),
-        });
+        await this.removeMembers(before.id, [registrationId]);
+        await this.addMembers(before.id, picks);
         replaced += picks.length;
       }
 
@@ -551,10 +485,7 @@ export class ChoreAssignmentService extends BaseService {
   async previewRebalance(eventId: string): Promise<ChoreRebalanceChange[]> {
     const today = toDateString(new Date());
     const [assignments, pool] = await Promise.all([
-      this.db.choreAssignment.findMany({
-        where: { eventId },
-        include: REBALANCE_INCLUDE,
-      }),
+      this.loadDuties(eventId),
       this.loadPool(eventId),
     ]);
 
@@ -563,7 +494,7 @@ export class ChoreAssignmentService extends BaseService {
     for (const assignment of assignments) {
       const duty: LedgerDuty = {
         choreId: assignment.choreId,
-        date: toDateString(assignment.date),
+        date: assignment.date,
         effort: assignment.choreSlot?.effort ?? assignment.chore.effort,
         status: assignment.status,
         members: assignment.members,
@@ -595,13 +526,17 @@ export class ChoreAssignmentService extends BaseService {
   ): Promise<number> {
     const byAssignment = Map.groupBy(changes, (change) => change.assignmentId);
 
-    await this.transaction(async (tx) => {
+    await ormTransaction(async () => {
       for (const [assignmentId, group] of byAssignment) {
-        const assignment = await tx.choreAssignment.findFirst({
-          where: { id: assignmentId, eventId, status: 'PLANNED' },
-          include: { members: true },
-        });
-        const current = new Set(
+        const assignment = await models()
+          .ChoreAssignment.where({
+            id: assignmentId,
+            eventId,
+            status: 'PLANNED',
+          })
+          .include('members')
+          .first();
+        const current = new Set<string>(
           assignment?.members.map((m) => m.registrationId) ?? [],
         );
         const leaving = new Set(group.flatMap((c) => c.fromRegistrationIds));
@@ -628,25 +563,56 @@ export class ChoreAssignmentService extends BaseService {
 
         // Out first, then in, so people trading places within a duty don't
         // collide on the unique member key.
-        await tx.choreAssignmentMember.deleteMany({
-          where: {
-            choreAssignmentId: assignmentId,
-            registrationId: { in: [...leaving] },
-          },
-        });
-        await tx.choreAssignmentMember.createMany({
-          data: group.flatMap((change) =>
+        await this.removeMembers(assignmentId, [...leaving]);
+        await this.addMembers(
+          assignmentId,
+          group.flatMap((change) =>
             change.toRegistrationIds.map((registrationId) => ({
-              choreAssignmentId: assignmentId,
               registrationId,
               role: change.role,
             })),
           ),
-        });
+        );
       }
     });
 
     return changes.length;
+  }
+
+  private async addMembers(
+    choreAssignmentId: string,
+    members: { registrationId: string; role: ChoreMemberRole }[],
+  ) {
+    if (members.length > 0) {
+      await models().ChoreAssignmentMember.createAndCount(
+        members.map((member) => ({ ...member, choreAssignmentId })),
+      );
+    }
+  }
+
+  /** Those named, or all of them. */
+  private async removeMembers(
+    choreAssignmentId: string,
+    registrationIds?: string[],
+  ) {
+    await models()
+      .ChoreAssignmentMember.where({ choreAssignmentId })
+      .with(
+        (rows) =>
+          registrationIds !== undefined &&
+          rows.where((row) => row.registrationId.in(registrationIds)),
+      )
+      .deleteAndCount();
+  }
+
+  /** The event's duties, with what their load is measured by. */
+  private async loadDuties(eventId: string) {
+    return models()
+      .ChoreAssignment.where({ eventId })
+      .include('chore')
+      .include('choreSlot')
+      .include('members')
+      .all();
   }
 
   private async loadLedger(
@@ -654,15 +620,14 @@ export class ChoreAssignmentService extends BaseService {
     excludeIds: string[] = [],
     today?: string,
   ) {
-    const assignments = await this.db.choreAssignment.findMany({
-      where: { eventId, id: { notIn: excludeIds } },
-      include: LEDGER_INCLUDE,
-    });
+    const assignments = (await this.loadDuties(eventId)).filter(
+      ({ id }) => !excludeIds.includes(id),
+    );
 
     return buildLedger(
       assignments.map((assignment): LedgerDuty => ({
         choreId: assignment.choreId,
-        date: toDateString(assignment.date),
+        date: assignment.date,
         effort: assignment.choreSlot?.effort ?? assignment.chore.effort,
         status: assignment.status,
         members: assignment.members,
@@ -672,15 +637,11 @@ export class ChoreAssignmentService extends BaseService {
   }
 
   private async loadPool(eventId: string): Promise<PoolPerson[]> {
-    const registrations = await this.db.registration.findMany({
-      where: { eventId, status: 'ACCEPTED' },
-      select: {
-        id: true,
-        role: true,
-        group: true,
-        bed: { select: { roomId: true } },
-      },
-    });
+    const registrations = await models()
+      .Registration.select('id', 'role', 'group')
+      .where({ eventId, status: 'ACCEPTED' })
+      .include('bed', (bed) => bed.select('roomId'))
+      .all();
 
     return registrations.map((registration) => ({
       id: registration.id,

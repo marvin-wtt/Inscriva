@@ -1,4 +1,4 @@
-import type { Organization, User } from '#generated/prisma/client.js';
+import type { Organization, User } from '#core/database/models';
 import { MailBase } from '#core/mail/mail.base';
 import { generateWebUrl } from '#utils/url';
 import { resolveActionCardText } from '#core/mail/actionCardText';

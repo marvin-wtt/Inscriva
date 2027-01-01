@@ -46,7 +46,7 @@ Ownership of a record _is_ expressible: grant `'<permission>:own'` and declare
 `ownedBy` on the model's `bindModel` (see `backend/CLAUDE.md`, "Own records").
 Other state rules stay plain `GuardFn`s composed with `or`/`and`, never
 registry entries: `registrationOpen`, `eventOrganizationVerified`,
-`eventManagerSelf`, `organizationMemberSelf`, `buildEventWhere`, `file.guard.ts`.
+`eventManagerSelf`, `organizationMemberSelf`, `inPublicDirectory`, `file.guard.ts`.
 If the rule depends on the state of the row rather than on who the user is, it
 belongs here, not in the registry.
 

@@ -1,4 +1,6 @@
-import { BaseService } from '#core/base/BaseService';
+import { and } from '@prisma/orm-postgres/orm-client';
+import { found } from '#core/database/found';
+import { models } from '#core/database/orm.client';
 import { inject, injectable } from 'inversify';
 import type {
   NewsletterManagerRole,
@@ -9,26 +11,22 @@ import { OrganizationMemberService } from '#app/organizationMember/organization-
 import type { AccountDeletionBlocker } from '@inscriva/common/entities';
 
 @injectable()
-export class NewsletterManagerService extends BaseService {
+export class NewsletterManagerService {
   constructor(
     @inject(OrganizationMemberService)
     private readonly organizationMembers: OrganizationMemberService,
-  ) {
-    super();
-  }
+  ) {}
 
   async getManagers(newsletterId: string) {
-    return this.prisma.newsletterManager.findMany({
-      where: { newsletterId },
-      include: { user: true },
-      orderBy: { user: { name: 'asc' } },
-    });
+    return models()
+      .NewsletterManager.where({ newsletterId })
+      .include('user')
+      .orderBy((manager) => manager.user.name.asc())
+      .all();
   }
 
   async getManagerByUserId(newsletterId: string, userId: string) {
-    return this.prisma.newsletterManager.findFirst({
-      where: { newsletterId, userId },
-    });
+    return models().NewsletterManager.where({ newsletterId, userId }).first();
   }
 
   /**
@@ -64,9 +62,7 @@ export class NewsletterManagerService extends BaseService {
   }
 
   async getManagerById(newsletterId: string, id: string) {
-    return this.prisma.newsletterManager.findFirst({
-      where: { newsletterId, id },
-    });
+    return models().NewsletterManager.where({ newsletterId, id }).first();
   }
 
   async addManager(
@@ -74,34 +70,37 @@ export class NewsletterManagerService extends BaseService {
     userId: string,
     role: NewsletterManagerRole = 'EDITOR',
   ) {
-    return this.prisma.newsletterManager.create({
-      data: { newsletterId, userId, role },
-      include: { user: true },
-    });
+    return models()
+      .NewsletterManager.include('user')
+      .create({ newsletterId, userId, role });
   }
 
   async removeManager(id: string) {
-    return this.prisma.newsletterManager.delete({ where: { id } });
+    return found(await models().NewsletterManager.where({ id }).deleteFirst());
   }
 
   async countOwners(newsletterId: string) {
-    return this.prisma.newsletterManager.count({
-      where: { newsletterId, role: 'OWNER' },
-    });
+    const { count } = await models()
+      .NewsletterManager.where({ newsletterId, role: 'OWNER' })
+      .aggregate((manager) => ({ count: manager.count() }));
+
+    return count;
   }
 
   async getSoleOwnerNewsletters(
     userId: string,
   ): Promise<AccountDeletionBlocker[]> {
-    const newsletters = await this.db.newsletter.findMany({
-      select: { id: true, name: true },
-      where: {
-        managers: { some: { userId, role: 'OWNER' } },
-        NOT: {
-          managers: { some: { role: 'OWNER', userId: { not: userId } } },
-        },
-      },
-    });
+    const newsletters = await models()
+      .Newsletter.select('id', 'name')
+      .where((newsletter) =>
+        newsletter.managers.some({ userId, role: 'OWNER' }),
+      )
+      .where((newsletter) =>
+        newsletter.managers.none((manager) =>
+          and(manager.role.eq('OWNER'), manager.userId.neq(userId)),
+        ),
+      )
+      .all();
     return newsletters.map((newsletter) => ({
       type: 'newsletter',
       ...newsletter,
