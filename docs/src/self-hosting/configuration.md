@@ -28,6 +28,8 @@ the backend at runtime, so the published image works for every deployment.
 | ------------------ | ------- | ----------------------------------------------------------------- |
 | **`DATABASE_URL`** |         | `postgresql://user:password@host:5432/database`, PostgreSQL ≥ 15. |
 
+The user must own the database, since migrations create tables and a schema.
+
 `DB_PASSWORD` is read only by the example Compose file, to create the PostgreSQL
 user.
 

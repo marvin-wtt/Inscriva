@@ -46,7 +46,7 @@ The required ones are marked and must be set before deploying:
 Also set the `SMTP_*` settings (or Mailjet's), `STORAGE_ENCRYPTION_KEYS` (see
 [Storage](./storage#encryption-at-rest); **keep a copy outside Coolify**),
 `SURVEYJS_LICENSE_KEY` ([form editor license](./form-editor-license)) and
-`TAG` to pin a release line such as `1.7`. Everything else is optional; see
+`TAG` to pin a release line such as `2.0`. Everything else is optional; see
 [Configuration](./configuration).
 
 ## 4. Add the domain and deploy
