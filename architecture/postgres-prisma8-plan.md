@@ -206,6 +206,10 @@ share a transaction.
 1. Hold migrations on `main` from the last MariaDB release on (v1.13.0); a new one changes the importer's pin
 2. Merge `v2` as a breaking change. The image contains the importer
 3. Stop the app, back up, migrate the empty PostgreSQL database, dry run, import, start
+   - Production follows the Coolify steps in `postgres.md`, except that merging the release PR deploys
+     by itself: do steps 1–5 before the merge, which then takes the place of the deploy in step 6
+   - It needs no pinned `TAG`: `latest` is 2.0.0 then. After a rollback, set it to `latest` again, or later
+     releases won't deploy
 4. Rollback: point `DATABASE_URL` and `TAG` back at MariaDB. Anything written since is lost, so
    check thoroughly before reopening
 5. Two to four weeks later: remove `mariadb`, the importer and `db:import-mysql`, and delete the old database

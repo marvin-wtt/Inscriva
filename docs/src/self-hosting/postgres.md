@@ -94,22 +94,16 @@ run for a while.
 
 ## Steps (Coolify)
 
-Production runs `compose.yaml` as a Coolify Docker Compose resource, with
-MySQL / MariaDB, PostgreSQL and Redis as separate Coolify databases. The env
-variables below live in the resource's **Environment Variables** tab, and
-`TAG=latest`.
-
-Deploys are automatic: merging the release PR tags the release, and
-`build-image.yml` builds the image and triggers Coolify. So steps 2–5 happen
-**before** merging the first PostgreSQL release; Coolify applies the new
-variables on that deploy. `MAINTENANCE_MODE=true` keeps the release closed, and
-its scheduled jobs off, until the import is done. Every API request except the health check is
+For an install from the [Coolify guide](./coolify), whose database is a MySQL or
+MariaDB resource. The variables below are in the app's **Environment Variables**
+tab. `MAINTENANCE_MODE=true` keeps the new release closed, and its scheduled jobs
+off, until the import is done: every API request except the health check is
 answered with 503, so nobody can run the first-admin setup on the empty
 database.
 
 1. **Be on the last 1.x release**, with its `migrate` service finished. The
    importer refuses a database with other migrations.
-2. **Stop** the resource (maintenance window), so nothing writes after the
+2. **Stop** the app (maintenance window), so nothing writes after the
    snapshot. Queued jobs are copied and resume on PostgreSQL.
 3. **Back up** the MySQL database: its **Backups** tab → **Backup Now**, and
    check the backup is listed.
@@ -117,11 +111,9 @@ database.
    same server and destination, then start it. Copy its **Postgres URL
    (internal)**, and the MySQL database's internal URL for the import.
 5. **Switch the configuration**: set `DATABASE_URL` to the PostgreSQL URL,
-   `MAINTENANCE_MODE=true` and `TAG=2.0.0`. Don't deploy.
-6. **Merge the release PR.** Once the `deploy` job of `build-image.yml` has
-   passed, check in Coolify that `migrate` created the empty schema and `app`
-   answers 503.
-7. **Stop** the resource again while importing: the app's job queue keeps
+   `MAINTENANCE_MODE=true` and `TAG=2.0.0`.
+6. **Deploy.** Check that `migrate` created the empty schema and `app` answers 503.
+7. **Stop** the app again while importing: the app's job queue keeps
    polling the database and can deadlock the import (which then just rolls
    back).
 8. **Dry run**, then **import**, from the server's shell (Coolify **Terminal**
@@ -138,11 +130,11 @@ database.
 
    Run it again without `-- --dry-run` to import.
 
-9. **Leave maintenance**: set `MAINTENANCE_MODE=false` and `TAG=latest`, **Deploy**, sign in, and
-   check a few events, registrations and finances. Then set up scheduled
-   backups for the PostgreSQL database.
+9. **Leave maintenance**: set `MAINTENANCE_MODE=false` and `TAG` to `2.0`, or to
+   `latest` if you used that before. **Deploy**, sign in, and check a few events,
+   registrations and finances. Then set up scheduled backups for the PostgreSQL
+   database.
 
-**Going back:** set `DATABASE_URL` to the MySQL URL and `TAG` to your last 1.x
-release, then redeploy. The source was never written to; anything written on PostgreSQL
-since is lost. Set `TAG=latest` again once fixed, or later releases won't
-deploy. Keep the MySQL database until the new one has run for a while.
+**Going back:** set `DATABASE_URL` to the MySQL URL, `TAG` to your last 1.x
+release and `MAINTENANCE_MODE=false`, then redeploy. The source was never written
+to; anything written on PostgreSQL since is lost. Keep the MySQL database until the new one has run for a while.
