@@ -1,3 +1,4 @@
+import type { SqlMiddleware } from '@prisma/orm-postgres/family-runtime';
 import logger from '#core/logger';
 import { metrics } from '#core/metrics/metrics.registry';
 
@@ -9,9 +10,9 @@ const SLOW_QUERY_MS = 500;
 const queryDuration = metrics.histogram<'db_operation_name'>({
   name: 'db.client.operation.duration',
   description:
-    'Duration of SQL statements as the app sees them, network included, by ' +
-    'statement kind. One Prisma call can be several statements; raw queries ' +
-    'count too.',
+    'Duration of SQL statements as the app sees them, including the network ' +
+    'and the wait for a connection, by statement kind. One Prisma call can be ' +
+    'several statements; raw queries count too.',
   unit: 's',
   labels: ['db_operation_name'],
   buckets: [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10],
@@ -25,8 +26,26 @@ function operationName(query: string): string {
   return OPERATIONS.has(keyword) ? keyword : 'other';
 }
 
+const statementSql = Symbol('query-log.sql');
+
+/** Without the parameters: those are registrants' data. */
+export const queryLog: SqlMiddleware = {
+  name: 'query-log',
+  familyId: 'sql',
+  beforeEncode(plan, ctx) {
+    ctx.state(statementSql).sql = plan.sql;
+    return Promise.resolve();
+  },
+  activityEnded(_activity, result, ctx) {
+    if (result.kind === 'statement') {
+      recordQuery(String(ctx.state(statementSql).sql), result.latencyMs);
+    }
+    return Promise.resolve();
+  },
+};
+
 /** Counts a finished statement and logs it, at `warn` when it was slow. */
-export function recordQuery(query: string, durationMs: number): void {
+function recordQuery(query: string, durationMs: number): void {
   if (metrics.enabled) {
     queryDuration.record(durationMs / 1000, {
       db_operation_name: operationName(query),

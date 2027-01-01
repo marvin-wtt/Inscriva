@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Pool } from 'pg';
 import postgres, { type IsolationLevel } from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
 import type { SqlMiddleware } from '@prisma/orm-postgres/family-runtime';
+import { createPgPool } from '@prisma/orm-target-postgres/driver/runtime';
 import type {
   Condition as OrmCondition,
   ModelAccessor,
@@ -12,7 +12,7 @@ import type { Contract } from '#generated/database/contract';
 import contractJson from '#generated/database/contract.json' with { type: 'json' };
 import { typedJsonRuntime } from '#core/database/typed-json';
 import { retryConflicts } from '#core/database/transaction';
-import { recordQuery } from '#core/database/query-log';
+import { queryLog } from '#core/database/query-log';
 import logger from '#core/logger';
 import config from '#config';
 
@@ -22,29 +22,39 @@ const WAIT_TIMEOUT_MS = 10_000;
 
 const TRANSACTION_TIMEOUT_MS = 5_000;
 
-const statementSql = Symbol('query-log.sql');
+interface OpenTransaction {
+  tx: OrmTransaction;
+  /** A statement failed, so PostgreSQL can only roll back. */
+  aborted: boolean;
+}
 
-/** Without the parameters: those are registrants' data. */
-const queryLog: SqlMiddleware = {
-  name: 'query-log',
+const storage = new AsyncLocalStorage<OpenTransaction>();
+
+const abortWatch: SqlMiddleware = {
+  name: 'abort-watch',
   familyId: 'sql',
-  beforeEncode(plan, ctx) {
-    ctx.state(statementSql).sql = plan.sql;
-    return Promise.resolve();
-  },
-  activityEnded(_activity, result, ctx) {
-    if (result.kind === 'statement') {
-      recordQuery(String(ctx.state(statementSql).sql), result.latencyMs);
+  activityEnded(_activity, result) {
+    const open = storage.getStore();
+    if (open && result.kind === 'statement' && result.outcome === 'failed') {
+      open.aborted = true;
     }
     return Promise.resolve();
   },
 };
 
-const pool = new Pool({
-  connectionString: config.database.url,
-  connectionTimeoutMillis: WAIT_TIMEOUT_MS,
-  options: `-c TimeZone=UTC -c lock_timeout=${WAIT_TIMEOUT_MS.toString()}`,
-});
+// Prisma's own, so the settings are added to any in the URL instead of lost to
+// them. It needs `DateStyle`, and would set it again after each transaction.
+const pool = createPgPool(
+  {
+    connectionString: config.database.url,
+    connectionTimeoutMillis: WAIT_TIMEOUT_MS,
+  },
+  {
+    DateStyle: 'ISO',
+    TimeZone: 'UTC',
+    lock_timeout: WAIT_TIMEOUT_MS.toString(),
+  },
+);
 
 // An idle connection the server closed: the pool opens a new one when needed.
 // Without a listener the error would end the process.
@@ -56,7 +66,18 @@ const orm = postgres({
   contract: contractFromJson<Contract>(contractJson),
   pg: pool,
   extensions: [typedJsonRuntime],
-  middleware: [queryLog],
+  middleware: [queryLog, abortWatch],
+  log: {
+    info: (event) => {
+      logger.debug(event);
+    },
+    warn: (event) => {
+      logger.warn(event);
+    },
+    error: (event) => {
+      logger.warn(event);
+    },
+  },
   transactionOptions: { timeout: TRANSACTION_TIMEOUT_MS },
 });
 
@@ -82,11 +103,9 @@ export type ModelFilter<M extends ModelName> = (
   tools: ModelCallbackTools<Contract, M, 'public'>,
 ) => Condition;
 
-const storage = new AsyncLocalStorage<OrmTransaction>();
-
 /** The models, in the caller's open transaction if there is one. */
 export function models(): OrmTransaction['orm']['public'] {
-  return (storage.getStore() ?? orm).orm.public;
+  return (storage.getStore()?.tx ?? orm).orm.public;
 }
 
 interface OrmTransactionOptions {
@@ -105,6 +124,9 @@ interface OrmTransactionOptions {
  * Runs `fn` in a transaction that everything it calls joins through `models()`.
  * Inside an open transaction it joins that one, and `options` are ignored.
  * Await the queries one by one: a transaction has a single connection.
+ *
+ * A failed statement ends the transaction for PostgreSQL, so catch database
+ * errors outside of it: if `fn` swallows one, this throws.
  */
 export async function ormTransaction<T>(
   fn: () => Promise<T>,
@@ -114,7 +136,16 @@ export async function ormTransaction<T>(
     return fn();
   }
 
-  const run = () => orm.transaction((tx) => storage.run(tx, fn), options);
+  const run = () =>
+    orm.transaction(async (tx) => {
+      const open: OpenTransaction = { tx, aborted: false };
+      const result = await storage.run(open, fn);
+      if (open.aborted) {
+        // The commit would silently roll back instead.
+        throw new Error('A failed statement was ignored in a transaction');
+      }
+      return result;
+    }, options);
 
   return retryOnConflict ? retryConflicts(run) : run();
 }
