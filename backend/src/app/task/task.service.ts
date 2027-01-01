@@ -45,6 +45,7 @@ export class TaskService {
       .orderBy([
         (task, { fns }) => sortable(fns.raw, task.completed).asc(),
         (task) => task.dueDate.asc({ nulls: 'first' }),
+        (task) => task.id.asc(),
       ])
       .all();
   }

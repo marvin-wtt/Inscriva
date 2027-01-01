@@ -16,7 +16,10 @@ interface MessageTemplateContent {
   attachmentIds?: string[] | undefined;
 }
 
-const templates = () => models().MessageTemplate.include('attachments');
+const templates = () =>
+  models().MessageTemplate.include('attachments', (files) =>
+    files.orderBy((file) => file.id.asc()),
+  );
 
 @injectable()
 export class MessageTemplateService {

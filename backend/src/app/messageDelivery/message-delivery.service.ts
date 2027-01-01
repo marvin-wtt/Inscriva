@@ -1,5 +1,8 @@
-import type { Registration } from '#core/database/models';
-import type { File, MessageDelivery } from '#core/database/models';
+import type {
+  File,
+  MessageDelivery,
+  Registration,
+} from '#core/database/models';
 import { found } from '#core/database/found';
 import { models, ormTransaction } from '#core/database/orm.client';
 import { isForeignKeyViolation } from '#core/database/errors';
@@ -76,7 +79,7 @@ export class MessageDeliveryService {
   async getDeliveriesForRegistration(registrationId: string) {
     return models()
       .MessageDelivery.where({ registrationId })
-      .include('attachments')
+      .include('attachments', (files) => files.orderBy((file) => file.id.asc()))
       .include('template', (template) => template.select('trigger'))
       .include('message', (message) =>
         message

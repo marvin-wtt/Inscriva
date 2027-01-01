@@ -14,8 +14,8 @@ import type { InternalFieldSeed } from '#app/internalField/internal-field.servic
 import type { FinanceCategorySeed } from '#app/financeCategory/finance-category.service';
 import { ulid } from '#utils/ulid';
 import { found } from '#core/database/found';
-import { isPast } from '#core/database/cursor';
-import { sortable } from '#core/database/expressions';
+import { isPast, pageOf } from '#core/database/cursor';
+import { orEarliest, sortable } from '#core/database/expressions';
 import { containing } from '#core/database/like';
 import {
   type Condition,
@@ -210,16 +210,21 @@ export class EventService {
 
   async queryEvents(
     filter: EventQueryArgs = {},
-    { limit = 25, cursor, ...sort }: EventQueryOptions = {},
+    {
+      limit = 25,
+      cursor,
+      sortBy = 'startAt',
+      sortType = 'desc',
+    }: EventQueryOptions = {},
   ) {
-    const { sortBy = 'startAt', sortType = 'desc' } = sort;
     const matching = matchesFilter(filter);
     const after = cursor
       ? await models().Event.where({ id: cursor }).first()
       : undefined;
 
-    // Over-fetch by one to detect whether a further page exists. The `id`
-    // tiebreaker keeps the cursor stable when the sort column has duplicates.
+    // The `id` tiebreaker keeps the cursor stable when the sort column has
+    // duplicates.
+    const sort = sortBy === 'createdAt' ? orEarliest : sortable;
     const items =
       after === null
         ? []
@@ -231,22 +236,20 @@ export class EventService {
                 rows.where((event, { fns }) =>
                   isPast(
                     fns.raw,
-                    { value: event[sortBy], id: event.id },
+                    { value: sort(fns.raw, event[sortBy]), id: event.id },
                     { value: after[sortBy], id: after.id },
                     sortType,
                   ),
                 ),
             )
             .orderBy([
-              (event, { fns }) => sortable(fns.raw, event[sortBy])[sortType](),
+              (event, { fns }) => sort(fns.raw, event[sortBy])[sortType](),
               (event) => event.id[sortType](),
             ])
             .limit(limit + 1)
             .all();
 
-    const hasMore = items.length > limit;
-    const page = hasMore ? items.slice(0, limit) : items;
-    const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
+    const { page, nextCursor } = pageOf(items, limit);
     // Only pay for the count on the first (uncursored) request.
     const total = cursor ? undefined : await this.count(matching);
 

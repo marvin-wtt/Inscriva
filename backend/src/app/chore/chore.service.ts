@@ -23,7 +23,7 @@ export class ChoreService {
   async queryChores(eventId: string) {
     return chores()
       .where({ eventId })
-      .orderBy((chore) => chore.sortOrder.asc())
+      .orderBy([(chore) => chore.sortOrder.asc(), (chore) => chore.id.asc()])
       .all();
   }
 

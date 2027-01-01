@@ -4,7 +4,10 @@ import { models, ormTransaction } from '#core/database/orm.client';
 @injectable()
 export class ProgramPublishedDayService {
   async listPublishedDays(eventId: string) {
-    return models().ProgramPublishedDay.where({ eventId }).all();
+    return models()
+      .ProgramPublishedDay.where({ eventId })
+      .orderBy((day) => day.date.asc())
+      .all();
   }
 
   async getPublishedDay(eventId: string, date: string) {

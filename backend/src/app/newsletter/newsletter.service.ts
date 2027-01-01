@@ -1,3 +1,5 @@
+import { isPast, pageOf } from '#core/database/cursor';
+import { orEarliest, sortable } from '#core/database/expressions';
 import { containing } from '#core/database/like';
 import { optionalFilters } from '@prisma/orm-postgres/orm-client';
 import { found } from '#core/database/found';
@@ -42,17 +44,28 @@ export class NewsletterService {
       return { newsletters: [], nextCursor: null, limit, total: undefined };
     }
 
+    const sort = sortBy === 'updatedAt' ? orEarliest : sortable;
     const items = await matching
-      .orderBy([(row) => row[sortBy][sortType](), (row) => row.id[sortType]()])
       .with(
-        (q) => cursor && q.cursor({ [sortBy]: cursor[sortBy], id: cursor.id }),
+        (q) =>
+          cursor &&
+          q.where((row, { fns }) =>
+            isPast(
+              fns.raw,
+              { value: sort(fns.raw, row[sortBy]), id: row.id },
+              { value: cursor[sortBy], id: cursor.id },
+              sortType,
+            ),
+          ),
       )
+      .orderBy([
+        (row, { fns }) => sort(fns.raw, row[sortBy])[sortType](),
+        (row) => row.id[sortType](),
+      ])
       .limit(limit + 1)
       .all();
 
-    const hasMore = items.length > limit;
-    const page = hasMore ? items.slice(0, limit) : items;
-    const nextCursor = hasMore ? (page.at(-1)?.id ?? null) : null;
+    const { page, nextCursor } = pageOf(items, limit);
     const total = cursor
       ? undefined
       : (await matching.aggregate((row) => ({ count: row.count() }))).count;

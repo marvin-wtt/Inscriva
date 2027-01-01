@@ -1,3 +1,4 @@
+import { pageOf } from '#core/database/cursor';
 import { optionalFilters } from '@prisma/orm-postgres/orm-client';
 import { models } from '#core/database/orm.client';
 import { getRequestContext } from '#core/context/requestContext';
@@ -246,11 +247,9 @@ export class AuditService {
             .then(({ count }) => count),
     ]);
 
-    const hasMore = items.length > limit;
-    const logs = hasMore ? items.slice(0, limit) : items;
-    const nextCursor = hasMore ? (logs.at(-1)?.id ?? null) : null;
+    const { page, nextCursor } = pageOf(items, limit);
 
-    return { logs, nextCursor, limit, total };
+    return { logs: page, nextCursor, limit, total };
   }
 
   async listActorsForEvent(eventId: string): Promise<AuditActor[]> {

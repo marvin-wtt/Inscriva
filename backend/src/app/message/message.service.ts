@@ -9,10 +9,14 @@ import type { MessageWithFiles } from '#app/message/message.resource';
 
 const messages = () =>
   models()
-    .Message.include('attachments')
+    .Message.include('attachments', (files) =>
+      files.orderBy((file) => file.id.asc()),
+    )
     .include('sentBy', (user) => user.select('id', 'name'))
     .include('deliveries', (deliveries) =>
-      deliveries.select('registrationId', 'to', 'bouncedAt', 'bounceReason'),
+      deliveries
+        .select('registrationId', 'to', 'bouncedAt', 'bounceReason')
+        .orderBy((delivery) => delivery.id.asc()),
     );
 
 export interface MessageContent {
@@ -87,13 +91,7 @@ export class MessageService {
         data.attachmentIds ?? [],
         fileFieldId,
       );
-      const message = found(
-        await models()
-          .Message.where({ id })
-          .include('attachments')
-          .include('sentBy', (user) => user.select('id', 'name'))
-          .first(),
-      );
+      const message = found(await messages().where({ id }).first());
 
       await this.audit.recordFor(messageAuditSubject, 'sent', message, {
         details: { values: { recipients: data.recipientCount } },

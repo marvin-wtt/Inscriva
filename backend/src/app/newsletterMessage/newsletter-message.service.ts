@@ -49,7 +49,12 @@ export class NewsletterMessageService {
       );
 
       return found(
-        await messages().where({ id }).include('attachments').first(),
+        await messages()
+          .where({ id })
+          .include('attachments', (files) =>
+            files.orderBy((file) => file.id.asc()),
+          )
+          .first(),
       );
     });
   }

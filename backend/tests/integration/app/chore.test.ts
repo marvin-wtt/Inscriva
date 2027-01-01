@@ -113,6 +113,25 @@ describe('/api/v1/events/:eventId/chores', () => {
     });
   });
 
+  it('should keep the order of the list when a chore is edited', async () => {
+    const { event, accessToken } = await createEventWithManagerAndToken();
+    const first = await createChoreForEvent(event);
+    const second = await createChoreForEvent(event);
+    await models()
+      .Chore.where({ id: first.id })
+      .updateAndCount({ name: { default: 'Renamed' } });
+
+    const { body } = await request()
+      .get(`/api/v1/events/${event.id}/chores`)
+      .auth(accessToken, { type: 'bearer' })
+      .expect(200);
+
+    expect(body.data.map(({ id }: { id: string }) => id)).toEqual([
+      first.id,
+      second.id,
+    ]);
+  });
+
   describe('GET /api/v1/events/:eventId/chores/:choreId', () => {
     it('should return the chore', async () => {
       const { event, accessToken } = await createEventWithManagerAndToken();

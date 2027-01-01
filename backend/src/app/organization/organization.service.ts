@@ -1,5 +1,5 @@
 import { optionalFilters } from '@prisma/orm-postgres/orm-client';
-import { isPast } from '#core/database/cursor';
+import { isPast, pageOf } from '#core/database/cursor';
 import { orEarliest, sortable } from '#core/database/expressions';
 import { found } from '#core/database/found';
 import { containing } from '#core/database/like';
@@ -86,17 +86,13 @@ export class OrganizationService {
             .limit(limit + 1)
             .all();
 
-    const hasMore = items.length > limit;
-    const organizations = hasMore ? items.slice(0, limit) : items;
-    const nextCursor = hasMore
-      ? (organizations[organizations.length - 1]?.id ?? null)
-      : null;
+    const { page, nextCursor } = pageOf(items, limit);
     // Only pay for the count on the first (uncursored) request.
     const total = options.cursor
       ? undefined
       : (await matching.aggregate((rows) => ({ count: rows.count() }))).count;
 
-    return { organizations, nextCursor, limit, total };
+    return { organizations: page, nextCursor, limit, total };
   }
 
   async getOrganizationsByUserId(userId: string) {

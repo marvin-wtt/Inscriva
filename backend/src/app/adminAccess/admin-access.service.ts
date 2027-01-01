@@ -1,4 +1,5 @@
 import { inject, injectable } from 'inversify';
+import { pageOf } from '#core/database/cursor';
 import httpStatus from 'http-status';
 import type { PermissionScope } from '@inscriva/common/permissions';
 import {
@@ -137,9 +138,7 @@ export class AdminAccessService {
             .limit(limit + 1)
             .all();
 
-    const hasMore = items.length > limit;
-    const page = hasMore ? items.slice(0, limit) : items;
-    const nextCursor = hasMore ? (page[page.length - 1]?.id ?? null) : null;
+    const { page, nextCursor } = pageOf(items, limit);
     const total = options.cursor
       ? undefined
       : (await matching.aggregate((rows) => ({ count: rows.count() }))).count;
