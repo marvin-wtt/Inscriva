@@ -35,18 +35,24 @@ const TRANSIENT_CODES = new Set([
   'P2037', // too many connections
 ]);
 
-// MariaDB error numbers Prisma has no code for, or hides behind a raw query's.
-const DEADLOCK_ERRNOS = new Set(['1020', '1213']);
-const TRANSIENT_ERRNOS = new Set([
-  ...DEADLOCK_ERRNOS,
-  '1040', // too many connections
-  '1203', // too many connections of the user
-  '1205', // lock wait timeout
-  '45028', // no pool connection in time
+// SQLSTATEs Prisma has no code for, or hides behind a raw query's.
+const CONFLICT_STATES = new Set([
+  '40001', // serialization failure
+  '40P01', // deadlock
+]);
+const TRANSIENT_STATES = new Set([
+  ...CONFLICT_STATES,
+  '53300', // too many connections
+  '55P03', // lock not available in time
+  '57P01', // server shutting down
+  '57P03', // server starting up
 ]);
 
-/** The database's own error number, which the driver adapter keeps in `meta`. */
-function driverErrno(
+// The driver's pool gave no connection in time. Prisma passes its plain error on.
+const POOL_TIMEOUT_MESSAGE = 'timeout exceeded when trying to connect';
+
+/** The database's own error code (SQLSTATE), which the driver adapter keeps in `meta`. */
+function sqlState(
   error: Prisma.PrismaClientKnownRequestError,
 ): string | undefined {
   const adapterError = error.meta?.driverAdapterError as
@@ -66,10 +72,14 @@ export function isRejectedByData(error: unknown): boolean {
 
 /** The database was unavailable or overloaded; trying again can succeed. */
 export function isTransientDatabaseError(error: unknown): boolean {
+  if (error instanceof Error && error.message === POOL_TIMEOUT_MESSAGE) {
+    return true;
+  }
+
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     (TRANSIENT_CODES.has(error.code) ||
-      TRANSIENT_ERRNOS.has(driverErrno(error) ?? ''))
+      TRANSIENT_STATES.has(sqlState(error) ?? ''))
   );
 }
 
@@ -77,6 +87,6 @@ export function isTransientDatabaseError(error: unknown): boolean {
 export function isTransactionConflict(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
-    (error.code === 'P2034' || DEADLOCK_ERRNOS.has(driverErrno(error) ?? ''))
+    (error.code === 'P2034' || CONFLICT_STATES.has(sqlState(error) ?? ''))
   );
 }

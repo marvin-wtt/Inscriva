@@ -546,6 +546,30 @@ describe(`${BASE}/:newsletterId/subscribers`, () => {
       expect(subscriber?.email).toBe('consent-true@example.com');
     });
 
+    it('should shorten a name and skip an address that are too long', async () => {
+      const { accessToken, newsletter, event } =
+        await createNewsletterAndEventWithManager();
+      await RegistrationFactory.create({
+        newsletterConsent: true,
+        event: { connect: { id: event.id } },
+        emails: ['long@example.com', `${'a'.repeat(250)}@example.com`],
+        firstName: 'A'.repeat(300),
+        lastName: null,
+      });
+
+      const { body } = await request()
+        .post(`${BASE}/${newsletter.id}/subscribers/import`)
+        .send({ eventId: event.id })
+        .auth(accessToken, { type: 'bearer' })
+        .expect(200);
+
+      expect(body.data.added).toBe(1);
+      const subscriber = await prisma.newsletterSubscriber.findFirstOrThrow({
+        where: { newsletterId: newsletter.id },
+      });
+      expect(subscriber.name).toBe('A'.repeat(255));
+    });
+
     it('should set subscriber name from firstName and lastName', async () => {
       const { accessToken, newsletter, event } =
         await createNewsletterAndEventWithManager();

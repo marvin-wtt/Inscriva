@@ -14,7 +14,7 @@ curl -fsSL -o compose.yaml \
 
 The file defines three services:
 
-- **`db`**: MariaDB 10.11, storing its data in the `db` volume.
+- **`db`**: PostgreSQL 18, storing its data in the `db` volume.
 - **`migrate`**: runs once on every start, applies database migrations, then
   exits.
 - **`app`**: Inscriva itself, on port 3000 of `127.0.0.1` only. It is reached
@@ -33,9 +33,9 @@ TAG=1.7
 # The public address, exactly as users type it: https, no trailing slash.
 APP_URL=https://events.example.org
 
-# Database. DB_PASSWORD creates the MariaDB user; DATABASE_URL must repeat it.
+# Database. DB_PASSWORD creates the PostgreSQL user; DATABASE_URL must repeat it.
 DB_PASSWORD=change-me
-DATABASE_URL=mysql://inscriva:change-me@db:3306/inscriva
+DATABASE_URL=postgresql://inscriva:change-me@db:5432/inscriva
 
 # Email (see the Email page for providers and Mailjet)
 EMAIL_FROM=events@example.org
@@ -154,7 +154,7 @@ who verifies organizations and manages the instance.
 
 Docker is the recommended way: the image is what's built and tested. Inscriva
 also runs directly with Node.js, if you'd rather manage it yourself. You need
-Node.js 24 or newer and a MySQL or MariaDB database, then:
+Node.js 24 or newer and a PostgreSQL database (15 or newer), then:
 
 ```bash
 git clone https://github.com/marvin-wtt/Inscriva.git && cd Inscriva

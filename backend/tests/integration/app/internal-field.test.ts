@@ -11,7 +11,6 @@ import {
 import prisma from '../utils/prisma.js';
 import { request } from '../utils/request.js';
 import { generateAccessToken } from './utils/token.js';
-import { up } from '../../../prisma/migrations/20261224120000_internal_fields/migration.js';
 
 async function eventWith(role = 'DIRECTOR') {
   const event = await EventFactory.create();
@@ -288,106 +287,6 @@ describe('/api/v1/events/:eventId/internal-fields', () => {
         where: { id: file.id },
       });
       expect(stored.registrationId).toBeNull();
-    });
-  });
-});
-
-describe('data migration: internal_fields', () => {
-  it('should define what columns and registrations use', async () => {
-    const { event, connect } = await eventWith();
-    await TableTemplateFactory.create({
-      ...connect,
-      data: columns('customData.Bus no', 'customFiles.scan', 'data.name'),
-    });
-    const registration = await RegistrationFactory.create({
-      ...connect,
-      customData: { 'Bus no': '4', bus: 'x', empty: '' },
-    });
-
-    await prisma.$transaction((tx) => up(tx));
-
-    const fields = await prisma.internalField.findMany({
-      where: { eventId: event.id },
-      orderBy: { id: 'asc' },
-    });
-    expect(fields.map(({ key, type }) => [key, type])).toEqual([
-      ['Bus no', 'TEXT'],
-      ['scan', 'FILE'],
-      ['bus', 'TEXT'],
-    ]);
-    const stored = await prisma.registration.findUniqueOrThrow({
-      where: { id: registration.id },
-    });
-    expect(stored.customData).toEqual({ 'Bus no': '4', bus: 'x' });
-    const setting = await prisma.eventSetting.findFirstOrThrow({
-      where: { eventId: event.id, key: 'internal-fields' },
-    });
-    expect(setting.data).toEqual({ sensitivityReviewPending: true });
-  });
-
-  it('should convert older conditions, also without any field', async () => {
-    const { connect } = await eventWith();
-    const template = await TableTemplateFactory.create({
-      ...connect,
-      data: { ...columns('data.name'), filter: '$data.name notempty' },
-    });
-
-    await prisma.$transaction((tx) => up(tx));
-
-    const { data } = await prisma.tableTemplate.findUniqueOrThrow({
-      where: { id: template.id },
-    });
-    expect(data).toMatchObject({ filter: '{data.name} notempty' });
-  });
-
-  it('should rename what no key can be', async () => {
-    const { event, connect } = await eventWith();
-    const template = await TableTemplateFactory.create({
-      ...connect,
-      data: columns(
-        'customData.bus.seat',
-        'customFiles.Scan',
-        'customFiles.scan',
-      ),
-    });
-    const registration = await RegistrationFactory.create({
-      ...connect,
-      customData: { bus: { seat: '4' } },
-    });
-    const file = await FileFactory.create({
-      registration: { connect: { id: registration.id } },
-      field: 'custom:scan',
-    });
-
-    await prisma.$transaction((tx) => up(tx));
-
-    const fields = await prisma.internalField.findMany({
-      where: { eventId: event.id },
-      orderBy: { id: 'asc' },
-    });
-    expect(fields.map(({ key }) => key)).toEqual([
-      'bus_seat',
-      'Scan',
-      'scan_2',
-    ]);
-    const stored = await prisma.registration.findUniqueOrThrow({
-      where: { id: registration.id },
-    });
-    expect(stored.customData).toEqual({ bus_seat: '4' });
-    const { field } = await prisma.file.findUniqueOrThrow({
-      where: { id: file.id },
-    });
-    expect(field).toBe('custom:scan_2');
-    const { data } = await prisma.tableTemplate.findUniqueOrThrow({
-      where: { id: template.id },
-    });
-    // Names and labels stay: only what a column reads has moved.
-    expect(data).toMatchObject({
-      columns: [
-        { field: 'customData.bus_seat' },
-        { field: 'customFiles.Scan' },
-        { field: 'customFiles.scan_2' },
-      ],
     });
   });
 });

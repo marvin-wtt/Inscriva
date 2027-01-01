@@ -1,5 +1,5 @@
 import { z, type ZodType } from 'zod';
-import { PasswordSchema } from '#core/validation/helper';
+import { EmailSchema, PasswordSchema } from '#core/validation/helper';
 import { refinePasswordContext } from '#core/validation/password';
 import type {
   AuthConfirmData,
@@ -12,7 +12,7 @@ const register = z.object({
   body: z
     .object({
       name: z.string(),
-      email: z.email(),
+      email: EmailSchema,
       password: PasswordSchema,
     })
     .superRefine(refinePasswordContext),
@@ -20,7 +20,7 @@ const register = z.object({
 
 const login = z.object({
   body: z.object({
-    email: z.email(),
+    email: EmailSchema,
     password: z.string(),
     remember: z.boolean().default(false),
   }) satisfies ZodType<LoginData>,
@@ -54,7 +54,7 @@ const confirm = z.object({
 
 const forgotPassword = z.object({
   body: z.object({
-    email: z.email(),
+    email: EmailSchema,
   }),
 });
 
@@ -62,7 +62,7 @@ const resetPassword = z.object({
   body: z
     .object({
       token: z.string(),
-      email: z.email(),
+      email: EmailSchema,
       password: PasswordSchema,
     })
     .superRefine(refinePasswordContext),

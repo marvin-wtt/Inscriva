@@ -45,6 +45,7 @@ export class MessageTemplateService extends BaseService {
   ): Promise<MessageTemplateWithFiles[]> {
     return this.prisma.messageTemplate.findMany({
       where: { eventId },
+      orderBy: { id: 'asc' },
       include: {
         attachments: true,
       },

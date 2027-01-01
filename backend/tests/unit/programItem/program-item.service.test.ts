@@ -24,6 +24,7 @@ describe('ProgramItemService.queryProgramItemsInRange', () => {
         eventId: 'event-1',
         date: { gte: '2026-07-01', lte: '2026-07-03' },
       },
+      orderBy: { id: 'asc' },
     });
   });
 
@@ -42,6 +43,7 @@ describe('ProgramItemService.queryProgramItemsInRange', () => {
         date: { gte: '2026-07-01', lte: '2026-07-01' },
         OR: [{ plan: 'a' }, { plan: 'both' }],
       },
+      orderBy: { id: 'asc' },
     });
   });
 });

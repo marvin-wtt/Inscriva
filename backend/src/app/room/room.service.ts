@@ -22,6 +22,7 @@ export class RoomService extends BaseService {
   async queryRooms(eventId: string) {
     return this.prisma.room.findMany({
       where: { eventId },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       include: withBeds,
     });
   }
@@ -63,8 +64,6 @@ export class RoomService extends BaseService {
     roomId: string,
     capacity: number,
   ) {
-    // Serializes resizes of one room, so concurrent grows can't both insert.
-    await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${roomId} FOR UPDATE`;
     const beds = await tx.bed.findMany({
       where: { roomId },
       orderBy: { id: 'asc' },

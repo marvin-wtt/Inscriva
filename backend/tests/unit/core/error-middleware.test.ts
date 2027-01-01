@@ -34,15 +34,22 @@ describe('errorConverter', () => {
     ['P2024', undefined],
     ['P2028', undefined],
     ['P2034', undefined],
-    ['P2039', '45028'],
-    ['P2039', '1205'],
-    ['P2010', '1213'],
+    ['P2039', '53300'],
+    ['P2039', '55P03'],
+    ['P2010', '40P01'],
   ])('answers the transient %s (%s) with 503 as a fault', (code, errno) => {
     const error = convert(known(code, errno));
 
     expect(error.statusCode).toBe(503);
     expect(error.isFault).toBe(true);
     expect(error.message).not.toContain('Database detail');
+  });
+
+  it('answers a busy connection pool with 503 as a fault', () => {
+    const error = convert(new Error('timeout exceeded when trying to connect'));
+
+    expect(error.statusCode).toBe(503);
+    expect(error.isFault).toBe(true);
   });
 
   it.each(['P2010', 'P2021', 'P2022', 'P2039'])(

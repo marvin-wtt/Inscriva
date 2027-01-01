@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { BaseService } from '#core/base/BaseService';
 import { inject, injectable } from 'inversify';
 import httpStatus from 'http-status';
@@ -38,7 +39,7 @@ import {
 import type { Translatable } from '@inscriva/common/entities';
 import { mapTranslatable } from '@inscriva/common/utils';
 import { LegalService } from '#app/legal/legal.service';
-import { Prisma, type PrivacyNoticeVersion } from '#generated/prisma/client.js';
+import type { Prisma, PrivacyNoticeVersion } from '#generated/prisma/client.js';
 import type { PrivacyNoticeScope } from '#generated/prisma/enums';
 
 /** Lets the version lookups run either standalone or inside a publish transaction. */
@@ -409,44 +410,46 @@ export class PrivacyNoticeService extends BaseService {
    * transaction, so a concurrent publish cannot make the author's response
    * describe someone else's write.
    *
-   * Both sides of the comparison come out of the same sanitizer, so key order
-   * matches and a string compare is enough — and a false "changed" only costs a
-   * version number, where a false "same" would silently drop a real edit.
+   * Compared structurally, since jsonb doesn't keep key order — and a false
+   * "changed" only costs a version number, where a false "same" would silently
+   * drop a real edit.
    */
   private async appendVersion(
     scope: PrivacyNoticeScope,
     scopeId: string,
     content: PrivacyNoticeContent | PrivacyNoticeAddendum,
   ): Promise<PrivacyNoticeVersion> {
-    // Serializable: the version number is derived from the read, and
-    // `@@unique([scope, scopeId, version])` turns two concurrent publishes into
-    // a P2002 the author sees as a 500 — with no draft on the server to retry
-    // from.
-    return this.transaction(
-      async (tx) => {
-        const latest = await this.latestVersion(scope, scopeId, tx);
+    // Under a lock on the row the notice belongs to: the version number is
+    // derived from the read, and `@@unique([scope, scopeId, version])` turns two
+    // concurrent publishes into a P2002 the author sees as an error — with no
+    // draft on the server to retry from. Serializable would fail the second
+    // publish instead of queueing it.
+    return this.transaction(async (tx) => {
+      if (scope === 'EVENT') {
+        await tx.$queryRaw`SELECT id FROM events WHERE id = ${scopeId} FOR UPDATE`;
+      } else {
+        await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${scopeId} FOR UPDATE`;
+      }
+      const latest = await this.latestVersion(scope, scopeId, tx);
 
-        if (
-          latest &&
-          JSON.stringify(latest.content) === JSON.stringify(content)
-        ) {
-          return latest;
-        }
+      // jsonb reorders keys, so compare structurally; the round trip drops
+      // `undefined` the way storing does.
+      if (
+        latest &&
+        isDeepStrictEqual(latest.content, JSON.parse(JSON.stringify(content)))
+      ) {
+        return latest;
+      }
 
-        return tx.privacyNoticeVersion.create({
-          data: {
-            scope,
-            scopeId,
-            version: (latest?.version ?? 0) + 1,
-            content,
-          },
-        });
-      },
-      {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        retryOnConflict: true,
-      },
-    );
+      return tx.privacyNoticeVersion.create({
+        data: {
+          scope,
+          scopeId,
+          version: (latest?.version ?? 0) + 1,
+          content,
+        },
+      });
+    });
   }
 
   private async latestVersion(
