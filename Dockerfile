@@ -28,7 +28,8 @@ RUN npm prune --omit=dev --ignore-scripts
 FROM node:24-bookworm-slim AS runtime
 
 ENV NODE_ENV=production \
-    APP_PORT=3000
+    APP_PORT=3000 \
+    PRISMA_DISABLE_TELEMETRY=1
 
 # /data is the mounted uploads/tmp volume. The app handles SIGTERM itself, so
 # no init (tini) is needed; set `init: true` in compose if you want one.

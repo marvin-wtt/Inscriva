@@ -18,7 +18,7 @@ services:
       POSTGRES_USER: inscriva
       POSTGRES_PASSWORD: ${DB_PASSWORD:?}
     volumes:
-      - db:/var/lib/postgresql
+      - postgres:/var/lib/postgresql
     healthcheck:
       test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'inscriva']
       interval: 5s
@@ -56,5 +56,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  db:
+  postgres:
   storage:
