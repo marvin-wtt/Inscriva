@@ -1,19 +1,19 @@
 # Moving from MySQL / MariaDB to PostgreSQL
 
-Releases after v1.13.0 run on PostgreSQL only. An existing install moves its
-data over once, with `npm run db:import-mysql` (`backend/database/scripts/import-mysql.ts`).
+Inscriva 2.0 and later run on PostgreSQL only. An existing install moves its data
+over once, with `npm run db:import-mysql` (`backend/database/scripts/import-mysql.ts`).
 Uploaded files and Redis are not touched: only the database changes.
 
 **Import with release 2.0.0**, the first one on PostgreSQL, and upgrade to a
-later release afterwards. The importer needs the target to have v1.13.0's tables
-and columns, which later releases may change.
+later release afterwards. The importer needs both databases to have the same
+tables and columns, which later releases may change.
 
 ## What the import does
 
 It copies every row from the MySQL / MariaDB database in `MYSQL_URL` into the
 PostgreSQL database in `DATABASE_URL`:
 
-- **Checks first.** The source must be at **v1.13.0** with every schema and data
+- **Checks first.** The source must be at the **last 1.x release** with every schema and data
   migration applied, and have exactly the target's tables and columns. The
   target must be migrated and empty, apart from the rows a running app writes
   by itself (scheduler runs, mail rate limit), which are replaced. Anything else stops it before a row moves.
@@ -43,7 +43,7 @@ For an install from the [installation guide](./installation), whose `db` service
 is MariaDB. The new Compose file puts PostgreSQL in its place, on a volume of its
 own; the old volume `inscriva_db` stays as it is.
 
-1. **Be on v1.13.0**: set `TAG=1.13.0`, then
+1. **Be on the last 1.x release**: set `TAG=1.13`, then
    `docker compose pull && docker compose up -d`.
 2. **Stop the app and back up**: `docker compose stop app`, then dump the
    database:
@@ -107,8 +107,8 @@ its scheduled jobs off, until the import is done. Every API request except the h
 answered with 503, so nobody can run the first-admin setup on the empty
 database.
 
-1. **Be on v1.13.0** on MySQL / MariaDB, with its `migrate` service finished.
-   The importer refuses any other release.
+1. **Be on the last 1.x release**, with its `migrate` service finished. The
+   importer refuses a database with other migrations.
 2. **Stop** the resource (maintenance window), so nothing writes after the
    snapshot. Queued jobs are copied and resume on PostgreSQL.
 3. **Back up** the MySQL database: its **Backups** tab → **Backup Now**, and
@@ -142,7 +142,7 @@ database.
    check a few events, registrations and finances. Then set up scheduled
    backups for the PostgreSQL database.
 
-**Going back:** set `DATABASE_URL` to the MySQL URL and `TAG=1.13.0`, then
-redeploy. The source was never written to; anything written on PostgreSQL
+**Going back:** set `DATABASE_URL` to the MySQL URL and `TAG` to your last 1.x
+release, then redeploy. The source was never written to; anything written on PostgreSQL
 since is lost. Set `TAG=latest` again once fixed, or later releases won't
 deploy. Keep the MySQL database until the new one has run for a while.

@@ -4,7 +4,7 @@ import { Client } from 'pg';
 import { config } from 'dotenv';
 
 /**
- * Copies every row of a MySQL / MariaDB database of release v1.13.0 into the
+ * Copies every row of a MySQL / MariaDB database of the last 1.x release into the
  * Postgres database in DATABASE_URL, once, when moving an install over.
  *
  *   MYSQL_URL=mysql://user:password@host:3306/database \
@@ -16,10 +16,10 @@ import { config } from 'dotenv';
  * only read, from one consistent snapshot. Steps: see docs/src/self-hosting/postgres.md.
  */
 
-/** The last schema migration of v1.13.0, the release this importer reads. */
+/** The last schema migration of 1.x: a new one there has to be added here. */
 const SOURCE_SCHEMA_MIGRATION = '20261224120000_payment_requests';
 
-/** v1.13.0's data migrations: the source must have run each. */
+/** The data migrations of 1.x: the source must have run each. */
 const SOURCE_DATA_MIGRATIONS = [
   '20260121175357_update_message_templates_add_country_column',
   '20260124022616_update_registrations_replace_waitinglist_with_status',
@@ -120,7 +120,7 @@ function parseArgs(argv: string[]): { dryRun: boolean } {
 
 /**
  * The connector's URL for MYSQL_URL. Options in it, such as `ssl`, are kept:
- * v1.13.0 handed its whole URL to the connector too.
+ * 1.x handed its whole URL to the connector too.
  */
 export function sourceUrl(raw: string): string {
   const url = new URL(raw);
@@ -176,7 +176,7 @@ async function assertSourceRelease(source: mariadb.Connection): Promise<void> {
   const last = applied.at(-1);
   if (last !== SOURCE_SCHEMA_MIGRATION) {
     throw new Error(
-      `The source must be at release v1.13.0 (last migration ` +
+      `The source must be at the last 1.x release (last migration ` +
         `${SOURCE_SCHEMA_MIGRATION}), but its last one is ${last ?? 'none'}.`,
     );
   }
@@ -189,7 +189,7 @@ async function assertSourceRelease(source: mariadb.Connection): Promise<void> {
   if (missing.length > 0) {
     throw new Error(
       `The source has not run these data migrations: ${missing.join(', ')}. ` +
-        'Run `npm run data:migrate` on v1.13.0 first.',
+        'Run `npm run data:migrate` on the last 1.x release first.',
     );
   }
 }
